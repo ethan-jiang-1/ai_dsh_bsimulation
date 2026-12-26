@@ -19,7 +19,10 @@ import { WHAT_IF_FORMULAS, computeWhatIfMetric, evaluateWhatIf, extractWhatIfDri
 import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.ts'
 import { STUDIO_CSS } from '../../packages/bizsim-pack/src/client/contract/shell.tsx'
 import { EvidenceCoverageBar, PanelSpectrumMatrix, SensitivityTornado, parseEffect } from '../../packages/bizsim-pack/src/client/decision/charts.tsx'
-import { childrenOf } from '../helpers/client-hooks.ts'
+import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts'
+import { EN } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts'
+import { deriveTrustProof, isSpecimenOfflineProjection } from '../../packages/bizsim-pack/src/client/contract/trust-proof.ts'
+import { childrenOf, hooksRuntime, settle } from '../helpers/client-hooks.ts'
 import { textOf } from '../helpers/client-bundle.ts'
 
 import type { StudioData, StudioDerivedEntry } from '../../packages/bizsim-pack/src/client/contract/types.ts'
@@ -44,6 +47,24 @@ function findAll(node: unknown, predicate: (n: ChartNode) => boolean, out: Chart
   if (isChartNode(node) && predicate(node)) out.push(node)
   for (const child of childrenOf(node)) findAll(child, predicate, out)
   return out
+}
+
+function isCardNode(n: ChartNode): boolean {
+  return typeof n.props?.className === 'string' && /(?:^|\s)bsim-sens-card(?:\s|$)/.test(n.props.className)
+}
+
+function expandChartTree(node: unknown): unknown {
+  if (node === null || node === undefined || typeof node !== 'object') return node
+  if (Array.isArray(node)) return node.map(expandChartTree)
+  const rec = node as ChartNode
+  if (typeof rec.type === 'function') {
+    const fn = rec.type as (p: Record<string, unknown>) => unknown
+    return expandChartTree(fn(rec.props ?? {}))
+  }
+  const kids = childrenOf(node).map(expandChartTree)
+  const anchor = rec.props?.anchor !== undefined ? expandChartTree(rec.props.anchor) : undefined
+  const merged = anchor !== undefined ? [anchor, ...kids] : kids
+  return { ...rec, props: { ...(rec.props ?? {}), children: merged }, kids: merged }
 }
 
 test('parseEffect parses legitimate scalar numbers and strictly rejects multi-number prose instead of concatenating digits', () => {
@@ -324,18 +345,19 @@ test('parseEffect scales k/M/B/万/亿 magnitude suffixes and supports plus-minu
   const names = findAll(tree, n => n.props?.className === 'bsim-sens-name').map(n => textOf(n))
   assert.ok(names[0]?.includes('Larger driver'), `1.5M must rank first (got order: ${names.join(', ')})`)
   assert.ok(names[1]?.includes('Smaller driver'))
-  const uncomputed = findAll(tree, n => n.props?.className === 'bsim-sens-uncomputed')
-  assert.equal(uncomputed.length, 0, '±10% must render computed bar rather than not_computed')
   const bars = findAll(
     tree,
     n => n.type === 'rect' && n.props?.y === 7 && typeof n.props?.fill === 'string' && n.props.fill !== 'var(--dsw-alias-border-l1)',
   )
-  assert.equal(bars.length, 3)
+  assert.equal(bars.length, 2, 'only same-unit EUR group with >= 2 comparable delta rows draws SVG bars')
   assert.ok(bars[0] && bars[1])
   assert.ok(
     Number(bars[0].props?.width) > Number(bars[1].props?.width),
     `1.5M bar (${Number(bars[0].props?.width)}) must be wider than 200k bar (${Number(bars[1].props?.width)})`,
   )
+  const thresholdCards = findAll(tree, isCardNode)
+  assert.equal(thresholdCards.length, 1, 'single-row % driver degrades honestly to a threshold card')
+  assert.match(textOf(thresholdCards[0]), /Range driver/)
 })
 
 test('extractWhatIfDrivers excludes out-of-domain inputs and handles 1e-13 strictPositive bounds without max lt min', () => {
@@ -384,9 +406,7 @@ test('BUG-559: SensitivityTornado omits fabricated threshold line, groups bars b
   const bars = rects.filter(
     r => Number(r.props?.width) > 0 && typeof r.props?.fill === 'string' && r.props.fill !== 'var(--dsw-alias-border-l1)',
   )
-  assert.equal(bars.length, 2)
-  // 15% scaled inside percentage group must remain full width rather than squashed against 200000 EUR
-  assert.equal(bars[0]?.props?.width, bars[1]?.props?.width)
+  assert.equal(bars.length, 0, 'single-row cross-unit groups never render fake 100% full bars')
 
   const effectTexts = findAll(
     tree,
@@ -545,4 +565,173 @@ test('mergeDriverDomain and isStepGridAligned enforce finite, ordered, step-alig
   assert.equal(isStepGridAligned(Number.NaN, 0, 20, 5), false)
   assert.equal(isStepGridAligned(10, 0, 20, 7), false)
   assert.equal(isStepGridAligned(12, 0, 20, 5), false)
+})
+
+test('deriveTrustProof derives 4 real gate-backed proofs and keeps specimen offline neutral for panel/ledger', () => {
+  const specimenProj = {
+    specimen: { id: 'cafe-payback', readonly: true as const },
+    session: 'unlinked',
+    has_deterministic_calc: true,
+    run: { id: 'specimen-cafe-payback', type: 'stress_test', phase: 'closed', schema: 12 },
+    reliability: {
+      evidence: { state: 'gaps', total: 9, usable: 6, conditional: 1, missing: 2, conflicting: 0 },
+      panel: { state: 'ok', seats: 3, distribution: { support: 1, conditional: 1, oppose: 1 } },
+      validation: {
+        state: 'pass',
+        verdict: 'pass',
+        iteration: 'iter-1',
+        lane: 'a',
+        hooks_passed: 8,
+        hooks_total: 8,
+        findings_by_severity: { critical: 0, major: 0, minor: 1 },
+      },
+    },
+    audit: { dids: 2, sources: 1, decisions: 4, checks: 6 },
+    decisions: [{ id: 'DEC-001', type: 'frame_run', phase: 'intake', option: 'confirm', candidate: 'none', owner: 'user', status: 'confirmed' }],
+  }
+  const specimenStudio: StudioData = {
+    basis: { counts: { state: 'gaps', total: 9, usable: 6, conditional: 1, missing: 2, conflicting: 0 }, items: [] },
+    model: { derived: [{ metric_id: 'M-1', formula_ref: 'calc.static_payback_months.v1' }] },
+  }
+  assert.equal(isSpecimenOfflineProjection(specimenProj), true)
+  const specProof = deriveTrustProof(specimenProj, specimenStudio)
+  assert.equal(specProof.isSpecimenOffline, true)
+  assert.equal(specProof.items.length, 4)
+  assert.equal(specProof.items[0]?.id, 'calc')
+  assert.equal(specProof.items[0]?.status, 'verified')
+  assert.equal(specProof.items[1]?.id, 'evidence')
+  assert.equal(specProof.items[1]?.status, 'partial')
+  assert.equal(specProof.items[2]?.id, 'panel_pev')
+  assert.equal(specProof.items[2]?.status, 'neutral')
+  assert.equal(specProof.items[3]?.id, 'ledger')
+  assert.equal(specProof.items[3]?.status, 'neutral')
+
+  const liveProj = {
+    ...specimenProj,
+    specimen: undefined,
+    session: 'linked',
+    decisions: [{
+      id: 'DEC-001',
+      type: 'frame_run',
+      phase: 'intake',
+      option: 'confirm',
+      candidate: 'none',
+      owner: 'user',
+      status: 'confirmed',
+      call_id: 'call_h0',
+    }],
+  }
+  assert.equal(isSpecimenOfflineProjection(liveProj), false)
+  const liveProof = deriveTrustProof(liveProj, specimenStudio)
+  assert.equal(liveProof.items[2]?.status, 'verified')
+  assert.equal(liveProof.items[2]?.summaryParams?.hooksPassed, 8)
+  assert.equal(liveProof.items[2]?.summaryParams?.hooksTotal, 8)
+  assert.equal(liveProof.items[3]?.status, 'verified')
+})
+
+test('SensitivityTornado handles all 5 EFFECT_KINDS and never draws fake bars for non-delta or single-row groups', () => {
+  const tZh = (k: string, fb?: string): string => ZH[k] ?? fb ?? k
+  const tree = SensitivityTornado({
+    t: tZh,
+    change: [
+      { variable: 'Cash trough', current: '150k', threshold: '>= 0', effect: '-50000', effect_kind: 'ending_cash', unit: 'CNY', source: 'B-1' },
+      { variable: 'Monthly surplus', current: '240', threshold: '>= 272', effect: '44808', effect_kind: 'level', unit: 'CNY/month', source: 'B-2' },
+      { variable: 'Gross margin', current: '0.64', threshold: '>= 0.6', effect: '0.58', effect_kind: 'ratio', unit: '%', source: 'B-4' },
+      { variable: 'Payback period', current: '26', threshold: '<= 14', effect: '18.97', effect_kind: 'duration', unit: 'months', source: 'B-3' },
+      { variable: 'Price delta', current: '26', threshold: '>= 24', effect: '+12000', effect_kind: 'delta', unit: 'CNY', source: 'B-3' },
+      { variable: 'Volume delta', current: '240', threshold: '>= 200', effect: '-28000', effect_kind: 'delta', unit: 'CNY', source: 'B-2' },
+      { variable: 'Lone pct delta', current: '10%', threshold: '<= 15%', effect: '-8%', effect_kind: 'delta', unit: '%', source: 'B-5' },
+    ],
+    basisMap: {
+      'B-1': { id: 'B-1', label: 'Cash', value: 150000, unit: 'CNY', status: 'usable', role: 'bp_number' },
+      'B-2': { id: 'B-2', label: 'Volume', value: 240, unit: 'cups', status: 'conditional', role: 'assumption' },
+    },
+  })
+  const svgs = findAll(tree, n => n.type === 'svg')
+  assert.equal(svgs.length, 2, 'only the 2 comparable same-unit delta rows draw SVG tornado bars')
+  const cards = findAll(tree, isCardNode)
+  assert.equal(cards.length, 5, 'ending_cash, level, ratio, duration, and lone delta all degrade to threshold cards')
+  const cashCardText = textOf(expandChartTree(cards.find(c => textOf(c).includes('Cash trough'))))
+  assert.match(cashCardText, /现金跌破 0|红线/)
+})
+
+test('PanelSpectrumMatrix renders bilingual seat labels, strengths/risks/kill/basis_refs chips, and hides link on specimen', () => {
+  const tZh = (k: string, fb?: string): string => ZH[k] ?? fb ?? k
+  const tEn = (k: string, fb?: string): string => EN[k] ?? fb ?? k
+  const verdicts = [
+    {
+      lens: 'cfo',
+      verdict: 'oppose',
+      bucket: 'oppose',
+      confidence: 4,
+      top_strengths: ['Formula verified'],
+      top_risks: ['Cash gap during ramp'],
+      kill_criteria: ['Below 151 cups/day'],
+      basis_refs: ['B-01', 'B-06'],
+      subagent_session_id: 'sub-cfo-1',
+      subagent_mode: 'one-shot' as const,
+    },
+  ]
+  const specimenTree = PanelSpectrumMatrix({
+    t: tZh,
+    verdicts,
+    sessionId: 'sess-1',
+    readonlySpecimen: true,
+    openResource: () => true,
+  })
+  const specText = textOf(expandChartTree(specimenTree))
+  assert.match(specText, /财务/)
+  assert.doesNotMatch(specText, /^cfo$/)
+  assert.match(specText, /Formula verified/)
+  assert.match(specText, /Cash gap during ramp/)
+  assert.match(specText, /Below 151 cups\/day/)
+  assert.match(specText, /B-01/)
+  assert.match(specText, /B-06/)
+  assert.equal(findAll(specimenTree, n => Boolean(n.props?.onClick) && textOf(n).includes('查看推理过程')).length, 0)
+  assert.match(specText, /示例/)
+
+  const liveTree = PanelSpectrumMatrix({
+    t: tEn,
+    verdicts,
+    sessionId: 'sess-1',
+    readonlySpecimen: false,
+    openResource: () => true,
+  })
+  assert.match(textOf(expandChartTree(liveTree)), /Finance/)
+  assert.equal(findAll(liveTree, n => Boolean(n.props?.onClick) && textOf(n).includes('View reasoning')).length, 1)
+})
+
+test('EvidenceCoverageBar expands B-* items into verified, conditional, and missing groups with provenance badges', async () => {
+  const runtime = hooksRuntime()
+  const tZh = (k: string, fb?: string): string => ZH[k] ?? fb ?? k
+  const props = {
+    t: tZh,
+    evidence: { total: 3, usable: 1, conditional: 1, missing: 1, conflicting: 0 },
+    items: [
+      { id: 'B-01', label: 'Capex', value: '850000', unit: 'CNY', status: 'usable', role: 'bp_number' },
+      { id: 'B-02', label: 'Daily cups', value: '240', unit: 'cups/day', status: 'conditional', role: 'assumption' },
+      { id: 'B-05', label: '60d retention', value: 'missing', unit: 'ratio', status: 'missing', role: 'evidence_gap' },
+    ],
+  }
+  try {
+    const rawTree = EvidenceCoverageBar(props)
+    const detailNode = findAll(rawTree, n => typeof n.type === 'function')[0]
+    assert.ok(detailNode && typeof detailNode.type === 'function', 'expandable details component renders when B-* items provided')
+    const detailFn = detailNode.type as (p: Record<string, unknown>) => unknown
+    const detailProps = detailNode.props ?? {}
+    const collapsed = await settle(runtime, detailFn, detailProps)
+    const toggle = findAll(collapsed, n => n.props?.['aria-expanded'] === false && typeof n.props?.onClick === 'function')[0]
+    assert.ok(toggle && typeof toggle.props?.onClick === 'function', 'expand button renders when B-* items provided')
+    ;(toggle.props.onClick as () => void)()
+    const expanded = runtime.render(detailFn, detailProps)
+    const expandedText = textOf(expandChartTree(expanded))
+    assert.match(expandedText, /B-01/)
+    assert.match(expandedText, /B-02/)
+    assert.match(expandedText, /B-05/)
+    assert.match(expandedText, /已核实/)
+    assert.match(expandedText, /含条件假设/)
+    assert.match(expandedText, /显式缺失/)
+  } finally {
+    runtime.dispose()
+  }
 })

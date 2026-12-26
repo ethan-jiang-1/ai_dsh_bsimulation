@@ -654,11 +654,13 @@ test('CaseDocActions scopes strictly to case paths, opens Brief tab, and copies 
       sidebarRight: { openTab: () => {} },
     })))
     const finalBtns = findAll(finalTree, n => n.type === 'button')
-    assert.equal(finalBtns.length, 2)
+    assert.equal(finalBtns.length, 3, 'expanded bar renders backToBrief, primary copy, and more-options trigger')
     await finalBtns[1]?.props?.onClick?.()
     await flush()
     await flush()
-    assert.deepEqual(copied, ['# Decision Final One Pager\nGo with pilot.'])
+    assert.equal(copied.length, 1)
+    assert.match(copied[0] ?? '', /^# Decision Final One Pager\nGo with pilot\./)
+    assert.match(copied[0] ?? '', /核验说明|Verification summary/)
   } finally {
     globalThis.fetch = origFetch
   }
@@ -718,7 +720,7 @@ test('CaseDocActions cachedBriefText scopes fallback strictly to runRoot and ref
     }
     const treeB1 = renderFull(runtime.render(CaseDocActions, propsB))
     const btnsB1 = findAll(treeB1, n => n.type === 'button')
-    assert.equal(btnsB1.length, 2)
+    assert.equal(btnsB1.length, 3)
     await btnsB1[1]?.props?.onClick?.()
     await flush()
     await flush()
@@ -736,7 +738,10 @@ test('CaseDocActions cachedBriefText scopes fallback strictly to runRoot and ref
     await flush()
     await flush()
     const treeB3 = renderFull(runtime.render(CaseDocActions, propsB))
-    assert.deepEqual(copied, ['case-B\ngo\nCASE B OWN SUMMARY'], 'matching runRoot cached brief still works as case-scoped fallback')
+    assert.equal(copied.length, 1, 'matching runRoot cached brief still works as case-scoped fallback')
+    assert.match(copied[0] ?? '', /CASE B OWN SUMMARY/)
+    assert.match(copied[0] ?? '', /核验说明|Verification summary/)
+    assert.doesNotMatch(copied[0] ?? '', /<!--|-->/)
     assert.match(textOf(treeB3), /docActions\.copied/)
   } finally {
     globalThis.fetch = origFetch
@@ -1128,7 +1133,7 @@ test('BUG-566: CaseDocActions refuses 400 symlink or 500 error as copyFailed wit
     }
     const tree1 = renderFull(runtime.render(CaseDocActions, props))
     const btns = findAll(tree1, n => n.type === 'button')
-    assert.equal(btns.length, 2)
+    assert.equal(btns.length, 3)
     await btns[1]?.props?.onClick?.()
     await flush()
     await flush()

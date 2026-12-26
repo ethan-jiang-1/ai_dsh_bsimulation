@@ -2,7 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.ts'
+import { renderCleanBriefExport, renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.ts'
 import type { RunState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { errorMessage } from '../../../checks/gates/lib.ts'
 import { bsim, freshRun } from '../../helpers/run.ts'
@@ -459,4 +459,78 @@ test('renderDecisionPack sets degraded=true with errors on incomplete/invalid DE
   const clean = renderDecisionPack(legalRun)
   assert.equal(clean.degraded, false, clean.errors.join('; '))
   assert.ok(clean.markdown.includes('>50% of cases hold; -10% churn'), 'a comparison sign is not a block marker')
+})
+
+test('renderDecisionPack clean modes and renderCleanBriefExport share the pure renderer and preserve FINAL.md', () => {
+  const runDir = packRun({ language: 'zh' })
+  const finalFile = path.join(runDir, 'deliverables/FINAL.md')
+  const rawFinal = [
+    '# FINAL',
+    '',
+    '<!-- bizsim:brief:start -->',
+    `- brief_digest: ${'d'.repeat(64)}`,
+    '- recommendation: conditional_go',
+    '- (protocol: revise)',
+    '<!-- bizsim:brief:end -->',
+    '',
+  ].join('\n')
+  writeFile(finalFile, rawFinal)
+  writeFile(path.join(runDir, 'frame/GOAL.md'), [
+    '# GOAL',
+    '',
+    '## Run posture',
+    '',
+    '| field | value | source | note |',
+    '|---|---|---|---|',
+    '| family | underwriting | declared | test |',
+    '| evidence | bp_only | declared | test |',
+    '| output | board_memo | declared | test |',
+    '',
+  ].join('\n'))
+  const before = fileHashes(runDir)
+
+  const defaultPack = renderDecisionPack(runDir)
+  assert.match(defaultPack.markdown, /推演边界（未做事项）：没有真实台账/)
+
+  const cleanOnePager = renderDecisionPack(runDir, { mode: 'one_pager' })
+  assert.doesNotMatch(cleanOnePager.markdown, /<!--|-->|[a-f0-9]{64}|\bconditional_go\b|\(protocol:/i)
+  assert.match(cleanOnePager.markdown, /决策一页纸/)
+  assert.match(cleanOnePager.markdown, /1 项显式缺失/)
+
+  const cleanFull = renderDecisionPack(runDir, { mode: 'full_pack' })
+  assert.doesNotMatch(cleanFull.markdown, /<!--|-->|[a-f0-9]{64}|指纹|\bconditional_go\b|\bpass\b|\bpev\/a\b/i)
+  assert.match(cleanFull.markdown, /决策包/)
+
+  const fromPosture = renderCleanBriefExport(runDir)
+  assert.equal(fromPosture.ok, true)
+  if (fromPosture.ok) {
+    assert.equal(fromPosture.mode, 'board_memo')
+    assert.doesNotMatch(fromPosture.markdown, /<!--|-->|[a-f0-9]{64}|\bconditional_go\b/i)
+    assert.match(fromPosture.markdown, /董事会备忘录/)
+  }
+
+  assert.deepEqual(fileHashes(runDir), before, 'export must never mutate FINAL.md or any case file')
+  assert.equal(fs.readFileSync(finalFile, 'utf8'), rawFinal)
+})
+
+test('renderCleanBriefExport falls back explicitly on schema < 9, not_ready, missing DECISION.json, and missing basis.json', () => {
+  const legacy = packRun({ schema: 8 })
+  assert.deepEqual(renderCleanBriefExport(legacy), { ok: false, reason: 'schema-legacy', errors: [] })
+
+  const noBrief = packRun({ brief: false })
+  const noBriefRes = renderCleanBriefExport(noBrief)
+  assert.equal(noBriefRes.ok, false)
+  if (!noBriefRes.ok) assert.equal(noBriefRes.reason, 'missing-decision')
+
+  const notReady = packRun()
+  writeFile(path.join(notReady, 'assessment/DECISION.json'), '{}\n')
+  const notReadyRes = renderCleanBriefExport(notReady)
+  assert.equal(notReadyRes.ok, false)
+  if (!notReadyRes.ok) assert.equal(notReadyRes.reason, 'not-ready')
+
+  const noBasis = packRun()
+  fs.rmSync(path.join(noBasis, 'basis/basis.json'))
+  const noBasisRes = renderCleanBriefExport(noBasis)
+  assert.equal(noBasisRes.ok, false)
+  if (!noBasisRes.ok) assert.equal(noBasisRes.reason, 'missing-basis')
 })

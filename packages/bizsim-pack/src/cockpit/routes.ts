@@ -17,6 +17,8 @@ import { readRetryBreakerSnapshot, type RetryBreakerTracker } from '../host/retr
 import { enterSession, resolveRunForSession, resolveSessionRun } from '../host/workspace.ts'
 import { isLoopingSymlink, lstatOrNull } from '../lib/case-ops.ts'
 import { acceptPackForRun } from '../lib/pack-accept.ts'
+import { renderCleanBriefExport } from '../lib/pack.ts'
+import { isExecutiveBriefExportMode, type ExecutiveBriefExportMode } from '../shared/executive-brief-export.ts'
 import type { ChildSubagentSummary } from '../lib/session-log.ts'
 import { readState } from '../lib/state.ts'
 import { MAX_CASE_PATHS, readCases } from './cases.ts'
@@ -119,9 +121,16 @@ interface ConnectionServiceLike {
   readonly admit?: ((req: CockpitRouteRequest) => unknown) | undefined
 }
 
-function send(res: CockpitRouteResponse, status: number, body: unknown, type = 'application/json'): void {
+function send(
+  res: CockpitRouteResponse,
+  status: number,
+  body: unknown,
+  type = 'application/json',
+  extraHeaders?: Readonly<Record<string, string>>,
+): void {
   const payload = typeof body === 'string' ? body : JSON.stringify(body)
   res.writeHead(status, {
+    ...extraHeaders,
     'Content-Type': type,
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
@@ -432,6 +441,27 @@ function finalRoute(
     return
   }
   const url = new URL(req.url ?? '/', 'http://localhost')
+  const formatValues = url.searchParams.getAll('format')
+  if (formatValues.length > 1) {
+    send(res, 400, { error: 'duplicate format parameter is not allowed', code: 'invalid-format' })
+    return
+  }
+  const format = formatValues[0] ?? 'raw'
+  if (format !== 'raw' && format !== 'clean') {
+    send(res, 400, { error: 'unsupported format; expected raw or clean', code: 'invalid-format' })
+    return
+  }
+  const modeValues = url.searchParams.getAll('mode')
+  if (modeValues.length > 1) {
+    send(res, 400, { error: 'duplicate mode parameter is not allowed', code: 'invalid-mode' })
+    return
+  }
+  const rawMode = modeValues[0] ?? null
+  if (rawMode !== null && !isExecutiveBriefExportMode(rawMode)) {
+    send(res, 400, { error: 'unsupported mode; expected one_pager, board_memo, or full_pack', code: 'invalid-mode' })
+    return
+  }
+  const requestedMode: ExecutiveBriefExportMode | undefined = rawMode ?? undefined
   let run: string | null = null
   if (url.searchParams.has('specimen')) {
     const resolved = resolveSpecimenQuery(url, res, specimensRoot)
@@ -496,6 +526,38 @@ function finalRoute(
     // read failure, not a rejected handler the host turns into an empty 400.
     send(res, 400, { error: `FINAL.md is unreadable: ${errorMessageOf(error)}`, code: 'unreadable-final' })
     return
+  }
+  if (format === 'clean') {
+    try {
+      const clean = renderCleanBriefExport(run, { mode: requestedMode })
+      if (clean.ok) {
+        send(res, 200, clean.markdown, 'text/markdown; charset=utf-8', {
+          'X-BizSim-Export-Format': 'clean',
+          'X-BizSim-Export-Mode': clean.mode,
+          'X-BizSim-Export-Degraded': clean.degraded ? 'true' : 'false',
+        })
+        return
+      }
+      send(res, 200, final, 'text/markdown; charset=utf-8', {
+        'X-BizSim-Export-Format': 'raw',
+        'X-BizSim-Export-Fallback': clean.reason,
+      })
+      return
+    } catch (error) {
+      if (error instanceof GrammarError && (error.rule === RULE.SYMLINK || error.rule === RULE.CONTAINMENT)) {
+        send(res, 400, {
+          error: 'structured export artifact escapes case root or traverses a symlink',
+          code: 'symlink-final',
+        })
+        return
+      }
+      emitHostTrace(ctx, 'bizsim:cockpit', 'warn', { kind: 'cockpit.final.clean', run, message: errorMessageOf(error) })
+      send(res, 200, final, 'text/markdown; charset=utf-8', {
+        'X-BizSim-Export-Format': 'raw',
+        'X-BizSim-Export-Fallback': 'unreadable-state',
+      })
+      return
+    }
   }
   send(res, 200, final, 'text/markdown; charset=utf-8')
 }

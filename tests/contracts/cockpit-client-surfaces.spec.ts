@@ -788,7 +788,7 @@ test('390px split document actions stay inside the viewport', async () => {
     trigger.props.onClick()
     const opened = await settle(runtimeNarrow, CaseDocActions, props)
     const items = findAll(opened, n => n.props?.role === 'menuitem')
-    assert.equal(items.length, 2, 'compact doc-actions menu exposes both Brief and Copy menu items')
+    assert.equal(items.length, 3, 'compact doc-actions menu exposes Brief, Copy one-pager, and Copy raw audit draft')
 
     let prevented = false
     let stopped = false

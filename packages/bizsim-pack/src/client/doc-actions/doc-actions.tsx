@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { unrefTimer } from '../contract/async-guard.ts'
-import { reportClientWarn } from '../contract/diagnostics.ts'
+import { fetchCleanOnePager, fetchRawAuditDraft, type CleanExportResult } from '../contract/clean-export.ts'
 import { DshButton, DshMenuSurface, dshIcon, dshWriteClipboard, usePopoverDismiss } from '../contract/dsh-primitives.tsx'
 import { openCockpitTab } from '../contract/format.ts'
 import { normalizePath, store } from '../contract/store.ts'
+import { cachedStudioVerdicts } from '../contract/studio-store.ts'
 import { tr } from '../contract/style.ts'
-import type { SidebarRightService, Translator } from '../contract/types.ts'
+import type { ProjectionData, SidebarRightService, StudioVerdictRow, Translator } from '../contract/types.ts'
+import type { ExportLanguage } from '../../shared/executive-brief-export.ts'
 
 const CASE_PATH_RE = /^((?:[\s\S]*[/\\])?runs[/\\](?![._])[^/\\]+)[/\\]/
 const FINAL_RE = /[/\\]deliverables[/\\]FINAL\.md$/i
@@ -25,64 +27,28 @@ function normalizeRunKey(value: unknown): string | null {
   return normalizePath(value.replace(/\\/g, '/'))
 }
 
-function cachedBriefText(runRoot: string): string | null {
+function cachedRunContext(runRoot: string): {
+  projection: ProjectionData | null
+  verdicts: readonly StudioVerdictRow[] | null
+} {
   const target = normalizeRunKey(runRoot)
-  if (!target) return null
+  if (!target) return { projection: null, verdicts: null }
   for (const [key, entry] of Object.entries(store)) {
     const p = entry.data
-    if (!p?.brief?.call) continue
+    if (!p?.brief?.call && !p?.legacy) continue
     const runPath = normalizeRunKey(p.run?.path)
     const keyPath = /^session:/.test(key) ? null : normalizeRunKey(key)
     if (runPath !== target && keyPath !== target) continue
-    const summary = [
-      p.run?.id ?? '',
-      p.brief.call.recommendation ?? '',
-      p.brief.call.confidence_reason ?? '',
-    ].filter(Boolean).join('\n')
-    if (summary) return summary
+    return {
+      projection: p,
+      verdicts: cachedStudioVerdicts(key),
+    }
   }
-  return null
+  return { projection: null, verdicts: null }
 }
 
-function parseFinalJson(raw: string): Record<string, unknown> | null {
-  try {
-    const val: unknown = JSON.parse(raw)
-    if (!val || typeof val !== 'object' || Array.isArray(val)) return null
-    return val as Record<string, unknown>
-  } catch (err: unknown) {
-    if (err instanceof SyntaxError) return null
-    reportClientWarn('final json parse', err)
-    return null
-  }
-}
-
-function cachedFallbackResult(runRoot: string): { status: 'ok' | 'empty'; text: string | null } {
-  const fallback = cachedBriefText(runRoot)
-  return fallback ? { status: 'ok', text: fallback } : { status: 'empty', text: null }
-}
-
-function readFinalOnePager(runRoot: string): Promise<{ status: 'ok' | 'empty' | 'failed'; text: string | null }> {
-  if (typeof fetch !== 'function') return Promise.resolve(cachedFallbackResult(runRoot))
-  return fetch(`bizsim/final?run=${encodeURIComponent(runRoot)}`, { cache: 'no-store' })
-    .then(async (response) => {
-      if (response.status === 404) return cachedFallbackResult(runRoot)
-      if (!response.ok) return { status: 'failed' as const, text: null }
-      const raw = await response.text()
-      const trimmed = raw.trim()
-      if (!trimmed) return cachedFallbackResult(runRoot)
-      const obj = trimmed.startsWith('{') ? parseFinalJson(raw) : null
-      if (obj) {
-        if (obj.error || obj.code) return { status: 'failed' as const, text: null }
-        if (typeof obj.content === 'string') return obj.content.trim() ? { status: 'ok' as const, text: obj.content } : cachedFallbackResult(runRoot)
-        if (typeof obj.markdown === 'string') return obj.markdown.trim() ? { status: 'ok' as const, text: obj.markdown } : cachedFallbackResult(runRoot)
-        if (typeof obj.text === 'string') return obj.text.trim() ? { status: 'ok' as const, text: obj.text } : cachedFallbackResult(runRoot)
-      }
-      return { status: 'ok' as const, text: raw }
-    })
-    .catch((err: unknown) => {
-      reportClientWarn('final read failed', err)
-      return { status: 'failed' as const, text: null }
-    })
+function resolveExportLanguage(t: Translator): ExportLanguage {
+  return tr(t, 'docActions.exportLang', 'zh') === 'en' ? 'en' : 'zh'
 }
 
 function resolveHeaderElement(node: HTMLElement | null): HTMLElement | null {
@@ -109,7 +75,8 @@ function horizontalClipBounds(barEl: HTMLElement): { minLeft: number; maxRight: 
   for (let cur = barEl.parentElement; cur; cur = cur.parentElement) {
     const style = typeof getComputedStyle === 'function' ? getComputedStyle(cur) : cur.style
     const ox = style.overflowX || style.overflow
-    if (style.display !== 'contents' && (ox === 'hidden' || ox === 'clip' || ox === 'auto' || ox === 'scroll') && typeof cur.getBoundingClientRect === 'function') {
+    const scrollable = ox === 'hidden' || ox === 'clip' || ox === 'auto' || ox === 'scroll'
+    if (style.display !== 'contents' && scrollable && typeof cur.getBoundingClientRect === 'function') {
       const cr = cur.getBoundingClientRect()
       if (cr.width >= 180) {
         if (cr.left + 8 > minLeft) minLeft = cr.left + 8
@@ -132,6 +99,13 @@ function computeCompactRightOffset(barEl: HTMLElement, floatingEl: Element | nul
   if (rect.right > bounds.maxRight) offset = rect.right - bounds.maxRight
   else if (leftEdge < bounds.minLeft) offset = -Math.min(bounds.minLeft - leftEdge, Math.max(0, bounds.maxRight - rect.right))
   return Math.round(offset)
+}
+
+function copyStatusKeyOf(copyStatus: 'idle' | 'copied' | 'empty' | 'failed'): string {
+  if (copyStatus === 'copied') return 'docActions.copied'
+  if (copyStatus === 'empty') return 'docActions.emptyFinal'
+  if (copyStatus === 'failed') return 'docActions.copyFailed'
+  return 'docActions.copyFinal'
 }
 
 export function CaseDocActions(props: {
@@ -242,8 +216,8 @@ export function CaseDocActions(props: {
     }
   }
 
-  const copyOnePager = (): void => {
-    void readFinalOnePager(runRoot).then((res) => {
+  const commitCopy = (promise: Promise<CleanExportResult>): void => {
+    void promise.then((res) => {
       if (res.status === 'failed') {
         setTimedStatus('failed')
         return
@@ -258,35 +232,44 @@ export function CaseDocActions(props: {
     })
   }
 
-  const copyLabelKey = copyStatus === 'copied'
-    ? 'docActions.copied'
-    : (copyStatus === 'empty'
-      ? 'docActions.emptyFinal'
-      : (copyStatus === 'failed' ? 'docActions.copyFailed' : 'docActions.copyFinal'))
+  const copyOnePager = (): void => {
+    const cached = cachedRunContext(runRoot)
+    commitCopy(fetchCleanOnePager(runRoot, {
+      language: resolveExportLanguage(t),
+      cachedProjection: cached.projection,
+      verdicts: cached.verdicts,
+    }))
+  }
 
+  const copyRawAudit = (): void => {
+    commitCopy(fetchRawAuditDraft(runRoot))
+  }
+
+  const copyLabelKey = copyStatusKeyOf(copyStatus)
   const canBackToBrief = Boolean(props.sidebarRight && typeof props.sidebarRight.openTab === 'function')
   const hasCopyAction = matched.isFinal
   const actionCount = (canBackToBrief ? 1 : 0) + (hasCopyAction ? 1 : 0)
+  const focusTrigger = (): void => {
+    if (triggerRef.current && typeof triggerRef.current.focus === 'function') {
+      triggerRef.current.focus()
+    }
+  }
+  const onMenuEscape = openMenu
+    ? (event: { key: string; preventDefault: () => void; stopPropagation: () => void }) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      setOpenMenu(false)
+      focusTrigger()
+    }
+    : undefined
 
   if (compact && actionCount > 1) {
-    const focusTrigger = (): void => {
-      if (triggerRef.current && typeof triggerRef.current.focus === 'function') {
-        triggerRef.current.focus()
-      }
-    }
     return (
       <span
         ref={barRef}
         className="bsim-doc-actions-bar bsim-doc-actions-bar--compact"
-        onKeyDown={openMenu
-          ? (event) => {
-            if (event.key !== 'Escape') return
-            event.preventDefault()
-            event.stopPropagation()
-            setOpenMenu(false)
-            focusTrigger()
-          }
-          : undefined}
+        onKeyDown={onMenuEscape}
       >
         <DshButton
           key="doc-actions-trigger"
@@ -355,6 +338,23 @@ export function CaseDocActions(props: {
                   </DshButton>
                 )
                 : null}
+              {hasCopyAction
+                ? (
+                  <DshButton
+                    key="menu-copy-raw"
+                    role="menuitem"
+                    variant="ghost"
+                    size="sm"
+                    title={tr(t, 'docActions.copyRawAuditTitle')}
+                    onClick={() => {
+                      setOpenMenu(false)
+                      copyRawAudit()
+                    }}
+                  >
+                    {tr(t, 'docActions.copyRawAudit')}
+                  </DshButton>
+                )
+                : null}
             </DshMenuSurface>
           )
           : null}
@@ -363,7 +363,7 @@ export function CaseDocActions(props: {
   }
 
   return (
-    <span ref={barRef} className="bsim-doc-actions-bar">
+    <span ref={barRef} className="bsim-doc-actions-bar" onKeyDown={onMenuEscape}>
       {canBackToBrief
         ? (
           <DshButton
@@ -389,6 +389,49 @@ export function CaseDocActions(props: {
             {dshIcon('IconCopyOutlineRegular', { size: 13 })}
             {tr(t, copyLabelKey)}
           </DshButton>
+        )
+        : null}
+      {hasCopyAction
+        ? (
+          <DshButton
+            key="doc-actions-more"
+            buttonRef={triggerRef}
+            variant="ghost"
+            size="sm"
+            className="bsim-doc-actions-more"
+            title={tr(t, 'docActions.moreTitle')}
+            aria-label={tr(t, 'docActions.moreTitle')}
+            aria-haspopup="menu"
+            aria-expanded={openMenu}
+            onClick={() => {
+              if (!openMenu) setAlignMenuStart(shouldAlignMenuStart())
+              setOpenMenu(prev => !prev)
+            }}
+          >
+            {'▾'}
+          </DshButton>
+        )
+        : null}
+      {hasCopyAction && openMenu
+        ? (
+          <DshMenuSurface
+            className={`bsim-doc-actions-menu${alignMenuStart ? ' bsim-doc-actions-menu--start' : ''}`}
+            style={!alignMenuStart && menuRightOffset ? { right: `${menuRightOffset}px`, left: 'auto' } : undefined}
+          >
+            <DshButton
+              key="menu-copy-raw"
+              role="menuitem"
+              variant="ghost"
+              size="sm"
+              title={tr(t, 'docActions.copyRawAuditTitle')}
+              onClick={() => {
+                setOpenMenu(false)
+                copyRawAudit()
+              }}
+            >
+              {tr(t, 'docActions.copyRawAudit')}
+            </DshButton>
+          </DshMenuSurface>
         )
         : null}
     </span>

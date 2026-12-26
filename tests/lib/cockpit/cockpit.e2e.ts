@@ -120,6 +120,149 @@ test('the host routes return a projection, FINAL, and 404 for a non-run', () => 
   assert.match(final.out.headers['Content-Type'] ?? '', /text\/markdown/)
 })
 
+test('/bizsim/final?format=clean renders clean modes from posture.output and falls back to raw FINAL.md cleanly', () => {
+  const routes = new Map<string, RouteHandler>()
+  registerCockpitRoutes({
+    webServer: {
+      register: (route: { kind?: 'exact' | 'prefix'; path: string; handler: RouteHandler }) => {
+        routes.set(route.path, route.handler)
+        return () => {}
+      },
+    },
+  })
+  const callFinal = (query: string) => {
+    const out = { status: 0, headers: {} as Record<string, string>, body: '' }
+    void routes.get('/bizsim/final')!(
+      { url: `/bizsim/final?${query}` },
+      {
+        writeHead: (status: number, headers: Record<string, string> = {}) => { out.status = status; out.headers = headers },
+        end: (body = '') => { out.body = body },
+      },
+    )
+    return out
+  }
+
+  // Happy path with posture.output=board_memo and explicit mode override
+  const runDir = initViaCli('decision_review')
+  mutateState(runDir, (state) => {
+    state.phase = 'closed'
+    state.status = 'accepted_working_view'
+    state.run_schema_version = 12
+    state.language = 'zh'
+  })
+  fs.mkdirSync(path.join(runDir, 'frame'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'frame/GOAL.md'), [
+    '# GOAL',
+    '',
+    '## Run posture',
+    '',
+    '| field | value | source | note |',
+    '|---|---|---|---|',
+    '| family | underwriting | declared | test |',
+    '| evidence | bp_only | declared | test |',
+    '| output | board_memo | declared | test |',
+    '',
+  ].join('\n'))
+  fs.mkdirSync(path.join(runDir, 'basis'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'basis/basis.json'), JSON.stringify({
+    items: [{ basis_id: 'B-001', status: 'usable' }, { basis_id: 'B-002', status: 'missing' }],
+  }))
+  fs.mkdirSync(path.join(runDir, 'assessment'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'assessment/DECISION.json'), JSON.stringify({
+    schema: 'decision-brief/1',
+    call: {
+      recommendation: 'conditional_go',
+      confidence: 'medium',
+      confidence_reason: '两个条件满足',
+      owner: 'board',
+      clock: '2026-12-31',
+      reversibility: 'two_way',
+      review_date: '2026-12-31',
+      trigger: 'stop_and_verify',
+    },
+    criteria: { used: ['risk'], risk_posture: 'balanced', opposite_branch: '分阶段' },
+    crux: [{ id: 'K1', claim: '核心假设', why: '基于 B-001', status: 'verified', refs: ['B-001'], falsifier: '反例', owner: 'board', route: 'decision' }],
+    change: [{ variable: '销量', current: 100, unit: 'units', period: 'monthly', threshold: '<= 80', effect: -10, effect_kind: 'delta', source: 'B-001' }],
+    against: { dissent: [{ lens: 'cfo', claim: '谨慎扩张', what_would_resolve: '补齐现金流' }], red_team: [{ failure_mode: '跌破', kill_criterion: '停扩' }] },
+    gaps: [{ gap: '缺周转金', impact: '资金不明', critical: true, owner: 'finance', route: 'evidence', route_kind: 'evidence', due: '2026-12-31' }],
+    ask: { question: '是否先试点？', options: [{ label: '先试点', protocol_option: 'revise', consequence: '可控' }, { label: '直接上', protocol_option: 'adopt', consequence: '风险高' }], recommended: 0 },
+    instrument: { inputs: 'B-001', analysis: 'what-if', panel: { nature: 'stress', confidence: 3, scale: '1-5' }, validation: { assessment: 'pass', candidate: 'not_run', conditions: [] }, not_done: '不含融资成本' },
+    provenance: { as_of: '2026-12-26T00:00:00Z', decisions_recorded: ['DEC-001'], source_iteration: 0, source_basis_digest: 'b'.repeat(64), brief_digest: 'a'.repeat(64) },
+  }, null, 2))
+  const rawFinal = `# FINAL\n\n<!-- bizsim:brief:start -->\nbrief_digest: ${'a'.repeat(64)}\nconditional_go\n<!-- bizsim:brief:end -->\n`
+  fs.mkdirSync(path.join(runDir, 'deliverables'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), rawFinal)
+
+  const board = callFinal(`run=${encodeURIComponent(runDir)}&format=clean`)
+  assert.equal(board.status, 200)
+  assert.equal(board.headers['X-BizSim-Export-Format'], 'clean')
+  assert.equal(board.headers['X-BizSim-Export-Mode'], 'board_memo')
+  assert.match(board.body, /董事会备忘录/)
+  assert.doesNotMatch(board.body, /<!--|-->|[a-f0-9]{64}|\bconditional_go\b|\bstop_and_verify\b|\(protocol:/i)
+
+  const override = callFinal(`run=${encodeURIComponent(runDir)}&format=clean&mode=one_pager`)
+  assert.equal(override.status, 200)
+  assert.equal(override.headers['X-BizSim-Export-Mode'], 'one_pager')
+  assert.match(override.body, /决策一页纸/)
+
+  // Invalid format/mode rejected with 400
+  assert.equal(callFinal(`run=${encodeURIComponent(runDir)}&format=bogus`).status, 400)
+  assert.equal(callFinal(`run=${encodeURIComponent(runDir)}&format=clean&mode=bogus`).status, 400)
+  assert.equal(callFinal(`run=${encodeURIComponent(runDir)}&format=clean&format=raw`).status, 400)
+  assert.equal(callFinal(`run=${encodeURIComponent(runDir)}&format=clean&mode=one_pager&mode=board_memo`).status, 400)
+
+  // Escaping basis symlink under format=clean fails closed with coded 400 and no host path leak
+  const outsideBasis = path.join(path.dirname(runDir), `outside-basis-${process.pid}.json`)
+  const origBasis = fs.readFileSync(path.join(runDir, 'basis/basis.json'), 'utf8')
+  fs.writeFileSync(outsideBasis, origBasis, 'utf8')
+  fs.rmSync(path.join(runDir, 'basis/basis.json'))
+  fs.symlinkSync(outsideBasis, path.join(runDir, 'basis/basis.json'))
+  try {
+    const escaped = callFinal(`run=${encodeURIComponent(runDir)}&format=clean`)
+    assert.equal(escaped.status, 400)
+    assert.equal(escaped.body.includes(outsideBasis), false)
+    assert.equal((JSON.parse(escaped.body) as { code?: string }).code, 'symlink-final')
+  } finally {
+    fs.rmSync(path.join(runDir, 'basis/basis.json'), { force: true })
+    fs.writeFileSync(path.join(runDir, 'basis/basis.json'), origBasis, 'utf8')
+    fs.rmSync(outsideBasis, { force: true })
+  }
+
+  // Incomplete DECISION.json (not_ready) -> graceful fallback to raw FINAL.md
+  const origDecision = fs.readFileSync(path.join(runDir, 'assessment/DECISION.json'), 'utf8')
+  fs.writeFileSync(path.join(runDir, 'assessment/DECISION.json'), '{}\n', 'utf8')
+  const notReady = callFinal(`run=${encodeURIComponent(runDir)}&format=clean`)
+  assert.equal(notReady.status, 200)
+  assert.equal(notReady.headers['X-BizSim-Export-Format'], 'raw')
+  assert.equal(notReady.headers['X-BizSim-Export-Fallback'], 'not-ready')
+  assert.equal(notReady.body, rawFinal)
+  fs.writeFileSync(path.join(runDir, 'assessment/DECISION.json'), origDecision, 'utf8')
+
+  // Missing basis.json -> graceful fallback to raw FINAL.md
+  fs.rmSync(path.join(runDir, 'basis/basis.json'))
+  const noBasis = callFinal(`run=${encodeURIComponent(runDir)}&format=clean`)
+  assert.equal(noBasis.status, 200)
+  assert.equal(noBasis.headers['X-BizSim-Export-Format'], 'raw')
+  assert.equal(noBasis.headers['X-BizSim-Export-Fallback'], 'missing-basis')
+  assert.equal(noBasis.body, rawFinal)
+
+  // Missing DECISION.json -> fallback to raw FINAL.md
+  fs.rmSync(path.join(runDir, 'assessment/DECISION.json'))
+  const noDecision = callFinal(`run=${encodeURIComponent(runDir)}&format=clean`)
+  assert.equal(noDecision.status, 200)
+  assert.equal(noDecision.headers['X-BizSim-Export-Format'], 'raw')
+  assert.equal(noDecision.headers['X-BizSim-Export-Fallback'], 'missing-decision')
+  assert.equal(noDecision.body, rawFinal)
+
+  // Legacy schema < 9 -> fallback to raw FINAL.md
+  mutateState(runDir, (state) => { state.run_schema_version = 8 })
+  const legacy = callFinal(`run=${encodeURIComponent(runDir)}&format=clean`)
+  assert.equal(legacy.status, 200)
+  assert.equal(legacy.headers['X-BizSim-Export-Format'], 'raw')
+  assert.equal(legacy.headers['X-BizSim-Export-Fallback'], 'schema-legacy')
+  assert.equal(legacy.body, rawFinal)
+})
+
 test('an unreadable FINAL is a 400, not a rejected read route', () => {
   const runDir = reviewedRun()
   fs.mkdirSync(path.join(runDir, 'deliverables/FINAL.md'), { recursive: true })

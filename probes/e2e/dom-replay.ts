@@ -933,7 +933,8 @@ async function studioNarrowReplay({
     studioMounted: dom.includes('bsim-studio'),
     zeroHorizontalOverflow: overflowAttr === '',
     desktopDocHeaderClean: desktopDocGeom.ok,
-    onlyScalarSensSvg: svgCountAttr === '1',
+    // Single scalar row (cross-unit with prose row) degrades honestly to threshold card — zero fake 100% SVG bar.
+    onlyScalarSensSvg: svgCountAttr === '0',
     noPageErrors: pageErrorsAttr === '' && view.exceptions.length === 0,
     noUndefined: !/undefined|\[object Object\]|NaN/.test(dom),
   }

@@ -359,6 +359,7 @@ export interface ProcessDetail {
 export interface StudioBasisItem {
   id: string
   label?: string | undefined
+  role?: string | undefined
   value?: string | number | undefined
   unit?: string | undefined
   scope?: string | undefined
@@ -400,8 +401,11 @@ export interface StudioVerdictRow {
   verdict?: string | undefined
   bucket?: string | undefined
   confidence?: number | undefined
+  top_strengths?: readonly string[] | undefined
   top_risks?: readonly string[] | undefined
+  must_answer?: readonly string[] | undefined
   kill_criteria?: readonly string[] | undefined
+  basis_refs?: readonly string[] | undefined
   dissent_note?: string | undefined
   subagent_session_id?: string | null | undefined
   subagent_mode?: 'one-shot' | 'continuable' | 'unknown' | undefined

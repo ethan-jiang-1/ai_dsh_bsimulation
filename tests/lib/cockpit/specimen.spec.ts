@@ -159,6 +159,26 @@ test('existing projection and final routes serve cafe-payback read-only with red
   assert.equal(fin.status, 200, fin.body)
   assert.match(fin.body, /Decision brief/)
 
+  const cleanFin = await call('/bizsim/final', '/bizsim/final?specimen=cafe-payback&format=clean')
+  assert.equal(cleanFin.status, 200, cleanFin.body)
+  assert.doesNotMatch(cleanFin.body, /<!--|-->|[a-f0-9]{64}|\bconditional_go\b|\btwo_way\b|\(protocol:/i)
+  assert.match(cleanFin.body, /决策一页纸/)
+  assert.match(cleanFin.body, /有条件进入/)
+  assert.match(cleanFin.body, /确定性公式重算/)
+  assert.match(cleanFin.body, /3 席独立评审/)
+  assert.match(cleanFin.body, /2 项显式缺失/)
+  assert.match(cleanFin.body, /推演边界/)
+
+  const boardFin = await call('/bizsim/final', '/bizsim/final?specimen=cafe-payback&format=clean&mode=board_memo')
+  assert.equal(boardFin.status, 200, boardFin.body)
+  assert.match(boardFin.body, /董事会备忘录/)
+  assert.doesNotMatch(boardFin.body, /<!--|-->|[a-f0-9]{64}|\bconditional_go\b|\(protocol:/i)
+
+  const fullFin = await call('/bizsim/final', '/bizsim/final?specimen=cafe-payback&format=clean&mode=full_pack')
+  assert.equal(fullFin.status, 200, fullFin.body)
+  assert.match(fullFin.body, /决策包/)
+  assert.doesNotMatch(fullFin.body, /<!--|-->|[a-f0-9]{64}|\bconditional_go\b|\(protocol:/i)
+
   const postProj = await call('/bizsim/projection', '/bizsim/projection?specimen=cafe-payback', { method: 'POST' })
   assert.equal(postProj.status, 405)
   const postFin = await call('/bizsim/final', '/bizsim/final?specimen=cafe-payback', { method: 'POST' })

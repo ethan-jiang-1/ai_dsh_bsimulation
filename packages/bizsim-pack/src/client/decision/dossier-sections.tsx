@@ -6,6 +6,7 @@ import {
   DshDisclosureRow,
   DshHoverCardGroup,
   DshMarkdown,
+  DshStateDot,
   PRIMITIVES,
   hasDshPrimitives,
   isHostPrimitive,
@@ -46,7 +47,18 @@ import {
   type UserQuestionLiveState,
 } from '../contract/types.ts'
 import { deriveCaseViewModel, type CaseViewModel } from '../contract/view-model.ts'
-import { BasisRefChip, EvidenceCoverageBar, PanelSpectrumMatrix, SensitivityTornado } from './charts.tsx'
+import {
+  canonicalSeatLabel,
+  decisionOptionLabelKey,
+  decisionStatusLabelKey,
+  decisionTypeLabelKey,
+  deriveHeroProvenance,
+  deriveTrustProof,
+  isSpecimenOfflineProjection,
+  trustProofTone,
+  type TrustProofStatus,
+} from '../contract/trust-proof.ts'
+import { BasisRefChip, EvidenceCoverageBar, PanelSpectrumMatrix, ProvenanceBadge, SensitivityTornado } from './charts.tsx'
 import { IterationDiffCard } from './iteration-diff-card.tsx'
 import { resolveStudioLab } from './studio-labs.tsx'
 import studioStyles from './decision-studio.module.css'
@@ -487,6 +499,65 @@ function DossierNowSection(props: DossierRenderProps & { vm: CaseViewModel }): R
   )
 }
 
+function trustDotState(status: TrustProofStatus): string {
+  if (status === 'verified') return 'done'
+  if (status === 'partial') return 'rework'
+  return 'idle'
+}
+
+function TrustProofStrip(props: {
+  t: Translator
+  projection: ProjectionData
+  studio?: StudioData | null | undefined
+}): ReactElement {
+  const { t, projection, studio } = props
+  const [open, setOpen] = useState(false)
+  const summary = deriveTrustProof(projection, studio)
+  return (
+    <section className="bsim-trust-strip" data-trust-proof-strip="true" aria-label={tr(t, 'trustProof.stripTitle')}>
+      <div className="bsim-trust-row">
+        <div className="bsim-trust-pills">
+          {summary.items.map(item => (
+            <span key={item.id} className="bsim-trust-pill" data-trust-proof={item.id}>
+              <DshStateDot state={trustDotState(item.status)} size={6} />
+              <strong>{tr(t, item.labelKey)}</strong>
+              <Tag tone={trustProofTone(item.status)}>{tr(t, item.statusKey)}</Tag>
+            </span>
+          ))}
+          {summary.isSpecimenOffline
+            ? <span className="bsim-trust-pill-note">{tr(t, 'trustProof.specimenOfflineSummary')}</span>
+            : null}
+        </div>
+        <DshButton
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-expanded={open}
+          onClick={() => { setOpen(prev => !prev) }}
+        >
+          {tr(t, open ? 'trustProof.collapse' : 'trustProof.expand')}
+        </DshButton>
+      </div>
+      {open
+        ? (
+          <div className="bsim-trust-drawer" data-trust-proof-drawer="true">
+            {summary.items.map(item => (
+              <div key={item.id} className="bsim-trust-item">
+                <div className="bsim-trust-item-head">
+                  <strong>{tr(t, item.labelKey)}</strong>
+                  <Tag tone={trustProofTone(item.status)}>{tr(t, item.statusKey)}</Tag>
+                </div>
+                <div>{trParams(t, item.summaryKey, item.summaryParams ?? {})}</div>
+                <div className="bsim-sens-sub">{trParams(t, item.detailKey, item.detailParams ?? {})}</div>
+              </div>
+            ))}
+          </div>
+        )
+        : null}
+    </section>
+  )
+}
+
 function DossierConclusionSection(props: DossierRenderProps & { vm: CaseViewModel }): ReactElement {
   const { t, p, studio, vm } = props
   const b = p.brief ?? {}
@@ -516,6 +587,7 @@ function DossierConclusionSection(props: DossierRenderProps & { vm: CaseViewMode
             <div>
               <div className="bsim-hero-meta">
                 {recommendation ? <Tag tone={toneForRecommendation(call.recommendation)}>{recommendation}</Tag> : null}
+                <ProvenanceBadge t={t} kind={deriveHeroProvenance(p, studio)} />
                 {confidence
                   ? (
                     <span className="bsim-hero-confidence">
@@ -614,15 +686,30 @@ function DossierConclusionSection(props: DossierRenderProps & { vm: CaseViewMode
 function DossierEvidenceSection(props: DossierRenderProps & { vm: CaseViewModel }): ReactElement {
   const { t, p, studio, vm } = props
   const sources: readonly StudioSourceItem[] = isArrayOf(studio?.sources) ? studio.sources : []
+  const basisMap = indexById(studio?.basis?.items)
+  const sourceMap = indexById(sources)
   const covData = studio?.basis?.counts && (studio.basis.counts.total ?? 0) > 0
     ? studio.basis.counts
     : p.reliability?.evidence
   const research = p.research
+  const isSpecimenOffline = isSpecimenOfflineProjection(p)
   return (
     <div className={studioStyles.dossierBandGrid} data-dossier-section="evidence">
       <div className="bsim-card-title">{tr(t, 'dossier.evidence')}</div>
       <section className="bsim-card bsim-card--plain">
-        {covData ? <EvidenceCoverageBar t={t} evidence={covData} /> : null}
+        {covData
+          ? (
+            <EvidenceCoverageBar
+              t={t}
+              evidence={covData}
+              items={studio?.basis?.items}
+              sourceMap={sourceMap}
+              sessionId={props.sessionId}
+              runPath={vm.runPath}
+              openDocument={props.openDocument}
+            />
+          )
+          : null}
         {sources.length > 0
           ? (
             <ul className="bsim-notready-list" style={{ marginTop: 8 }}>
@@ -657,7 +744,12 @@ function DossierEvidenceSection(props: DossierRenderProps & { vm: CaseViewModel 
       <PanelSpectrumMatrix
         t={t}
         verdicts={studio?.verdicts}
+        basisMap={basisMap}
+        sourceMap={sourceMap}
         sessionId={props.sessionId}
+        runPath={vm.runPath}
+        readonlySpecimen={isSpecimenOffline}
+        openDocument={props.openDocument}
         openResource={props.openResource}
       />
       <ScenariosTableCard
@@ -676,12 +768,9 @@ function DossierAgainstGapsSection(props: DossierRenderProps & { vm: CaseViewMod
   const b = p.brief ?? {}
   const basisMap = indexById(studio?.basis?.items)
   const sourceMap = indexById(studio?.sources)
-  const hasCriticalOpenCondition = vm.conditions.some(
-    c => (c.severity ?? '').toLowerCase() === 'critical'
-      && ['open', 'unsatisfied', 'pending'].includes((c.status ?? '').toLowerCase()),
-  )
   const dissentItems = objectRowsList<DissentRow>(b.against?.dissent).map(item => (
-    `${tr(t, 'brief.againstDissent')} ${text(item.lens, '')}: ${text(item.claim, '')} — ${tr(t, 'view.resolve', 'resolve')}: ${text(item.what_would_resolve, text(item.resolved_by, tr(t, 'view.none')))}`
+    `${tr(t, 'brief.againstDissent')} ${canonicalSeatLabel(t, item.lens)}: ${text(item.claim, '')} — `
+      + `${tr(t, 'view.resolve', 'resolve')}: ${text(item.what_would_resolve, text(item.resolved_by, tr(t, 'view.none')))}`
   ))
   const redTeamItems = objectRowsList<RedTeamRow>(b.against?.red_team).map(item => (
     `${tr(t, 'brief.againstRedTeam')}: ${text(item.failure_mode, '')} — ${tr(t, 'view.kill', 'kill')}: ${text(item.kill_criterion, '')}`
@@ -742,9 +831,6 @@ function DossierAgainstGapsSection(props: DossierRenderProps & { vm: CaseViewMod
         <Section title={tr(t, 'view.instrument')}>
           <Paragraph muted>{text(b.instrument?.not_done, tr(t, 'view.none'))}</Paragraph>
         </Section>
-        {hasCriticalOpenCondition
-          ? <div className="bsim-state bsim-state--error">{tr(t, 'dossier.criticalOpenBlocksAdopt')}</div>
-          : null}
         <ValidationConditions t={t} conditions={vm.conditions} />
       </section>
       {cands && (cands.comparisonSet.length > 0 || cands.items.length > 0)
@@ -770,6 +856,21 @@ function DossierAgainstGapsSection(props: DossierRenderProps & { vm: CaseViewMod
   )
 }
 
+function hasCriticalOpenOf(vm: CaseViewModel): boolean {
+  return vm.conditions.some(
+    c => (c.severity ?? '').toLowerCase() === 'critical'
+      && ['open', 'unsatisfied', 'pending'].includes((c.status ?? '').toLowerCase()),
+  )
+}
+
+function decisionRowStatusTone(status: string): TagTone {
+  const norm = status.toLowerCase()
+  if (norm === 'confirmed' || norm === 'adopted') return 'success'
+  if (norm === 'rejected' || norm === 'blocked') return 'danger'
+  if (norm === 'pending') return 'warn'
+  return 'neutral'
+}
+
 function DossierDecisionSection(props: DossierRenderProps & { vm: CaseViewModel }): ReactElement {
   const { t, p, vm } = props
   const ask = vm.ask
@@ -779,6 +880,9 @@ function DossierDecisionSection(props: DossierRenderProps & { vm: CaseViewModel 
     : null
   const decisions = asList(p.decisions)
   const feedbackNotes = p.feedback_notes
+  const notDone = text(p.brief?.instrument?.not_done, '')
+  const hasCriticalOpen = hasCriticalOpenOf(vm)
+  const hasAdoptOption = asList(ask.options).some(opt => opt.protocol_option === 'adopt')
 
   return (
     <section className="bsim-card bsim-ask" data-dossier-section="decision">
@@ -804,6 +908,28 @@ function DossierDecisionSection(props: DossierRenderProps & { vm: CaseViewModel 
         <div style={{ flex: '1 1 320px' }}>
           <p className="bsim-ask-question">{text(ask.question, '')}</p>
           <AskOptions t={t} ask={ask} expanded footnote={props.readonly || ask.recorded ? null : tr(t, 'view.answerInComposer')} />
+          {hasCriticalOpen || notDone
+            ? (
+              <div className="bsim-decision-boundary" data-decision-boundary="true">
+                {hasCriticalOpen
+                  ? (
+                    <div className="bsim-state bsim-state--error" style={{ margin: 0 }}>
+                      {tr(t, 'dossier.criticalOpenBlocksAdopt')}
+                      {hasAdoptOption ? ` ${tr(t, 'dossier.decisionAdoptLockedHint')}` : ''}
+                    </div>
+                  )
+                  : null}
+                {notDone
+                  ? (
+                    <div className="bsim-note" style={{ margin: 0 }}>
+                      <strong>{`${tr(t, 'dossier.decisionBoundaryTitle')}: `}</strong>
+                      {notDone}
+                    </div>
+                  )
+                  : null}
+              </div>
+            )
+            : null}
           <p className="bsim-next">
             <strong>{`${tr(t, 'brief.next')}: `}</strong>
             {nextStepLabel(t, p)}
@@ -824,12 +950,28 @@ function DossierDecisionSection(props: DossierRenderProps & { vm: CaseViewModel 
         ? (
           <div style={{ marginTop: 8 }}>
             <div className="bsim-note" style={{ margin: 0, fontWeight: 600 }}>{tr(t, 'dossier.ledgerTitle')}</div>
-            <ul className="bsim-notready-list">
-              {decisions.map(row => (
-                <li key={row.id}>
-                  {`${row.id} · ${row.type} · ${row.option} · ${row.status}${row.call_id ? ` (${row.call_id})` : ''}`}
-                </li>
-              ))}
+            <ul className="bsim-decision-ledger">
+              {decisions.map((row) => {
+                const badgeTitle = row.call_id
+                  ? trParams(t, 'dossier.decisionCallTooltip', { callId: row.call_id })
+                  : row.id
+                const typeLabel = tr(t, decisionTypeLabelKey(row.type), row.type)
+                const optionLabel = tr(t, decisionOptionLabelKey(row.option), row.option)
+                const statusLabel = tr(
+                  t,
+                  decisionStatusLabelKey(row.status),
+                  tr(t, `hitl.status.${row.status}`, row.status),
+                )
+                return (
+                  <li key={row.id} className="bsim-decision-row">
+                    <span>{typeLabel}</span>
+                    <span className="bsim-sens-sub">·</span>
+                    <strong>{optionLabel}</strong>
+                    <Tag tone={decisionRowStatusTone(row.status)}>{statusLabel}</Tag>
+                    <span className="bsim-decision-badge" title={badgeTitle}>{row.id}</span>
+                  </li>
+                )
+              })}
             </ul>
           </div>
         )
@@ -943,6 +1085,7 @@ export function FullLifecycleDossier(props: DossierRenderProps): ReactElement {
         {showTopActions ? dossierTopbarActions(props, vm) : null}
       </div>
 
+      <TrustProofStrip t={t} projection={p} studio={studio} />
       {DossierNowSection(secProps)}
       {IterationDiffCard({
         t,

@@ -281,6 +281,7 @@ test('decisionDocument renders SVG tornado, panel matrix, HoverCard(inline,group
       crux: [{ claim: 'cash is tight', why: 'fixed burn', refs: ['B-001'] }],
       change: [
         { variable: 'burn', current: '45k', threshold: '<50k', effect: '-148000', unit: 'EUR', period: '12m', source: 'B-002' },
+        { variable: 'cac', current: '120', threshold: '<150', effect: '-62000', unit: 'EUR', period: '12m', source: 'B-002' },
         { variable: 'churn', current: 'unknown', threshold: 'n/a', effect: '', unit: 'EUR', period: '12m', source: 'B-004', not_computed: 'missing baseline churn' },
       ],
       against: { dissent: [{ lens: 'cfo', claim: 'cap burn', what_would_resolve: 'committed funding' }], red_team: [] },

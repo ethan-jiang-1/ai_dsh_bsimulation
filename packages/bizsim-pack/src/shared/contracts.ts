@@ -185,6 +185,8 @@ export interface ProjectionStep {
 
 export interface SensitivityRow {
   variable?: string | undefined
+  metric_id?: string | undefined
+  formula_ref?: string | undefined
   current?: string | number | undefined
   threshold?: string | number | undefined
   effect?: string | number | undefined

@@ -1356,3 +1356,112 @@ test('UX v8 (3/3): Process omits duplicated gaps/trigger and localizes subagent 
   const bReadonlyZh = expandDocTree(briefDocument({ t: tZh, p, cwd: '/ws/runs/case-u8', sessionId: 'sess-u8', readonly: true }))
   assert.doesNotMatch(sharedTextOf(bReadonlyZh, { separator: ' ', props: false }), /请回到左侧对话区拍板/)
 })
+
+test('FullLifecycleDossier renders TrustProofStrip, neutral specimen status, plain-language decision ledger, and adjacent red lines', async () => {
+  const { decisionDocument } = await import('../../packages/bizsim-pack/src/client/decision/decision-studio.tsx')
+  const { ZH } = await import('../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts')
+  const tZh: Translator = k => ZH[k] ?? k
+  const specimenProj: ProjectionData = {
+    ...projection,
+    specimen: { id: 'cafe-payback', readonly: true },
+    session: 'unlinked',
+    has_deterministic_calc: true,
+    run: { id: 'specimen-cafe-payback', path: 'specimen:cafe-payback', type: 'stress_test', phase: 'closed', schema: 12, as_of: '2026-12-26T00:00:00.000Z' },
+    readiness: { state: 'ready_with_gaps' },
+    reliability: {
+      evidence: { state: 'gaps', total: 9, usable: 6, conditional: 1, missing: 2, conflicting: 0 },
+      panel: { state: 'ok', seats: 3, distribution: { support: 1, conditional: 1, oppose: 1 } },
+      validation: { state: 'pass', verdict: 'pass', iteration: 'iter-1', lane: 'a', hooks_passed: 8, hooks_total: 8, findings_by_severity: { critical: 0, major: 0, minor: 0 } },
+    },
+    process: {
+      steps: [{ id: 'basis', state: 'ran' }],
+      conditions: [{ id: 'CND-1', severity: 'critical', status: 'open', text: 'Need pilot cash buffer' }],
+    },
+    decisions: [
+      { id: 'DEC-001', type: 'frame_run', phase: 'intake', option: 'confirm', candidate: 'none', owner: 'user', status: 'confirmed', call_id: 'call_h0' },
+    ],
+    brief: {
+      ...projection.brief,
+      instrument: { not_done: '未计入开业爬坡与多期现金流' },
+    },
+  }
+  const tree = expandDocTree(decisionDocument({ t: tZh, p: specimenProj, cwd: '/ws', sessionId: 's-spec' }))
+  const strip = findElement(tree, n => n.props?.['data-trust-proof-strip'] === 'true')
+  assert.ok(strip, 'decision desk renders single-row TrustProofStrip')
+  const stripText = sharedTextOf(strip, { separator: ' ', props: false })
+  assert.match(stripText, /静态内置示例/)
+  for (const id of ['panel_pev', 'ledger'] as const) {
+    const pill = findElement(strip, n => n.props?.['data-trust-proof'] === id)
+    assert.ok(pill, `${id} trust pill renders`)
+    const pillMarkup = JSON.stringify(pill)
+    assert.match(pillMarkup, /bsim-tag--neutral/, `${id} stays neutral on offline specimen`)
+    assert.doesNotMatch(pillMarkup, /bsim-tag--warn|bsim-tag--danger/, `${id} never warns on offline specimen`)
+  }
+
+  const decisionSec = findElement(tree, n => n.props?.['data-dossier-section'] === 'decision')
+  assert.ok(decisionSec, 'decision section renders')
+  const decisionVisible = sharedTextOf(decisionSec, { separator: ' ', props: false })
+  assert.match(decisionVisible, /立项确认/)
+  assert.match(decisionVisible, /已确认/)
+  assert.doesNotMatch(decisionVisible, /frame_run|confirm · confirmed/)
+  assert.match(decisionVisible, /未计入开业爬坡与多期现金流/)
+  assert.match(decisionVisible, /禁止采纳/)
+  const decBadge = findElement(decisionSec, n => typeof n.props?.title === 'string' && n.props.title.includes('call_h0'))
+  assert.ok(decBadge, 'call_id stays tucked into tooltip title')
+})
+
+test('clean-export helper strips HTML comments, 64-hex digests, and raw enums while keeping 4-item footer and falling back cleanly', async () => {
+  const { fetchCleanOnePager, fetchRawAuditDraft, sanitizeCleanExportMarkdown } = await import('../../packages/bizsim-pack/src/client/contract/clean-export.ts')
+  const digest = 'a'.repeat(64)
+  const messy = [
+    '<!-- bizsim:brief:start -->',
+    '# 决策一页纸',
+    '- 建议：conditional_go (protocol: revise)',
+    `- brief_digest: ${digest}`,
+    '<!-- bizsim:brief:end -->',
+  ].join('\n')
+  const cleaned = sanitizeCleanExportMarkdown(messy, 'zh', {
+    has_deterministic_calc: true,
+    reliability: { evidence: { state: 'gaps', total: 4, usable: 2, conditional: 1, missing: 1, conflicting: 0 } },
+    brief: { instrument: { not_done: '未含真实客流抽样' } },
+  })
+  assert.doesNotMatch(cleaned, /<!--|-->/)
+  assert.doesNotMatch(cleaned, new RegExp(digest))
+  assert.doesNotMatch(cleaned, /conditional_go|\(protocol:/i)
+  assert.match(cleaned, /有条件进入/)
+  assert.match(cleaned, /核验说明/)
+  assert.match(cleaned, /未含真实客流抽样/)
+
+  const origFetch = globalThis.fetch
+  const requestedUrls: string[] = []
+  globalThis.fetch = async (url) => {
+    const u = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url
+    requestedUrls.push(u)
+    if (u.includes('format=clean')) {
+      return new Response(messy, {
+        status: 200,
+        headers: { 'X-BizSim-Export-Format': 'raw', 'X-BizSim-Export-Fallback': 'schema-legacy' },
+      })
+    }
+    return new Response(messy, { status: 200 })
+  }
+  try {
+    const cleanRes = await fetchCleanOnePager('/ws/runs/case-exp', {
+      language: 'zh',
+      cachedProjection: { legacy: true, readErrors: [], errors: [] },
+    })
+    assert.equal(cleanRes.status, 'ok')
+    assert.equal(cleanRes.source, 'raw_sanitized', 'schema-legacy must preserve sanitized raw FINAL.md over cache stub')
+    assert.ok(requestedUrls.some(u => u.includes('format=clean')))
+    assert.doesNotMatch(cleanRes.text ?? '', /<!--|-->|conditional_go|只提供 FINAL；不重建结论/)
+    assert.match(cleanRes.text ?? '', /有条件进入/)
+    assert.match(cleanRes.text ?? '', /核验说明/)
+
+    const rawRes = await fetchRawAuditDraft('/ws/runs/case-exp')
+    assert.equal(rawRes.status, 'ok')
+    assert.ok(requestedUrls.some(u => !u.includes('format=clean')))
+    assert.match(rawRes.text ?? '', /<!-- bizsim:brief:start -->/)
+  } finally {
+    globalThis.fetch = origFetch
+  }
+})

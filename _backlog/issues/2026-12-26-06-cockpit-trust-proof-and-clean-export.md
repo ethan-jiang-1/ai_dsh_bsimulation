@@ -77,3 +77,4 @@ type: Feature
 ## 落地关联
 
 - change: `live-projection-and-tool-cards` (archived 2026-12-26)
+- change: `decision-trust-proof-and-clean-export` (proposed)
