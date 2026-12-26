@@ -59,6 +59,7 @@ test('buildProjection emits read-only v9 middle-state fields and StudioSourceIte
   appendAskReceipt(runDir, makeAskReceipt({ sessionId: 'session-v9-test', callId: 'call_v9_h0', source: 'tools_result', answerCount: 1 }))
   appendAskReceipt(runDir, makeAskReceipt({ sessionId: 'session-v9-test', callId: 'call_v9_h0_res', source: 'tools_result', answerCount: 1 }))
   appendAskReceipt(runDir, makeAskReceipt({ sessionId: 'session-v9-test', callId: 'call_v9_r1', source: 'tools_result', answerCount: 1 }))
+  appendAskReceipt(runDir, makeAskReceipt({ sessionId: 'session-v9-test', callId: 'call_v9_sel', source: 'tools_result', answerCount: 1 }))
   appendDecision(runDir, { type: 'frame_run', option: 'confirm', owner: 'human', callId: 'call_v9_h0' })
   const researchApprovalId = appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'human', callId: 'call_v9_h0_res' })
   fs.mkdirSync(path.join(runDir, 'research'), { recursive: true })

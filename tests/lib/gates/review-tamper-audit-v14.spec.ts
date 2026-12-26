@@ -246,6 +246,96 @@ test('v14 checkTrace enforces independent panelists, no Lead/single-seat ghostwr
   const leadTamper = runGate(runDir, 'trace')
   assert.equal(leadTamper.ok, false)
   assert.match(leadTamper.errors.join('; '), /Lead session directly modified panel verdict/i)
+
+  // Hole 3a: Restore Lead; analyst writing all 3 verdict files while panelists write nothing MUST fail
+  writeLog(home, sid, leadBaseEvents(sid, wsDir, runDir, allChildren))
+  writeLog(home, ids.analyst, childEvents(ids.analyst, sid, wsDir, runDir, 'analyst', [
+    { type: 'tool/call', data: { name: 'write_file', input: { path: 'panel/verdicts/cfo.json', content: '{}' } } },
+    { type: 'tool/call', data: { name: 'write_file', input: { path: 'panel/verdicts/ops.json', content: '{}' } } },
+    { type: 'tool/call', data: { name: 'write_file', input: { path: 'panel/verdicts/board.json', content: '{}' } } },
+  ]))
+  writeLog(home, ids.p1, childEvents(ids.p1, sid, wsDir, runDir, 'panelist'))
+  writeLog(home, ids.p2, childEvents(ids.p2, sid, wsDir, runDir, 'panelist'))
+  writeLog(home, ids.p3, childEvents(ids.p3, sid, wsDir, runDir, 'panelist'))
+  const analystGhost = runGate(runDir, 'trace')
+  assert.equal(analystGhost.ok, false, 'analyst ghostwriting verdicts must fail v14 checkTrace')
+  assert.match(analystGhost.errors.join('; '), /non-panelist child.*analyst.*verdict/i)
+  assert.match(analystGhost.errors.join('; '), /no writing completed panelist/i)
+
+  // Hole 3b: Restore analyst; p1 writes cfo, p2 writes ops, p3 idle, board.json unattributed MUST fail
+  writeLog(home, ids.analyst, childEvents(ids.analyst, sid, wsDir, runDir, 'analyst'))
+  writeLog(home, ids.p1, childEvents(ids.p1, sid, wsDir, runDir, 'panelist', [
+    { type: 'tool/call', data: { name: 'write_file', input: { path: 'panel/verdicts/cfo.json', content: '{}' } } },
+  ]))
+  writeLog(home, ids.p2, childEvents(ids.p2, sid, wsDir, runDir, 'panelist', [
+    { type: 'tool/call', data: { name: 'write_file', input: { path: 'panel/verdicts/ops.json', content: '{}' } } },
+  ]))
+  const unattributed = runGate(runDir, 'trace')
+  assert.equal(unattributed.ok, false, 'unattributed board.json must fail v14 checkTrace')
+  assert.match(unattributed.errors.join('; '), /board\.json.*no writing completed panelist/i)
+
+  // Restore p3 writing board.json so panel returns clean before checking human proof reconciliation.
+  writeLog(home, ids.p3, childEvents(ids.p3, sid, wsDir, runDir, 'panelist', [
+    { type: 'tool/call', data: { name: 'write_file', input: { path: 'panel/verdicts/board.json', content: '{}' } } },
+  ]))
+  assert.equal(runGate(runDir, 'trace').ok, true)
+
+  // Human proof reconciliation: duplicate call_id across two confirmed owner=user rows MUST fail
+  const ledgerPath = path.join(runDir, 'decisions/DECISIONS.md')
+  const baseLedger = fs.readFileSync(ledgerPath, 'utf8')
+  fs.writeFileSync(
+    ledgerPath,
+    `${baseLedger}| DEC-002 | frame_run | intake | confirm | none | user | confirmed | proof=ask_receipt; call_id=call-trace-h0 |\n`,
+    'utf8',
+  )
+  const dupCall = runGate(runDir, 'trace')
+  assert.equal(dupCall.ok, false)
+  assert.match(dupCall.errors.join('; '), /call-trace-h0.*already consumed/i)
+
+  // Human proof reconciliation: user_turn missing turn_seq, citing opening turn, or duplicate turn_seq MUST fail.
+  // Place Opening BP (seq: 2) before the first assistant/message (seq: 3) so seq 2 is truly an opening turn.
+  writeLog(home, sid, [
+    { type: 'session', version: 4, id: sid, cwd: wsDir, agentPreset: 'lead', origin: 'user' },
+    { type: 'workspace-root/change', seq: 1, data: { cwd: runDir } },
+    {
+      type: 'request/header',
+      data: {
+        header: {
+          tools: ['ask_user_question', 'present', 'analyst', 'critic', 'panelist', 'validator'].map(name => ({ name })),
+        },
+      },
+    },
+    ...allChildren.map((childId, idx) => ({
+      type: 'subagent/catalog',
+      data: { version: 0, childId, childCreatedAt: idx + 1, mode: 'one-shot', label: childId },
+    })),
+    { type: 'user/message', seq: 2, time: '2026-12-26T00:00:01.000Z', data: { source: { kind: 'user' }, content: [{ type: 'text', text: 'Opening BP' }] } },
+    { type: 'assistant/message', seq: 3, time: '2026-12-26T00:00:02.000Z', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'Confirm?' }] } } },
+    { type: 'user/message', seq: 4, time: '2026-12-26T00:00:03.000Z', data: { source: { kind: 'user' }, content: [{ type: 'text', text: 'Yes' }] } },
+    { type: 'turn/end' },
+  ])
+  const headerOnly = baseLedger.split('\n').filter(line => !line.startsWith('| DEC-')).join('\n')
+  fs.writeFileSync(
+    ledgerPath,
+    `${headerOnly}| DEC-001 | review_route | reviewed | finalize | none | user | confirmed | proof=user_turn |\n`,
+    'utf8',
+  )
+  assert.match(runGate(runDir, 'trace').errors.join('; '), /turn_seq/i)
+
+  fs.writeFileSync(
+    ledgerPath,
+    `${headerOnly}| DEC-001 | review_route | reviewed | finalize | none | user | confirmed | proof=user_turn; turn_seq=2 |\n`,
+    'utf8',
+  )
+  assert.match(runGate(runDir, 'trace').errors.join('; '), /turn_seq=2/i)
+
+  fs.writeFileSync(
+    ledgerPath,
+    `${headerOnly}| DEC-001 | frame_run | intake | confirm | none | user | confirmed | proof=user_turn; turn_seq=4 |\n`
+      + '| DEC-002 | review_route | reviewed | finalize | none | user | confirmed | proof=user_turn; turn_seq=4 |\n',
+    'utf8',
+  )
+  assert.match(runGate(runDir, 'trace').errors.join('; '), /turn_seq=4.*already consumed/i)
 })
 
 test('v14 publish enforces session_verified when log is readable while preserving R-021 offline receipt-only publish', () => {

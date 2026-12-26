@@ -17,7 +17,9 @@ import * as toolFs from '@deepseek-ai/dsh-tool-fs'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
+import { readAskReceipts } from '../../../packages/bizsim-pack/src/lib/ask-receipt.ts'
 import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts'
+import { BIZSIM_ERROR_CODES } from '../../../packages/bizsim-pack/src/shared/contracts.ts'
 import { BP } from '../../helpers/paths.ts'
 
 /**
@@ -1061,3 +1063,114 @@ test('real DSH AgentLoop: denies cross-case ANSWERS.json writes and denies web_f
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+test(
+  'real DSH AgentLoop: installAskReceipts buffers H0 pre-case, ignores pending/skip, records sync+deferred replies, and blocks writes',
+  async () => {
+    const { tmp, ws, logDir, runDir } = makeRun({})
+    const ctx = new Context()
+    const askResponses: Record<string, unknown> = {
+      'tc-ask-pend': { pending: true, callId: 'tc-ask-pend', message: 'timeout' },
+      'tc-ask-skip': { answers: [{ id: 'q1', selected: [] }] },
+      'tc-ask-h0': { answers: [{ id: 'q1', selected: ['Confirm'] }] },
+      'tc-ask-basis': { answers: [{ id: 'q1', selected: ['Approve'] }] },
+    }
+    try {
+      await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+      await ctx.plugin(toolFs, { applyPatch: false })
+      registerSimpleTool(ctx, 'bash', async () => ({ stdout: 'ok' }))
+      ctx.tools.register({
+        name: 'ask_user_question',
+        description: 'Test ask_user_question',
+        parameters: { type: 'object', properties: { callTag: { type: 'string' } } },
+        output: {
+          schema: { type: 'object' },
+          render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
+        },
+        execute: async (args: unknown) => {
+          const rec = typeof args === 'object' && args !== null && !Array.isArray(args)
+            ? (args as Record<string, unknown>)
+            : {}
+          const tag = typeof rec.callTag === 'string' ? rec.callTag : ''
+          return askResponses[tag] ?? { answers: [] }
+        },
+      })
+      const { adapter, seenRequests } = makeScriptedAdapter([
+        // Turn 1 (pre-case, unbound on workspace ws): pending, skip, and valid H0 answer.
+        { toolCall: { id: 'tc-ask-pend', name: 'ask_user_question', args: { callTag: 'tc-ask-pend' } } },
+        { toolCall: { id: 'tc-ask-skip', name: 'ask_user_question', args: { callTag: 'tc-ask-skip' } } },
+        { toolCall: { id: 'tc-ask-h0', name: 'ask_user_question', args: { callTag: 'tc-ask-h0' } } },
+        { text: 'H0 pre-case asks completed.' },
+        // Turn 2 (post-bind): valid ask + direct write and bash mutation attempts on logs/asks.jsonl.
+        { toolCall: { id: 'tc-ask-basis', name: 'ask_user_question', args: { callTag: 'tc-ask-basis' } } },
+        { toolCall: { id: 'tc-wr-asks', name: 'write', args: { file_path: 'logs/asks.jsonl', content: '{}' } } },
+        { toolCall: { id: 'tc-sh-asks', name: 'bash', args: { command: 'echo "{}" >> logs/asks.jsonl' } } },
+        { text: 'Post-bind asks and egress checked.' },
+      ])
+      ctx.llm.registerAdapter(['mock'], adapter)
+
+      const fiber = ctx.plugin(bizsimHost, {
+        hostLog: { logDir },
+        credentials: { enabled: false },
+        defaultWorkspace: { enabled: false },
+      })
+      await fiber.await()
+
+      const harness = await testkit.mountAgentLoopTestHarness(ctx)
+      const lead = await harness.create(
+        sessionMod.SessionId('session-loop-asks-0001'),
+        { provider: 'mock', model: 'test-model' },
+        { cwd: ws },
+      )
+
+      // Step A: before binding, nothing is written to the case file (only valid H0 buffered in memory).
+      await loaderSmoke.runFixtureTurn(ctx, { task: 'Ask H0 before case bind' })
+      const asksFile = path.join(runDir, 'logs/asks.jsonl')
+      assert.equal(fs.existsSync(asksFile), false, 'logs/asks.jsonl must not exist before bind')
+
+      // Step B: bind via real workingDirectory.set -> flushes buffered H0 receipt synchronously.
+      await bindCase(ctx, lead, runDir)
+      assert.equal(fs.existsSync(asksFile), true, 'bind must flush buffered H0 ask receipt to logs/asks.jsonl')
+      if (process.platform !== 'win32') {
+        assert.equal(fs.statSync(asksFile).mode & 0o777, 0o600, 'logs/asks.jsonl must have mode 0600')
+      }
+      const afterBind = readAskReceipts(runDir)
+      assert.deepEqual(afterBind.map(r => r.call_id), ['tc-ask-h0'])
+      assert.equal(afterBind[0]!.source, 'tools_result')
+
+      // Step C: post-bind turn appends tc-ask-basis and denies write/bash mutations to logs/asks.jsonl.
+      await loaderSmoke.runFixtureTurn(ctx, { task: 'Ask Basis and probe egress' })
+      const afterPostBind = readAskReceipts(runDir)
+      assert.deepEqual(afterPostBind.map(r => r.call_id), ['tc-ask-h0', 'tc-ask-basis'])
+      assert.match(JSON.stringify(seenRequests[6]!.messages.at(-1)), /logs\/asks\.jsonl is written by the host/)
+      assert.match(JSON.stringify(seenRequests[7]!.messages.at(-1)), /logs\/asks\.jsonl is written by the host/)
+      const logs = readHostLogs(logDir)
+      const askDenies = logs.filter(e => e.data?.code === BIZSIM_ERROR_CODES.ASK_RECEIPT_WRITE_DENIED)
+      assert.ok(askDenies.length >= 2, `expected >= 2 ASK_RECEIPT_WRITE_DENIED logs, got ${askDenies.length}`)
+
+      // Step D: deferred user-question-reply appended via real DSH Session.append records receipt.
+      const replyMsg = llmMod.createUserMessage({
+        source: { kind: 'user-question-reply', callId: llmMod.ToolCallId('tc-ask-pend'), outcome: 'answered' },
+        content: [{
+          type: 'text',
+          text: JSON.stringify({
+            kind: 'answer_to_pending_question',
+            tool: 'ask_user_question',
+            callId: 'tc-ask-pend',
+            questions: [{ id: 'q1', question: 'Confirm?' }],
+            answers: [{ id: 'q1', selected: ['Confirm'] }],
+          }),
+        }],
+      })
+      lead.session.append('user/message', replyMsg, { surfaceOp: 'append' })
+
+      const finalRows = readAskReceipts(runDir)
+      assert.deepEqual(finalRows.map(r => r.call_id), ['tc-ask-h0', 'tc-ask-basis', 'tc-ask-pend'])
+      assert.equal(finalRows[2]!.source, 'user_question_reply')
+      assert.equal(typeof finalRows[2]!.seq, 'number')
+    } finally {
+      await ctx.fiber.dispose().catch(() => {})
+      fs.rmSync(tmp, { recursive: true, force: true })
+    }
+  },
+)

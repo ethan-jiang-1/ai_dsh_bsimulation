@@ -68,8 +68,15 @@ export interface VerifyHumanDecisionInput {
 }
 
 export type VerifyHumanDecisionResult =
-  | { readonly ok: true; readonly proof: 'ask_receipt' | 'user_turn'; readonly callId: string | null }
+  | { readonly ok: true; readonly proof: 'ask_receipt'; readonly callId: string | null; readonly turnSeq?: undefined }
+  | { readonly ok: true; readonly proof: 'user_turn'; readonly callId: null; readonly turnSeq: number }
   | { readonly ok: false; readonly error: string }
+
+function parseNonNegativeInt(raw: string | null): number | null {
+  if (raw === null || !/^\d+$/.test(raw)) return null
+  const value = Number(raw)
+  return Number.isSafeInteger(value) && value >= 0 ? value : null
+}
 
 function parseEventTimeMs(raw: unknown): number {
   if (typeof raw === 'number' && Number.isFinite(raw)) return raw
@@ -361,9 +368,12 @@ function isRealUserChatTurn(data: Record<string, unknown>): boolean {
 interface SessionAskScan {
   readonly readable: boolean
   readonly validAskCallIds: Set<string>
+  readonly validAskSeqByCallId: Map<string, number>
   readonly rejectedByCallId: Map<string, 'pending' | 'skipped'>
   readonly hasValidAskAfterWatermark: boolean
-  readonly hasUserTurnAfterWatermark: boolean
+  readonly eligibleUserTurnSeqs: number[]
+  readonly maxUnresolvedAskSeq: number | null
+  readonly maxUnresolvedAskTimeMs: number | null
 }
 
 function readToolNameFromData(data: Record<string, unknown>): string {
@@ -379,29 +389,69 @@ function scanSessionForAskEvidence(
   invalidation: AskEvidenceInvalidation | null,
 ): SessionAskScan {
   const validAskCallIds = new Set<string>()
+  const validAskSeqByCallId = new Map<string, number>()
   const rejectedByCallId = new Map<string, 'pending' | 'skipped'>()
+  const unresolvedAskSeqByCallId = new Map<string, number>()
+  const unresolvedAskTimeByCallId = new Map<string, number>()
+  const eligibleUserTurnSeqs: number[] = []
   let hasValidAskAfterWatermark = false
-  let hasUserTurnAfterWatermark = false
+  let hasPriorAssistantOrAsk = false
   const lookup = describeSessionLookup(sessionId)
   if (!lookup.log) {
     return {
       readable: false,
       validAskCallIds,
+      validAskSeqByCallId,
       rejectedByCallId,
       hasValidAskAfterWatermark,
-      hasUserTurnAfterWatermark,
+      eligibleUserTurnSeqs,
+      maxUnresolvedAskSeq: null,
+      maxUnresolvedAskTimeMs: null,
     }
   }
   const askCallIds = new Set<string>()
+  let ordinal = 0
+  let maxRawSeq = -1
+  const markUnresolved = (cid: string, seq: number, timeMs: number): void => {
+    const prevSeq = unresolvedAskSeqByCallId.get(cid)
+    unresolvedAskSeqByCallId.set(cid, prevSeq === undefined ? seq : Math.max(prevSeq, seq))
+    if (Number.isFinite(timeMs)) {
+      const prevTime = unresolvedAskTimeByCallId.get(cid)
+      unresolvedAskTimeByCallId.set(cid, prevTime === undefined ? timeMs : Math.max(prevTime, timeMs))
+    }
+  }
+  const markResolved = (cid: string, seq: number): void => {
+    validAskCallIds.add(cid)
+    const prevSeq = validAskSeqByCallId.get(cid)
+    validAskSeqByCallId.set(cid, prevSeq === undefined ? seq : Math.max(prevSeq, seq))
+    rejectedByCallId.delete(cid)
+    unresolvedAskSeqByCallId.delete(cid)
+    unresolvedAskTimeByCallId.delete(cid)
+  }
   try {
     forEachSessionEvent(lookup.log, (event) => {
+      ordinal += 1
       const type = typeof event.type === 'string' ? event.type : ''
       const data = isRecord(event.data) ? event.data : {}
-      const seq = typeof event.seq === 'number' && Number.isInteger(event.seq) ? event.seq : null
+      const rawSeq = typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq >= 0 ? event.seq : null
+      if (rawSeq !== null && rawSeq > maxRawSeq) maxRawSeq = rawSeq
+      const eventSeq = rawSeq !== null ? rawSeq : (maxRawSeq >= 0 ? maxRawSeq : ordinal)
       const timeMs = parseEventTimeMs(event.time)
+      if (type === 'assistant/message') {
+        hasPriorAssistantOrAsk = true
+        return true
+      }
       if (type === 'tool/call') {
         const cid = eventCallId(data)
-        if (readToolNameFromData(data) === 'ask_user_question' && cid) askCallIds.add(cid)
+        if (readToolNameFromData(data) === 'ask_user_question') {
+          hasPriorAssistantOrAsk = true
+          if (cid) {
+            askCallIds.add(cid)
+            if (!isBeforeInvalidation(invalidation, sessionId, rawSeq, timeMs, cid)) {
+              markUnresolved(cid, eventSeq, timeMs)
+            }
+          }
+        }
         return true
       }
       if (type === 'tool/result' && isAskToolEvent(event, askCallIds)) {
@@ -410,12 +460,11 @@ function scanSessionForAskEvidence(
         if (rejected && cid && !validAskCallIds.has(cid)) rejectedByCallId.set(cid, rejected)
         const valid = extractValidAskAnswers(data, 'tool_result')
         const matchedId = cid ?? valid?.callId ?? null
-        if (valid && !isBeforeInvalidation(invalidation, sessionId, seq, timeMs, matchedId)) {
-          if (matchedId) {
-            validAskCallIds.add(matchedId)
-            rejectedByCallId.delete(matchedId)
-          }
+        if (valid && !isBeforeInvalidation(invalidation, sessionId, rawSeq, timeMs, matchedId)) {
+          if (matchedId) markResolved(matchedId, eventSeq)
           hasValidAskAfterWatermark = true
+        } else if (!valid && cid && !isBeforeInvalidation(invalidation, sessionId, rawSeq, timeMs, cid)) {
+          markUnresolved(cid, eventSeq, timeMs)
         }
         return true
       }
@@ -423,28 +472,84 @@ function scanSessionForAskEvidence(
         const source = isRecord(data.source) ? data.source : null
         if (source?.kind === 'user-question-reply') {
           const valid = extractValidAskAnswers(event, 'user_question_reply')
-          if (valid && !isBeforeInvalidation(invalidation, sessionId, seq, timeMs, valid.callId)) {
-            if (valid.callId) {
-              validAskCallIds.add(valid.callId)
-              rejectedByCallId.delete(valid.callId)
-            }
+          if (valid && !isBeforeInvalidation(invalidation, sessionId, rawSeq, timeMs, valid.callId)) {
+            if (valid.callId) markResolved(valid.callId, eventSeq)
             hasValidAskAfterWatermark = true
           }
           return true
         }
-        if (isRealUserChatTurn(data) && !isBeforeInvalidation(invalidation, sessionId, seq, timeMs)) {
-          hasUserTurnAfterWatermark = true
+        if (isRealUserChatTurn(data) && hasPriorAssistantOrAsk && !isBeforeInvalidation(invalidation, sessionId, rawSeq, timeMs)) {
+          eligibleUserTurnSeqs.push(eventSeq)
         }
       }
       return true
     })
-    return { readable: true, validAskCallIds, rejectedByCallId, hasValidAskAfterWatermark, hasUserTurnAfterWatermark }
+    const maxUnresolvedAskSeq = unresolvedAskSeqByCallId.size > 0
+      ? Math.max(...unresolvedAskSeqByCallId.values())
+      : null
+    const maxUnresolvedAskTimeMs = unresolvedAskTimeByCallId.size > 0
+      ? Math.max(...unresolvedAskTimeByCallId.values())
+      : null
+    return {
+      readable: true,
+      validAskCallIds,
+      validAskSeqByCallId,
+      rejectedByCallId,
+      hasValidAskAfterWatermark,
+      eligibleUserTurnSeqs,
+      maxUnresolvedAskSeq,
+      maxUnresolvedAskTimeMs,
+    }
   } catch (error) {
     if (error instanceof Error) {
-      return { readable: false, validAskCallIds, rejectedByCallId, hasValidAskAfterWatermark, hasUserTurnAfterWatermark }
+      return {
+        readable: false,
+        validAskCallIds,
+        validAskSeqByCallId,
+        rejectedByCallId,
+        hasValidAskAfterWatermark,
+        eligibleUserTurnSeqs,
+        maxUnresolvedAskSeq: null,
+        maxUnresolvedAskTimeMs: null,
+      }
     }
     throw error
   }
+}
+
+function receiptPostdatesUnresolvedAsk(row: AskReceiptRow, scan: SessionAskScan | null): boolean {
+  if (!scan || scan.maxUnresolvedAskSeq === null) return true
+  const logSeq = scan.validAskSeqByCallId.get(row.call_id)
+  if (logSeq !== undefined) return logSeq > scan.maxUnresolvedAskSeq
+  if (row.seq !== null) return row.seq > scan.maxUnresolvedAskSeq
+  if (scan.maxUnresolvedAskTimeMs !== null) {
+    const answeredMs = Date.parse(row.answered_at)
+    return Number.isFinite(answeredMs) && answeredMs > scan.maxUnresolvedAskTimeMs
+  }
+  return false
+}
+
+function collectConsumedHumanProofs(runDir: string): {
+  readonly consumedCallIds: Set<string>
+  readonly consumedTurnSeqs: Set<number>
+  readonly maxConsumedTurnSeq: number
+} {
+  const consumedCallIds = new Set<string>()
+  const consumedTurnSeqs = new Set<number>()
+  let maxConsumedTurnSeq = -1
+  for (const row of decisionRows(runDir)) {
+    if (row.status !== 'confirmed') continue
+    const cid = decisionNoteValue(row.note, 'call_id')
+    if (cid && cid !== 'none') consumedCallIds.add(cid)
+    if (row.owner === 'user' && decisionNoteValue(row.note, 'proof') === 'user_turn') {
+      const turnSeq = parseNonNegativeInt(decisionNoteValue(row.note, 'turn_seq'))
+      if (turnSeq !== null) {
+        consumedTurnSeqs.add(turnSeq)
+        if (turnSeq > maxConsumedTurnSeq) maxConsumedTurnSeq = turnSeq
+      }
+    }
+  }
+  return { consumedCallIds, consumedTurnSeqs, maxConsumedTurnSeq }
 }
 
 /** Verify proof for one `v14+` `bsim decide --owner human` call against `logs/asks.jsonl` and DSH session log. */
@@ -455,9 +560,11 @@ export function verifyHumanDecisionProof(
 ): VerifyHumanDecisionResult {
   let receipts: AskReceiptRow[]
   let invalidation: AskEvidenceInvalidation | null
+  let consumed: ReturnType<typeof collectConsumedHumanProofs>
   try {
     receipts = readAskReceipts(runDir)
     invalidation = PER_ITERATION_CHECKPOINTS.has(type) ? readAskInvalidation(runDir) : null
+    consumed = collectConsumedHumanProofs(runDir)
   } catch (error) {
     return { ok: false, error: `human decision proof unreadable: ${errorMessageOf(error)}` }
   }
@@ -469,6 +576,12 @@ export function verifyHumanDecisionProof(
   const scan = sessionId ? scanSessionForAskEvidence(sessionId, invalidation) : null
 
   if (callId !== null) {
+    if (consumed.consumedCallIds.has(callId)) {
+      return {
+        ok: false,
+        error: `human decision rejected: ask_receipt call_id ${callId} was already consumed by another confirmed decision`,
+      }
+    }
     if (eligibleReceipts.some(row => row.call_id === callId) || scan?.validAskCallIds.has(callId) === true) {
       return { ok: true, proof: 'ask_receipt', callId }
     }
@@ -485,17 +598,40 @@ export function verifyHumanDecisionProof(
     }
   }
 
-  const latestReceipt = eligibleReceipts[eligibleReceipts.length - 1]
+  const unconsumedReceipts = eligibleReceipts.filter(
+    row => !consumed.consumedCallIds.has(row.call_id) && receiptPostdatesUnresolvedAsk(row, scan),
+  )
+  const latestReceipt = unconsumedReceipts[unconsumedReceipts.length - 1]
   if (latestReceipt) {
     return { ok: true, proof: 'ask_receipt', callId: latestReceipt.call_id }
   }
-  if (scan?.hasValidAskAfterWatermark) {
-    const ids = [...scan.validAskCallIds]
-    const latest = ids[ids.length - 1] ?? null
-    return { ok: true, proof: 'ask_receipt', callId: latest }
+  const unresolvedFloor = scan?.maxUnresolvedAskSeq ?? -1
+  const unconsumedLogIds = [...(scan?.validAskCallIds ?? [])].filter(
+    id => !consumed.consumedCallIds.has(id) && (scan?.validAskSeqByCallId.get(id) ?? -1) > unresolvedFloor,
+  )
+  const latestLogId = unconsumedLogIds[unconsumedLogIds.length - 1]
+  if (latestLogId) {
+    return { ok: true, proof: 'ask_receipt', callId: latestLogId }
   }
-  if (scan?.hasUserTurnAfterWatermark) {
-    return { ok: true, proof: 'user_turn', callId: null }
+  const floorSeq = Math.max(consumed.maxConsumedTurnSeq, unresolvedFloor)
+  const freshUserTurns = (scan?.eligibleUserTurnSeqs ?? []).filter(seq => seq > floorSeq && !consumed.consumedTurnSeqs.has(seq))
+  const latestTurnSeq = freshUserTurns[freshUserTurns.length - 1]
+  if (latestTurnSeq !== undefined) {
+    return { ok: true, proof: 'user_turn', callId: null, turnSeq: latestTurnSeq }
+  }
+  if (scan?.maxUnresolvedAskSeq !== null && scan?.maxUnresolvedAskSeq !== undefined) {
+    return {
+      ok: false,
+      error: 'human decision rejected: latest ask_user_question is pending/skipped with no subsequent ask_receipt or user_turn reply; '
+        + 'wait for human reply or use --owner operator',
+    }
+  }
+  if (consumed.consumedCallIds.size > 0 || consumed.consumedTurnSeqs.size > 0) {
+    return {
+      ok: false,
+      error: 'human decision rejected: no unconsumed ask_receipt or fresh post-prompt user_turn available; '
+        + 'use --owner operator for offline CLI',
+    }
   }
   return {
     ok: false,
@@ -515,6 +651,8 @@ export function verifyRecordedHumanDecisions(runDir: string, state: RunState): s
   const rows = decisionRows(runDir).filter(row => row.status === 'confirmed' && row.owner === 'user')
   if (rows.length === 0) return []
   const scan = state.session_id ? scanSessionForAskEvidence(state.session_id, null) : null
+  const seenCallIds = new Map<string, string>()
+  const seenTurnSeqs = new Map<number, string>()
   for (const row of rows) {
     const proof = decisionNoteValue(row.note, 'proof')
     const callId = decisionNoteValue(row.note, 'call_id')
@@ -528,15 +666,36 @@ export function verifyRecordedHumanDecisions(runDir: string, state: RunState): s
         errors.push(`${row.id}: proof=ask_receipt requires a call_id`)
         continue
       }
+      const priorId = seenCallIds.get(normalizedCallId)
+      if (priorId) {
+        errors.push(`${row.id}: ask_receipt call_id ${normalizedCallId} already consumed by ${priorId}`)
+        continue
+      }
       const inFile = receipts.some(r => r.call_id === normalizedCallId && (!state.session_id || r.session_id === state.session_id))
       const inLog = scan?.validAskCallIds.has(normalizedCallId) === true
       if (!inFile && !inLog) {
         errors.push(`${row.id}: ask_receipt call_id ${normalizedCallId} not found in logs/asks.jsonl or session log`)
+        continue
       }
+      seenCallIds.set(normalizedCallId, row.id)
     } else if (!scan || !scan.readable) {
       errors.push(`${row.id}: proof=user_turn cannot be corroborated (session log missing or unreadable)`)
-    } else if (!scan.hasUserTurnAfterWatermark) {
-      errors.push(`${row.id}: proof=user_turn has no real user/message (source.kind=user) in session log`)
+    } else {
+      const turnSeq = parseNonNegativeInt(decisionNoteValue(row.note, 'turn_seq'))
+      if (turnSeq === null) {
+        errors.push(`${row.id}: proof=user_turn requires a non-negative integer turn_seq`)
+        continue
+      }
+      const priorId = seenTurnSeqs.get(turnSeq)
+      if (priorId) {
+        errors.push(`${row.id}: proof=user_turn turn_seq=${turnSeq} already consumed by ${priorId}`)
+        continue
+      }
+      if (!scan.eligibleUserTurnSeqs.includes(turnSeq)) {
+        errors.push(`${row.id}: proof=user_turn turn_seq=${turnSeq} has no post-prompt user/message (source.kind=user) in session log`)
+        continue
+      }
+      seenTurnSeqs.set(turnSeq, row.id)
     }
   }
   return errors

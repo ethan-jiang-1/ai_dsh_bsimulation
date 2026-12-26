@@ -455,6 +455,7 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
   if (type === 'frame_run') baseFacts.push(`candidate_drafting=${authorizeCandidates ? 'authorized' : 'not_authorized'}`)
   if (callId) baseFacts.push(`call_id=${callId}`)
   const noteSpoofsCallId = /(?:^|[;\s])call_id=/i.test(note)
+  const noteSpoofsTurnSeq = /(?:^|[;\s])turn_seq=/i.test(note)
   return withLock(runDir, () => {
     if (callId) {
       const existingId = findIdempotentDecision(runDir, callId, {
@@ -479,6 +480,7 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
     }
     const facts = [...baseFacts]
     let resolvedCallId: string | null = callId
+    let resolvedTurnSeq: number | null = null
     if ((effectiveStateSchemaVersion(runDir, state) ?? 0) >= 14) {
       if (owner === 'operator') {
         facts.unshift('proof=operator')
@@ -486,13 +488,17 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
         const verified = verifyHumanDecisionProof(runDir, state, { type, callId })
         if (!verified.ok) throw new Error(verified.error)
         facts.unshift(`proof=${verified.proof}`)
-        if (!callId && verified.callId) {
+        if (verified.proof === 'user_turn') {
+          resolvedTurnSeq = verified.turnSeq
+          facts.push(`turn_seq=${verified.turnSeq}`)
+        } else if (!callId && verified.callId) {
           resolvedCallId = verified.callId
           facts.push(`call_id=${verified.callId}`)
         }
       }
     }
     if (!resolvedCallId && noteSpoofsCallId) facts.push('call_id=none')
+    if (resolvedTurnSeq === null && noteSpoofsTurnSeq) facts.push('turn_seq=none')
     // Machine facts come first: a user note that repeats a fact key must not
     // shadow the recorded value for the readers.
     const noteText = [...facts, note].filter(Boolean).join('; ')

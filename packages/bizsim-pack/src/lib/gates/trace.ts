@@ -116,11 +116,29 @@ function checkV14TraceIntegrity(
     } else {
       const leadWrites = matchedWriteTargets(leadAudit.calls, isVerdictTarget)
       for (const target of leadWrites.targets) {
-        errors.push(`Lead session directly modified panel verdict ${targetBasename(target)} (${leadWrites.toolByTarget.get(target) ?? 'write'})`)
+        const tool = leadWrites.toolByTarget.get(target) ?? 'write'
+        errors.push(`Lead session directly modified panel verdict ${targetBasename(target)} (${tool})`)
       }
     }
   }
-  for (const panelist of completedPanelists) {
+  const nonPanelists = childSessions.filter(child => !child.unavailable && child.agentPreset !== 'panelist')
+  for (const child of nonPanelists) {
+    const childAudit = auditSessionMutatingCalls(child.id, auditOpts)
+    const role = child.agentPreset ?? 'unknown'
+    if (childAudit.logError) {
+      errors.push(`child ${child.id} (${role}) log unreadable during verdict tamper audit: ${childAudit.logError}`)
+      continue
+    }
+    const writes = matchedWriteTargets(childAudit.calls, isVerdictTarget)
+    for (const target of writes.targets) {
+      const tool = writes.toolByTarget.get(target) ?? 'write'
+      errors.push(`non-panelist child ${child.id} (${role}) directly modified panel verdict ${targetBasename(target)} (${tool})`)
+    }
+  }
+  const completedPanelistIds = new Set(completedPanelists.map(child => child.id))
+  const availablePanelists = childSessions.filter(child => !child.unavailable && child.agentPreset === 'panelist')
+  const verdictWriters = new Map<string, Set<string>>()
+  for (const panelist of availablePanelists) {
     const seatAudit = auditSessionMutatingCalls(panelist.id, auditOpts)
     if (seatAudit.logError) {
       errors.push(`panelist child ${panelist.id} log unreadable during verdict tamper audit: ${seatAudit.logError}`)
@@ -130,6 +148,18 @@ function checkV14TraceIntegrity(
     const distinctVerdicts = new Set(writes.targets.map(targetBasename))
     if (distinctVerdicts.size > 1) {
       errors.push(`panelist child ${panelist.id} wrote multiple verdict files (${[...distinctVerdicts].sort().join(', ')})`)
+    }
+    if (completedPanelistIds.has(panelist.id)) {
+      for (const file of distinctVerdicts) {
+        const writers = verdictWriters.get(file) ?? new Set<string>()
+        writers.add(panelist.id)
+        verdictWriters.set(file, writers)
+      }
+    }
+  }
+  for (const file of verdictFiles) {
+    if ((verdictWriters.get(file.toLowerCase())?.size ?? 0) === 0) {
+      errors.push(`v14 panel independence: verdict file ${file} has no writing completed panelist child session`)
     }
   }
   const pevApplies = hasAnyPevLane(runDir, files) || ['reviewed', 'candidates', 'validated', 'closed'].includes(state.phase)

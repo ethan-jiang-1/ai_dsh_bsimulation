@@ -31,7 +31,7 @@ type: Feature
 
 ## 下一步
 
-用户审阅确认且 Batch 1（`v13`，[02-numeric-truth-spine-v13](2026-12-26-02-numeric-truth-spine-v13.md)）收口后，执行 `pnpm backlog:move 2026-12-26-03-human-receipts-and-review-audit-v14 --status 待落地`，按顺序开启 `human-ask-receipts-v14` → `independent-review-tamper-audit`（开工前须获人工 `Approval`）。
+用户审阅确认且 Batch 1（`v13`，[02-numeric-truth-spine-v13](../_archive/issues/2026-12-26-02-numeric-truth-spine-v13.md)）收口后，执行 `pnpm backlog:move 2026-12-26-03-human-receipts-and-review-audit-v14 --status 待落地`，按顺序开启 `human-ask-receipts-v14` → `independent-review-tamper-audit`（开工前须获人工 `Approval`）。
 
 ## 方案与取舍
 
@@ -66,13 +66,14 @@ type: Feature
 
 ## Change map
 
-- change_count: 2
-- changes: human-ask-receipts-v14, independent-review-tamper-audit
-- why_this_many: 按能力域与 `R-049` 上限拆为 2 个 `protected` 变更：① `human-ask-receipts-v14`（`platform/host-runtime` MOD + `run/protocol`，升 v14）；② `independent-review-tamper-audit`（`run/gates` + `run/evidence`）。
+- change_count: 3
+- changes: human-ask-receipts-v14, independent-review-tamper-audit, v14-receipt-and-trace-hardening
+- why_this_many: 按能力域与 `R-049` 上限拆为 3 个 `protected` 变更：① `human-ask-receipts-v14`（`platform/host-runtime` MOD + `run/protocol`，升 v14）；② `independent-review-tamper-audit`（`run/gates` + `run/evidence`）；③ `v14-receipt-and-trace-hardening`（封堵验收审查发现的 `user_turn` 开场消息绕过、`ask_receipt` `call_id` 跨决策复用与非 `panelist` 子会话代写 verdict 缺口，并补真 DSH `AgentLoop` 集成测试）。
 - not_split_because: 均属于 v14 人类主权与独立复核防伪信任契约，`checkTrace` 直接消费拍板回执与共享篡改审计。
-- landing_order: human-ask-receipts-v14 → independent-review-tamper-audit
+- landing_order: human-ask-receipts-v14 → independent-review-tamper-audit → v14-receipt-and-trace-hardening
 
 ## 落地关联
 
 - change: `human-ask-receipts-v14` (archived 2026-12-26)
 - change: `independent-review-tamper-audit` (archived 2026-12-26)
+- change: `v14-receipt-and-trace-hardening` (proposed)
