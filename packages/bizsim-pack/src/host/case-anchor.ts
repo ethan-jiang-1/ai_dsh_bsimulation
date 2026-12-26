@@ -1,5 +1,8 @@
 import path from 'node:path'
+import { DECISION_PHASES } from '../shared/contracts.ts'
+import { pendingBlockRequest } from '../lib/ledger.ts'
 import { readJsonObject } from '../lib/read.ts'
+import { languageOf, simulationMethodOf } from '../lib/state.ts'
 import { isRecord } from '../lib/value.ts'
 import { hostService, type HostLoggerContext } from './trace-log.ts'
 import { resolveCallerPreset, type BizSimToolsHostContext } from './typed-tools.ts'
@@ -46,9 +49,30 @@ function trimToUtf8Bytes(text: string, maxBytes: number): string {
   return chars.join('').trimEnd()
 }
 
+function resolvePendingCheckpoint(phase: string, status: string, blocked: boolean): string | null {
+  if (blocked || status !== 'human_review_needed') return null
+  if (phase === 'intake') return 'frame_run'
+  if (phase === 'basis') return 'basis_authorize'
+  if (phase === 'reviewed') return 'review_route'
+  if (phase === 'validated') return 'candidate_disposition'
+  for (const [type, phases] of Object.entries(DECISION_PHASES)) {
+    if (type !== 'research_approve' && phases.includes(phase)) return type
+  }
+  return null
+}
+
+function hasPendingBlock(runDir: string): boolean {
+  try {
+    return pendingBlockRequest(runDir) !== null
+  } catch (error) {
+    if (error instanceof Error) return false
+    throw error
+  }
+}
+
 /**
  * Render a bounded (`<= 250 B`) read-only dynamic case anchor for a bound Lead
- * session. Reads only `state.json` directly and writes no files (`R-019`).
+ * session. Reads only `state.json` (and best-effort `pendingBlockRequest`) and writes no files (`R-019`).
  */
 export function renderCaseAnchor(runDir: string): string {
   const stateRes = readJsonObject(runDir, 'state.json')
@@ -60,22 +84,38 @@ export function renderCaseAnchor(runDir: string): string {
   const iter = typeof state.iteration === 'number' && Number.isFinite(state.iteration)
     ? String(Math.trunc(state.iteration))
     : '0'
+  const lang = languageOf(state)
+  let method: string | null = null
+  try {
+    const resolved = simulationMethodOf(state).method
+    if (resolved !== 'what-if') method = resolved
+  } catch {
+    method = null
+  }
+  const blocked = status === 'blocked' || hasPendingBlock(runDir)
+  const pending = resolvePendingCheckpoint(phase, status, blocked)
   const decision = nonEmptyField(state.active_decision)
   const candidate = nonEmptyField(state.active_candidate)
 
   const tail = 'read CURRENT.md'
-  const core = [`run=${runId}`, `phase=${phase}`, `status=${status}`, `iter=${iter}`]
+  const core = [`run=${runId}`, `phase=${phase}`, `status=${status}`, `iter=${iter}`, `lang=${lang}`]
+  const flags: string[] = []
+  if (method) flags.push(`method=${method}`)
+  if (blocked) flags.push('blocked=1')
+  if (pending) flags.push(`pending=${pending}`)
   const optional: string[] = []
   if (decision) optional.push(`decision=${decision}`)
   if (candidate) optional.push(`candidate=${candidate}`)
 
-  const withAll = `${CASE_ANCHOR_PREFIX}${[...core, ...optional, tail].join(' | ')}`
-  if (Buffer.byteLength(withAll, 'utf8') <= MAX_CASE_ANCHOR_BYTES) return withAll
-
-  const withoutOptional = `${CASE_ANCHOR_PREFIX}${[...core, tail].join(' | ')}`
-  if (Buffer.byteLength(withoutOptional, 'utf8') <= MAX_CASE_ANCHOR_BYTES) return withoutOptional
-
-  return trimToUtf8Bytes(withoutOptional, MAX_CASE_ANCHOR_BYTES)
+  for (const parts of [
+    [...core, ...flags, ...optional, tail],
+    [...core, ...flags, tail],
+    [...core, tail],
+  ]) {
+    const line = `${CASE_ANCHOR_PREFIX}${parts.join(' | ')}`
+    if (Buffer.byteLength(line, 'utf8') <= MAX_CASE_ANCHOR_BYTES) return line
+  }
+  return trimToUtf8Bytes(`${CASE_ANCHOR_PREFIX}${[...core, tail].join(' | ')}`, MAX_CASE_ANCHOR_BYTES)
 }
 
 function readSystemPromptService(ctx: CaseAnchorHostContext | null | undefined): HostSystemPromptServiceLike | null {

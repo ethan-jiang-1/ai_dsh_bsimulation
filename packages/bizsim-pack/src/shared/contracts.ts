@@ -355,6 +355,9 @@ export interface ProjectionBreakerSnapshot {
   readonly signature: string
   readonly count: number
   readonly threshold: number
+  readonly kind?: 'tool' | 'gate' | undefined
+  readonly gate?: string | undefined
+  readonly warning?: boolean | undefined
 }
 
 export interface ProjectionData {

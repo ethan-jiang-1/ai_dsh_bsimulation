@@ -69,7 +69,41 @@ test('readRetryBreakerSnapshot matches active trips across symlinked runDir alia
       stateFingerprint: null,
     })
     assert.equal(readRetryBreakerSnapshot(tracker, 's-canon', realCase)?.active, true)
+    assert.equal(readRetryBreakerSnapshot(tracker, 's-canon', realCase)?.kind, 'tool')
     assert.equal(readRetryBreakerSnapshot(tracker, 's-canon', linkCase)?.active, true)
+
+    // Seed gateTracker with realCanon stateRunDir matching the exact pattern used for s-canon above.
+    const gateTracker = createRetryBreakerTracker()
+    gateTracker.gateStreaks.set('s-gate', new Map([['basis', {
+      gate: 'basis',
+      errorHash: 'h3',
+      sameErrorCount: 1,
+      totalCount: 3,
+      stateRunDir: realCanon,
+      stateFingerprint: null,
+    }]]))
+    const warnSnap = readRetryBreakerSnapshot(gateTracker, 's-gate', realCase)
+    assert.equal(warnSnap?.active, false)
+    assert.equal(warnSnap?.kind, 'gate')
+    assert.equal(warnSnap?.gate, 'basis')
+    assert.equal(warnSnap?.warning, true)
+    assert.equal(warnSnap?.count, 3)
+    assert.equal(warnSnap?.threshold, 5)
+
+    gateTracker.gateStreaks.get('s-gate')!.set('sources', {
+      gate: 'sources',
+      errorHash: 'same',
+      sameErrorCount: 3,
+      totalCount: 3,
+      stateRunDir: realCanon,
+      stateFingerprint: null,
+    })
+    const trippedSnap = readRetryBreakerSnapshot(gateTracker, 's-gate', linkCase)
+    assert.equal(trippedSnap?.active, true)
+    assert.equal(trippedSnap?.kind, 'gate')
+    assert.equal(trippedSnap?.gate, 'sources')
+    assert.equal(trippedSnap?.count, 3)
+    assert.equal(trippedSnap?.threshold, 3)
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }

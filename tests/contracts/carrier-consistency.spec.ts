@@ -385,3 +385,42 @@ test('shipped Lead carriers guide typed tool usage cleanly within byte ceilings'
     /unregistered typed tool/,
   )
 })
+
+function findChainedBsimExamples(text: string): string[] {
+  const hits: string[] = []
+  const bsimLineRe = new RegExp('\\b(?:bsim\\.cmd|bsim)\\s+[a-z][a-z0-9_-]*', 'i')
+  const stripPlaceholders = (s: string): string => s.replace(/<[^>]+>/g, '')
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!bsimLineRe.test(line)) continue
+    for (const seg of line.matchAll(/`([^`]+)`/g)) {
+      const snippet = seg[1] ?? ''
+      if (!bsimLineRe.test(snippet)) continue
+      const cleaned = stripPlaceholders(snippet)
+      // Allow the host-injected `$DSH_SESSION_ID` placeholder used by `start/SKILL.md` (`bsim session --id`).
+      const withoutHostId = cleaned.replaceAll('"$DSH_SESSION_ID"', '').replaceAll('$DSH_SESSION_ID', '')
+      if (/\$\(|;|&&|\|\||\||\$[A-Z_][A-Z0-9_]*/.test(withoutHostId)) {
+        hits.push(snippet)
+      }
+    }
+    if (!line.includes('`') && /\$\(|;|&&|\|\||\||\$[A-Z_][A-Z0-9_]*/.test(stripPlaceholders(line))) {
+      hits.push(line)
+    }
+  }
+  return hits
+}
+
+test('lead skills contain zero shell chaining or variable substitution in bsim CLI examples', () => {
+  for (const name of fs.readdirSync(LEAD_SKILLS).sort()) {
+    const rel = `packages/bizsim-pack/presets/lead/skills/${name}/SKILL.md`
+    const hits = findChainedBsimExamples(readShipped(rel))
+    assert.deepEqual(hits, [], `${rel} contains chained/substituted bsim CLI snippet(s): ${hits.join(' | ')}`)
+  }
+  // Negative falsifier: the old basis/SKILL.md recipe must be caught.
+  assert.ok(
+    findChainedBsimExamples('`DIGEST=$(./bin/' + 'bsim digest <run>)`; `./bin/' + 'bsim decide <run> --digest "$DIGEST"`').length >= 1,
+  )
+  assert.ok(
+    findChainedBsimExamples('`./bin/' + 'bsim digest <run>; ./bin/' + 'bsim decide <run> --digest abc`').length >= 1,
+  )
+})

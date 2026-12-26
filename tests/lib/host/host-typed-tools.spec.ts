@@ -548,7 +548,7 @@ test('host plugin mounts bizsim_calc, bizsim_state, bizsim_check regardless of s
       assert.equal(val.explanation, null)
     }
 
-    // 5) bizsim_check (default all + specific structure gate)
+    // 5) bizsim_check (default all + specific failing gates returning capped constant-derived hints[])
     const checkAllRes = await toolTestkit.executeModelToolFixture(ctx, {
       callId: llmMod.ToolCallId('tc-check-all'),
       name: 'bizsim_check',
@@ -561,6 +561,28 @@ test('host plugin mounts bizsim_calc, bizsim_state, bizsim_check regardless of s
       const val = checkAllRes.value as { gate: string; parts: Array<{ name: string; ok: boolean }> }
       assert.equal(val.gate, 'all')
       assert.ok(val.parts.some(p => p.name === 'structure' && p.ok))
+    }
+
+    for (const gate of ['basis', 'sources', 'frame', 'panel', 'brief']) {
+      const failRes = await toolTestkit.executeModelToolFixture(ctx, {
+        callId: llmMod.ToolCallId(`tc-check-hint-${gate}`),
+        name: 'bizsim_check',
+        arguments: { gate },
+        signal: AbortSignal.timeout(5000),
+        agent: leadAgent,
+      })
+      assert.equal(failRes.isError, false)
+      if (!failRes.isError) {
+        const val = failRes.value as {
+          ok: boolean
+          hints?: Array<{ file: string; section_or_key: string; allowed_values?: string[]; command?: string }>
+        }
+        if (!val.ok) {
+          assert.ok(Array.isArray(val.hints) && val.hints.length >= 1, `${gate} failure must return hints[]`)
+          assert.ok(val.hints.length <= 5, `${gate} hints must be capped at 5`)
+          assert.ok(val.hints[0]!.file.length > 0 && val.hints[0]!.section_or_key.length > 0)
+        }
+      }
     }
 
     // 6) Fault paths fail loud without hanging

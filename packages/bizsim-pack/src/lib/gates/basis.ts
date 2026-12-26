@@ -24,9 +24,9 @@ export const REQUIRED_COLUMNS = [
 export const BASIS_SECTIONS = ['Readiness Summary', 'Basis Items'] as const
 
 const FRAME_ROLES = ['constraint', 'decision_preference']
-const STATUSES = ['usable', 'conditional', 'missing', 'conflicting', 'stale', 'excluded']
+export const STATUSES = ['usable', 'conditional', 'missing', 'conflicting', 'stale', 'excluded'] as const
 const INELIGIBLE_STATUS_SET = new Set<string>(INELIGIBLE_BASIS_STATUSES)
-const V13_REQUIRED_COLUMNS = ['value', 'unit', 'time_scope'] as const
+export const V13_REQUIRED_COLUMNS = ['value', 'unit', 'time_scope'] as const
 
 interface FrameIds {
   readonly FC: Set<string>
@@ -91,9 +91,9 @@ function checkFrameRef(errors: string[], label: string, role: unknown, ref: unkn
 }
 
 /** The closed enums `role`, `materiality`, and `use_mode` declare. */
-const ROLES = ['bp_claim', 'bp_number', 'assumption', 'constraint', 'market_fact', 'operating_rule', 'decision_preference', 'evidence_gap', 'derived_metric']
-const MATERIALITIES = ['decision_critical', 'scenario_material', 'supporting']
-const USE_MODES = ['base', 'scenario', 'sensitivity', 'blocked']
+export const ROLES = ['bp_claim', 'bp_number', 'assumption', 'constraint', 'market_fact', 'operating_rule', 'decision_preference', 'evidence_gap', 'derived_metric'] as const
+export const MATERIALITIES = ['decision_critical', 'scenario_material', 'supporting'] as const
+export const USE_MODES = ['base', 'scenario', 'sensitivity', 'blocked'] as const
 
 /**
  * A spelling variant is neither legal nor rule-triggering: `checkRoute` and
@@ -118,7 +118,7 @@ function checkRoute(errors: string[], id: string, status: unknown, materiality: 
   // the enum must not then slip past the rule it names.
   const statusName = asText(status).trim()
   const materialityName = asText(materiality).trim()
-  if (statusName && !STATUSES.includes(statusName)) errors.push(`${id} has unknown status "${statusName}"`)
+  if (statusName && !(STATUSES as readonly string[]).includes(statusName)) errors.push(`${id} has unknown status "${statusName}"`)
   if (materialityName === 'decision_critical' && ['missing', 'conflicting'].includes(statusName)) {
     if (!/^(human_now|hard_stop)\b/i.test(asText(route).trim())) {
       errors.push(`${id} is decision_critical ${statusName} but its route is not human_now or hard_stop`)

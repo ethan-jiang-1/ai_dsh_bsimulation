@@ -363,12 +363,12 @@ test('non-mutating observe+guard retry circuit breaker blocks policy/shell loops
     assert.equal(writeAfterRead.isError, false)
     assert.equal(writeExecuted, 1)
 
-    // 4. Four varied-arg `bash` non-zero exits (`isError: false` preserved per R-006) -> 5th blocked.
+    // 4. Four varied-arg `bash` non-zero exits on non-check CLI commands (`isError: false` preserved per R-006) -> 5th blocked.
     bashMode = 'exit2'
     const startObs = observedResults.length
-    const gates = ['frame', 'basis', 'sources', 'structure']
-    for (const gate of gates) {
-      const res = await exec('bash', { command: `./bin/bsim check . --gate ${gate}` })
+    const nonCheckCmds = ['status .', 'digest .', 'calc .', 'pack .']
+    for (const args of nonCheckCmds) {
+      const res = await exec('bash', { command: `./bin/bsim ${args}` })
       assert.equal(res.isError, false, 'R-006: tools/result must not mutate bash isError to true')
     }
     for (const obs of observedResults.slice(startObs)) {
@@ -392,10 +392,10 @@ test('non-mutating observe+guard retry circuit breaker blocks policy/shell loops
     assert.equal(afterTurnStart.isError, false)
     assert.equal(bashExecuted, 5)
 
-    // 6. Re-trip 4x bash exit2, then mutate state.json externally -> unblocked immediately.
+    // 6. Re-trip 4x bash exit2 on non-check commands, then mutate state.json externally -> unblocked immediately.
     bashMode = 'exit2'
-    for (const gate of gates) {
-      await exec('bash', { command: `./bin/bsim check . --gate ${gate}` })
+    for (const args of nonCheckCmds) {
+      await exec('bash', { command: `./bin/bsim ${args}` })
     }
     const blockedBeforeStateChange = await exec('bash', { command: './bin/bsim status' })
     assert.equal(blockedBeforeStateChange.isError, true)
@@ -428,12 +428,12 @@ test('non-mutating observe+guard retry circuit breaker blocks policy/shell loops
     presetBySession.set(secondLead.session.header.id, 'lead')
     await wd.set(secondLead, runDir)
     bashMode = 'exit2'
-    for (const gate of gates) {
+    for (const args of nonCheckCmds) {
       seq.n += 1
       await toolTestkit.executeModelToolFixture(ctx, {
         callId: llmMod.ToolCallId(`tc-brk-${seq.n}`),
         name: 'bash',
-        arguments: { command: `./bin/bsim check . --gate ${gate}` },
+        arguments: { command: `./bin/bsim ${args}` },
         signal: new AbortController().signal,
         agent: secondLead,
       })
@@ -469,8 +469,8 @@ test('non-mutating observe+guard retry circuit breaker blocks policy/shell loops
 
     // 7. Re-trip and verify fiber.dispose() removes breaker guard completely.
     bashMode = 'exit2'
-    for (const gate of gates) {
-      await exec('bash', { command: `./bin/bsim check . --gate ${gate}` })
+    for (const args of nonCheckCmds) {
+      await exec('bash', { command: `./bin/bsim ${args}` })
     }
     await fiber.dispose()
     bashMode = 'ok'
@@ -607,4 +607,130 @@ test('BIZSIM_HOST_TOOL_READONLY exhaustively covers every registered host tool n
   assert.equal(isReadOnlyBizSimHostTool('toString', {}), false)
   assert.equal(isReadOnlyBizSimHostTool('__proto__', {}), false)
   assert.equal(isReadOnlyBizSimHostTool('write', {}), false)
+})
+
+test('dual-track gateStreak resists interleaved edits, trips on 3 identical or 5 varying failures, and spares read/state/ask', () => {
+  type BreakerGuardExec = { readonly name: string; readonly agent?: unknown; readonly arguments?: unknown }
+  const listeners = new Map<string, (a: unknown, b?: unknown) => void>()
+  let guardFn: ((exec: BreakerGuardExec) => {
+    readonly info?: { readonly code?: string }
+    readonly reason?: string
+  } | undefined) | null = null
+  const dispose = installRetryCircuitBreaker({
+    on: (event: string, fn: (a: unknown, b?: unknown) => void) => {
+      listeners.set(event, fn)
+      return () => { listeners.delete(event) }
+    },
+    tools: {
+      register: () => () => {},
+      guard: (fn: (exec: BreakerGuardExec) => {
+        readonly info?: { readonly code?: string }
+        readonly reason?: string
+      } | undefined) => {
+        guardFn = fn
+        return () => {}
+      },
+    },
+  } as never)
+  try {
+    const agent = { session: { header: { id: 'session-gate-streak-1', cwd: '/tmp/does-not-exist-workspace' } } }
+    const exec = (name: string, args: Record<string, unknown> = {}) => ({ name, agent, arguments: args })
+    const emit = (name: string, args: Record<string, unknown>, result: unknown) => {
+      listeners.get('tools/result')!(exec(name, args), result)
+    }
+    assert.ok(guardFn, 'guard must be registered')
+    const guard = guardFn as (exec: BreakerGuardExec) => {
+      readonly info?: { readonly code?: string }
+      readonly reason?: string
+    } | undefined
+
+    // 1. Interleaved edit/write/read do NOT clear gateStreak; 3rd identical failure trips gate breaker.
+    for (let i = 0; i < 3; i += 1) {
+      emit('bizsim_check', { gate: 'basis' }, { isError: false, value: { gate: 'basis', ok: false, errors: ['missing B-001'] } })
+      if (i < 2) {
+        emit('edit', { file_path: 'basis/basis.json' }, { isError: false, content: [{ type: 'text', text: 'edited' }] })
+        emit('read', { file_path: 'basis/BASIS.md' }, { isError: false, content: [{ type: 'text', text: 'ok' }] })
+        assert.equal(guard(exec('bizsim_check', { gate: 'basis' })), undefined)
+      }
+    }
+    for (const blocked of [
+      exec('bizsim_check', { gate: 'basis' }),
+      exec('write', { file_path: 'basis/basis.json' }),
+      exec('edit', { file_path: 'basis/basis.json' }),
+      exec('bash', { command: './bin/bsim check . --gate basis' }),
+      exec('bizsim_calc', { write: true }),
+    ]) {
+      assert.equal(guard(blocked)?.info?.code, BIZSIM_ERROR_CODES.RETRY_CIRCUIT_BREAKER, `${blocked.name} must be blocked on gate trip`)
+    }
+    for (const allowed of [exec('read', { file_path: 'basis/BASIS.md' }), exec('bizsim_state', {}), exec('ask_user_question', {})]) {
+      assert.equal(guard(allowed), undefined, `${allowed.name} must remain allowed on gate trip`)
+    }
+
+    // 2. Reset on turn/start, then test 5 varying errors (3rd warns without blocking, 5th trips).
+    listeners.get('session/event')!(agent.session, { type: 'turn/start' })
+    for (let i = 1; i <= 4; i += 1) {
+      emit('bizsim_check', { gate: 'sources' }, { isError: false, value: { gate: 'sources', ok: false, errors: [`err-${i}`] } })
+      assert.equal(guard(exec('write', { file_path: 'basis/sources.json' })), undefined, `varying error ${i} must not block before 5`)
+    }
+    emit('bizsim_check', { gate: 'sources' }, { isError: false, value: { gate: 'sources', ok: false, errors: ['err-5'] } })
+    assert.equal(guard(exec('bizsim_check', { gate: 'sources' }))?.info?.code, BIZSIM_ERROR_CODES.RETRY_CIRCUIT_BREAKER)
+
+    // 3. Reset on passing the same gate via bash exit 0, and verify bash bsim check exits stay out of toolStreak.
+    listeners.get('session/event')!(agent.session, { type: 'turn/start' })
+    for (let i = 1; i <= 2; i += 1) {
+      emit('bash', { command: './bin/bsim check . --gate frame' }, {
+        isError: false,
+        content: [{ type: 'text', text: `frame error ${i}\n[exit code: 2]` }],
+      })
+    }
+    // 2 non-check bash errors should NOT combine with the 2 check errors to trip toolStreak (threshold 4).
+    for (let i = 1; i <= 2; i += 1) {
+      emit('bash', { command: './bin/bsim status .' }, {
+        isError: false,
+        content: [{ type: 'text', text: 'status failed\n[exit code: 2]' }],
+      })
+    }
+    assert.equal(guard(exec('write', { file_path: 'frame/GOAL.md' })), undefined, 'check exits must not feed toolStreak')
+    // Gate pass clears gateStreak for frame.
+    emit('bash', { command: './bin/bsim check . --gate frame' }, {
+      isError: false,
+      content: [{ type: 'text', text: 'PASS frame' }],
+    })
+    assert.equal(guard(exec('bizsim_check', { gate: 'frame' })), undefined)
+  } finally {
+    dispose()
+  }
+})
+
+test('case-anchor includes lang plus conditional method, blocked, and pending markers within 250 bytes', () => {
+  const { tmp, runDir } = seedHostCase()
+  try {
+    const defaultAnchor = renderCaseAnchor(runDir)
+    assert.match(defaultAnchor, /\blang=zh\b/)
+    assert.doesNotMatch(defaultAnchor, /\bmethod=/)
+    assert.ok(Buffer.byteLength(defaultAnchor, 'utf8') <= 250)
+
+    mutateState(runDir, (draft) => {
+      draft.language = 'en'
+      draft.simulation = { method: 'multi-period-cashflow', method_version: 1 }
+      draft.status = 'blocked'
+      draft.phase = 'basis'
+      draft.active_decision = null
+    })
+    const blockedAnchor = renderCaseAnchor(runDir)
+    assert.match(blockedAnchor, /\blang=en\b/)
+    assert.match(blockedAnchor, /\bmethod=multi-period-cashflow\b/)
+    assert.match(blockedAnchor, /\bblocked=1\b/)
+    assert.ok(Buffer.byteLength(blockedAnchor, 'utf8') <= 250)
+
+    mutateState(runDir, (draft) => {
+      draft.status = 'human_review_needed'
+      draft.phase = 'reviewed'
+    })
+    const pendingAnchor = renderCaseAnchor(runDir)
+    assert.match(pendingAnchor, /\bpending=review_route\b/)
+    assert.ok(Buffer.byteLength(pendingAnchor, 'utf8') <= 250)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
 })

@@ -29,8 +29,7 @@ Rules:
 - Computed outputs belong in `scenarios/` via `bizsim_calc` / `./bin/bsim calc <run>` (`model.json` or `timeseries.json`), never hand-written here.
 - Verify with `bizsim_state` and `bizsim_check` (`./bin/bsim check <run> --gate basis` and `--gate sources`).
 - Run `./bin/bsim advance <run> --to basis` before `./bin/bsim basis <run> --write` and authorizing.
-- Authorize the material basis outside H0/H1/H2 cards: compute digest (never print hash to user), show a plain-word material summary (item count, decision-critical gaps, routes) under 整理依据, and ask one independent native `ask_user_question`. Record only after explicit approve (never on pending/skipped/timeout):
-  `DIGEST=$(./bin/bsim digest <run>)`;
-  `./bin/bsim decide <run> --type basis_authorize --option approve --digest "$DIGEST"`;
+- Authorize the material basis outside H0/H1/H2 cards: compute digest from `bizsim_check` (`digest` field) or standalone `./bin/bsim digest <run>` (never print hash to user; never use `$()` or `;` chaining), show a plain-word material summary (item count, decision-critical gaps, routes) under 整理依据, and ask one independent native `ask_user_question`. Record only after explicit approve (never on pending/skipped/timeout), running each command separately with the literal 64-hex digest:
+  `./bin/bsim decide <run> --type basis_authorize --option approve --digest <64-hex>`
   then `./bin/bsim advance <run> --to simulated`. If Basis/sources change, recompute digest and re-ask.
 - Do not write scenarios or conclusions here.

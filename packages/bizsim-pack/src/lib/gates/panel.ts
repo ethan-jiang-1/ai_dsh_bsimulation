@@ -7,7 +7,7 @@ import { asText, errorMessageOf, isRecord } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
 import { gateData } from './gate-data.ts'
 
-const VERDICT_KEYS = ['lens', 'verdict', 'confidence', 'top_strengths', 'top_risks', 'must_answer', 'kill_criteria', 'basis_refs'] as const
+export const VERDICT_KEYS = ['lens', 'verdict', 'confidence', 'top_strengths', 'top_risks', 'must_answer', 'kill_criteria', 'basis_refs'] as const
 
 /**
  * The one panel vocabulary: a seat's verdict is one of these five. The gate

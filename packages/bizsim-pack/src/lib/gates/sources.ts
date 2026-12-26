@@ -12,9 +12,12 @@ import type { RunState } from '../state.ts'
 import { asText, isRecord } from '../value.ts'
 import { readVersionedGateState, type GateCheckResult } from './read-state.ts'
 
-const KINDS = ['bp', 'local_file', 'url', 'human_statement', 'model_inference', 'tool_output']
-const READINESS = ['evidence_ready', 'reference_only', 'missing', 'stale']
-const SENSITIVITY = ['public', 'internal', 'restricted', 'secret']
+export const SOURCE_KINDS = ['bp', 'local_file', 'url', 'human_statement', 'model_inference', 'tool_output'] as const
+export const SOURCE_READINESS = ['evidence_ready', 'reference_only', 'missing', 'stale'] as const
+export const SOURCE_SENSITIVITY = ['public', 'internal', 'restricted', 'secret'] as const
+const KINDS: readonly string[] = SOURCE_KINDS
+const READINESS: readonly string[] = SOURCE_READINESS
+const SENSITIVITY: readonly string[] = SOURCE_SENSITIVITY
 /** Reverse the research table-cell escapes (backslash, pipe, backtick, comment, CR/LF). */
 function unescapeMdCell(text: string): string {
   let out = ''
@@ -38,8 +41,8 @@ function unescapeMdCell(text: string): string {
   return out
 }
 
-const SOURCE_COLUMNS = ['source_id', 'kind', 'locator', 'owner', 'sha256', 'readiness', 'sensitivity'] as const
-const COVERAGE_COLUMNS = ['item', 'requirement', 'state', 'route'] as const
+export const SOURCE_COLUMNS = ['source_id', 'kind', 'locator', 'owner', 'sha256', 'readiness', 'sensitivity'] as const
+export const COVERAGE_COLUMNS = ['item', 'requirement', 'state', 'route'] as const
 const COVERAGE_ROUTES = /^(?:human_now|hard_stop|research_batch|revisit:\s*\d{4}-\d{2}-\d{2})$/i
 
 function tokens(value: unknown): string[] {

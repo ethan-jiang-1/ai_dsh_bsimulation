@@ -368,7 +368,7 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
       'bizsim: role and egress guards',
     )
     child.effect(
-      () => installBizSimTypedTools(child, bizsimService),
+      () => installBizSimTypedTools(child, bizsimService, breakerTracker),
       'bizsim: typed tools',
     )
   })

@@ -74,3 +74,7 @@ type: Feature
 - why_this_many: 按 `R-049`（`<= 2` cap / `<= 4` req）拆为 3 个 `standard` 变更：① `gate-streak-breaker-and-hints`（`platform/host-runtime` MOD + `agent/orchestration`）；② `posture-bp-only-and-panel-guard`（`platform/host-runtime` MOD + `artifacts/expert-panel`）；③ `rerun-basis-snapshot-and-diff`（`run/lifecycle` + `artifacts/basis`）。
 - not_split_because: 共同补齐实跑态防绕圈、设定硬兑现与多轮可追溯闭环，且均不引入 `protected` 审批边界。
 - landing_order: gate-streak-breaker-and-hints → posture-bp-only-and-panel-guard → rerun-basis-snapshot-and-diff
+
+## 落地关联
+
+- change: `gate-streak-breaker-and-hints` (proposed)

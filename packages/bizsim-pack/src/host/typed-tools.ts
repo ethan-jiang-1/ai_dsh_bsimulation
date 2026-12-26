@@ -1,9 +1,11 @@
 import { GATES } from '../lib/check.ts'
+import { deriveGateHints } from '../lib/gate-hints.ts'
 import { languageOf, readState } from '../lib/state.ts'
 import { isRecord } from '../lib/value.ts'
 import { BIZSIM_ERROR_CODES } from '../shared/contracts.ts'
 import { createBizSimHostService, type BizSimHostService } from './bizsim-service.ts'
 import { flushBufferedAsksForSession } from './ask-receipts.ts'
+import { readGateStreakHint, type RetryBreakerTracker } from './retry-breaker.ts'
 import { hostService, type HostLoggerContext } from './trace-log.ts'
 import {
   activeLeadCaseDirOf,
@@ -503,6 +505,20 @@ const CHECK_TOOL_OUTPUT_SCHEMA: Record<string, unknown> = {
         },
       },
     },
+    hints: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['file', 'section_or_key'],
+        properties: {
+          file: { type: 'string' },
+          section_or_key: { type: 'string' },
+          allowed_values: { type: 'array', items: { type: 'string' } },
+          command: { type: 'string' },
+        },
+      },
+    },
   },
 }
 
@@ -654,6 +670,7 @@ function buildStateTool(
 function buildCheckTool(
   ctx: BizSimToolsHostContext,
   fallback: BizSimHostService,
+  breakerTracker?: RetryBreakerTracker | null,
 ): HostToolDefinitionLike {
   return {
     name: 'bizsim_check',
@@ -667,11 +684,15 @@ function buildCheckTool(
       const service = resolveService(ctx, fallback)
       const gate = isRecord(rawArgs) ? nonEmptyString(rawArgs.gate) ?? 'all' : 'all'
       const res = service.checkCase(runDir, gate)
+      const warning = !res.ok
+        ? readGateStreakHint(breakerTracker, agentSessionIdOf(exec.agent), res.gate, res.errors)
+        : null
+      const note = [res.note, warning].filter((s): s is string => typeof s === 'string' && s !== '').join(' | ') || null
       return {
         gate: res.gate,
         ok: res.ok,
         errors: [...res.errors],
-        note: res.note ?? null,
+        note,
         digest: res.digest ?? null,
         parts: res.parts
           ? res.parts.map(part => ({
@@ -680,6 +701,7 @@ function buildCheckTool(
             errors: [...part.errors],
           }))
           : [],
+        ...(!res.ok ? { hints: deriveGateHints(res.gate, res.errors, res.parts ?? []) } : {}),
       }
     }),
   }
@@ -801,6 +823,7 @@ function isVisibilityEvent(event: unknown): boolean {
 export function installBizSimTypedTools(
   ctx: BizSimToolsHostContext,
   fallbackService: BizSimHostService = createBizSimHostService(),
+  breakerTracker?: RetryBreakerTracker | null,
 ): () => void {
   const tools = resolveToolsService(ctx)
   if (!tools) return () => {}
@@ -809,7 +832,7 @@ export function installBizSimTypedTools(
   for (const definition of [
     buildCalcTool(ctx, fallbackService),
     buildStateTool(ctx, fallbackService),
-    buildCheckTool(ctx, fallbackService),
+    buildCheckTool(ctx, fallbackService, breakerTracker),
     buildEnterCaseTool(ctx),
   ]) {
     definitions.set(definition.name, definition)
