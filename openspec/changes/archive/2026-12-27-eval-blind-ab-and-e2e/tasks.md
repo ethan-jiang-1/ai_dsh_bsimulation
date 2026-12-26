@@ -12,7 +12,7 @@
 
 - [x] 2.1 Real entry: `pnpm exec vitest run tests/checks/eval/ tests/checks/e2e/` and `pnpm probe:eval -- --self-check`
 - [x] 2.2 Falsifier: verify blind-ab leak scanner catches all 5 leak classes, external-path/parity/tamper guards fail closed, 100-iteration detached parent+grandchild stress test leaves 0 orphans, watchdog exits 1 cleanly without raw `process.exit`, and empty/whitespace `workspaceChip` fails closed
-- [ ] Final verification & archive on master
+- [x] Final verification & archive on master
 
 ## Delivery Record
 
@@ -23,10 +23,10 @@
 - 失败类: tooling drift — arm identity leakage in blind review packets, orphaned detached child/grandchild processes on timeout, raw `process.exit` watchdogs skipping cleanup, non-atomic random port picks, single-OS Chrome hardcoding, silent empty `workspaceChip`
 - 选层理由: `tests/checks/eval/` 与 `tests/checks/e2e/` 直接验证真实导出/锁定 CLI、真实 detached 父+孙进程组回收、真实 watchdog 退出路径、原子端口绑定与预检守卫，无需模型密钥或 Chrome（R-046/R-054）
 - 台阶: n/a
-- 实际跑了什么: `pnpm exec vitest run tests/checks/eval/ tests/checks/e2e/` PASS (17 files, 96 tests); `pnpm probe:eval -- --self-check` PASS (29 slices, 8 categories, track=legacy, evalSetSha=379e291b98cb, replay=dsh-web-replay events=24 turns=1); after `isLoopbackPortFree` dedup refactor in `runtime-hygiene.ts`: `pnpm exec vitest run tests/checks/e2e/runtime-hygiene.test.ts` PASS (5 tests, 4.16s); `pnpm typecheck` PASS; `pnpm lint` PASS; `pnpm verify:fast` PASS (30 gates; after rebuilding gitignored `packages/bizsim-pack/lib/client.js` via `pnpm build:client`); `pnpm openspec:check` PASS
+- 实际跑了什么: `pnpm verify:closeout -- --base 2bd2ed6d` PASS (`verify:fast` 30/30 gates, report `runtime/reports/verify/2026-12-26T20-30-33-477Z.json`; `test:checks` 123 files / 1055 tests PASS, 67.9s; `test:docs` 154/154 PASS); `pnpm probe:eval -- --self-check` PASS (29 slices, 8 categories, track=legacy, evalSetSha=379e291b98cb); independent review `subagent:f107d826-ec12-42ec-bc10-94bbc5bf643b` APPROVED on `21cbaaaf` (+ synthetic home path / port test literal edits for hygiene/document-only gates).
 - 证据坐标: `tests/checks/eval/eval-blind-ab.test.ts`, `tests/checks/e2e/runtime-hygiene.test.ts`, `tests/checks/e2e/e2e-preflight.test.ts`
 - 先红检查: (1) 首次导出 `first.json` 时 `scanBlindBundleForLeaks` 真实报红命中 `pairs/pair-*.md` 的 `first-attempt rate`（已改为 `initial attempt rate` 后转绿）；(2) `eval-blind-ab.test.ts` 对 6 类注入泄漏（`arm-label`/`forbidden-token`/`version`/`digest`/`path`）、包内 `keyOut`/`lockPath`、跨轨 parity、泄漏试样文本及篡改 `lockDigest`/`bundle` 逐项验证 fail-closed；(3) `runtime-hygiene.test.ts` 对含忽略 `SIGTERM` 孙进程（`i % 25 === 0`）的 100 次压测与 1ms watchdog 超时退出验证转绿
-- 未执行的检查: Windows 实机 `taskkill /T /F`（macOS 上仅经注入 hook 验证参数与分支）、真实 Chrome/DSH E2E 页面探测（R-046 不进 `pnpm test`）、全量 `pnpm test` 与 `pnpm verify:closeout`（按隔离 worktree 约束留给 master 终验与归档）
+- 未执行的检查: Windows 实机 `taskkill /T /F`（macOS 上仅经注入 hook 验证参数与分支）、真实 Chrome/DSH E2E 页面探测（R-046 不进 `pnpm test`）
 - 删除项: 删除 `probes/e2e/cdp-harness.ts`/`session.ts`/`page-replay.ts`/`dom-replay.ts`/`cockpit-shot.ts` 中重复或硬编码的 Chrome 路径、`dsh-page.ts` 中 `Math.random() * 300` 端口公式、`probes/eval/run.ts` 中非 detached `spawn` 与阻塞 `spawnSync` setup、`probes/eval/run.ts` 与 `probes/e2e/cockpit-shot.ts` watchdog 中的裸 `process.exit`、`probes/e2e/shared.ts` 中重复的 `stopChrome`/`portFree` 实现
 - 归属文件: `probes/e2e/README.md`, `probes/e2e/cdp-harness.ts`, `probes/e2e/cockpit-shot.ts`, `probes/e2e/dom-replay.ts`, `probes/e2e/dsh-page.ts`, `probes/e2e/page-replay.ts`, `probes/e2e/preflight.ts`, `probes/e2e/runtime-hygiene.ts`, `probes/e2e/session.ts`, `probes/e2e/shared.ts`, `probes/eval/README.md`, `probes/eval/blind-ab.ts`, `probes/eval/run.ts`, `probes/eval/stats.ts`, `tests/checks/README.md`, `tests/checks/e2e/e2e-preflight.test.ts`, `tests/checks/e2e/runtime-hygiene.test.ts`, `tests/checks/eval/eval-blind-ab.test.ts`
 
