@@ -8,7 +8,8 @@ description: Use when analysis, red team, panel, and PEV-A are complete and the 
 If the case is already at `reviewed`, skip the assessment rewrite and go to the
 H1 route step; do not advance to `reviewed` again.
 
-Write `assessment/ASSESSMENT.md`; its header carries the current
+Finalize the drafted `assessment/ASSESSMENT.md` (and `assessment/DECISIONS.md`)
+prepared before PEV-A validation; its header carries the current
 `source_iteration` and `source_basis_digest` (from `bizsim_state`, `state.json`, or `bsim digest`).
 
 1. Core conclusion (one paragraph; what is supported and what is not).

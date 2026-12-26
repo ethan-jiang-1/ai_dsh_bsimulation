@@ -18,7 +18,7 @@
 | `candidates/C*/PLAN.md` | Lead |
 | `deliverables/FINAL.md` | Lead |
 | `decisions/DECISIONS.md` | Lead, after a human or operator decision |
-| `journal.md` | any role, append-only |
+| `journal.md` | Lead and `bsim` only (append at bottom) |
 | `README.md`, `reference/` | pack; copied at init; not authority |
 | `TRACE.md` | `bsim trace --write`; derived |
 

@@ -38,5 +38,5 @@ Create nothing before human confirmation. Pre-case CLI (never probe `which bsim`
 5. **On confirm, create once** (no Basis work yet):
    - Inbox: `--inbox <workspace>/runs/_inbox-<id>` freezes `input/BP.md` + `input/materials/` atomically. Run `<cli> init --workspace <workspace> --slug <slug> [--inbox ... | --bp <tempFile>] --type <resolved> [--method multi-period-cashflow] --question "<question>"` (`--language zh|en` only on override; omit `--method` for `what-if`; delete temp `--bp` after init).
    - First set the session working directory to `<workspace>/runs/case-<slug>` via `bizsim_enter_case` (emits `workspace-root/change` for bind/trace), then `./bin/bsim session <workspace>/runs/case-<slug> --id "$DSH_SESSION_ID"`.
-   - Write full `frame/GOAL.md` (`## Run posture`), run `./bin/bsim decide <run> --type frame_run --option confirm`, `./bin/bsim check <run> --gate frame`, `./bin/bsim advance <run> --to framed`.
+   - Write full `frame/GOAL.md` (`## Run posture`), run `./bin/bsim decide <run> --type frame_run --option confirm [--authorize-candidates]` (only if human chose it at H0), `./bin/bsim check <run> --gate frame`, `./bin/bsim advance <run> --to framed`.
    - First `todo_write`: the five stage names (plain words, no `B-*`/`PEV`/`publish`), updated per stage. Inform user and load `basis`.

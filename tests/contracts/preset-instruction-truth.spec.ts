@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { deriveGateHints } from '../../packages/bizsim-pack/src/lib/gate-hints.ts'
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const read = (rel: string): string => fs.readFileSync(path.join(root, rel), 'utf8')
@@ -61,4 +62,47 @@ test('the synthesize skill restricts the candidate route to decision_review', ()
   const skill = read('packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md')
   assert.match(skill, /`candidates` is legal only for `decision_review`/)
   assert.match(skill, /offer `finalize\|stop`/)
+})
+
+test('deriveGateHints plan default names candidates/C*/PLAN.md and every default hint matches a real case artifact', () => {
+  const planHints = deriveGateHints('plan', ['generic plan error'])
+  assert.equal(planHints[0]?.file, 'candidates/C*/PLAN.md')
+  const gates = ['frame', 'basis', 'sources', 'brief', 'scenario', 'final', 'plan', 'authorize', 'review', 'pev', 'assessment', 'record', 'pack'] as const
+  for (const gate of gates) {
+    const hints = deriveGateHints(gate, [`generic ${gate} error`])
+    assert.ok(hints.length > 0, `expected default hint for gate ${gate}`)
+    for (const hint of hints) {
+      assert.ok(!hint.file.includes('CANDIDATE.md'), `gate ${gate} must never point to nonexistent CANDIDATE.md`)
+    }
+  }
+})
+
+test('shipped skills, method-library, simulate/PEV order, critic inputs, and journal ownership stay mutually consistent', () => {
+  const library = read('packages/bizsim-pack/scaffold/templates/run/reference/method-library.md')
+  assert.match(library, /^\| `domain-analysis` \|/m, 'method-library must list domain-analysis')
+  assert.match(library, /^\| `multi-period-cashflow` \|/m, 'method-library must list multi-period-cashflow')
+
+  const simulate = read('packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md')
+  const synthesize = read('packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md')
+  assert.match(simulate, /draft `assessment\/ASSESSMENT\.md` and `assessment\/DECISIONS\.md` before/i, 'simulate must draft assessment before PEV-A validation')
+  assert.match(synthesize, /finalize.*drafted.*assessment|existing draft/i, 'synthesize must align with finalizing drafted assessment')
+
+  const criticPreset = read('packages/bizsim-pack/presets/critic/preset.patch.yml')
+  const redTeam = read('packages/bizsim-pack/presets/critic/skills/red-team/SKILL.md')
+  assert.match(criticPreset, /assessment\/.*panel\/.*(?:已起草|若已有|when (?:already )?drafted|if present)|(?:若已有|已起草).*assessment\/.*panel\//i)
+  assert.match(redTeam, /`assessment\/`.*(?:if present|when already drafted)|`panel\/`.*(?:if present|when already drafted)/i)
+
+  const journal = read('packages/bizsim-pack/scaffold/templates/run/journal.md')
+  const owners = read('packages/bizsim-pack/scaffold/templates/run/reference/OWNERS.md')
+  assert.doesNotMatch(journal, /newest on top|any role/i)
+  assert.match(journal, /Lead.*bsim|bsim.*Lead/i)
+  assert.match(journal, /bottom|end/i)
+  assert.doesNotMatch(owners, /\| `journal\.md` \| any role/i)
+  assert.match(owners, /\| `journal\.md` \|[^\n]*Lead[^\n]*bsim|bsim[^\n]*Lead/i)
+
+  const start = read('packages/bizsim-pack/presets/lead/skills/start/SKILL.md')
+  const intake = read('packages/bizsim-pack/presets/lead/skills/intake/SKILL.md')
+  assert.ok(start.includes('--authorize-candidates'), 'start skill must mention --authorize-candidates')
+  assert.match(intake, /kickoff briefing|开场交底/i, 'intake skill must align with kickoff briefing')
+  assert.match(intake, /确认问题.*"Frame"|"Frame".*确认问题/, 'intake skill must align plain-language H0 header')
 })

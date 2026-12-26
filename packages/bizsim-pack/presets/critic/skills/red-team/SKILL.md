@@ -5,8 +5,7 @@ description: Use when the Lead asks for adversarial review of the Basis, scenari
 
 # Red team
 
-1. Read `basis/BASIS.md`, `scenarios/SCENARIOS.md`, `assessment/`, `work/`, and
-   `panel/`.
+1. Read `basis/BASIS.md`, `scenarios/SCENARIOS.md`, `work/`, and `assessment/` / `panel/` (when already drafted).
 2. Attack the weakest links, not the easiest prose:
    - single-source or missing evidence;
    - unit/time-scope mismatches;

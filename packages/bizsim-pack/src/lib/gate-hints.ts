@@ -240,7 +240,7 @@ const GATE_DEFAULTS: Readonly<Record<string, GateRepairHint>> = {
     command: './bin/bsim check <run> --gate final',
   },
   plan: {
-    file: 'candidates/C*/CANDIDATE.md',
+    file: 'candidates/C*/PLAN.md',
     section_or_key: Object.keys(PLAN_TABLES).map(s => `## ${s}`).join(', '),
     command: './bin/bsim check <run> --gate plan',
   },
