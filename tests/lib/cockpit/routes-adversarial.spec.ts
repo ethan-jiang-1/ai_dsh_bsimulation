@@ -1116,3 +1116,20 @@ test('read routes reject symlink runs before isRunDir and session enter rejects 
   assert.equal(enterNonRunSym.status, 400)
   assert.match(enterNonRunSym.json?.error ?? '', /symlink/i)
 })
+
+test('POST JSON routes reject arrays, primitives, and null with 400 expected a JSON object', async () => {
+  const { routes } = makeRouter({ connection: { admit: () => ({ peer: {} }) } })
+  const targets = ['/bizsim/cases/new', '/bizsim/session/enter', '/bizsim/case/accept-pack'] as const
+  const nonObjects = ['[]', '[1, 2]', 'null', '"str"', '42', 'true'] as const
+
+  for (const endpoint of targets) {
+    for (const rawBody of nonObjects) {
+      const res = await callRoute(routes, endpoint, { method: 'POST', body: rawBody })
+      assert.equal(res.status, 400, `${endpoint} body=${rawBody} must return 400`)
+      assert.equal(res.json?.error, 'expected a JSON object', `${endpoint} body=${rawBody} must report expected a JSON object`)
+    }
+    // Control: `{}` passes JSON-object validation and hits route-specific validation instead.
+    const emptyObj = await callRoute(routes, endpoint, { method: 'POST', body: '{}' })
+    assert.notEqual(emptyObj.json?.error, 'expected a JSON object', `${endpoint} body={} must pass JSON-object validation`)
+  }
+})

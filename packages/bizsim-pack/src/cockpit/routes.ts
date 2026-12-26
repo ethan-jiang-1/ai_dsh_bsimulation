@@ -686,11 +686,11 @@ async function readPostJsonObject(
     send(res, 400, { error: errorMessageOf(error) })
     return null
   }
-  if (!payload || typeof payload !== 'object') {
+  if (!isRecord(payload)) {
     send(res, 400, { error: 'expected a JSON object' })
     return null
   }
-  return isRecord(payload) ? payload : {}
+  return payload
 }
 
 /**
