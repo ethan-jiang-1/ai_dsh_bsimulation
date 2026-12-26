@@ -47,10 +47,10 @@ test('a schema outside the supported range fails closed', () => {
   })
   const gate = checkAgentPack(runDir)
   assert.equal(gate.ok, false)
-  assert.match(gate.errors.join('; '), /v7\.\.v13/)
+  assert.match(gate.errors.join('; '), /v7\.\.v14/)
   const advance = bsim(['advance', runDir, '--to', 'framed'])
   assert.equal(advance.status, 2)
-  assert.match(advance.stderr, /v7\.\.v13/)
+  assert.match(advance.stderr, /v7\.\.v14/)
   const accept = bsim(['accept-pack', runDir])
   assert.equal(accept.status, 2)
   assert.match(accept.stderr, /outside this pack's supported range/)
@@ -218,7 +218,7 @@ test('migrate-case omits transient lock reclaim files and refreshes pack manuals
 
 test('advance fails record gate instead of downgrading to legacy when state omits run_schema_version', () => {
   const runDir = freshRun()
-  assert.equal(bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm']).status, 0)
+  assert.equal(bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']).status, 0)
   const statePath = path.join(runDir, 'state.json')
   const st = JSON.parse(fs.readFileSync(statePath, 'utf8')) as StateJson
   delete st.run_schema_version
@@ -230,7 +230,7 @@ test('advance fails record gate instead of downgrading to legacy when state omit
 
   // Boundary: true unversioned legacy case with neither state nor RUN_RECORD version still advances.
   const legacyDir = freshRun()
-  assert.equal(bsim(['decide', legacyDir, '--type', 'frame_run', '--option', 'confirm']).status, 0)
+  assert.equal(bsim(['decide', legacyDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']).status, 0)
   const legacyState = JSON.parse(fs.readFileSync(path.join(legacyDir, 'state.json'), 'utf8')) as StateJson
   delete legacyState.run_schema_version
   fs.writeFileSync(path.join(legacyDir, 'state.json'), `${JSON.stringify(legacyState, null, 2)}\n`, 'utf8')

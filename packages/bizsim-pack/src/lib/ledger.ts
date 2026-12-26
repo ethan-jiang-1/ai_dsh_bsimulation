@@ -16,8 +16,17 @@ import { adoptionGuardsRejection } from './brief-core.ts'
 import { planDigest } from './digest.ts'
 import { headerValue } from './md.ts'
 import { assertAgentPack } from './gates/agent-pack.ts'
+import { verifyHumanDecisionProof } from './ask-receipt.ts'
 import { portableCaseText } from './paths.ts'
-import { mutateStateWithAudit, nowIso, readState, withLock, type AuditAppend, type RunState } from './state.ts'
+import {
+  effectiveStateSchemaVersion,
+  mutateStateWithAudit,
+  nowIso,
+  readState,
+  withLock,
+  type AuditAppend,
+  type RunState,
+} from './state.ts'
 import { appendContained, writeTransaction, type TransactionEntry } from './write.ts'
 import { caseFiles } from './read.ts'
 import { asText } from './value.ts'
@@ -441,14 +450,11 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
   }
   const ownerColumn = owner === 'human' ? 'user' : owner === 'operator' ? 'operator' : null
   if (!ownerColumn) throw new Error(`unknown decision owner: ${owner} (expected human|operator)`)
-  const facts: string[] = []
-  if (digest) facts.push(`basis_digest=${digest}`)
-  if (type === 'frame_run') facts.push(`candidate_drafting=${authorizeCandidates ? 'authorized' : 'not_authorized'}`)
-  if (callId) facts.push(`call_id=${callId}`)
-  else if (/(?:^|[;\s])call_id=/i.test(note)) facts.push('call_id=none')
-  // Machine facts come first: a user note that repeats a fact key must not
-  // shadow the recorded value for the readers.
-  const noteText = [...facts, note].filter(Boolean).join('; ')
+  const baseFacts: string[] = []
+  if (digest) baseFacts.push(`basis_digest=${digest}`)
+  if (type === 'frame_run') baseFacts.push(`candidate_drafting=${authorizeCandidates ? 'authorized' : 'not_authorized'}`)
+  if (callId) baseFacts.push(`call_id=${callId}`)
+  const noteSpoofsCallId = /(?:^|[;\s])call_id=/i.test(note)
   return withLock(runDir, () => {
     if (callId) {
       const existingId = findIdempotentDecision(runDir, callId, {
@@ -471,6 +477,25 @@ export function appendDecision(runDir: string, input: AppendDecisionInput): stri
     } else if (type === 'candidate_disposition') {
       effectiveCandidate = resolveDispositionCommitCandidate(runDir, state, option, candidate)
     }
+    const facts = [...baseFacts]
+    let resolvedCallId: string | null = callId
+    if ((effectiveStateSchemaVersion(runDir, state) ?? 0) >= 14) {
+      if (owner === 'operator') {
+        facts.unshift('proof=operator')
+      } else {
+        const verified = verifyHumanDecisionProof(runDir, state, { type, callId })
+        if (!verified.ok) throw new Error(verified.error)
+        facts.unshift(`proof=${verified.proof}`)
+        if (!callId && verified.callId) {
+          resolvedCallId = verified.callId
+          facts.push(`call_id=${verified.callId}`)
+        }
+      }
+    }
+    if (!resolvedCallId && noteSpoofsCallId) facts.push('call_id=none')
+    // Machine facts come first: a user note that repeats a fact key must not
+    // shadow the recorded value for the readers.
+    const noteText = [...facts, note].filter(Boolean).join('; ')
     const id = nextDecisionId(runDir)
     const row = `| ${id} | ${cell(type)} | ${state.phase} | ${cell(option)} | ${cell(effectiveCandidate)} | ${ownerColumn} | confirmed | ${cell(noteText)} |\n`
     // Row, state, and compass are one commit. The derivation reads the ledger (the

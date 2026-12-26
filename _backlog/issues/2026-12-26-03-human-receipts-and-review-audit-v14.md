@@ -71,3 +71,7 @@ type: Feature
 - why_this_many: 按能力域与 `R-049` 上限拆为 2 个 `protected` 变更：① `human-ask-receipts-v14`（`platform/host-runtime` MOD + `run/protocol`，升 v14）；② `independent-review-tamper-audit`（`run/gates` + `run/evidence`）。
 - not_split_because: 均属于 v14 人类主权与独立复核防伪信任契约，`checkTrace` 直接消费拍板回执与共享篡改审计。
 - landing_order: human-ask-receipts-v14 → independent-review-tamper-audit
+
+## 落地关联
+
+- change: `human-ask-receipts-v14` (proposed)

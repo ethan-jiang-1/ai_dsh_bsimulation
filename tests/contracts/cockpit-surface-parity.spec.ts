@@ -382,7 +382,7 @@ function createCanonicalWorkspace() {
     writeBasis(dir)
     quietInProcess(() => advanceCmd.run({ positional: ['advance', dir], flags: { to: 'basis' } }))
     quietInProcess(() => decideCmd.run({
-      positional: ['decide', dir],
+      positional: ['decide', dir, '--owner', 'operator'],
       flags: { type: 'basis_authorize', option: 'approve', digest: basisDigest(dir), owner: 'operator' },
     }))
     writeScenarios(dir)
@@ -417,14 +417,14 @@ function createCanonicalWorkspace() {
   // 5. case-h2-pending: candidates route at validated BEFORE candidate_disposition, while brief.ask has Recommended
   const h2PendingDir = seedReviewedDir('case-h2-pending')
   quietInProcess(() => decideCmd.run({
-    positional: ['decide', h2PendingDir],
+    positional: ['decide', h2PendingDir, '--owner', 'operator'],
     flags: { type: 'review_route', option: 'candidates', owner: 'operator' },
   }))
   writeCandidate(h2PendingDir, 'C1')
   writeCandidate(h2PendingDir, 'C2')
   quietInProcess(() => decideCmd.run({
-    positional: ['decide', h2PendingDir],
-    flags: { type: 'candidate_selection', option: 'select', candidate: 'C1', owner: 'human' },
+    positional: ['decide', h2PendingDir, '--owner', 'operator'],
+    flags: { type: 'candidate_selection', option: 'select', candidate: 'C1', owner: 'operator' },
   }))
   quietInProcess(() => advanceCmd.run({ positional: ['advance', h2PendingDir], flags: { to: 'candidates' } }))
   writePevLane(h2PendingDir, 'candidates/C1/pev/c', 1, 'pass')
@@ -446,22 +446,22 @@ function createCanonicalWorkspace() {
   // 5b. case-h2-recorded: validated AFTER candidate_disposition=adopt (unrelated brief options)
   const h2Dir = seedReviewedDir('case-h2-recorded')
   quietInProcess(() => decideCmd.run({
-    positional: ['decide', h2Dir],
+    positional: ['decide', h2Dir, '--owner', 'operator'],
     flags: { type: 'review_route', option: 'candidates', owner: 'operator' },
   }))
   writeCandidate(h2Dir, 'C1')
   writeCandidate(h2Dir, 'C2')
   quietInProcess(() => decideCmd.run({
-    positional: ['decide', h2Dir],
-    flags: { type: 'candidate_selection', option: 'select', candidate: 'C1', owner: 'human' },
+    positional: ['decide', h2Dir, '--owner', 'operator'],
+    flags: { type: 'candidate_selection', option: 'select', candidate: 'C1', owner: 'operator' },
   }))
   quietInProcess(() => advanceCmd.run({ positional: ['advance', h2Dir], flags: { to: 'candidates' } }))
   writePevLane(h2Dir, 'candidates/C1/pev/c', 1, 'pass')
   syncEvidenceHeaders(h2Dir)
   quietInProcess(() => advanceCmd.run({ positional: ['advance', h2Dir], flags: { to: 'validated' } }))
   quietInProcess(() => decideCmd.run({
-    positional: ['decide', h2Dir],
-    flags: { type: 'candidate_disposition', option: 'adopt', candidate: 'C1', owner: 'human' },
+    positional: ['decide', h2Dir, '--owner', 'operator'],
+    flags: { type: 'candidate_disposition', option: 'adopt', candidate: 'C1', owner: 'operator' },
   }))
   const h2Brief = sampleBrief(h2Dir, {
     ask: {

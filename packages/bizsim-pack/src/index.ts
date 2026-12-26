@@ -12,6 +12,7 @@ import { installCredentialInheritance } from './host/credentials.ts'
 import { createBizSimHostService, installBizSimService } from './host/bizsim-service.ts'
 import { installCaseAnchor } from './host/case-anchor.ts'
 import { installDefaultWorkspaceBootstrap } from './host/default-workspace.ts'
+import { installAskReceipts } from './host/ask-receipts.ts'
 import { installPresentReceipts } from './host/receipts.ts'
 import {
   createRetryBreakerTracker,
@@ -393,6 +394,9 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
 
   // Present receipts travel with the case; the log remains the fallback.
   installPresentReceipts(ctx)
+
+  // Passive human ask receipts (v14+); buffers pre-case H0 answers until bind.
+  installAskReceipts(ctx)
 
   // Link a newly created Lead session to its case after the log proves cwd.
   installSessionLink(ctx)

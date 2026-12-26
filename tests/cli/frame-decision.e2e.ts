@@ -2,6 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import { appendAskReceipt, makeAskReceipt } from '../../packages/bizsim-pack/src/lib/ask-receipt.ts'
 import { readState } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { BP, bsim, writeFrame } from '../helpers/run.ts'
 
@@ -80,7 +81,8 @@ test('confirm without a real question stays blocked', () => {
 test('H0 authorization provenance is explicit and human-owned', async () => {  const directory = path.resolve(fs.mkdtempSync(path.join('runtime', 'test-frame-')))
   try {
     const authorizedDir = freshCase(directory, 'case-auth-yes')
-    assert.equal(bsim(['decide', authorizedDir, '--type', 'frame_run', '--option', 'confirm', '--authorize-candidates']).status, 0)
+    appendAskReceipt(authorizedDir, makeAskReceipt({ sessionId: 'session-frame-yes', callId: 'call-auth-yes', source: 'tools_result', answerCount: 1 }))
+    assert.equal(bsim(['decide', authorizedDir, '--type', 'frame_run', '--option', 'confirm', '--authorize-candidates', '--call-id', 'call-auth-yes']).status, 0)
 
     const operatorDir = freshCase(directory, 'case-auth-operator')
     const rejected = bsim(['decide', operatorDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator', '--authorize-candidates'])
@@ -88,7 +90,8 @@ test('H0 authorization provenance is explicit and human-owned', async () => {  c
     assert.match(rejected.stderr, /owner human/)
 
     const plainDir = freshCase(directory, 'case-auth-no')
-    assert.equal(bsim(['decide', plainDir, '--type', 'frame_run', '--option', 'confirm']).status, 0)
+    appendAskReceipt(plainDir, makeAskReceipt({ sessionId: 'session-frame-no', callId: 'call-auth-no', source: 'tools_result', answerCount: 1 }))
+    assert.equal(bsim(['decide', plainDir, '--type', 'frame_run', '--option', 'confirm', '--call-id', 'call-auth-no']).status, 0)
 
   } finally {
     fs.rmSync(directory, { recursive: true, force: true })

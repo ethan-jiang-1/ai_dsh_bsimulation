@@ -43,7 +43,7 @@ async function recordBacktickSource(runDir: string, root: string): Promise<void>
     status: 'draft',
   }))
   await research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile } })
-  await research.run({ positional: ['research', 'approve', runDir], flags: { plan: 'P1' } })
+  await research.run({ positional: ['research', 'approve', runDir], flags: { plan: 'P1', owner: 'operator' } })
   await research.run({
     positional: ['research', 'record', runDir],
     flags: {
@@ -74,7 +74,7 @@ async function recordUrlSource(runDir: string, root: string, url: string): Promi
     status: 'draft',
   }))
   await research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile } })
-  await research.run({ positional: ['research', 'approve', runDir], flags: { plan: 'P1' } })
+  await research.run({ positional: ['research', 'approve', runDir], flags: { plan: 'P1', owner: 'operator' } })
   await research.run({
     positional: ['research', 'record', runDir],
     flags: {
@@ -116,7 +116,7 @@ test('research record round-trips a backtick and backslash URL through checkSour
     status: 'draft',
   }))
   await research.run({ positional: ['research', 'plan', runDir2], flags: { file: planFile } })
-  await research.run({ positional: ['research', 'approve', runDir2], flags: { plan: 'P1' } })
+  await research.run({ positional: ['research', 'approve', runDir2], flags: { plan: 'P1', owner: 'operator' } })
   await research.run({
     positional: ['research', 'record', runDir2],
     flags: { url, sha256: 'b'.repeat(64), 'retrieved-at': '2026-12-01T00:00:00Z', license: 'MIT', freshness: 'current', quality: 'high' },

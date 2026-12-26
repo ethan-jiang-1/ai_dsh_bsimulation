@@ -45,8 +45,8 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 
 - **Invariant:** H0/H1/H2 are recorded as decision rows; an operator-prepared answer is `operator`.
 - **Owner:** [run/protocol spec](openspec/specs/run/protocol/spec.md) + [human decision boundaries](openspec/policies/human-decision-boundaries.md).
-- **Detector:** 无（H0/H1 记录是流程性的，见 Limit；裁决权在人工，任何门禁绿都不等于人的决定）
-- **Limit:** H0/H1 recording is procedural, not fully gated; a green gate is never a human decision.
+- **Detector:** `packages/bizsim-pack/src/lib/ask-receipt.ts` + `packages/bizsim-pack/src/host/ask-receipts.ts` + `packages/bizsim-pack/src/hitl/egress.ts` + `tests/lib/host/ask-receipts.spec.ts` + `tests/lib/run/human-ask-receipts-v14.e2e.ts`.
+- **Limit:** `v14+` verifies a non-pending, non-skipped human reply or turn participated in the decision (and `v7–v13` stay exempt); a verified receipt proves participation, not business judgment quality, and a green gate is never a human decision.
 - **Tier:** L4 human review is release acceptance, not a per-change R&D gate ([R-054](openspec/rejected/repo.md#r-054)); R&D is L0-L3.
 
 ## 7. Intent → contract is a narrow bridge, and the record reconciles with git

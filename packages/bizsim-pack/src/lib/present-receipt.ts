@@ -105,8 +105,9 @@ export function makePresentReceipt({
   }
 }
 
-export function appendPresentReceipt(runDir: string, row: PresentReceiptRow): ContainedPath {
-  const file = appendContained(runDir, RECEIPT_FILE, `${JSON.stringify(row)}\n`, { mode: 0o600 })
+/** Append one private `0600` JSONL receipt row under the case, enforcing mode on existing files. */
+export function appendPrivateReceipt(runDir: string, rel: string, row: unknown): ContainedPath {
+  const file = appendContained(runDir, rel, `${JSON.stringify(row)}\n`, { mode: 0o600 })
   try {
     // bizsim-lint-allow no-raw-case-fs: enforces 0600 on pre-existing receipt file
     fs.chmodSync(file, 0o600)
@@ -114,6 +115,28 @@ export function appendPresentReceipt(runDir: string, row: PresentReceiptRow): Co
     /* an existing file keeps its mode */
   }
   return file
+}
+
+/** Return the highest non-negative integer event `seq` in a session log, or null when unreadable/absent. */
+export function maxSessionEventSeq(sessionId: string): number | null {
+  let maxSeq: number | null = null
+  const lookup = describeSessionLookup(sessionId)
+  if (!lookup.log) return null
+  try {
+    forEachSessionEvent(lookup.log, (event) => {
+      if (typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq >= 0 && (maxSeq === null || event.seq > maxSeq)) {
+        maxSeq = event.seq
+      }
+      return true
+    })
+  } catch (error) {
+    if (!(error instanceof Error)) throw error
+  }
+  return maxSeq
+}
+
+export function appendPresentReceipt(runDir: string, row: PresentReceiptRow): ContainedPath {
+  return appendPrivateReceipt(runDir, RECEIPT_FILE, row)
 }
 
 /**
@@ -135,19 +158,7 @@ export function preparePresentEvidenceInvalidation(runDir: string, sessionId: st
   if (sessionId) {
     const previousReceipt = findPresentReceipt(runDir, sessionId, 'deliverables/FINAL.md')
     remember(previousReceipt?.seq)
-    const lookup = describeSessionLookup(sessionId)
-    if (lookup.log) {
-      try {
-        forEachSessionEvent(lookup.log, (event) => {
-          remember(event.seq)
-          return true
-        })
-      } catch (error) {
-        if (!(error instanceof Error)) throw error
-        // A corrupt session log must not block rerun; the previous receipt seq,
-        // when present, remains a usable watermark.
-      }
-    }
+    remember(maxSessionEventSeq(sessionId))
   }
   return { sessionId, maxSeq }
 }

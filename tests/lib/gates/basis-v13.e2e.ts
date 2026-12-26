@@ -44,7 +44,7 @@ function basisItem(overrides: Record<string, unknown> = {}): Record<string, unkn
 }
 
 test('RUN_SCHEMA_VERSION bumps to 13', () => {
-  assert.equal(RUN_SCHEMA_VERSION, 13)
+  assert.equal(RUN_SCHEMA_VERSION, 14)
 })
 
 test('bsim basis --write replaces only ## Basis Items under lock before freeze and supports read-only preview', () => {

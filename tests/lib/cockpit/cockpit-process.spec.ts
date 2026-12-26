@@ -808,7 +808,7 @@ test('a fresh intake case reports intakePending until frame_run confirm', () => 
   assert.equal(summary?.key, 'intakePending', 'a brand-new case has no confirmed frame')
 
   // Boundary: a recorded frame_run confirm flips it back.
-  appendDecision(runDir, { type: 'frame_run', option: 'confirm' })
+  appendDecision(runDir, { type: 'frame_run', option: 'confirm', owner: 'operator' })
   const confirmed = buildProcessDetail(runDir, readState(runDir)).phases.find(phase => phase.id === 'intake')?.summary
   assert.equal(confirmed?.key, 'intakeConfirmed')
 })

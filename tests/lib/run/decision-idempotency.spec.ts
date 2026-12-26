@@ -2,6 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import { appendAskReceipt, makeAskReceipt } from '../../../packages/bizsim-pack/src/lib/ask-receipt.ts'
 import { appendDecision, decisionNoteValue, decisionRows } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { PHASES, STATUSES, mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { RUN_PHASES, RUN_STATUSES } from '../../../packages/bizsim-pack/src/shared/contracts.ts'
@@ -12,8 +13,14 @@ test('shared RunPhase/RunStatus enums align exactly with state.ts PHASES/STATUSE
   assert.deepEqual([...RUN_STATUSES], [...STATUSES])
 })
 
+const seedAsk = (dir: string, callId: string) => {
+  appendAskReceipt(dir, makeAskReceipt({ sessionId: 'session-idemp-test', callId, source: 'tools_result', answerCount: 1 }))
+}
+
 test('appendDecision deduplicates identical call_id retries idempotently and rejects conflicts or spoofing', () => {
   const runDir = freshRun()
+  seedAsk(runDir, 'call_h0_001')
+  seedAsk(runDir, 'call_h0_002')
 
   const firstId = appendDecision(runDir, {
     type: 'frame_run',
@@ -87,7 +94,9 @@ test('appendDecision call_id checks candidate and candidates match on candidate_
   const state = JSON.parse(fs.readFileSync(statePath, 'utf8')) as { phase: string; status: string }
   state.phase = 'reviewed'
   fs.writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`, 'utf8')
-  appendDecision(runDir, { type: 'review_route', option: 'candidates', owner: 'human' })
+  seedAsk(runDir, 'call_h1_route')
+  seedAsk(runDir, 'call_h1_cand')
+  appendDecision(runDir, { type: 'review_route', option: 'candidates', owner: 'human', callId: 'call_h1_route' })
 
   const selId = appendDecision(runDir, {
     type: 'candidate_selection',
@@ -138,6 +147,9 @@ test('appendDecision call_id checks candidate and candidates match on candidate_
 
 test('unkeyed note call_id/foo_call_id cannot hijack real --call-id and owner/digest/authorizeCandidates mismatches fail closed', () => {
   const runDir = freshRun()
+  seedAsk(runDir, 'call_seed_note')
+  seedAsk(runDir, 'hijack')
+  seedAsk(runDir, 'call_owner_1')
   assert.equal(decisionNoteValue('foo_call_id=hijack; bar=1', 'call_id'), null)
 
   // Prior row without --call-id whose user note mentions call_id=hijack must NOT hijack a real callId.
@@ -187,6 +199,7 @@ test('unkeyed note call_id/foo_call_id cannot hijack real --call-id and owner/di
 
   // basis_authorize digest mismatch fails closed.
   mutateState(runDir, (s) => { s.phase = 'basis' })
+  seedAsk(runDir, 'call_basis_1')
   const d1 = 'a'.repeat(64)
   const d2 = 'b'.repeat(64)
   appendDecision(runDir, {
@@ -210,6 +223,7 @@ test('unkeyed note call_id/foo_call_id cannot hijack real --call-id and owner/di
 
 test('bsim decide --call-id exposes idempotent CLI retries without duplicating DEC rows', async () => {
   const runDir = freshRun()
+  seedAsk(runDir, 'cli_call_01')
   const first = await runCliInProcess([
     'decide',
     runDir,

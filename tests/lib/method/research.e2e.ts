@@ -41,7 +41,7 @@ function plannedAtBasis() {
   return cachedCliTemplate('research:plannedAtBasis', () => {
     const runDir = initViaCli('quick_review', { seed: true })
     assert.equal(bsim(['research', 'plan', runDir, '--file', planFile()]).status, 0)
-    assert.equal(bsim(['research', 'approve', runDir, '--plan', 'RP-1']).status, 0)
+    assert.equal(bsim(['research', 'approve', runDir, '--plan', 'RP-1', '--owner', 'operator']).status, 0)
     advanceViaCli(runDir, ['framed', 'basis'])
     return runDir
   })
@@ -107,7 +107,7 @@ test('record rejects a missing hash and an unapproved URL', async () => {
 
 test('record is pre-simulation and approve needs a plan', async () => {
   const runDir = initViaCli('quick_review', { seed: true })
-  assert.equal((await runCliInProcess(['research', 'approve', runDir, '--plan', 'RP-1'])).status, 2)
+  assert.equal((await runCliInProcess(['research', 'approve', runDir, '--plan', 'RP-1', '--owner', 'operator'])).status, 2)
   const simDir = plannedAtBasis()
   advanceViaCli(simDir, ['simulated'])
   const late = await runCliInProcess(['research', 'record', simDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y'])
@@ -177,9 +177,9 @@ test('the research CLI names unknown subcommands and invalid plan/record inputs'
   const unapproved = await runCliInProcess(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y'])
   assert.equal(unapproved.status, 2)
   assert.match(unapproved.stderr, /not approved/)
-  assert.match((await runCliInProcess(['research', 'approve', runDir, '--plan', 'RP-9'])).stderr, /not RP-9/)
-  assert.equal((await runCliInProcess(['research', 'approve', runDir, '--plan', 'RP-1'])).status, 0)
-  assert.match((await runCliInProcess(['research', 'approve', runDir, '--plan', 'RP-1'])).stderr, /already approved/)
+  assert.match((await runCliInProcess(['research', 'approve', runDir, '--plan', 'RP-9', '--owner', 'operator'])).stderr, /not RP-9/)
+  assert.equal((await runCliInProcess(['research', 'approve', runDir, '--plan', 'RP-1', '--owner', 'operator'])).status, 0)
+  assert.match((await runCliInProcess(['research', 'approve', runDir, '--plan', 'RP-1', '--owner', 'operator'])).stderr, /already approved/)
 
   const badUrl = await runCliInProcess(['research', 'record', runDir, '--url', 'http://example.test/a', '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y'])
   assert.match(badUrl.stderr, /https/)
@@ -200,7 +200,7 @@ test('research plan and approve succeed in basis phase before basis_authorize', 
   seedReviewed(runDir)
 
   assert.equal((await runCliInProcess(['research', 'plan', runDir, '--file', planFile()])).status, 0)
-  const approveAtBasis = await runCliInProcess(['research', 'approve', runDir, '--plan', 'RP-1', '--owner', 'human'])
+  const approveAtBasis = await runCliInProcess(['research', 'approve', runDir, '--plan', 'RP-1', '--owner', 'operator'])
   assert.equal(approveAtBasis.status, 0, approveAtBasis.stderr)
   assert.equal(readState(runDir).phase, 'basis')
 
@@ -209,7 +209,7 @@ test('research plan and approve succeed in basis phase before basis_authorize', 
 
   const lateRun = reviewedViaCli('quick_review', ['framed', 'basis', 'simulated'])
   assert.equal((await runCliInProcess(['research', 'plan', lateRun, '--file', planFile()])).status, 0)
-  const approveAtSimulated = await runCliInProcess(['research', 'approve', lateRun, '--plan', 'RP-1', '--owner', 'human'])
+  const approveAtSimulated = await runCliInProcess(['research', 'approve', lateRun, '--plan', 'RP-1', '--owner', 'operator'])
   assert.equal(approveAtSimulated.status, 2)
   assert.match(approveAtSimulated.stderr, /intake, framed, or basis.*simulated|current: simulated/)
 })
@@ -401,7 +401,7 @@ test('research accept refuses blocked or superseded cases and revoked research_a
   const preRevoke = JSON.parse(origState) as Record<string, unknown>
   preRevoke.phase = 'basis'
   fs.writeFileSync(statePath, `${JSON.stringify(preRevoke, null, 2)}\n`)
-  assert.equal(bsim(['decide', runDir, '--type', 'research_approve', '--option', 'reject', '--note', 'revoke']).status, 0)
+  assert.equal(bsim(['decide', runDir, '--type', 'research_approve', '--option', 'reject', '--note', 'revoke', '--owner', 'operator']).status, 0)
   fs.writeFileSync(statePath, origState)
   const revoked = bsim(['research', 'accept', runDir, '--source', 'SRC-2', '--reviewer', 'DEC-001'])
   assert.equal(revoked.status, 2, 'revoked research_approve must refuse accept')

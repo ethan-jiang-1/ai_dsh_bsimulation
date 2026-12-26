@@ -74,7 +74,7 @@ test('re-entering the phase the run is already in is an idempotent repair', () =
 test('rerun does not erase a human review_route stop', async () => {
   const runDir = reviewedViaCli('quick_review')
   const before = readState(runDir)
-  const stop = await runCliInProcess(['decide', runDir, '--type', 'review_route', '--option', 'stop', '--owner', 'human'])
+  const stop = await runCliInProcess(['decide', runDir, '--type', 'review_route', '--option', 'stop', '--owner', 'operator'])
   assert.equal(stop.status, 0, stop.stderr)
   assert.equal(readState(runDir).phase, 'reviewed')
 

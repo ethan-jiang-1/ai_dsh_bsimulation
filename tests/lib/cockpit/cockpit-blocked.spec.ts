@@ -167,8 +167,8 @@ test('a recorded block_disposition clears the pending block request', () => {
   appendFeedback(runDir, { text: 'unrelated note', disposition: 'deferred', route: 'human_decision' })
   assert.equal(pendingBlockRequest(runDir), 'blocked: demo', 'an unrelated human_decision row resolved the request')
 
-  appendDecision(runDir, { type: 'block_disposition', option: 'block' })
-  appendDecision(runDir, { type: 'block_disposition', option: 'resume' })
+  appendDecision(runDir, { type: 'block_disposition', option: 'block', owner: 'operator' })
+  appendDecision(runDir, { type: 'block_disposition', option: 'resume', owner: 'operator' })
   assert.equal(pendingBlockRequest(runDir), null, 'the recorded disposition must answer its own request')
 })
 
@@ -185,7 +185,7 @@ test('review_route=stop refuses candidate_disposition in both writer and project
         `${runType}: writer must refuse candidate_disposition ${option} on review_route=stop`,
       )
       assert.throws(
-        () => appendDecision(runDir, { type: 'candidate_disposition', option }),
+        () => appendDecision(runDir, { type: 'candidate_disposition', option, owner: 'operator' }),
         /review_route.*stop/i,
         `${runType}: appendDecision must reject candidate_disposition ${option} on review_route=stop`,
       )

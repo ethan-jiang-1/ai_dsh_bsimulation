@@ -139,7 +139,7 @@ function baseline(gate: string): string {
       mutateState(run, (state) => { state.phase = 'reviewed' })
       writeBasis(run)
       ensureBrief(run)
-      appendDecision(run, { type: 'candidate_disposition', option: 'adopt' })
+      appendDecision(run, { type: 'candidate_disposition', option: 'adopt', owner: 'operator' })
       writeFinal(run)
     }
     templateRoot = path.dirname(path.dirname(path.dirname(run)))

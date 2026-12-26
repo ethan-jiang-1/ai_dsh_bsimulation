@@ -66,7 +66,7 @@ test('list shows every run without selecting a latest', () => {
   assert.equal(rows.length, 2)
   assert.deepEqual(rows.map(row => row.run_id), ['case-a', 'case-b'])
   assert.equal(rows.some(row => 'latest' in row), false)
-  assert.equal(rows[0]?.run_schema_version, 13)
+  assert.equal(rows[0]?.run_schema_version, 14)
 })
 
 test('index is derived and never writes state', () => {

@@ -135,7 +135,7 @@ test('placeholder detection catches Chinese 待定 and punctuated TBD across fra
   // BUG-342: frame/GOAL.md sections & tables & posture
   const frameDir = freshRun({ type: 'quick_review', language: 'zh' } as { type?: string })
   writeFrame(frameDir)
-  appendDecision(frameDir, { type: 'frame_run', option: 'confirm' })
+  appendDecision(frameDir, { type: 'frame_run', option: 'confirm', owner: 'operator' })
   const cleanGoal = fs.readFileSync(path.join(frameDir, 'frame/GOAL.md'), 'utf8')
   assert.equal(runGate(frameDir, 'frame').ok, true, 'baseline clean frame must pass')
 
@@ -170,7 +170,7 @@ test('placeholder detection catches Chinese 待定 and punctuated TBD across fra
   writeScenarios(finalDir)
   writeAssessment(finalDir)
   mutateState(finalDir, (s) => { s.phase = 'reviewed' })
-  appendDecision(finalDir, { type: 'candidate_disposition', option: 'adopt' })
+  appendDecision(finalDir, { type: 'candidate_disposition', option: 'adopt', owner: 'operator' })
   writeFinal(finalDir)
   const cleanFinal = fs.readFileSync(path.join(finalDir, 'deliverables/FINAL.md'), 'utf8')
   assert.equal(runGate(finalDir, 'final').ok, true, 'baseline clean FINAL must pass')
@@ -251,7 +251,7 @@ test('a placeholder in the Evidence map claim cell fails final and brief', () =>
   writeScenarios(runDir)
   writeAssessment(runDir)
   mutateState(runDir, (s) => { s.phase = 'reviewed' })
-  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' })
+  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt', owner: 'operator' })
   writeFinal(runDir)
   const finalPath = path.join(runDir, 'deliverables/FINAL.md')
   const cleanFinal = fs.readFileSync(finalPath, 'utf8')
@@ -408,7 +408,7 @@ test('final gate validates CJK evidence filenames and ignores TBD/TODO inside fe
   writeScenarios(runDir)
   writeAssessment(runDir)
   mutateState(runDir, (s) => { s.phase = 'reviewed' })
-  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' })
+  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt', owner: 'operator' })
   writeFinal(runDir)
   const finalPath = path.join(runDir, 'deliverables/FINAL.md')
   const cleanFinal = fs.readFileSync(finalPath, 'utf8')
@@ -490,7 +490,7 @@ test('metamorphic EN/EUR and ZH/CNY full runs behave identically across frame, b
       fs.readFileSync(goalPath, 'utf8').replace('Decide whether the plan holds.', variant.objective),
       'utf8',
     )
-    appendDecision(runDir, { type: 'frame_run', option: 'confirm' })
+    appendDecision(runDir, { type: 'frame_run', option: 'confirm', owner: 'operator' })
 
     const basisRow = defaultBasisRow('B-001')
     basisRow[5] = variant.basisUnit
@@ -516,7 +516,7 @@ test('metamorphic EN/EUR and ZH/CNY full runs behave identically across frame, b
     })
 
     mutateState(runDir, (s) => { s.phase = 'reviewed' })
-    appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' })
+    appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt', owner: 'operator' })
     writeFinal(runDir, { body: variant.finalBody })
     syncEvidenceHeaders(runDir)
 

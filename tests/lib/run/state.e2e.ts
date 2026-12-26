@@ -106,7 +106,7 @@ test('CURRENT.md must match every derived field, not only phase', () => {
     ['- status: agent working (draft_by_agent)', '- status: blocked by agent (blocked_by_agent)'],
     ['- language: zh', '- language: en'],
     ['- iteration: 0', '- iteration: 99'],
-    ['- schema: 13', '- schema: 10'],
+    ['- schema: 14', '- schema: 10'],
     ['- run_type: quick_review', '- run_type: stress_test'],
     ['- active_decision: none', '- active_decision: DEC-001'],
     ['- active_candidate: none', '- active_candidate: cand-a'],
@@ -215,7 +215,7 @@ test('appendDecision names each invalid type, option, owner, digest, and phase',
   mutateState(runDir, (state) => { state.status = 'blocked' })
   assert.throws(() => appendDecision(runDir, { type: 'frame_run', option: 'confirm' }), /run is blocked/)
   mutateState(runDir, (state) => { state.status = 'draft_by_agent'; state.phase = 'reviewed' })
-  assert.throws(() => appendDecision(runDir, { type: 'candidate_selection', option: 'select' }), /requires --candidate/)
+  assert.throws(() => appendDecision(runDir, { type: 'candidate_selection', option: 'select', owner: 'operator' }), /requires --candidate/)
 })
 
 test('a parked advance refuses a run that moved while it waited', async () => {

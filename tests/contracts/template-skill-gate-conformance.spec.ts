@@ -52,7 +52,7 @@ function makeTempRun(runType: 'quick_review' | 'stress_test' | 'decision_review'
   appendDecision(runDir, {
     type: 'basis_authorize',
     option: 'approve',
-    owner: 'human',
+    owner: 'operator',
     digest,
   })
   writeScenarios(runDir)
@@ -353,11 +353,11 @@ test('shipped ASSESSMENT, panel, PEV-A, CANDIDATE, PEV-C, and FINAL templates pa
       s.status = 'human_review_needed'
     })
     writeCurrent(runDir)
-    appendDecision(runDir, { type: 'review_route', option: 'candidates', owner: 'human' })
+    appendDecision(runDir, { type: 'review_route', option: 'candidates', owner: 'operator' })
     fs.mkdirSync(path.join(runDir, 'candidates/C1'), { recursive: true })
     const candPlanPath = path.join(runDir, 'candidates/C1/PLAN.md')
     fs.writeFileSync(candPlanPath, instantiateCandidateDraftTemplate(digest), 'utf8')
-    appendDecision(runDir, { type: 'candidate_selection', option: 'select', candidates: 'C1', owner: 'human' })
+    appendDecision(runDir, { type: 'candidate_selection', option: 'select', candidates: 'C1', owner: 'operator' })
     const planPass = runGate(runDir, 'plan')
     assert.equal(planPass.ok, true, `CANDIDATE.template.md failed real plan gate: ${planPass.errors.join('; ')}`)
 
@@ -390,7 +390,7 @@ test('shipped ASSESSMENT, panel, PEV-A, CANDIDATE, PEV-C, and FINAL templates pa
       s.phase = 'validated'
       s.status = 'human_review_needed'
     })
-    const h2 = appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt', candidate: 'C1', owner: 'human' })
+    const h2 = appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt', candidate: 'C1', owner: 'operator' })
     writeCurrent(runDir)
     fs.mkdirSync(path.join(runDir, 'deliverables'), { recursive: true })
     const finalPath = path.join(runDir, 'deliverables/FINAL.md')

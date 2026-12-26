@@ -780,7 +780,7 @@ test('validateState rejects v12 state.json missing simulation while keeping v7..
 
     const statePath = path.join(runDir, 'state.json')
     const validV13 = JSON.parse(fs.readFileSync(statePath, 'utf8')) as Record<string, unknown>
-    assert.equal(validV13.run_schema_version, 13)
+    assert.equal(validV13.run_schema_version, 14)
 
     const missingSimV12: Record<string, unknown> = { ...validV13, run_schema_version: 12 }
     delete missingSimV12.simulation

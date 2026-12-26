@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
+import { appendAskReceipt, makeAskReceipt } from '../../packages/bizsim-pack/src/lib/ask-receipt.ts'
 import { mutateState, readState } from '../../packages/bizsim-pack/src/lib/state.ts'
 import {
   CLI,
@@ -222,7 +223,8 @@ test('decide records who supplied the decision', async () => {
   assert.match(robot.stderr, /unknown decision owner/)
   assert.equal(fs.readFileSync(file, 'utf8'), before, 'a rejected decision must not be recorded')
 
-  const human = await runCliInProcess(['decide', runDir, '--type', 'frame_run', '--option', 'confirm'])
+  appendAskReceipt(runDir, makeAskReceipt({ sessionId: 'session-surf-human', callId: 'call-surf-human', source: 'tools_result', answerCount: 1 }))
+  const human = await runCliInProcess(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'human', '--call-id', 'call-surf-human'])
   assert.equal(human.status, 0)
   assert.match(fs.readFileSync(file, 'utf8'), /\| user \|/)
 })
@@ -367,7 +369,7 @@ test('trace gate rejects a log without a completed assistant turn', async () => 
 test('two concurrent decide calls get distinct ids', async () => {
   const runDir = tempRun()
   const run = () => new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [CLI, 'decide', runDir, '--type', 'frame_run', '--option', 'confirm'], {
+    const child = spawn(process.execPath, [CLI, 'decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator'], {
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     let stdout = ''
@@ -390,7 +392,7 @@ test('two concurrent decide calls get distinct ids', async () => {
 test('the CLI rejects a missing value and an unknown flag', async () => {
   const runDir = tempRun()
 
-  const missingOption = await runCliInProcess(['decide', runDir, '--type', 'frame_run'])
+  const missingOption = await runCliInProcess(['decide', runDir, '--type', 'frame_run', '--owner', 'operator'])
   assert.equal(missingOption.status, 2)
   assert.match(missingOption.stderr, /missing --option/)
 
@@ -413,7 +415,7 @@ test('decide and feedback reject values outside their enums', async () => {
   const runDir = tempRun()
   const decisions = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8')
 
-  const badType = await runCliInProcess(['decide', runDir, '--type', 'robot_decision', '--option', 'x'])
+  const badType = await runCliInProcess(['decide', runDir, '--type', 'robot_decision', '--option', 'x', '--owner', 'operator'])
   assert.equal(badType.status, 2)
   assert.match(badType.stderr, /unknown decision type/)
   assert.equal(fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8'), decisions)
@@ -431,7 +433,7 @@ test('decide and feedback reject values outside their enums', async () => {
 test('a candidate_disposition at intake is rejected and seeds no H2 row', async () => {
   const runDir = tempRun()
   const before = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8')
-  const result = await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt'])
+  const result = await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator'])
   assert.equal(result.status, 2)
   assert.match(result.stderr, /recorded at reviewed or validated/)
   assert.equal(fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8'), before)
@@ -443,7 +445,7 @@ test('a closed run rejects a new decision and keeps its status', async () => {
     state.phase = 'closed'
     state.status = 'accepted_working_view'
   })
-  const result = await runCliInProcess(['decide', runDir, '--type', 'frame_run', '--option', 'confirm'])
+  const result = await runCliInProcess(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator'])
   assert.equal(result.status, 2)
   assert.match(result.stderr, /closed run/)
   assert.equal(readState(runDir).status, 'accepted_working_view')

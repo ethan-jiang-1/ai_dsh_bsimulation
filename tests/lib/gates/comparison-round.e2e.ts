@@ -17,7 +17,7 @@ function candidatesPhaseRun(ids: string[]) {
   state.status = 'human_review_needed'
   fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8')
   for (const id of ids) writeCandidate(runDir, id)
-  const selected = bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidates', ids.join(',')])
+  const selected = bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidates', ids.join(','), '--owner', 'operator'])
   assert.equal(selected.status, 0, selected.stderr)
   const next = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as RunState
   next.phase = 'candidates'

@@ -3,6 +3,7 @@ import { languageOf, readState } from '../lib/state.ts'
 import { isRecord } from '../lib/value.ts'
 import { BIZSIM_ERROR_CODES } from '../shared/contracts.ts'
 import { createBizSimHostService, type BizSimHostService } from './bizsim-service.ts'
+import { flushBufferedAsksForSession } from './ask-receipts.ts'
 import { hostService, type HostLoggerContext } from './trace-log.ts'
 import {
   activeLeadCaseDirOf,
@@ -723,6 +724,7 @@ function buildEnterCaseTool(ctx: BizSimToolsHostContext): HostToolDefinitionLike
       }
       const updated = await workingDirectory.set(exec.agent, target.run)
       clearHostResetSession(ctx, agentSessionIdOf(exec.agent))
+      flushBufferedAsksForSession(agentSessionIdOf(exec.agent), target.run, ctx)
       return { run: target.run, working_directory: typeof updated === 'string' ? updated : target.run }
     },
   }

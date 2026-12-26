@@ -18,7 +18,7 @@ import { BP, tempDir } from '../../helpers/paths.ts'
 function approvedResearchRun(root: string, label: string): { runDir: string; plan: Record<string, unknown> } {
   const runDir = path.join(root, 'runs', `case-${label}`)
   initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'Research approval?' })
-  const approveId = appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'human', note: 'plan=P1' })
+  const approveId = appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'operator', note: 'plan=P1' })
   const plan = {
     schema: 1,
     plan_id: 'P1',
@@ -53,7 +53,7 @@ test('projection research approval equals researchApprovalOf after block, supers
   assert.equal(buildProjection(superseded.runDir).research.approved, false)
 
   const revised = approvedResearchRun(root, 'revised')
-  appendDecision(revised.runDir, { type: 'research_approve', option: 'revise', owner: 'human', note: 'narrow the scope' })
+  appendDecision(revised.runDir, { type: 'research_approve', option: 'revise', owner: 'operator', note: 'narrow the scope' })
   assert.equal(researchApprovalOf(revised.runDir, revised.plan).approved, true)
   assert.equal(buildProjection(revised.runDir).research.approved, true)
 })

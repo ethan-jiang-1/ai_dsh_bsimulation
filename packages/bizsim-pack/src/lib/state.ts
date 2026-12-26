@@ -49,7 +49,7 @@ export type { RunPhase, RunStatus, RunType }
 export const SUPPORTED_SCHEMA_MIN = 7
 
 /** Current run-contract version; bumped when a new required artifact/gate lands. */
-export const RUN_SCHEMA_VERSION = 13
+export const RUN_SCHEMA_VERSION = 14
 
 export const STATUSES = RUN_STATUSES
 

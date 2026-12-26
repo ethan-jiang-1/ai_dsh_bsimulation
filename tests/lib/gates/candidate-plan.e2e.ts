@@ -21,7 +21,7 @@ function selectedCandidate() {
   return cachedCliTemplate('candidate-plan:selected-C1', () => {
     const runDir = atReviewed()
     writeCandidate(runDir, 'C1')
-    assert.equal(bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1']).status, 0)
+    assert.equal(bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1', '--owner', 'operator']).status, 0)
     return runDir
   })
 }

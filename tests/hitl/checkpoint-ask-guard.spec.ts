@@ -76,7 +76,7 @@ test('checkpointAskDecision enforces phase legality, blocked/pendingBlock state,
 
   // Schema v8 (< BRIEF_SCHEMA_VERSION=9) exempts absent DECISION.json on h2_disposition adopt; v9+ refuses absent/malformed/unguarded.
   mutateState(qrRun, (s) => { s.run_schema_version = 8 })
-  appendDecision(qrRun, { type: 'review_route', option: 'finalize', owner: 'human' })
+  appendDecision(qrRun, { type: 'review_route', option: 'finalize', owner: 'operator' })
   assert.equal(checkpointAsk(qrRun, 'ask_user_question', askArgs('h2_disposition', ['adopt'])), null)
 
   // Basis authorization valid at basis, rejected after simulated.
@@ -91,7 +91,7 @@ test('checkpointAskDecision enforces phase legality, blocked/pendingBlock state,
 
   // H2 fails when route isn't finalize or DECISION.json is absent at reviewed (v9+).
   assert.equal(checkpointAsk(runDir, 'ask_user_question', askArgs('h2_disposition'))?.info.code, 'BIZSIM_CHECKPOINT_ASK_GUARD_DENIED')
-  appendDecision(runDir, { type: 'review_route', option: 'finalize', owner: 'human' })
+  appendDecision(runDir, { type: 'review_route', option: 'finalize', owner: 'operator' })
   assert.equal(checkpointAsk(runDir, 'ask_user_question', askArgs('h2_disposition', ['1. Adopt — conditions: C1']))?.info.code, 'BIZSIM_CHECKPOINT_ASK_GUARD_DENIED')
 
   // Corrupt JSON DECISION.json triggers briefRes.status !== 'absent' branch in brief-core.ts.
@@ -202,8 +202,8 @@ test('checkpointAskDecision enforces phase legality, blocked/pendingBlock state,
   fs.mkdirSync(path.join(candRun, 'candidates/C1/pev/c/iter-3'), { recursive: true })
   fs.writeFileSync(path.join(candRun, 'candidates/C1/PLAN.md'), '# PLAN v1\n', 'utf8')
   mutateState(candRun, (s) => { s.phase = 'reviewed' })
-  appendDecision(candRun, { type: 'review_route', option: 'candidates', owner: 'human' })
-  appendDecision(candRun, { type: 'candidate_selection', option: 'select', candidates: 'C1', owner: 'human' })
+  appendDecision(candRun, { type: 'review_route', option: 'candidates', owner: 'operator' })
+  appendDecision(candRun, { type: 'candidate_selection', option: 'select', candidates: 'C1', owner: 'operator' })
   mutateState(candRun, (s) => { s.phase = 'candidates' })
   assert.equal(checkpointAsk(candRun, 'ask_user_question', askArgs('h1_route')), null)
 

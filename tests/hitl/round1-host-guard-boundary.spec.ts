@@ -251,7 +251,7 @@ test('H2 adopt option value and label synonyms still run the adoption guard', ()
   writePanel(runDir)
   writePevLane(runDir, 'pev/a', 1, 'pass')
   mutateState(runDir, (s) => { s.phase = 'reviewed'; s.status = 'human_review_needed' })
-  appendDecision(runDir, { type: 'review_route', option: 'finalize', owner: 'human' })
+  appendDecision(runDir, { type: 'review_route', option: 'finalize', owner: 'operator' })
   fs.rmSync(path.join(runDir, 'assessment/DECISION.json'), { force: true })
   const ask = (options: unknown[]) => ({
     questions: [{ id: 'h2_disposition', question: 'Decision?', options }],

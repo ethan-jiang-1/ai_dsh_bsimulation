@@ -4,6 +4,7 @@ import { latestDecision } from '../../../src/lib/decisions.ts'
 import { archivedDecisionLines, checkAppend, journalAppend } from '../../../src/lib/ledger.ts'
 import { templateDir } from '../../../src/lib/paths.ts'
 import { stateSchemaVersion } from '../../../src/lib/compat.ts'
+import { askEvidenceInvalidationEntries, prepareAskEvidenceInvalidation } from '../../../src/lib/ask-receipt.ts'
 import { preparePresentEvidenceInvalidation, presentEvidenceInvalidationEntries } from '../../../src/lib/present-receipt.ts'
 import { mutateStateWithAudit, readState, withLock } from '../../../src/lib/state.ts'
 import { rotateRunIterationDirs } from '../../../src/lib/write.ts'
@@ -40,6 +41,7 @@ export const rerun = {
       }
       const old = state.iteration
       const invalidation = preparePresentEvidenceInvalidation(runDir, state.session_id)
+      const askInvalidation = prepareAskEvidenceInvalidation(runDir, state.session_id, old)
       const rotation = rotateRunIterationDirs(runDir, old, ARCHIVE_DIRS, templateDir())
       let next
       try {
@@ -76,7 +78,10 @@ export const rerun = {
           // Retiring the old presentation evidence is part of the same commit:
           // a marker write failure must roll the state and history back, not
           // leave an advanced, unretryable case (BUG-878).
-          entries: presentEvidenceInvalidationEntries(runDir, invalidation),
+          entries: [
+            ...presentEvidenceInvalidationEntries(runDir, invalidation),
+            ...askEvidenceInvalidationEntries(runDir, askInvalidation),
+          ],
         })
       } catch (error) {
         // state.json (and the compass derived from it) never committed: put the

@@ -211,7 +211,7 @@ test('the gate passes a rendered brief and fails a stale digest', () => {
   assert.equal((passed.readiness as { state?: string } | null)?.state, 'ready_with_gaps')
 
   mutateState(runDir, (state) => { state.phase = 'reviewed' })
-  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' })
+  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt', owner: 'operator' })
   const stale = runGate(runDir, 'brief')
   assert.equal(stale.ok, false)
   assert.match(stale.errors.join('; '), /digest/)
@@ -268,7 +268,7 @@ test('the renderer refuses a missing marker and writes nothing', () => {
 test('the final gate requires the v9 brief region', () => {
   const runDir = assessedRun()
   mutateState(runDir, (state) => { state.phase = 'reviewed' })
-  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' })
+  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt', owner: 'operator' })
   writeFinal(runDir)
   const ok = runGate(runDir, 'final')
   assert.equal(ok.ok, true, ok.errors.join('; '))
@@ -326,7 +326,7 @@ test('a v8 FINAL keeps the twelve-section list and needs no region', () => {
   fs.writeFileSync(record, fs.readFileSync(record, 'utf8').replace(/\|\s*run_schema_version\s*\|\s*\d+\s*\|/, '| run_schema_version | 8 |'), 'utf8')
   mutateState(runDir, (state) => { state.run_schema_version = 8; state.phase = 'reviewed' })
   writeBasis(runDir)
-  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' })
+  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt', owner: 'operator' })
   writeFinal(runDir, { sections: [...FINAL_SECTIONS] })
   const result = runGate(runDir, 'final')
   assert.equal(result.ok, true, result.errors.join('; '))
@@ -608,7 +608,7 @@ test('writeBrief preserves inline-code mentions and escapes change-table pipes c
 test('the final gate returns an error row for a malformed region body instead of throwing', () => {
   const runDir = assessedRun()
   mutateState(runDir, (state) => { state.phase = 'reviewed' })
-  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' })
+  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt', owner: 'operator' })
   writeFinal(runDir)
   const healthy = runGate(runDir, 'final')
   assert.equal(healthy.ok, true, healthy.errors.join('; '))
@@ -644,7 +644,7 @@ test('a multi-line brief scalar is either rejected or rendered as a readable doc
 
 test('brief render avoids double route prefix, contradictory decisions recorded, and verified no-owner noise', () => {
   const runDir = assessedRun()
-  appendDecision(runDir, { type: 'frame_run', option: 'confirm', owner: 'human' })
+  appendDecision(runDir, { type: 'frame_run', option: 'confirm', owner: 'operator' })
 
   const brief = draft(sampleBrief(runDir))
   brief.crux = [
@@ -708,7 +708,7 @@ test('brief render avoids double route prefix, contradictory decisions recorded,
   assert.match(recordedLines[0], /DEC-001/)
 
   mutateState(runDir, (state) => { state.phase = 'reviewed' })
-  appendDecision(runDir, { type: 'review_route', option: 'finalize', owner: 'human' })
+  appendDecision(runDir, { type: 'review_route', option: 'finalize', owner: 'operator' })
   const stale = runGate(runDir, 'brief')
   assert.equal(stale.ok, false)
   assert.match(stale.errors.join('; '), /DEC-002/)

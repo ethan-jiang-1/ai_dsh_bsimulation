@@ -15,6 +15,7 @@ import {
   readRetryBreakerSnapshot,
 } from '../../../packages/bizsim-pack/src/host/retry-breaker.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
+import { appendAskReceipt, makeAskReceipt } from '../../../packages/bizsim-pack/src/lib/ask-receipt.ts'
 import { appendDecision, appendFeedback } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { appendPresentReceipt, makePresentReceipt } from '../../../packages/bizsim-pack/src/lib/present-receipt.ts'
 import { mutateState, readState, type RunState } from '../../../packages/bizsim-pack/src/lib/state.ts'
@@ -55,8 +56,11 @@ test('buildProjection emits read-only v9 middle-state fields and StudioSourceIte
     }),
     'utf8',
   )
+  appendAskReceipt(runDir, makeAskReceipt({ sessionId: 'session-v9-test', callId: 'call_v9_h0', source: 'tools_result', answerCount: 1 }))
+  appendAskReceipt(runDir, makeAskReceipt({ sessionId: 'session-v9-test', callId: 'call_v9_h0_res', source: 'tools_result', answerCount: 1 }))
+  appendAskReceipt(runDir, makeAskReceipt({ sessionId: 'session-v9-test', callId: 'call_v9_r1', source: 'tools_result', answerCount: 1 }))
   appendDecision(runDir, { type: 'frame_run', option: 'confirm', owner: 'human', callId: 'call_v9_h0' })
-  const researchApprovalId = appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'human' })
+  const researchApprovalId = appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'human', callId: 'call_v9_h0_res' })
   fs.mkdirSync(path.join(runDir, 'research'), { recursive: true })
   fs.writeFileSync(
     path.join(runDir, 'research/plan.json'),

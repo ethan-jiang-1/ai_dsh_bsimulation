@@ -361,7 +361,7 @@ function reviewedDecisionCase(): string {
   advance.run({ positional: ['advance', runDir], flags: { to: 'framed' } })
   advance.run({ positional: ['advance', runDir], flags: { to: 'basis' } })
   decide.run({
-    positional: ['decide', runDir],
+    positional: ['decide', runDir, '--owner', 'operator'],
     flags: { type: 'basis_authorize', option: 'approve', digest: basisDigest(runDir), owner: 'operator' },
   })
   advance.run({ positional: ['advance', runDir], flags: { to: 'simulated' } })
@@ -378,8 +378,8 @@ test('bsim advance --to validated refuses candidate PLAN.md with plan_level sket
   assert.equal(readState(runDir).phase, 'reviewed')
 
   writeSketchCandidate(runDir, 'C1')
-  decide.run({ positional: ['decide', runDir], flags: { type: 'review_route', option: 'candidates', owner: 'operator' } })
-  decide.run({ positional: ['decide', runDir], flags: { type: 'candidate_selection', option: 'select', candidate: 'C1', owner: 'operator' } })
+  decide.run({ positional: ['decide', runDir, '--owner', 'operator'], flags: { type: 'review_route', option: 'candidates', owner: 'operator' } })
+  decide.run({ positional: ['decide', runDir, '--owner', 'operator'], flags: { type: 'candidate_selection', option: 'select', candidate: 'C1', owner: 'operator' } })
   writePevLane(runDir, 'candidates/C1/pev/c', 1, 'pass')
   syncEvidenceHeaders(runDir)
   advance.run({ positional: ['advance', runDir], flags: { to: 'candidates' } })
@@ -442,7 +442,7 @@ test('bsim rerun preserves H0 frame confirmation for --gate frame/--gate all and
   assert.doesNotMatch(allErrors, /frame/, `--gate all must not report a frame failure after a rerun: ${allErrors}`)
 
   decide.run({
-    positional: ['decide', runDir],
+    positional: ['decide', runDir, '--owner', 'operator'],
     flags: { type: 'basis_authorize', option: 'approve', digest: basisDigest(runDir), owner: 'operator' },
   })
   const afterMax = Math.max(...decisionIds())
@@ -457,7 +457,7 @@ test('bsim rerun preserves H0 frame confirmation for --gate frame/--gate all and
   const archived = path.join(brokenRun, 'history/iter-0/decisions/DECISIONS.md')
   fs.appendFileSync(archived, '| DEC-900 | basis_authorize | basis | approve | none | operator | confirmed | dup |\n| DEC-900 | dup |')
   decide.run({
-    positional: ['decide', brokenRun],
+    positional: ['decide', brokenRun, '--owner', 'operator'],
     flags: { type: 'basis_authorize', option: 'approve', digest: basisDigest(brokenRun), owner: 'operator' },
   })
   const brokenIds = [...fs.readFileSync(path.join(brokenRun, 'decisions/DECISIONS.md'), 'utf8').matchAll(/\bDEC-(\d+)\b/g)]
@@ -472,7 +472,7 @@ test('bsim rerun preserves H0 frame confirmation for --gate frame/--gate all and
 test('bsim decide adopt fails closed on missing DECISION.json at v12 and rejects non-object conditions without TypeError', () => {
   const runDir = reviewedDecisionCase()
   ensureBrief(runDir)
-  decide.run({ positional: ['decide', runDir], flags: { type: 'review_route', option: 'finalize', owner: 'operator' } })
+  decide.run({ positional: ['decide', runDir, '--owner', 'operator'], flags: { type: 'review_route', option: 'finalize', owner: 'operator' } })
   const briefFile = path.join(runDir, 'assessment/DECISION.json')
   const writeBrief = (conditions: unknown[]): void => {
     const brief = JSON.parse(fs.readFileSync(briefFile, 'utf8')) as {
@@ -484,7 +484,7 @@ test('bsim decide adopt fails closed on missing DECISION.json at v12 and rejects
     fs.writeFileSync(briefFile, `${JSON.stringify(brief, null, 2)}\n`, 'utf8')
   }
   const adopt = (): unknown => decide.run({
-    positional: ['decide', runDir],
+    positional: ['decide', runDir, '--owner', 'operator'],
     flags: { type: 'candidate_disposition', option: 'adopt', owner: 'operator' },
   })
 
@@ -703,7 +703,7 @@ test('a decide whose compass derivation fails leaves no decision row and no stat
   fs.rmSync(goal, { force: true })
   fs.mkdirSync(goal)
 
-  assert.throws(() => decide.run({ positional: ['decide', runDir], flags: { type: 'frame_run', option: 'confirm' } }))
+  assert.throws(() => decide.run({ positional: ['decide', runDir, '--owner', 'operator'], flags: { type: 'frame_run', option: 'confirm' } }))
   const rows = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8')
   assert.doesNotMatch(rows, /^\| DEC-002 /m, 'no decision row survives a failed commit')
   assert.deepEqual(readState(runDir), before, 'state is untouched')
@@ -806,7 +806,7 @@ test('a decide refused by a broken GOAL.md leaves no decision row', () => {
   fs.rmSync(goal, { force: true })
   fs.mkdirSync(goal)
 
-  assert.throws(() => decide.run({ positional: ['decide', runDir], flags: { type: 'frame_run', option: 'confirm' } }))
+  assert.throws(() => decide.run({ positional: ['decide', runDir, '--owner', 'operator'], flags: { type: 'frame_run', option: 'confirm' } }))
   assert.doesNotMatch(fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8'), /^\| DEC-002 /m)
   assert.deepEqual(readState(runDir), before)
 })
@@ -821,7 +821,7 @@ test('a decide whose CURRENT.md is a directory leaves no decision row', () => {
   const rows = path.join(runDir, 'decisions/DECISIONS.md')
   const before = fs.readFileSync(rows, 'utf8')
 
-  assert.throws(() => decide.run({ positional: ['decide', runDir], flags: { type: 'frame_run', option: 'confirm' } }))
+  assert.throws(() => decide.run({ positional: ['decide', runDir, '--owner', 'operator'], flags: { type: 'frame_run', option: 'confirm' } }))
   assert.equal(fs.readFileSync(rows, 'utf8'), before)
 })
 
@@ -879,7 +879,7 @@ test('a research approve whose plan write fails leaves no decision row', () => {
   fs.mkdirSync(markdown)
 
   assert.throws(
-    () => research.run({ positional: ['research', 'approve', runDir], flags: { plan: 'RP-1' } }),
+    () => research.run({ positional: ['research', 'approve', runDir], flags: { plan: 'RP-1', owner: 'operator' } }),
     /G20: cannot commit research\/RESEARCH_PLAN\.md: it is not a regular file/,
   )
   assert.equal(fs.readFileSync(ledger, 'utf8'), ledgerBefore, 'no decision row survives the failed plan write')
@@ -919,7 +919,7 @@ test('a block_disposition whose state commit fails leaves no feedback answer', (
   fs.mkdirSync(current)
 
   assert.throws(
-    () => decide.run({ positional: ['decide', runDir], flags: { type: 'block_disposition', option: 'block' } }),
+    () => decide.run({ positional: ['decide', runDir, '--owner', 'operator'], flags: { type: 'block_disposition', option: 'block', owner: 'operator' } }),
     /G20: cannot commit CURRENT\.md: it is not a regular file/,
   )
   assert.equal(fs.readFileSync(feedback, 'utf8'), before, 'no answer row for a decision that did not commit')
@@ -967,8 +967,8 @@ test('a close whose trace freeze fails leaves the run unclosed at reviewed', () 
   ]
   fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map(event => JSON.stringify(event)).join('\n')}\n`, 'utf8')
   withHome(home, () => session.run({ positional: ['session', runDir], flags: { id: sid } }))
-  decide.run({ positional: ['decide', runDir], flags: { type: 'review_route', option: 'finalize', owner: 'operator' } })
-  decide.run({ positional: ['decide', runDir], flags: { type: 'candidate_disposition', option: 'adopt', owner: 'operator' } })
+  decide.run({ positional: ['decide', runDir, '--owner', 'operator'], flags: { type: 'review_route', option: 'finalize', owner: 'operator' } })
+  decide.run({ positional: ['decide', runDir, '--owner', 'operator'], flags: { type: 'candidate_disposition', option: 'adopt', owner: 'operator' } })
   writeFinal(runDir)
   const summary = path.join(runDir, 'logs/session-summary.json')
   fs.rmSync(summary, { force: true })

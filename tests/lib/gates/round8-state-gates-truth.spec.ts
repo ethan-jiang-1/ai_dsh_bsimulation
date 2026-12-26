@@ -48,7 +48,7 @@ test('append writes a new line when the ledger lacks a trailing newline and seed
   // The real append paths share the same fix.
   const runDir = freshRun()
   fs.writeFileSync(path.join(runDir, 'decisions/DECISIONS.md'), '')
-  appendDecision(runDir, { type: 'frame_run', option: 'confirm', note: 'x' })
+  appendDecision(runDir, { type: 'frame_run', option: 'confirm', note: 'x', owner: 'operator' })
   assert.equal(decisionRows(runDir)[0]?.type, 'frame_run')
   const checksFile = path.join(runDir, 'logs/checks.md')
   fs.mkdirSync(path.dirname(checksFile), { recursive: true })
@@ -129,7 +129,7 @@ test('draft decision rows no longer satisfy frame, authorize, review or final ga
 
 test('parseDecisionRows resolves the decision ledger columns from its header after a reorder', () => {
   const runDir = freshRun()
-  appendDecision(runDir, { type: 'frame_run', option: 'confirm', note: 'x' })
+  appendDecision(runDir, { type: 'frame_run', option: 'confirm', note: 'x', owner: 'operator' })
   const file = path.join(runDir, 'decisions/DECISIONS.md')
   const lines = fs.readFileSync(file, 'utf8').split('\n')
   for (let index = 0; index < lines.length; index += 1) {

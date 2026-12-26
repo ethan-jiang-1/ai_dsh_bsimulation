@@ -295,26 +295,26 @@ test('sequence: research approve → reject → approve → block invalidates ap
     fs.writeFileSync(planFile, `${JSON.stringify(plan, null, 2)}\n`)
   }
 
-  const approveOne = appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'human', note: 'plan=P1' })
+  const approveOne = appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'operator', note: 'plan=P1' })
   plan.approved_by = approveOne
   writePlan()
   assert.equal(researchApprovalOf(runDir, plan).approved, true)
   assert.equal(webEgressDecision(runDir, 'web_fetch', { url }), null)
   assertDerivedViewsAgree(runDir)
 
-  appendDecision(runDir, { type: 'research_approve', option: 'reject', note: 'revoked' })
+  appendDecision(runDir, { type: 'research_approve', option: 'reject', note: 'revoked', owner: 'operator' })
   assert.equal(researchApprovalOf(runDir, plan).approved, false)
   assert.ok(webEgressDecision(runDir, 'web_fetch', { url }))
   assertDerivedViewsAgree(runDir)
 
-  const approveTwo = appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'human', note: 'plan=P1 again' })
+  const approveTwo = appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'operator', note: 'plan=P1 again' })
   plan.approved_by = approveTwo
   writePlan()
   assert.equal(researchApprovalOf(runDir, plan).approved, true)
   assert.equal(webEgressDecision(runDir, 'web_fetch', { url }), null)
   assertDerivedViewsAgree(runDir)
 
-  appendDecision(runDir, { type: 'block_disposition', option: 'block', note: 'halt' })
+  appendDecision(runDir, { type: 'block_disposition', option: 'block', note: 'halt', owner: 'operator' })
   assert.equal(readState(runDir).status, 'blocked')
   assert.equal(researchApprovalOf(runDir, plan).approved, false)
   assert.ok(webEgressDecision(runDir, 'web_fetch', { url }))
@@ -467,11 +467,11 @@ function writeCandidateLane(runDir: string, candidate: string): void {
 test('a reviewed H2 does not validate a later candidate comparison set', async () => {
   const runDir = decisionReviewedViaCli()
   writeCandidate(runDir, 'C1')
-  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'review_route', '--option', 'finalize', '--owner', 'human'])).status, 0)
-  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'human'])).status, 0)
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'review_route', '--option', 'finalize', '--owner', 'operator'])).status, 0)
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator'])).status, 0)
 
   // The writer must not let a later route switch supersede an H2 that is in force.
-  const switched = await runCliInProcess(['decide', runDir, '--type', 'review_route', '--option', 'candidates', '--owner', 'human'])
+  const switched = await runCliInProcess(['decide', runDir, '--type', 'review_route', '--option', 'candidates', '--owner', 'operator'])
   assert.equal(switched.status, 2, 'review_route candidates must not supersede a reviewed H2')
   assert.match(switched.stderr, /H2|candidate_disposition|comparison set/i)
 
@@ -479,7 +479,7 @@ test('a reviewed H2 does not validate a later candidate comparison set', async (
   // guard) must not let the reviewed H2 validate the later comparison set: the
   // gates re-derive the route and comparison set from the ledger.
   assert.equal(
-    (await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1', '--owner', 'human'])).status,
+    (await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1', '--owner', 'operator'])).status,
     0,
   )
   const nextId = `DEC-${String(Math.max(...decisionRows(runDir).map(row => Number(row.id.slice(4)))) + 1).padStart(3, '0')}`
@@ -706,7 +706,7 @@ test('fault-injected fast-check state-sequence PBT preserves derived views, refu
             if (!blocked) {
               setState(runDir, { phase: 'basis', status: 'draft_by_agent' })
               writeCurrent(runDir)
-              const decId = appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'human', note: 'plan=PBT-P1' })
+              const decId = appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'operator', note: 'plan=PBT-P1' })
               plan.approved_by = decId
               writePlan()
               researchApproved = true
@@ -717,12 +717,12 @@ test('fault-injected fast-check state-sequence PBT preserves derived views, refu
           } else if (action === 'research_reject') {
             if (blocked) {
               const before = fileHashes(runDir)
-              assert.throws(() => appendDecision(runDir, { type: 'research_approve', option: 'reject', note: 'pbt revoke' }))
+              assert.throws(() => appendDecision(runDir, { type: 'research_approve', option: 'reject', note: 'pbt revoke', owner: 'operator' }))
               assert.deepEqual(fileHashes(runDir), before, 'refused research_reject on blocked case must leave files unchanged')
             } else {
               setState(runDir, { phase: 'basis', status: 'draft_by_agent' })
               writeCurrent(runDir)
-              appendDecision(runDir, { type: 'research_approve', option: 'reject', note: 'pbt revoke' })
+              appendDecision(runDir, { type: 'research_approve', option: 'reject', note: 'pbt revoke', owner: 'operator' })
               researchApproved = false
             }
             assert.equal(researchApprovalOf(runDir, plan).approved, false)
@@ -731,12 +731,12 @@ test('fault-injected fast-check state-sequence PBT preserves derived views, refu
             if (readState(runDir).phase === 'closed' || blocked) {
               const before = fileHashes(runDir)
               assert.throws(
-                () => appendDecision(runDir, { type: 'block_disposition', option: 'block', note: 'pbt halt' }),
+                () => appendDecision(runDir, { type: 'block_disposition', option: 'block', note: 'pbt halt', owner: 'operator' }),
                 /closed run|terminal|already blocked/i,
               )
               assert.deepEqual(fileHashes(runDir), before, 'refused block_disposition on terminal/blocked case must leave files unchanged')
             } else {
-              appendDecision(runDir, { type: 'block_disposition', option: 'block', note: 'pbt halt' })
+              appendDecision(runDir, { type: 'block_disposition', option: 'block', note: 'pbt halt', owner: 'operator' })
               blocked = true
               assert.equal(readState(runDir).status, 'blocked')
               assert.equal(researchApprovalOf(runDir, plan).approved, false)

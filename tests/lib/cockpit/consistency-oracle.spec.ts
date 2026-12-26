@@ -161,7 +161,7 @@ test('pendingHitl offers candidate_selection after build_alternatives and oracle
     '| decision_id | type | node | option | candidate_id | owner | status | note |\n|---|---|---|---|---|---|---|---|\n| DEC-001 | frame_run | intake | confirm | none | user | confirmed | |\n| DEC-002 | basis_authorize | basis | approve | none | user | confirmed | |\n| DEC-003 | review_route | reviewed | candidates | none | user | confirmed | |\n',
     'utf8',
   )
-  appendDecision(runDir, { type: 'candidate_selection', option: 'build_alternatives', owner: 'human' })
+  appendDecision(runDir, { type: 'candidate_selection', option: 'build_alternatives', owner: 'operator' })
   const after = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')) as RunState
   const hitl = pendingHitl(runDir, after)
   assert.equal(hitl?.type, 'candidate_selection', 'build_alternatives keeps candidate_selection due')
@@ -170,7 +170,7 @@ test('pendingHitl offers candidate_selection after build_alternatives and oracle
   assert.ok(problems.some(p => /candidate_selection|build_alternatives/i.test(p)), JSON.stringify(problems))
 
   // Boundary 1: switching review_route to stop does not trigger candidate_selection false positive.
-  appendDecision(runDir, { type: 'review_route', option: 'stop', owner: 'human' })
+  appendDecision(runDir, { type: 'review_route', option: 'stop', owner: 'operator' })
   const stopped = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')) as RunState
   assert.equal(pendingHitl(runDir, stopped), null)
   assert.deepEqual(
@@ -180,10 +180,10 @@ test('pendingHitl offers candidate_selection after build_alternatives and oracle
   )
 
   // Boundary 2: confirming select under candidates route stops offering candidate_selection.
-  appendDecision(runDir, { type: 'review_route', option: 'candidates', owner: 'human' })
+  appendDecision(runDir, { type: 'review_route', option: 'candidates', owner: 'operator' })
   fs.mkdirSync(path.join(runDir, 'candidates/C1'), { recursive: true })
   fs.writeFileSync(path.join(runDir, 'candidates/C1/PLAN.md'), '# PLAN\n', 'utf8')
-  appendDecision(runDir, { type: 'candidate_selection', option: 'select', candidates: 'C1', owner: 'human' })
+  appendDecision(runDir, { type: 'candidate_selection', option: 'select', candidates: 'C1', owner: 'operator' })
   const selected = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')) as RunState
   assert.notEqual(pendingHitl(runDir, selected)?.type, 'candidate_selection')
 })

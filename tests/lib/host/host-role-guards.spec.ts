@@ -54,11 +54,9 @@ function seedRestrictedCase(options: { phase?: 'framed' | 'simulated' | 'reviewe
     })
   }
   if (options.withH2) {
-    appendDecision(runDir, {
-      type: 'candidate_disposition',
+    appendDecision(runDir, { type: 'candidate_disposition',
       option: 'reject',
-      note: 'Reject launch after review; deliver finalized brief',
-    })
+      note: 'Reject launch after review; deliver finalized brief',owner: 'operator' })
   }
   return { tmp, ws, nonBizSim, logDir, runDir }
 }

@@ -261,7 +261,7 @@ describe.concurrent('bsim concurrency', () => {
     const archived = bsim(['archive', runDir, '--yes'], { DSH_HOME: '' })
     assert.equal(archived.status, 0, archived.stderr)
 
-    const lateDecide = bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm'], { DSH_HOME: '' })
+    const lateDecide = bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator'], { DSH_HOME: '' })
     assert.notEqual(lateDecide.status, 0)
     assert.match(lateDecide.stderr, /archived.*\.archive/i, `expected readable archive refusal, got: ${lateDecide.stderr}`)
     assert.doesNotMatch(lateDecide.stderr, /ENOENT/)
@@ -278,7 +278,7 @@ describe.concurrent('bsim concurrency', () => {
 
     // Boundary: a case that never existed still reports a normal missing error (not archived).
     const never = path.join(path.dirname(runDir), 'case-never-existed')
-    const missingDecide = bsim(['decide', never, '--type', 'frame_run', '--option', 'confirm'], { DSH_HOME: '' })
+    const missingDecide = bsim(['decide', never, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator'], { DSH_HOME: '' })
     assert.notEqual(missingDecide.status, 0)
     assert.doesNotMatch(missingDecide.stderr, /archived/i)
 
@@ -381,7 +381,7 @@ describe.concurrent('bsim concurrency', () => {
     const approveHolder = hold(runDir, 350)
     await approveHolder.held
     const approveResults = await Promise.all(
-      [0, 1, 2, 3].map(() => spawnBsim(['research', 'approve', runDir, '--plan', 'RP-001'], { BSIM_LOCK_WAIT_MS: '5000' })),
+      [0, 1, 2, 3].map(() => spawnBsim(['research', 'approve', runDir, '--plan', 'RP-001', '--owner', 'operator'], { BSIM_LOCK_WAIT_MS: '5000' })),
     )
     await approveHolder.exited
     assert.equal(approveResults.filter(r => r.status === 0).length, 1, JSON.stringify(approveResults))
@@ -437,7 +437,7 @@ describe.concurrent('bsim concurrency', () => {
 
   test('advance never overwrites CURRENT.md with a stale unlocked snapshot during concurrent decide', async () => {
     const runDir = initViaCli()
-    const confirm = bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm'], { DSH_HOME: '' })
+    const confirm = bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator'], { DSH_HOME: '' })
     assert.equal(confirm.status, 0, confirm.stderr)
 
     // Part 1: advance must not overwrite CURRENT.md while another process holds .bsim.lock.
@@ -467,7 +467,7 @@ describe.concurrent('bsim concurrency', () => {
     + `withLock(${JSON.stringify(runDir)}, () => {\n`
     + '  process.stdout.write(\'held\\n\');\n'
     + '  const end = Date.now() + 350; while (Date.now() < end) {}\n'
-    + `  appendDecision(${JSON.stringify(runDir)}, { type: 'block_disposition', option: 'block', owner: 'human', note: 'halt' });\n`
+    + `  appendDecision(${JSON.stringify(runDir)}, { type: 'block_disposition', option: 'block', owner: 'operator', note: 'halt' });\n`
     + '});\n', 'utf8')
     const blocker = spawn(process.execPath, [blockerScript], { stdio: ['ignore', 'pipe', 'pipe'] })
     const blockerHeld = new Promise<void>((resolve) => {
@@ -527,7 +527,7 @@ describe.concurrent('bsim concurrency', () => {
     + `withLock(${JSON.stringify(runDir)}, () => {\n`
     + '  process.stdout.write(\'held\\n\');\n'
     + '  const end = Date.now() + 350; while (Date.now() < end) {}\n'
-    + `  appendDecision(${JSON.stringify(runDir)}, { type: 'block_disposition', option: 'block', owner: 'human', note: 'stop' });\n`
+    + `  appendDecision(${JSON.stringify(runDir)}, { type: 'block_disposition', option: 'block', owner: 'operator', note: 'stop' });\n`
     + '});\n', 'utf8')
 
     const blocker = spawn(process.execPath, [blockerScript], { stdio: ['ignore', 'pipe', 'pipe'] })

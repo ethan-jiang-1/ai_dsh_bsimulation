@@ -241,6 +241,18 @@ const PROTECTED_WRITE_FILES: readonly ProtectedFile[] = [
       + 'record decisions with bsim decide',
   },
   {
+    rel: 'logs/asks.jsonl',
+    code: BIZSIM_ERROR_CODES.ASK_RECEIPT_WRITE_DENIED,
+    shellTarget: 'logs\\/asks\\.jsonl',
+    reason: 'HITL write denied: logs/asks.jsonl is written by the host passive ask observer only',
+  },
+  {
+    rel: 'logs/asks.invalidated.json',
+    code: BIZSIM_ERROR_CODES.ASK_RECEIPT_WRITE_DENIED,
+    shellTarget: 'logs\\/asks\\.invalidated\\.json',
+    reason: 'HITL write denied: logs/asks.invalidated.json is written by bsim rerun only',
+  },
+  {
     rel: 'state.json',
     code: BIZSIM_ERROR_CODES.STATE_WRITE_DENIED,
     shellTarget: '(?:^|[\\s=<>|;&(])state\\.json(?:$|[\\s=<>|;&)])',

@@ -57,9 +57,9 @@ function buildReviewedFixture(runDir: string): void {
   writePevLane(runDir, 'pev/a', 1, 'pass')
   setState(runDir, { phase: 'reviewed', status: 'human_review_needed', basis_digest: digest })
   writeCurrent(runDir)
-  appendDecision(runDir, { type: 'review_route', option: 'finalize' })
+  appendDecision(runDir, { type: 'review_route', option: 'finalize', owner: 'operator' })
   writeFinal(runDir)
-  const adopt = appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' })
+  const adopt = appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt', owner: 'operator' })
   syncEvidenceHeaders(runDir)
   const finalFile = path.join(runDir, 'deliverables/FINAL.md')
   fs.writeFileSync(

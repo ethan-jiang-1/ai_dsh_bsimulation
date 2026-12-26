@@ -64,19 +64,19 @@ test('ledger cell escapes markdown structure and normalizes CR without breaking 
   const root = tempDir('837')
   const comments = path.join(root, 'comments', 'runs', 'case-a')
   initRun({ runDir: comments, bpPath: BP, runType: 'quick_review', question: 'q' })
-  appendDecision(comments, { type: 'frame_run', option: 'confirm', note: 'see <!-- draft' })
+  appendDecision(comments, { type: 'frame_run', option: 'confirm', note: 'see <!-- draft', owner: 'operator' })
   assert.doesNotThrow(() => decisionRows(comments))
   assert.equal(fs.readFileSync(path.join(comments, 'decisions/DECISIONS.md'), 'utf8').includes('<!--'), false)
 
   const fence = path.join(root, 'fence', 'runs', 'case-b')
   initRun({ runDir: fence, bpPath: BP, runType: 'quick_review', question: 'q' })
-  appendDecision(fence, { type: 'frame_run', option: 'confirm', note: 'ok\r```' })
+  appendDecision(fence, { type: 'frame_run', option: 'confirm', note: 'ok\r```', owner: 'operator' })
   assert.doesNotThrow(() => decisionRows(fence))
 
   const cr = path.join(root, 'cr', 'runs', 'case-b2')
   initRun({ runDir: cr, bpPath: BP, runType: 'quick_review', question: 'q' })
-  appendDecision(cr, { type: 'frame_run', option: 'confirm', note: 'line1\rline2' })
-  appendDecision(cr, { type: 'research_approve', option: 'revise', note: 'ok' })
+  appendDecision(cr, { type: 'frame_run', option: 'confirm', note: 'line1\rline2', owner: 'operator' })
+  appendDecision(cr, { type: 'research_approve', option: 'revise', note: 'ok', owner: 'operator' })
   assert.doesNotThrow(() => decisionRows(cr))
 
   const feedback = path.join(root, 'feedback', 'runs', 'case-c')
@@ -165,9 +165,9 @@ test('brief gate re-renders the authored brief and structure checks the reviewed
   writePanel(r)
   writePevLane(r, 'pev/a', 1, 'pass')
   setState(r, { phase: 'reviewed', status: 'human_review_needed', basis_digest: basisDigest(r) })
-  appendDecision(r, { type: 'review_route', option: 'finalize' })
+  appendDecision(r, { type: 'review_route', option: 'finalize', owner: 'operator' })
   writeFinal(r)
-  appendDecision(r, { type: 'candidate_disposition', option: 'adopt' })
+  appendDecision(r, { type: 'candidate_disposition', option: 'adopt', owner: 'operator' })
   syncEvidenceHeaders(r)
 
   const brief = JSON.parse(fs.readFileSync(path.join(r, 'assessment/DECISION.json'), 'utf8')) as Record<string, unknown>

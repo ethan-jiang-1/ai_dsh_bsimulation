@@ -40,7 +40,7 @@ function seedDisposition(runDir: string) {
   })
   // A current-schema case at reviewed owns a brief; adopt verifies its guards.
   if (!fs.existsSync(path.join(runDir, 'assessment/DECISION.json'))) ensureBrief(runDir)
-  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' })
+  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt', owner: 'operator' })
 }
 
 function writtenVerdict(overrides = {}) {
@@ -1133,7 +1133,7 @@ test('structure gate requires PLAN.md and pev/c for multi-candidate comparison s
   writePevLane(runDir, 'candidates/C1/pev/c', 1, 'pass')
   writePevLane(runDir, 'candidates/C2/pev/c', 1, 'pass')
   mutateState(runDir, (state) => { state.phase = 'reviewed' })
-  appendDecision(runDir, { type: 'candidate_selection', option: 'select', candidates: ['C1', 'C2'] as never })
+  appendDecision(runDir, { type: 'candidate_selection', option: 'select', candidates: ['C1', 'C2'] as never, owner: 'operator' })
   mutateState(runDir, (state) => {
     state.phase = 'validated'
     state.active_candidate = null
@@ -1192,12 +1192,10 @@ test('checkStructure detects Question mismatch and scalar tampering in CRLF CURR
 
 test('appendDecision and appendFeedback preserve backslash-pipe sequences without corrupting G11 tables', () => {
   const runDir = freshRun({ type: 'quick_review' })
-  appendDecision(runDir, {
-    type: 'frame_run',
+  appendDecision(runDir, { type: 'frame_run',
     option: 'confirm',
     note: 'ratio a\\|b ok',
-    authorizeCandidates: false,
-  })
+    authorizeCandidates: false,owner: 'operator' })
   appendFeedback(runDir, {
     source: 'human',
     text: 'check x\\|y note',
@@ -1450,7 +1448,7 @@ test('PEV anti-tamper rejects a bounded for-loop write to VALIDATE', () => {
   confirmFrame(runDir)
   writeBasis(runDir)
   mutateState(runDir, (state) => { state.phase = 'basis'; state.status = 'draft_by_agent'; state.basis_digest = basisDigest(runDir) })
-  appendDecision(runDir, { type: 'basis_authorize', option: 'approve', digest: basisDigest(runDir), owner: 'human' })
+  appendDecision(runDir, { type: 'basis_authorize', option: 'approve', digest: basisDigest(runDir), owner: 'operator' })
   writeScenarios(runDir)
   writeAssessment(runDir)
   writePevLane(runDir, 'pev/a', 1, 'pass')

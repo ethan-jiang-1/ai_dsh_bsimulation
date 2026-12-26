@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import { describeSessionLookup, isWorkingDirectoryChangeType } from '../lib/session-log.ts'
 import { attachSession, canRelinkStaleOwner } from '../lib/trace.ts'
+import { flushBufferedAsksForSession } from './ask-receipts.ts'
 import { errorCodeOf, errorMessageOf, isRecord } from '../lib/value.ts'
 import { emitHostTrace, hostService, logHost, type HostLoggerContext } from './trace-log.ts'
 import {
@@ -192,6 +193,7 @@ export function installSessionLink(ctx: HostSessionLinkContext): () => void {
         claimedKey = sessionId
       }
       attachSession(caseDir, sessionId)
+      flushBufferedAsksForSession(sessionId, caseDir, ctx)
       pendingState.delete(sessionId)
     } catch (error) {
       if (claimedKey) linked.delete(claimedKey)

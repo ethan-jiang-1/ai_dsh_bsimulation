@@ -27,7 +27,7 @@ function validatedSingleMemberRun(): string {
   state.status = 'human_review_needed'
   fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8')
   writeCandidate(runDir, 'C1')
-  assert.equal(bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidates', 'C1']).status, 0)
+  assert.equal(bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidates', 'C1', '--owner', 'operator']).status, 0)
   const next = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as Record<string, unknown>
   next.phase = 'validated'
   next.status = 'human_review_needed'
@@ -59,11 +59,11 @@ test('an unsatisfied critical guard blocks adoption', () => {
   const runDir = validatedSingleMemberRun()
   ensureBrief(runDir)
   setGuard(runDir, 'unsatisfied')
-  const adopt = bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'human'])
+  const adopt = bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator'])
   assert.equal(adopt.status, 2)
   assert.match(adopt.stderr, /critical guard/)
   setGuard(runDir, 'satisfied')
-  assert.equal(bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'human']).status, 0)
+  assert.equal(bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator']).status, 0)
 })
 
 test('an unsatisfied critical guard in brief.call.recommendation blocks adoption', () => {
@@ -74,7 +74,7 @@ test('an unsatisfied critical guard in brief.call.recommendation blocks adoption
 
   const stateBefore = fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')
   const decisionsBefore = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8')
-  const blocked = bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'human'])
+  const blocked = bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator'])
   assert.equal(blocked.status, 2)
   assert.match(blocked.stderr, /critical guard.*G-1/)
   assert.equal(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), stateBefore)
@@ -83,19 +83,19 @@ test('an unsatisfied critical guard in brief.call.recommendation blocks adoption
   // Boundary: go/no_go with open condition does not block adopt, and satisfied conditional_go passes.
   const goBrief = setGuard(runDir, 'unsatisfied', 'go')
   assert.deepEqual(validateBrief(goBrief, { runType: 'decision_review' }).errors, [])
-  const goAdopt = bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'human'])
+  const goAdopt = bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator'])
   assert.equal(goAdopt.status, 0)
 
   const runDir2 = validatedSingleMemberRun()
   ensureBrief(runDir2)
   setGuard(runDir2, 'unsatisfied', 'conditional_go')
-  assert.equal(bsim(['decide', runDir2, '--type', 'candidate_disposition', '--option', 'revise', '--owner', 'human']).status, 0)
+  assert.equal(bsim(['decide', runDir2, '--type', 'candidate_disposition', '--option', 'revise', '--owner', 'operator']).status, 0)
 
   const runDir3 = validatedSingleMemberRun()
   ensureBrief(runDir3)
   const satBrief = setGuard(runDir3, 'satisfied', 'conditional_go')
   assert.deepEqual(validateBrief(satBrief, { runType: 'decision_review' }).errors, [])
-  assert.equal(bsim(['decide', runDir3, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'human']).status, 0)
+  assert.equal(bsim(['decide', runDir3, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator']).status, 0)
 })
 
 test('corrupt or null DECISION.json fails closed on adoption', () => {
@@ -107,7 +107,7 @@ test('corrupt or null DECISION.json fails closed on adoption', () => {
 
   for (const payload of ['{bad json\n', 'null\n', '[]\n']) {
     fs.writeFileSync(briefFile, payload, 'utf8')
-    const adopt = bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'human'])
+    const adopt = bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator'])
     assert.equal(adopt.status, 2)
     assert.match(adopt.stderr, /DECISION\.json|JSON|corrupt/i)
     assert.equal(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), stateBefore)
@@ -115,14 +115,14 @@ test('corrupt or null DECISION.json fails closed on adoption', () => {
   }
 
   // Non-adopt disposition is not blocked by adopt-guard reading.
-  const revise = bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'revise', '--owner', 'human'])
+  const revise = bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'revise', '--owner', 'operator'])
   assert.equal(revise.status, 0)
 
   // A current-schema case at validated owns its brief: absence is a refusal.
   const currentRun = validatedSingleMemberRun()
   fs.rmSync(path.join(currentRun, 'assessment/DECISION.json'), { force: true })
   assert.equal(fs.existsSync(path.join(currentRun, 'assessment/DECISION.json')), false)
-  const absent = bsim(['decide', currentRun, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'human'])
+  const absent = bsim(['decide', currentRun, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator'])
   assert.equal(absent.status, 2)
   assert.match(absent.stderr, /adopt requires assessment\/DECISION\.json/)
 
@@ -133,7 +133,7 @@ test('corrupt or null DECISION.json fails closed on adoption', () => {
   fs.rmSync(path.join(runDirLegacy, 'assessment/DECISION.json'), { force: true })
   makeLegacy(runDirLegacy)
   assert.equal(
-    bsim(['decide', runDirLegacy, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'human']).status,
+    bsim(['decide', runDirLegacy, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator']).status,
     0,
     'a legacy bundle keeps adopting without a brief',
   )

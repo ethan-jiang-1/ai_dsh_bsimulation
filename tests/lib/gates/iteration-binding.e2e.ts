@@ -56,7 +56,7 @@ test('a stale PEV-A basis digest fails', () => {
 test('PEV follows the active candidate and binds its plan digest', async () => {
   const runDir = atReviewed('decision_review')
   writeCandidate(runDir, 'C1')
-  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1'])).status, 0)
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1', '--owner', 'operator'])).status, 0)
   writePevLane(runDir, 'candidates/C1/pev/c', 1, 'pass')
   syncEvidenceHeaders(runDir)
   assert.equal(runGate(runDir, 'pev').ok, true)
@@ -88,26 +88,26 @@ test('candidates with no active candidate fail the PEV gate', async () => {
 
 test('candidate decisions are finite and name a real active candidate', async () => {
   const runDir = atReviewed('decision_review')
-  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'maybe'])).status, 2)
-  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C9'])).status, 2)
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'maybe', '--owner', 'operator'])).status, 2)
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C9', '--owner', 'operator'])).status, 2)
 
   writeCandidate(runDir, 'C1')
-  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1'])).status, 0)
-  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt'])).status, 2)
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1', '--owner', 'operator'])).status, 0)
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator'])).status, 2)
   assert.equal((await runCliInProcess(['decide', runDir, '--type', 'review_route', '--option', 'candidates', '--owner', 'operator'])).status, 0)
   writePevLane(runDir, 'candidates/C1/pev/c', 1, 'pass')
   syncEvidenceHeaders(runDir)
   assert.equal(bsim(['advance', runDir, '--to', 'candidates']).status, 0)
   assert.equal(bsim(['advance', runDir, '--to', 'validated']).status, 0)
-  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--candidate', 'C2'])).status, 2)
-  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt'])).status, 0)
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--candidate', 'C2', '--owner', 'operator'])).status, 2)
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator'])).status, 0)
   const row = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8').trim().split('\n').at(-1) ?? ''
   assert.match(row, /\| C1 \|/)
 })
 
 test('a non-candidate run records a disposition with no candidate', async () => {
   const runDir = atReviewed('quick_review')
-  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt'])).status, 0)
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator'])).status, 0)
   const row = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8').trim().split('\n').at(-1) ?? ''
   assert.match(row, /\| none \|/)
 })

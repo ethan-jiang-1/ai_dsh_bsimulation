@@ -159,9 +159,9 @@ test('calc, digest, document, brief, final, ledger, and read defensive branches 
   const { runDir: feedbackDir } = makeCase(root, 'feedback')
   fs.rmSync(path.join(feedbackDir, 'human/FEEDBACK.md'), { force: true })
   appendFeedback(feedbackDir, { text: 'recreate missing feedback ledger' })
-  appendDecision(feedbackDir, { type: 'block_disposition', option: 'block', note: 'first block' })
+  appendDecision(feedbackDir, { type: 'block_disposition', option: 'block', note: 'first block', owner: 'operator' })
   assert.throws(
-    () => appendDecision(feedbackDir, { type: 'block_disposition', option: 'block', note: 'second block' }),
+    () => appendDecision(feedbackDir, { type: 'block_disposition', option: 'block', note: 'second block', owner: 'operator' }),
     /already blocked/,
   )
   fs.rmSync(path.join(feedbackDir, 'human/FEEDBACK.md'), { force: true })
@@ -177,7 +177,7 @@ test('calc, digest, document, brief, final, ledger, and read defensive branches 
   setState.active_candidate = null
   fs.writeFileSync(setStateFile, `${JSON.stringify(setState, null, 2)}\n`)
   for (const id of ['C1', 'C2']) write(setDir, `candidates/${id}/PLAN.md`, `# ${id}\n`)
-  appendDecision(setDir, { type: 'candidate_selection', option: 'select', candidates: 'C1,C2', owner: 'human' })
+  appendDecision(setDir, { type: 'candidate_selection', option: 'select', candidates: 'C1,C2', owner: 'operator' })
   const setState2 = JSON.parse(fs.readFileSync(setStateFile, 'utf8')) as MutableCaseState
   setState2.phase = 'validated'
   setState2.active_candidate = null
@@ -188,11 +188,11 @@ test('calc, digest, document, brief, final, ledger, and read defensive branches 
     instrument: { validation: { conditions: [] } },
   }, null, 2)}\n`)
   assert.throws(
-    () => appendDecision(setDir, { type: 'candidate_disposition', option: 'adopt', candidate: 'none', owner: 'human' }),
+    () => appendDecision(setDir, { type: 'candidate_disposition', option: 'adopt', candidate: 'none', owner: 'operator' }),
     /confirmed set requires --candidate/,
   )
   assert.throws(
-    () => appendDecision(setDir, { type: 'candidate_disposition', option: 'adopt', candidate: 'C9', owner: 'human' }),
+    () => appendDecision(setDir, { type: 'candidate_disposition', option: 'adopt', candidate: 'C9', owner: 'operator' }),
     /not in the confirmed set/,
   )
 })

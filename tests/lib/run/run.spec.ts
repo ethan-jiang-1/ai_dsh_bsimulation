@@ -346,12 +346,12 @@ test('renderDecisionPack degrades when the brief gate rejects a stale digest', (
   writeScenarios(runDir)
   writeAssessment(runDir)
   mutateState(runDir, (state) => { state.phase = 'reviewed' })
-  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' })
+  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt', owner: 'operator' })
   writeFinal(runDir)
   assert.equal(runGate(runDir, 'brief').ok, true, 'the fixture brief passes the gate')
   assert.equal(renderDecisionPack(runDir).degraded, false, 'the clean pack does not degrade')
 
-  appendDecision(runDir, { type: 'candidate_disposition', option: 'revise' })
+  appendDecision(runDir, { type: 'candidate_disposition', option: 'revise', owner: 'operator' })
   const gate = runGate(runDir, 'brief')
   assert.equal(gate.ok, false, 'the new H2 makes the rendered digest stale')
   assert.match(gate.errors.join('; '), /brief digest does not match/)
@@ -446,7 +446,7 @@ test('manualDrift classifies EACCES and EISDIR manual files as unreadable, not m
 
 test('a duplicate DEC id fails and a deleted id is never reused', () => {
   const runDir = freshRun('quick_review')
-  const first = appendDecision(runDir, { type: 'frame_run', option: 'confirm', owner: 'human' })
+  const first = appendDecision(runDir, { type: 'frame_run', option: 'confirm', owner: 'operator' })
   assert.equal(first, 'DEC-001')
   const ledger = path.join(runDir, 'decisions/DECISIONS.md')
   const rows = fs.readFileSync(ledger, 'utf8')
@@ -458,6 +458,6 @@ test('a duplicate DEC id fails and a deleted id is never reused', () => {
   // A deleted last row must not recycle its number.
   fs.writeFileSync(ledger, rows, 'utf8')
   fs.writeFileSync(ledger, rows.replace(/\| DEC-001 \|[^\n]*\n/, ''), 'utf8')
-  const second = appendDecision(runDir, { type: 'frame_run', option: 'confirm', owner: 'human' })
+  const second = appendDecision(runDir, { type: 'frame_run', option: 'confirm', owner: 'operator' })
   assert.equal(second, 'DEC-002')
 })

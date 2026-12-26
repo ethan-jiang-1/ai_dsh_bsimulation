@@ -33,7 +33,7 @@ test('only a human block_disposition changes the blocked status', async () => {
   const blockedAdvance = await runCliInProcess(['advance', runDir, '--to', 'reviewed'])
   assert.equal(blockedAdvance.status, 2)
   assert.match(blockedAdvance.stderr, /blocked/)
-  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt'])).status, 2)
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator'])).status, 2)
 
   assert.equal((await runCliInProcess(['decide', runDir, '--type', 'block_disposition', '--option', 'resume', '--owner', 'operator'])).status, 0)
   assert.equal(readState(runDir).status, 'draft_by_agent')
@@ -44,7 +44,7 @@ test('supersede is a terminal human control state', async () => {
   assert.equal((await runCliInProcess(['decide', runDir, '--type', 'block_disposition', '--option', 'supersede', '--owner', 'operator'])).status, 0)
   assert.equal(readState(runDir).status, 'superseded')
   assert.equal((await runCliInProcess(['advance', runDir, '--to', 'reviewed'])).status, 2)
-  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'block_disposition', '--option', 'resume'])).status, 2)
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'block_disposition', '--option', 'resume', '--owner', 'operator'])).status, 2)
 })
 
 test('feedback routes are finite', async () => {
@@ -99,7 +99,7 @@ test('a material rerun starts a fresh comparison round', async () => {
   state.status = 'human_review_needed'
   fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`)
   for (const id of ['C1', 'C2']) writeCandidate(runDir, id)
-  const set = await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidates', 'C1,C2'])
+  const set = await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidates', 'C1,C2', '--owner', 'operator'])
   assert.equal(set.status, 0, set.stderr)
   assert.equal(readState(runDir).comparison_round, 1)
   const rerun = await runCliInProcess(['rerun', runDir, '--reason', 'material assumption changed'])

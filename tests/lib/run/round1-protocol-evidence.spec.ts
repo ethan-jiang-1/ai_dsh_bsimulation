@@ -194,7 +194,7 @@ test('research approval follows later revocation and block state', () => {
   writeFrame(r)
   writeBasis(r)
   setState(r, { phase: 'basis', status: 'draft_by_agent' })
-  const approveId = appendDecision(r, { type: 'research_approve', option: 'approve', owner: 'human', note: 'plan=P1' })
+  const approveId = appendDecision(r, { type: 'research_approve', option: 'approve', owner: 'operator', note: 'plan=P1' })
   const plan = {
     schema: 1,
     plan_id: 'P1',
@@ -211,11 +211,11 @@ test('research approval follows later revocation and block state', () => {
   assert.equal(researchApprovalOf(r, plan).approved, true)
   assert.equal(webEgressDecision(r, 'web_fetch', { url }), null)
 
-  appendDecision(r, { type: 'research_approve', option: 'reject', note: 'revoked' })
+  appendDecision(r, { type: 'research_approve', option: 'reject', note: 'revoked', owner: 'operator' })
   assert.equal(researchApprovalOf(r, plan).approved, false)
   assert.ok(webEgressDecision(r, 'web_fetch', { url }))
 
-  appendDecision(r, { type: 'block_disposition', option: 'block', note: 'halt' })
+  appendDecision(r, { type: 'block_disposition', option: 'block', note: 'halt', owner: 'operator' })
   assert.equal(researchApprovalOf(r, plan).approved, false)
   assert.ok(webEgressDecision(r, 'web_fetch', { url }))
 })
@@ -224,14 +224,14 @@ test('conditional_go critical guards block brief writing, brief gate, and final 
   const root = tempDir('841')
   const r = path.join(root, 'case-cg', 'runs', 'case-cg')
   seedReadyCase(r, 'quick_review', 'reviewed')
-  appendDecision(r, { type: 'review_route', option: 'finalize', owner: 'human' })
+  appendDecision(r, { type: 'review_route', option: 'finalize', owner: 'operator' })
   writeFinal(r)
   const decFile = path.join(r, 'assessment/DECISION.json')
   const dj = JSON.parse(fs.readFileSync(decFile, 'utf8')) as Record<string, unknown>
   dj.call = { ...(dj.call as Record<string, unknown>), recommendation: 'go' }
   fs.writeFileSync(decFile, JSON.stringify(dj, null, 2))
   assert.equal(writeBrief(r).ok, true)
-  appendDecision(r, { type: 'candidate_disposition', option: 'adopt', owner: 'human' })
+  appendDecision(r, { type: 'candidate_disposition', option: 'adopt', owner: 'operator' })
   dj.call = { ...(dj.call as Record<string, unknown>), recommendation: 'conditional_go' }
   dj.instrument = {
     ...(dj.instrument as Record<string, unknown>),
@@ -265,12 +265,12 @@ test('question-shaped control text and review_route keep CURRENT.md aligned; qui
   const root = tempDir('842')
   const questionRun = path.join(root, 'question', 'runs', 'case-a')
   initRun({ runDir: questionRun, bpPath: BP, runType: 'quick_review', language: 'en', question: '- phase: Should we enter Phase 2 now?' })
-  appendDecision(questionRun, { type: 'frame_run', option: 'confirm' })
+  appendDecision(questionRun, { type: 'frame_run', option: 'confirm', owner: 'operator' })
   assert.equal(checkStructure(questionRun).ok, true, JSON.stringify(checkStructure(questionRun).errors))
 
   const compassRun = path.join(root, 'compass', 'runs', 'case-b')
   seedReadyCase(compassRun, 'quick_review', 'reviewed')
-  appendDecision(compassRun, { type: 'review_route', option: 'finalize' })
+  appendDecision(compassRun, { type: 'review_route', option: 'finalize', owner: 'operator' })
   const current = fs.readFileSync(path.join(compassRun, 'CURRENT.md'), 'utf8')
   const derived = deriveCompass(compassRun)
   assert.equal(current, derived)
@@ -278,7 +278,7 @@ test('question-shaped control text and review_route keep CURRENT.md aligned; qui
 
   const quickRun = path.join(root, 'quick', 'runs', 'case-c')
   seedReadyCase(quickRun, 'quick_review', 'reviewed')
-  appendDecision(quickRun, { type: 'review_route', option: 'candidates' })
+  appendDecision(quickRun, { type: 'review_route', option: 'candidates', owner: 'operator' })
   const reviewResult = checkReview(quickRun)
   assert.equal(reviewResult.ok, false)
   assert.match(reviewResult.errors.join('; '), /decision_review/)
@@ -304,7 +304,7 @@ test('sources and digest tolerate escaped URL pipes and reordered source columns
     status: 'draft',
   }))
   await research.run({ positional: ['research', 'plan', runA], flags: { file: planFile } })
-  await research.run({ positional: ['research', 'approve', runA], flags: { plan: 'P1' } })
+  await research.run({ positional: ['research', 'approve', runA], flags: { plan: 'P1', owner: 'operator' } })
   await research.run({
     positional: ['research', 'record', runA],
     flags: { url: pipeUrl, sha256: 'b'.repeat(64), 'retrieved-at': '2026-12-01T00:00:00Z', license: 'public', freshness: 'current', quality: 'high', note: 'ok' },
@@ -333,7 +333,7 @@ test('sources and digest tolerate escaped URL pipes and reordered source columns
     status: 'draft',
   }))
   await research.run({ positional: ['research', 'plan', runB], flags: { file: reorderPlan } })
-  await research.run({ positional: ['research', 'approve', runB], flags: { plan: 'P1' } })
+  await research.run({ positional: ['research', 'approve', runB], flags: { plan: 'P1', owner: 'operator' } })
   await research.run({
     positional: ['research', 'record', runB],
     flags: { url: 'https://example.com/d', sha256: 'c'.repeat(64), 'retrieved-at': '2026-12-01T00:00:00Z', license: 'public', freshness: 'current', quality: 'high', note: 'ok' },
@@ -357,11 +357,11 @@ test('sources and digest tolerate escaped URL pipes and reordered source columns
 
   const retry = path.join(root, 'retry', 'runs', 'case-retry')
   seedReadyCase(retry, 'decision_review', 'reviewed')
-  appendDecision(retry, { type: 'review_route', option: 'candidates' })
+  appendDecision(retry, { type: 'review_route', option: 'candidates', owner: 'operator' })
   const c1 = path.join(retry, 'candidates/C1')
   fs.mkdirSync(path.join(c1, 'pev/c/iter-1'), { recursive: true })
   fs.writeFileSync(path.join(c1, 'PLAN.md'), '# PLAN\n')
-  appendDecision(retry, { type: 'candidate_selection', option: 'select', candidates: 'C1' })
+  appendDecision(retry, { type: 'candidate_selection', option: 'select', candidates: 'C1', owner: 'operator' })
   const planDig = createHash('sha256').update(fs.readFileSync(path.join(c1, 'PLAN.md'))).digest('hex')
   for (const n of [1, 2, 3]) {
     const dir = path.join(c1, `pev/c/iter-${n}`)
@@ -369,8 +369,8 @@ test('sources and digest tolerate escaped URL pipes and reordered source columns
     fs.writeFileSync(path.join(dir, 'VALIDATE.md'), `# VALIDATE\n\n- validation_verdict: fail\n- plan_digest: ${planDig}\n`)
   }
   setState(retry, { phase: 'candidates', status: 'draft_by_agent' })
-  assert.throws(() => appendDecision(retry, { type: 'candidate_selection', option: 'select', candidates: 'C1' }), /retry cap exhausted/)
-  assert.throws(() => appendDecision(retry, { type: 'candidate_selection', option: 'select', candidate: 'C1' }), /retry cap exhausted/)
+  assert.throws(() => appendDecision(retry, { type: 'candidate_selection', option: 'select', candidates: 'C1', owner: 'operator' }), /retry cap exhausted/)
+  assert.throws(() => appendDecision(retry, { type: 'candidate_selection', option: 'select', candidate: 'C1', owner: 'operator' }), /retry cap exhausted/)
 })
 
 test('PEV gate attributes DSH v4 string-argument writes and bash workdir to the Lead', () => {

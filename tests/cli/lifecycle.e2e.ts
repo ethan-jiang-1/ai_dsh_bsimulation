@@ -42,7 +42,7 @@ test('a compliant decision_review completes candidates, validated, and closed', 
   const runDir = decisionReviewedViaCli('decision_review')
 
   writeCandidate(runDir, 'C1')
-  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1'])).status, 0)
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1', '--owner', 'operator'])).status, 0)
   writePevLane(runDir, 'candidates/C1/pev/c', 1, 'pass')
   advanceViaCli(runDir, ['candidates', 'validated'])
 

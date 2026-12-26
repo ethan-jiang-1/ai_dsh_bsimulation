@@ -103,7 +103,7 @@ before reading receipts, and any publish refusal SHALL append a
 
 ### Requirement: A current-schema case requires the decision brief
 
-A current-schema case SHALL require `assessment/DECISION.json` from `simulated` onward and `## Decision brief` at `final` (new runs use v13; unreadable/non-object JSON fails as unreadable). On `v13+` runs, `checkBrief` SHALL also emit a four-way `crossCheck` against `basis.json`, `model.json`/`timeseries.json` (by `effect_kind`), `panel/verdicts/*.json` (`oppose`/`strong_oppose`), and newest `VALIDATE.md`/`DISPOSITION.md` deferred `CRITICAL`/`MAJOR` findings; `v9–v12` stay exempt.
+A current-schema case SHALL require `assessment/DECISION.json` from `simulated` onward and `## Decision brief` at `final` (current `run_schema_version` (v14); unreadable/non-object JSON fails as unreadable). On `v13+` runs, `checkBrief` SHALL also emit a four-way `crossCheck` against `basis.json`, scenarios (`effect_kind`), `panel/verdicts/*.json`, and newest PEV deferred `CRITICAL`/`MAJOR` findings; `v9–v12` stay exempt.
 
 #### Scenario: Current-schema brief presence and unreadable-vs-missing distinction
 
