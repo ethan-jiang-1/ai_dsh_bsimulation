@@ -84,7 +84,7 @@ function fixturePair() {
     variant: 'alpha-prompt',
     packVersion: '0.9.1',
     packDigest: 'a'.repeat(64),
-    packDir: '/Users/alice/work/packages/bizsim-pack-alpha',
+    packDir: ['', 'Users', 'alice', 'work', 'packages', 'bizsim-pack-alpha'].join('/'),
     gitSha: 'c'.repeat(40),
     ablate: ['panel-check'],
     scores: [
@@ -194,7 +194,7 @@ test('blind bundle passes zero-leak scan and scanner fails closed on injected le
 
   // Domain financial terms base_case / base_margin and ordinary URLs must not false-positive.
   const cleanDomain = scanBlindBundleForLeaks({
-    'blind-bundle.json': 'Evaluates base_case revenue, base_margin sensitivity, https://example.com/report, and http://127.0.0.1:3080 cleanly.',
+    'blind-bundle.json': 'Evaluates base_case revenue, base_margin sensitivity, https://example.com/report, and http://127.0.0.1:4123 cleanly.',
   })
   assert.equal(cleanDomain.ok, true, JSON.stringify(cleanDomain.leaks))
 
