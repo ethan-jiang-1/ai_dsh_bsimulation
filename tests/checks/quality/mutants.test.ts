@@ -9,6 +9,8 @@ import {
   MUTANTS,
   applyMutantSource,
   baselineProblems,
+  checksChangedSinceBaseline,
+  needsClientBundleRebuild,
   onlySelectionErrors,
   orderMutantsForPool,
   resolveMutantWorkers,
@@ -30,6 +32,15 @@ const spec = (id: string, name: string, suite: string): MutantSpec => ({
   to: 'b',
   suite,
 })
+
+function gitIn(root: string, args: readonly string[]): string {
+  const res = spawnSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', ...args], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+  assert.equal(res.status, 0, `git ${args.join(' ')}: ${res.stderr}`)
+  return res.stdout
+}
 
 test('a missing mutant suite is a config error, not KILLED', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mutants-config-'))
@@ -250,23 +261,15 @@ test('selectMutants supports --files, --changed-since, zero-match exit, and mutu
 
 test('mutants --changed-since selects a renamed mutated file from its old path', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mutants-changed-since-rename-'))
-  const git = (args: readonly string[]): string => {
-    const res = spawnSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', ...args], {
-      cwd: root,
-      encoding: 'utf8',
-    })
-    assert.equal(res.status, 0, `git ${args.join(' ')}: ${res.stderr}`)
-    return res.stdout
-  }
   try {
     fs.mkdirSync(path.join(root, 'packages/bizsim-pack/src/lib'), { recursive: true })
     fs.writeFileSync(path.join(root, 'packages/bizsim-pack/src/lib/document.ts'), 'export const x = 1\n')
     fs.writeFileSync(path.join(root, 'README.md'), 'x\n')
-    git(['init', '-q'])
-    git(['add', '.'])
-    git(['commit', '-q', '-m', 'initial'])
-    git(['mv', 'packages/bizsim-pack/src/lib/document.ts', 'packages/bizsim-pack/src/lib/document-moved.ts'])
-    git(['commit', '-q', '-m', 'rename the mutated module'])
+    gitIn(root, ['init', '-q'])
+    gitIn(root, ['add', '.'])
+    gitIn(root, ['commit', '-q', '-m', 'initial'])
+    gitIn(root, ['mv', 'packages/bizsim-pack/src/lib/document.ts', 'packages/bizsim-pack/src/lib/document-moved.ts'])
+    gitIn(root, ['commit', '-q', '-m', 'rename the mutated module'])
 
     const selection = selectMutants(
       ['--changed-since', 'HEAD~1'],
@@ -336,4 +339,82 @@ test('selectMutants supports --flag=value and rejects unknown flags instead of r
   const typo = selectMutants(['--record-baselin'], MUTANTS)
   assert.equal(typo.selected.length, 0)
   assert.match(typo.errors.join('; '), /unknown flag.*--record-baselin/)
+})
+
+test('needsClientBundleRebuild matches client, shared, and bundler sources symmetrically with prove-red', () => {
+  assert.equal(needsClientBundleRebuild('packages/bizsim-pack/src/client/cases/cases.tsx'), true)
+  assert.equal(needsClientBundleRebuild('./packages/bizsim-pack/src/shared/what-if.ts'), true)
+  assert.equal(needsClientBundleRebuild('tools/build/client.ts'), true)
+  assert.equal(needsClientBundleRebuild('packages/bizsim-pack/src/lib/document.ts'), false)
+  assert.equal(needsClientBundleRebuild('checks/gates/document-only.ts'), false)
+  assert.equal(needsClientBundleRebuild('probes/eval/oracle.ts'), false)
+})
+
+test('baselineProblems warns when checks/ or probes/eval/ moved after the baseline commit and excludes baseline.json', () => {
+  const targeted = baselineProblems({
+    baseline: goodBaseline,
+    mutants: MUTANTS,
+    checksChangedFiles: ['checks/gates/document-only.ts', 'probes/eval/oracle.ts'],
+  })
+  assert.deepEqual(targeted.errors, [])
+  assert.match(targeted.warnings.join('\n'), /mutant-targeted checks\/ or probes\/eval\/ changed since the mutation baseline/)
+  assert.match(targeted.warnings.join('\n'), /--changed-since aaaaaaaa/)
+
+  const nonTargeted = baselineProblems({
+    baseline: goodBaseline,
+    mutants: MUTANTS,
+    otherChecksChangedFiles: ['checks/gates/pack.ts'],
+  })
+  assert.deepEqual(nonTargeted.errors, [])
+  assert.match(nonTargeted.warnings.join('\n'), /no curated mutant directly targets those file\(s\)/)
+  assert.doesNotMatch(nonTargeted.warnings.join('\n'), /--changed-since/)
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mutants-checks-changed-'))
+  try {
+    fs.mkdirSync(path.join(root, 'checks/mutants'), { recursive: true })
+    fs.mkdirSync(path.join(root, 'checks/gates'), { recursive: true })
+    fs.writeFileSync(path.join(root, 'checks/mutants/baseline.json'), '{"total":1}\n')
+    fs.writeFileSync(path.join(root, 'checks/gates/document-only.ts'), 'export const a = 1\n')
+    fs.writeFileSync(path.join(root, 'checks/gates/pack.ts'), 'export const b = 1\n')
+    gitIn(root, ['init', '-q'])
+    gitIn(root, ['add', '.'])
+    gitIn(root, ['commit', '-q', '-m', 'base'])
+    const baseCommit = gitIn(root, ['rev-parse', 'HEAD']).trim()
+
+    fs.writeFileSync(path.join(root, 'checks/mutants/baseline.json'), '{"total":2}\n')
+    gitIn(root, ['add', 'checks/mutants/baseline.json'])
+    gitIn(root, ['commit', '-q', '-m', 'update baseline only'])
+    assert.deepEqual(
+      checksChangedSinceBaseline(root, baseCommit, [{ ...spec('M1', 'doc-only', 'tests/lib/x.spec.ts'), file: 'checks/gates/document-only.ts' }]),
+      { mutantTargeted: [], other: [] },
+    )
+
+    fs.writeFileSync(path.join(root, 'checks/gates/pack.ts'), 'export const b = 2\n')
+    gitIn(root, ['add', 'checks/gates/pack.ts'])
+    gitIn(root, ['commit', '-q', '-m', 'change non-mutant gate'])
+    assert.deepEqual(
+      checksChangedSinceBaseline(root, baseCommit, [{ ...spec('M1', 'doc-only', 'tests/lib/x.spec.ts'), file: 'checks/gates/document-only.ts' }]),
+      { mutantTargeted: [], other: ['checks/gates/pack.ts'] },
+    )
+
+    fs.writeFileSync(path.join(root, 'checks/gates/document-only.ts'), 'export const a = 2\n')
+    gitIn(root, ['add', 'checks/gates/document-only.ts'])
+    gitIn(root, ['commit', '-q', '-m', 'change mutant-targeted gate'])
+    assert.deepEqual(
+      checksChangedSinceBaseline(root, baseCommit, [{ ...spec('M1', 'doc-only', 'tests/lib/x.spec.ts'), file: 'checks/gates/document-only.ts' }]),
+      { mutantTargeted: ['checks/gates/document-only.ts'], other: ['checks/gates/pack.ts'] },
+    )
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('curated mutants cover presets, probes/eval, src/shared, and whole-client suites', () => {
+  assert.ok(MUTANTS.some(m => m.file.endsWith('cordis.patch.yml')))
+  assert.ok(MUTANTS.some(m => m.file.startsWith('packages/bizsim-pack/presets/')))
+  assert.ok(MUTANTS.some(m => m.file === 'probes/eval/oracle.ts'))
+  assert.ok(MUTANTS.some(m => m.file === 'probes/eval/stats.ts'))
+  assert.ok(MUTANTS.some(m => m.file === 'probes/eval/fixtures.ts'))
+  assert.ok(MUTANTS.some(m => m.file.startsWith('packages/bizsim-pack/src/shared/')))
+  assert.ok(MUTANTS.some(m => m.file.startsWith('packages/bizsim-pack/src/client/') && /dsh-whole-client-.*\.vitest\.ts$/.test(m.suite)))
 })

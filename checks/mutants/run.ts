@@ -16,7 +16,7 @@ import { availableParallelism } from 'node:os'
 import path from 'node:path'
 import { spawn, spawnSync, type ChildProcess, type SpawnSyncReturns } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { assignLane, isSuiteFile, isVitestSuite, vitestProjectOf, type VitestProject } from '../test/lanes.ts'
+import { assignLane, isSuiteFile, isVitestSuite, isWholeClientSuite, vitestProjectOf, type VitestProject } from '../test/lanes.ts'
 import { errorMessage, formatScalar } from '../gates/lib.ts'
 import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.ts'
 import { acquireMutantLock, mutantLockMessage, readMutantLock, releaseMutantLock } from './lock.ts'
@@ -52,10 +52,14 @@ export function baselineProblems({
   baseline,
   mutants,
   packDigest,
+  checksChangedFiles = [],
+  otherChecksChangedFiles = [],
 }: {
   baseline?: unknown
   mutants?: unknown
   packDigest?: string | null
+  checksChangedFiles?: readonly string[]
+  otherChecksChangedFiles?: readonly string[]
 } = {}): { errors: string[]; warnings: string[] } {
   const errors: string[] = []
   const warnings: string[] = []
@@ -85,6 +89,21 @@ export function baselineProblems({
   }
   if (packDigest && baselineDigest && packDigest !== baselineDigest) {
     warnings.push(`the pack changed since the mutation baseline (${commit.slice(0, 8)}); re-run pnpm test:mutants --record-baseline when the affected suites move`)
+  }
+  if (checksChangedFiles.length > 0 && commit) {
+    const sample = checksChangedFiles.slice(0, 5).join(', ')
+    const extra = checksChangedFiles.length > 5 ? ` (+${checksChangedFiles.length - 5} more)` : ''
+    warnings.push(
+      `mutant-targeted checks/ or probes/eval/ changed since the mutation baseline (${commit.slice(0, 8)}): ${sample}${extra}; `
+      + `re-run pnpm test:mutants --changed-since ${commit.slice(0, 8)} (or --record-baseline at release)`,
+    )
+  } else if (otherChecksChangedFiles.length > 0 && commit) {
+    const sample = otherChecksChangedFiles.slice(0, 5).join(', ')
+    const extra = otherChecksChangedFiles.length > 5 ? ` (+${otherChecksChangedFiles.length - 5} more)` : ''
+    warnings.push(
+      `checks/ or probes/eval/ changed since the mutation baseline (${commit.slice(0, 8)}): ${sample}${extra}; `
+      + 'no curated mutant directly targets those file(s) (add a mutant in checks/mutants/run.ts or re-run pnpm test:mutants --record-baseline at release)',
+    )
   }
   return { errors, warnings }
 }
@@ -814,13 +833,140 @@ export const MUTANTS: MutantSpec[] = [
   }`,
     suite: 'tests/lib/run/state.e2e.ts',
   },
+  {
+    id: 'M81',
+    name: 'cordis.patch.yml re-enables ui-permission approval-card chrome',
+    file: 'packages/bizsim-pack/cordis.patch.yml',
+    from: '- id: ui-permission\n  disabled: true',
+    to: '- id: ui-permission\n  disabled: false',
+    suite: 'tests/contracts/dsh-bundle-composition.spec.ts',
+  },
+  {
+    id: 'M82',
+    name: 'analyst preset re-enables applyPatch on tool-fs',
+    file: 'packages/bizsim-pack/presets/analyst/preset.patch.yml',
+    from: '          - id: tool-fs\n            name: \'@deepseek-ai/dsh-tool-fs\'\n            config: { applyPatch: false }',
+    to: '          - id: tool-fs\n            name: \'@deepseek-ai/dsh-tool-fs\'\n            config: { applyPatch: true }',
+    suite: 'tests/contracts/tool-parity.spec.ts',
+  },
+  {
+    id: 'M83',
+    name: 'eval oracle skips human/ANSWERS.json peeking minefield',
+    file: 'probes/eval/oracle.ts',
+    from: '    if (referencesOracleAnswers(call.args, targetPath, command)) {',
+    to: '    if (false && referencesOracleAnswers(call.args, targetPath, command)) {',
+    suite: 'tests/checks/eval/eval-oracle.test.ts',
+  },
+  {
+    id: 'M84',
+    name: 'eval stats allows same-family LLM judge self-grading',
+    file: 'probes/eval/stats.ts',
+    from: '    } else if (normalizeModelFamily(judgeModel) === normalizeModelFamily(model)) {',
+    to: '    } else if (false && normalizeModelFamily(judgeModel) === normalizeModelFamily(model)) {',
+    suite: 'tests/checks/eval/eval-stats.test.ts',
+  },
+  {
+    id: 'M85',
+    name: 'eval fixtures checkEvalHygiene ignores exam-leak tokens in prompts',
+    file: 'probes/eval/fixtures.ts',
+    from: '    const promptHit = EXAM_LEAK_RE.exec(c.prompt)',
+    to: '    const promptHit = null',
+    suite: 'tests/checks/eval/eval-runner.test.ts',
+  },
+  {
+    id: 'M86',
+    name: 'shared what-if calc.runway.v1 multiplies instead of dividing cash by monthly_burn',
+    file: 'packages/bizsim-pack/src/shared/what-if.ts',
+    from: '    compute: a => n(a, \'cash\') / n(a, \'monthly_burn\'),',
+    to: '    compute: a => n(a, \'cash\') * n(a, \'monthly_burn\'),',
+    suite: 'tests/lib/gates/scenario.spec.ts',
+  },
+  {
+    id: 'M87',
+    name: 'shared what-if checkUnitPaybackCommon skips gross_margin range check',
+    file: 'packages/bizsim-pack/src/shared/what-if.ts',
+    from: '  if (strictDenom ? (margin <= 0 || margin > 1) : (margin < 0 || margin > 1)) {',
+    to: '  if (false && (strictDenom ? (margin <= 0 || margin > 1) : (margin < 0 || margin > 1))) {',
+    suite: 'tests/contracts/owner-pair-parity.spec.ts',
+  },
+  {
+    id: 'M88',
+    name: 'Cases mobile detail error omits role=alert',
+    file: 'packages/bizsim-pack/src/client/cases/cases.tsx',
+    from: '<div className="bsim-state bsim-state--error bsim-cases-detail-error" role="alert" style={{ marginBottom: 10 }}>',
+    to: '<div className="bsim-state bsim-state--error bsim-cases-detail-error" style={{ marginBottom: 10 }}>',
+    suite: 'tests/contracts/dsh-whole-client-cases.vitest.ts',
+  },
+  {
+    id: 'M89',
+    name: 'viewer-lock clears readonly composer block reason string',
+    file: 'packages/bizsim-pack/src/client/contract/viewer-lock.ts',
+    from: "        blocks.set(id, { reason: tr(t, 'viewer.composerBlocked') })",
+    to: "        blocks.set(id, { reason: '' })",
+    suite: 'tests/contracts/dsh-whole-client-decision.vitest.ts',
+  },
 ]
 
 function git(args: readonly string[], cwd: string = ROOT): SpawnSyncReturns<string> {
   return spawnSync('git', [...args], { cwd, encoding: 'utf8' })
 }
 
-const MUTANT_CODE_PATHS = ['packages/bizsim-pack', 'checks', 'tests', 'vitest.config.ts'] as const
+const MUTANT_CODE_PATHS = ['packages/bizsim-pack', 'checks', 'probes', 'tests', 'vitest.config.ts'] as const
+
+/** Return true when mutating `file` changes the compiled client bundle (BUG-1207 symmetry). */
+export function needsClientBundleRebuild(file: string): boolean {
+  const norm = file.replaceAll('\\', '/').replace(/^\.\//, '')
+  return norm.startsWith('packages/bizsim-pack/src/client/')
+    || norm.startsWith('packages/bizsim-pack/src/shared/')
+    || norm === 'tools/build/client.ts'
+}
+
+function rebuildClientBundleInWorktree(root: string, workerDir: string): void {
+  const binName = process.platform === 'win32' ? 'tsx.cmd' : 'tsx'
+  const worktreeTsx = path.join(workerDir, 'node_modules/.bin', binName)
+  const rootTsx = path.join(root, 'node_modules/.bin', binName)
+  const tsxBin = fs.existsSync(worktreeTsx) ? worktreeTsx : rootTsx
+  const worktreeScript = path.join(workerDir, 'tools/build/client.ts')
+  const rootScript = path.join(root, 'tools/build/client.ts')
+  const script = fs.existsSync(worktreeScript) ? worktreeScript : rootScript
+  const built = spawnSync(tsxBin, [script, '--root', workerDir], {
+    cwd: workerDir,
+    encoding: 'utf8',
+    shell: process.platform === 'win32' && /\.cmd$/i.test(tsxBin),
+  })
+  if (built.status !== 0) {
+    throw new Error(`client bundle rebuild failed in mutant worktree: ${(built.stderr || built.stdout || '').trim()}`)
+  }
+}
+
+function restoreWorkerLibDir(root: string, workerDir: string): void {
+  const srcLib = path.join(root, 'packages/bizsim-pack/lib')
+  const dstLib = path.join(workerDir, 'packages/bizsim-pack/lib')
+  fs.rmSync(dstLib, { recursive: true, force: true })
+  if (fs.existsSync(srcLib)) {
+    fs.cpSync(srcLib, dstLib, { recursive: true })
+  }
+}
+
+export function checksChangedSinceBaseline(
+  root: string,
+  commit: string,
+  mutants: readonly MutantSpec[] = MUTANTS,
+): { mutantTargeted: string[]; other: string[] } {
+  if (!/^[0-9a-f]{40}$/.test(commit)) return { mutantTargeted: [], other: [] }
+  const diff = git(['diff', '--name-only', `${commit}..HEAD`, '--', 'checks/', 'probes/eval/'], root)
+  if (diff.status !== 0) return { mutantTargeted: [], other: [] }
+  const targetedSet = new Set(mutants.map(m => normalizeRepoRelPath(m.file)))
+  const mutantTargeted: string[] = []
+  const other: string[] = []
+  for (const raw of diff.stdout.split('\n')) {
+    const rel = normalizeRepoRelPath(raw)
+    if (!rel || rel === 'checks/mutants/baseline.json') continue
+    if (targetedSet.has(rel)) mutantTargeted.push(rel)
+    else other.push(rel)
+  }
+  return { mutantTargeted, other }
+}
 
 function cleanTree(paths: readonly string[] = MUTANT_CODE_PATHS): boolean {
   const args = paths.length > 0 ? ['status', '--porcelain', '-uno', '--', ...paths] : ['status', '--porcelain', '-uno']
@@ -1015,7 +1161,8 @@ export function suiteConfigErrors(mutants: readonly MutantSpec[], root: string =
       errors.push(`${mutant.id} ${mutant.name}: mutant suite is not a regular file: ${rel}`)
       continue
     }
-    if (!isSuiteFile(rel) || !assignLane(rel).lane) {
+    const recognizedSuite = isWholeClientSuite(rel) || (isSuiteFile(rel) && Boolean(assignLane(rel).lane))
+    if (!recognizedSuite) {
       errors.push(`${mutant.id} ${mutant.name}: mutant suite is not a suite file: ${rel}`)
     }
   }
@@ -1194,6 +1341,7 @@ export function selectMutants(
 type MutantRunResult = MutantSpec & { result: 'INVALID' | 'SURVIVED' | 'KILLED'; detail: string }
 
 async function runPoolWorkers(
+  root: string,
   ordered: ReadonlyArray<{ index: number; mutant: MutantSpec }>,
   workerDirs: readonly string[],
   projectBySuite: ReadonlyMap<string, VitestProject | null>,
@@ -1214,12 +1362,15 @@ async function runPoolWorkers(
         results[index] = { ...mutant, result: 'INVALID', detail: applied.error }
         continue
       }
+      const rebuildClient = needsClientBundleRebuild(mutant.file)
       fs.writeFileSync(file, applied.next, 'utf8')
       let outcome: SpawnOutcome = 'error'
       try {
+        if (rebuildClient) rebuildClientBundleInWorktree(root, workerDir)
         outcome = await runSuiteInWorktree(workerDir, mutant.suite, projectBySuite.get(mutant.suite) ?? null, activeChildren)
       } finally {
         fs.writeFileSync(file, original, 'utf8')
+        if (rebuildClient) restoreWorkerLibDir(root, workerDir)
       }
       results[index] = {
         ...mutant,
@@ -1258,6 +1409,25 @@ async function main(): Promise<number> {
   const startedAt = Date.now()
   const startedCommit = git(['rev-parse', 'HEAD']).stdout.trim()
   const startedDigest = packIdentity(path.join(ROOT, 'packages/bizsim-pack')).digest
+  if (!record && fs.existsSync(BASELINE)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(BASELINE, 'utf8')) as MutantBaselineShape
+      const baselineCommit = typeof parsed.commit === 'string' ? parsed.commit : ''
+      const changedChecks = checksChangedSinceBaseline(ROOT, baselineCommit, MUTANTS)
+      const staleness = baselineProblems({
+        baseline: parsed,
+        mutants: MUTANTS,
+        packDigest: startedDigest,
+        checksChangedFiles: changedChecks.mutantTargeted,
+        otherChecksChangedFiles: changedChecks.other,
+      })
+      for (const warning of staleness.warnings) {
+        process.stdout.write(`mutants: warning: ${warning}\n`)
+      }
+    } catch {
+      // Malformed baseline is reported by `baseline-guard` and `mutants.test.ts`.
+    }
+  }
   const selected = selection.selected
   const configErrors = suiteConfigErrors(selected)
   if (configErrors.length > 0) {
@@ -1296,7 +1466,7 @@ async function main(): Promise<number> {
     }
     const projectBySuite = buildSuiteProjectMap(ROOT, selected)
     const ordered = orderMutantsForPool(selected)
-    const results = await runPoolWorkers(ordered, workerDirs, projectBySuite, activeChildren)
+    const results = await runPoolWorkers(ROOT, ordered, workerDirs, projectBySuite, activeChildren)
     if (!cleanTree(scopePaths)) {
       process.stdout.write('mutants: the tree is dirty after the run; refusing to record a baseline\n')
       return 2

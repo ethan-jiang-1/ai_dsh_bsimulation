@@ -1038,3 +1038,31 @@ test('process gate aggregation anchors PASS and FAIL tokens', () => {
   // NOT_PASS must not clear the prior FAIL from unresolved (check:basis still fails).
   assert.equal(failDetail.gates.find(g => g.gate === 'check:basis')?.last, 'NOT_PASS')
 })
+
+test('BUG-711: the projection keeps a parse failure out of readErrors and a real read failure in it', async () => {
+  const os = await import('node:os')
+  const { initRun } = await import('../../../packages/bizsim-pack/src/lib/init.ts')
+  const { BP } = await import('../../helpers/paths.ts')
+
+  // A content-gate (G12) makes the feedback document unparseable; that is not a read failure.
+  const gateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-711-gate-'))
+  const readDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-711-read-'))
+  try {
+    initRun({ runDir: gateDir, bpPath: BP, runType: 'quick_review' })
+    fs.writeFileSync(path.join(gateDir, 'human/FEEDBACK.md'), '# Feedback\n\n| a | b |\n| x | y |\n', 'utf8')
+    const gateProjection = buildProjection(gateDir)
+    assert.deepEqual(gateProjection.readErrors, [], 'a parse failure never claims a read failure')
+    assert.ok(gateProjection.errors.some(line => line.includes('human/FEEDBACK.md')), 'the gate error still names the file')
+
+    // A directory where a table file is expected is an fs read failure, not a gate.
+    initRun({ runDir: readDir, bpPath: BP, runType: 'quick_review' })
+    fs.rmSync(path.join(readDir, 'logs/checks.md'), { force: true })
+    fs.mkdirSync(path.join(readDir, 'logs/checks.md'))
+    const readProjection = buildProjection(readDir)
+    assert.ok(readProjection.readErrors.length > 0, 'an unreadable artifact lands in readErrors')
+    for (const line of readProjection.readErrors) assert.ok(readProjection.errors.includes(line), 'readErrors stays a subset of errors')
+  } finally {
+    fs.rmSync(gateDir, { recursive: true, force: true })
+    fs.rmSync(readDir, { recursive: true, force: true })
+  }
+})

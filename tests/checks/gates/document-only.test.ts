@@ -1,6 +1,19 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { ALLOW, MAX_PACK_LINT_ALLOW, checkDocumentOnly, scannedFiles, violationsIn } from '../../../checks/gates/document-only.ts'
+import {
+  ALLOW,
+  ERROR_SWALLOW_CEILINGS,
+  MAX_PACK_LINT_ALLOW,
+  checkDocumentOnly,
+  collectErrorSwallowHits,
+  scannedFiles,
+  violationsIn,
+  type ErrorSwallowKind,
+} from '../../../checks/gates/document-only.ts'
+import { parseTsSourceFile } from '../../../checks/gates/ts-ast.ts'
 import { ROOT } from '../../helpers/run.ts'
 
 test('a table-row scan in any src/lib module is named, including Probe P4 pipe regexes', () => {
@@ -338,5 +351,75 @@ test('no-silent-error-collapse ignores single-letter substring hits and catches 
   ]
   for (const sample of samples) {
     assert.match(violationsIn(sample, file).join('; '), /no-silent-error-collapse/, sample)
+  }
+})
+
+test('checkDocumentOnly enforces downward-only error-swallow ratchet ceilings across all 5 categories', () => {
+  assert.deepEqual(ERROR_SWALLOW_CEILINGS, {
+    emptyCatch: 62,
+    catchContinue: 6,
+    catchStringSentinel: 7,
+    dotCatchSwallow: 10,
+    uncheckedResponseJsonCast: 0,
+  })
+  assert.equal(checkDocumentOnly(ROOT).ok, true)
+
+  const tight = checkDocumentOnly(ROOT, {
+    errorSwallowCeilings: {
+      emptyCatch: 61,
+      catchContinue: 5,
+      catchStringSentinel: 6,
+      dotCatchSwallow: 9,
+      uncheckedResponseJsonCast: 0,
+    },
+  })
+  assert.equal(tight.ok, false)
+  const tightMsg = tight.errors.join('\n')
+  assert.match(tightMsg, /\[error-swallow-ratchet:emptyCatch\] count \(62\) exceeds ceiling 61/)
+  assert.match(tightMsg, /\[error-swallow-ratchet:catchContinue\] count \(6\) exceeds ceiling 5/)
+  assert.match(tightMsg, /\[error-swallow-ratchet:catchStringSentinel\] count \(7\) exceeds ceiling 6/)
+  assert.match(tightMsg, /\[error-swallow-ratchet:dotCatchSwallow\] count \(10\) exceeds ceiling 9/)
+  assert.doesNotMatch(tightMsg, /\[error-swallow-ratchet:uncheckedResponseJsonCast\]/)
+
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-swallow-ratchet-'))
+  try {
+    const srcDir = path.join(tmpRoot, 'packages/bizsim-pack/src/lib')
+    fs.mkdirSync(srcDir, { recursive: true })
+    const zeroCeilings: Record<ErrorSwallowKind, number> = {
+      emptyCatch: 0,
+      catchContinue: 0,
+      catchStringSentinel: 0,
+      dotCatchSwallow: 0,
+      uncheckedResponseJsonCast: 0,
+    }
+    const cases: ReadonlyArray<readonly [ErrorSwallowKind, string]> = [
+      ['emptyCatch', 'export function a() { try { return 1 } catch {} return 0 }\n'],
+      ['catchContinue', 'export function b(xs: number[]) { for (const x of xs) { try { void x } catch { continue } } }\n'],
+      ['catchStringSentinel', "export function c() { try { return 'ok' } catch { return 'unknown' } }\n"],
+      ['dotCatchSwallow', 'export function d(p: Promise<unknown>) { return p.catch(() => null) }\n'],
+      ['uncheckedResponseJsonCast', 'export async function e(r: Response) { return (await r.json()) as { ok: boolean } }\n'],
+    ]
+    for (const [kind, code] of cases) {
+      const target = path.join(srcDir, 'sample.ts')
+      fs.writeFileSync(target, code, 'utf8')
+      const res = checkDocumentOnly(tmpRoot, { errorSwallowCeilings: zeroCeilings })
+      assert.equal(res.ok, false, `expected ${kind} injection to fail`)
+      assert.match(res.errors.join('\n'), new RegExp(`\\[error-swallow-ratchet:${kind}\\] count \\(1\\) exceeds ceiling 0`))
+      assert.match(res.errors.join('\n'), /packages\/bizsim-pack\/src\/lib\/sample\.ts:1/)
+    }
+
+    const nestedCast = collectErrorSwallowHits(
+      parseTsSourceFile('packages/bizsim-pack/src/client/x.ts', 'export async function f(r: Response) { return (await r.json()) as unknown as { a: number } }\n'),
+      'packages/bizsim-pack/src/client/x.ts',
+    )
+    assert.equal(nestedCast.uncheckedResponseJsonCast.length, 1)
+
+    const parenCatchObj = collectErrorSwallowHits(
+      parseTsSourceFile('packages/bizsim-pack/src/client/y.ts', 'export function g(r: Response) { return r.json().catch(() => ({})) }\n'),
+      'packages/bizsim-pack/src/client/y.ts',
+    )
+    assert.equal(parenCatchObj.dotCatchSwallow.length, 1)
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true })
   }
 })

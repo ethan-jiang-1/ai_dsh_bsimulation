@@ -45,6 +45,135 @@ export const ALLOW: Record<string, Array<{ id: string }>> = {}
 
 export const MAX_PACK_LINT_ALLOW = 42
 
+export type ErrorSwallowKind =
+  | 'emptyCatch'
+  | 'catchContinue'
+  | 'catchStringSentinel'
+  | 'dotCatchSwallow'
+  | 'uncheckedResponseJsonCast'
+
+/** Downward-only live ceilings for error-swallowing patterns in `packages/bizsim-pack/{src,scripts}`. */
+export const ERROR_SWALLOW_CEILINGS: Readonly<Record<ErrorSwallowKind, number>> = {
+  emptyCatch: 62,
+  catchContinue: 6,
+  catchStringSentinel: 7,
+  dotCatchSwallow: 10,
+  uncheckedResponseJsonCast: 0,
+}
+
+const CATCH_SENTINEL_STRING_RE = /^(?:unknown|none|null|n\/a|na|error|unavailable|unreadable|missing|draft)$/i
+
+function unwrapTypeAndParens(expr: ts.Expression | undefined): ts.Expression | undefined {
+  let cur = expr
+  while (
+    cur
+    && (ts.isParenthesizedExpression(cur)
+      || ts.isAsExpression(cur)
+      || ts.isTypeAssertionExpression(cur)
+      || ts.isNonNullExpression(cur))
+  ) {
+    cur = cur.expression
+  }
+  return cur
+}
+
+function isSwallowReturnExpr(expr: ts.Expression | undefined): boolean {
+  const inner = unwrapTypeAndParens(expr)
+  if (!inner) return true
+  return inner.kind === ts.SyntaxKind.NullKeyword
+    || inner.kind === ts.SyntaxKind.FalseKeyword
+    || (ts.isIdentifier(inner) && inner.text === 'undefined')
+    || ts.isVoidExpression(inner)
+    || ts.isObjectLiteralExpression(inner)
+    || ts.isArrayLiteralExpression(inner)
+    || ts.isStringLiteral(inner)
+    || ts.isNoSubstitutionTemplateLiteral(inner)
+}
+
+function isResponseJsonCall(expr: ts.Expression): boolean {
+  let cur: ts.Expression = expr
+  while (
+    ts.isParenthesizedExpression(cur)
+    || ts.isAwaitExpression(cur)
+    || ts.isAsExpression(cur)
+    || ts.isTypeAssertionExpression(cur)
+    || ts.isNonNullExpression(cur)
+  ) {
+    cur = cur.expression
+  }
+  return ts.isCallExpression(cur)
+    && ts.isPropertyAccessExpression(cur.expression)
+    && cur.expression.name.text === 'json'
+}
+
+/** Collect `file:line` hits for each ratcheted error-swallowing pattern in one product source file. */
+export function collectErrorSwallowHits(
+  sourceFile: ts.SourceFile,
+  rel: string,
+): Record<ErrorSwallowKind, string[]> {
+  const hits: Record<ErrorSwallowKind, string[]> = {
+    emptyCatch: [],
+    catchContinue: [],
+    catchStringSentinel: [],
+    dotCatchSwallow: [],
+    uncheckedResponseJsonCast: [],
+  }
+  const visit = (node: ts.Node): void => {
+    if (ts.isCatchClause(node)) {
+      const stmts = node.block.statements
+      const firstStmt = stmts[0]
+      if (stmts.length === 0) {
+        hits.emptyCatch.push(`${rel}:${lineOf(sourceFile, node)}`)
+      } else if (stmts.length === 1 && firstStmt !== undefined && ts.isContinueStatement(firstStmt)) {
+        hits.catchContinue.push(`${rel}:${lineOf(sourceFile, node)}`)
+      } else {
+        const scanReturns = (cur: ts.Node): void => {
+          if (ts.isFunctionLike(cur) || ts.isCatchClause(cur)) return
+          if (ts.isReturnStatement(cur) && cur.expression) {
+            const ret = unwrapTypeAndParens(cur.expression)
+            if (ret && (ts.isStringLiteral(ret) || ts.isNoSubstitutionTemplateLiteral(ret))) {
+              if (ret.text === '' || CATCH_SENTINEL_STRING_RE.test(ret.text)) {
+                hits.catchStringSentinel.push(`${rel}:${lineOf(sourceFile, cur)}`)
+              }
+            }
+          }
+          ts.forEachChild(cur, scanReturns)
+        }
+        scanReturns(node.block)
+      }
+    }
+    if (
+      ts.isCallExpression(node)
+      && ts.isPropertyAccessExpression(node.expression)
+      && node.expression.name.text === 'catch'
+    ) {
+      const arg = node.arguments[0]
+      if (arg && (ts.isArrowFunction(arg) || ts.isFunctionExpression(arg))) {
+        const body = arg.body
+        const onlyStmt = ts.isBlock(body) && body.statements.length === 1 ? body.statements[0] : undefined
+        const swallowed = ts.isBlock(body)
+          ? (
+            body.statements.length === 0
+            || (onlyStmt !== undefined && ts.isReturnStatement(onlyStmt) && isSwallowReturnExpr(onlyStmt.expression))
+          )
+          : isSwallowReturnExpr(body)
+        if (swallowed) hits.dotCatchSwallow.push(`${rel}:${lineOf(sourceFile, node)}`)
+      }
+    }
+    if (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) {
+      let parent: ts.Node = node.parent
+      while (ts.isParenthesizedExpression(parent)) parent = parent.parent
+      const isOuterCast = !ts.isAsExpression(parent) && !ts.isTypeAssertionExpression(parent)
+      if (isOuterCast && isResponseJsonCall(node.expression)) {
+        hits.uncheckedResponseJsonCast.push(`${rel}:${lineOf(sourceFile, node)}`)
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sourceFile)
+  return hits
+}
+
 const FS_METHODS = new Set([
   'access', 'accessSync', 'appendFile', 'appendFileSync', 'chmod', 'chmodSync',
   'copyFile', 'copyFileSync', 'cp', 'cpSync', 'createReadStream', 'createWriteStream',
@@ -1091,10 +1220,23 @@ export function violationsIn(
 
 export function checkDocumentOnly(
   root: string,
-  { maxPackLintAllow = MAX_PACK_LINT_ALLOW }: { maxPackLintAllow?: number } = {},
+  {
+    maxPackLintAllow = MAX_PACK_LINT_ALLOW,
+    errorSwallowCeilings = ERROR_SWALLOW_CEILINGS,
+  }: {
+    maxPackLintAllow?: number
+    errorSwallowCeilings?: Readonly<Record<ErrorSwallowKind, number>>
+  } = {},
 ): { ok: boolean; errors: string[] } {
   const errors: string[] = []
   const predicates = new Map<string, PredicateLocation[]>()
+  const swallowHits: Record<ErrorSwallowKind, string[]> = {
+    emptyCatch: [],
+    catchContinue: [],
+    catchStringSentinel: [],
+    dotCatchSwallow: [],
+    uncheckedResponseJsonCast: [],
+  }
   const prodFiles: string[] = []
   let packLintAllowCount = 0
   for (const dir of PROD_SCAN_DIRS) {
@@ -1105,6 +1247,10 @@ export function checkDocumentOnly(
     const source = fs.readFileSync(path.join(root, rel), 'utf8')
     const sourceFile = parseTsSourceFile(rel, source)
     packLintAllowCount += parseLineAllows(sourceFile, source, rel).allows.length
+    const fileSwallows = collectErrorSwallowHits(sourceFile, rel)
+    for (const kind of Object.keys(swallowHits) as ErrorSwallowKind[]) {
+      swallowHits[kind].push(...fileSwallows[kind])
+    }
     errors.push(...violationsIn(source, rel, ALLOW, { sourceFile }))
     collectExportedPredicates(sourceFile, rel, predicates)
   }
@@ -1113,6 +1259,16 @@ export function checkDocumentOnly(
       `packages/bizsim-pack: bizsim-lint-allow count (${packLintAllowCount}) exceeds ceiling ${maxPackLintAllow}; `
       + 'remove dead exemptions or settle the ceiling explicitly',
     )
+  }
+  for (const kind of Object.keys(swallowHits) as ErrorSwallowKind[]) {
+    const ceiling = errorSwallowCeilings[kind]
+    const locs = swallowHits[kind]
+    if (Number.isInteger(ceiling) && locs.length > ceiling) {
+      errors.push(
+        `packages/bizsim-pack: [error-swallow-ratchet:${kind}] count (${locs.length}) exceeds ceiling ${ceiling}; `
+        + `handle or narrow the error explicitly — ${locs.join(', ')}`,
+      )
+    }
   }
   for (const [name, locs] of predicates) {
     const files = new Set(locs.map(l => l.rel))

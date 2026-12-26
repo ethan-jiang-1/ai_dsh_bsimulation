@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { discoverSpecFiles, errorCode, exists, globFiles, stripDiffFences, walk } from './lib.ts'
@@ -83,6 +84,20 @@ function archivePointerErrors(root: string, errors: string[]): void {
       errors.push(`${rel} -> archive inline card pointer ${raw} does not resolve (live or archive)`)
     }
   }
+}
+
+function isDeletedChangeRecordPath(root: string, rel: string, text: string, index: number, token: string): boolean {
+  if (!/^openspec\/changes\/[^/]+\/tasks\.md$/.test(rel) || token.includes('*')) return false
+  const lineStart = text.lastIndexOf('\n', index) + 1
+  const lineEnd = text.indexOf('\n', index)
+  const line = text.slice(lineStart, lineEnd === -1 ? text.length : lineEnd)
+  if (!/^\s*-\s*(?:影响面|删除项):/.test(line)) return false
+  if (!exists(path.join(root, '.git'))) return false
+  const res = spawnSync('git', ['log', '--all', '--format=%H', '-n', '1', '--', token], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+  return res.status === 0 && res.stdout.trim() !== ''
 }
 
 function resolves(candidate: string): boolean {
@@ -249,6 +264,7 @@ export function checkDocsLinks(root: string): { ok: boolean; errors: string[] } 
         const candidates = tokenCandidates(root, file, token)
         if (candidates.length === 0) continue
         if (!candidates.some(resolves)) {
+          if (isDeletedChangeRecordPath(root, rel, text, match.index, token)) continue
           errors.push(token.includes('*')
             ? `${path.relative(root, file)} -> inline glob ${token} matches no file`
             : `${path.relative(root, file)} -> inline path ${token} does not resolve`)

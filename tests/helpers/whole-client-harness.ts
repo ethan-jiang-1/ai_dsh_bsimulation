@@ -546,6 +546,7 @@ export interface WholeClientSidebarRightTabsService {
 }
 
 export interface WholeClientCtx {
+  raw: ClientPluginContext
   locale: WholeClientLocaleService
   layout?: WholeClientLayoutService | undefined
   uiWorkspace?: WholeClientUiWorkspaceService | undefined
@@ -570,7 +571,11 @@ export function readWholeClientCtx(client: TestClient): WholeClientCtx {
   const reader: RawContextReader = client.ctx
   const locale = reader.get('locale') as WholeClientLocaleService | undefined
   if (!locale) throw new Error('whole-client-harness: missing locale service on client.ctx')
+  if (!isClientPluginContext(client.ctx)) {
+    throw new Error('whole-client-harness: expected Cordis ClientPluginContext on client.ctx')
+  }
   return {
+    raw: client.ctx,
     locale,
     layout: reader.get('layout'),
     uiWorkspace: reader.get('uiWorkspace') as WholeClientUiWorkspaceService | undefined,
@@ -598,27 +603,6 @@ export function makeWorkspacesStub(
       subscribe: () => () => {},
     },
     ...extra,
-  }
-}
-
-export function makeMinimalPluginCtx(overrides?: Partial<ClientPluginContext>): ClientPluginContext {
-  return {
-    locale: {
-      bind: () => key => key,
-      register: () => () => {},
-    },
-    effect: () => {},
-    slots: {
-      inject: () => () => {},
-      register: () => () => {},
-    },
-    sidebarRightTabs: {
-      register: () => () => {},
-    },
-    sidebarRight: {
-      openTab: () => {},
-    },
-    ...overrides,
   }
 }
 

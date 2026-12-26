@@ -1222,7 +1222,7 @@ export function internalHelperSuites(text: string | null | undefined): string[] 
 
 export function testTitles(text: string): string[] {
   const titles: string[] = []
-  const re = /\btest\s*\(\s*(['"`])((?:\\.|(?!\1)[\s\S])*?)\1\s*,/g
+  const re = /\b(?:test|it)\s*\(\s*(['"`])((?:\\.|(?!\1)[\s\S])*?)\1\s*,/g
   for (const match of stripSourceComments(text).matchAll(re)) {
     if (match[2] !== undefined) titles.push(match[2].replace(/\\(['"`\\])/g, '$1'))
   }

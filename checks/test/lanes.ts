@@ -71,6 +71,12 @@ const SPAWN_DOOR = /\b(bsim|initViaCli|advanceViaCli|seedReviewed|bootAndReplay)
 const CHILD_PROCESS = /from\s+['"](?:node:)?child_process['"]|import\(\s*['"](?:node:)?child_process['"]\s*\)/
 const VITEST_IMPORT = /\bfrom\s+['"]vitest['"]|\bimport\s*\(\s*['"]vitest['"]\s*\)/
 const WHOLE_CLIENT_SUITE_RE = /^tests\/contracts\/(?:dsh-whole-client.*|dsh-slot-runtime)\.vitest\.tsx?$/
+
+/** True when `rel` is a Vitest whole-client or slot-runtime integration suite. */
+export function isWholeClientSuite(rel: string): boolean {
+  const file = rel.split(path.sep).join('/').replace(/^\.\//, '')
+  return WHOLE_CLIENT_SUITE_RE.test(file)
+}
 const CLIENT_PROJECT_IMPORT_RE = new RegExp(
   String.raw`(?:from|import\s*\()\s*['"][^'"]*(?:/src/client/|helpers/client-harness|react-dom|\bjsdom\b|dsh-client-ui)`,
 )

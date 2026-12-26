@@ -12,13 +12,16 @@ import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-
 import { openCockpitTab } from '../../packages/bizsim-pack/src/client/contract/format.ts'
 import { BizSimHeroMark } from '../../packages/bizsim-pack/src/client/contract/helpers.tsx'
 import { ImportFolderEntry, importFolderForSession, resetIntakeState } from '../../packages/bizsim-pack/src/client/contract/intake-actions.tsx'
+import { EvidenceFooter, FinalLink } from '../../packages/bizsim-pack/src/client/contract/primitives.tsx'
 import { SURFACE_CSS } from '../../packages/bizsim-pack/src/client/contract/shell.tsx'
 import { resetStore, retainDecisionView, setConnectionConnected, setSessionUserQuestions } from '../../packages/bizsim-pack/src/client/contract/store.ts'
-import type { SessionsSnapshot } from '../../packages/bizsim-pack/src/client/contract/types.ts'
+import { fill } from '../../packages/bizsim-pack/src/client/contract/style.ts'
+import type { ProjectionData, SessionsSnapshot, Translator } from '../../packages/bizsim-pack/src/client/contract/types.ts'
+import { deriveCaseViewModel } from '../../packages/bizsim-pack/src/client/contract/view-model.ts'
 import { markViewSession } from '../../packages/bizsim-pack/src/client/contract/viewer-lock.ts'
 import { CaseProgressDock, DeliverableTurnCard, SessionHeaderChip, SessionRowHover } from '../../packages/bizsim-pack/src/client/ambient/ambient.tsx'
 import { Cases } from '../../packages/bizsim-pack/src/client/cases/cases.tsx'
-import { briefDocument, briefNotReady } from '../../packages/bizsim-pack/src/client/decision/brief.tsx'
+import { briefDocument, briefNotReady, gateFileNames } from '../../packages/bizsim-pack/src/client/decision/brief.tsx'
 import { DecisionView, WhatIfLab, decisionDocument } from '../../packages/bizsim-pack/src/client/decision/decision-studio.tsx'
 import { CaseDocActions } from '../../packages/bizsim-pack/src/client/doc-actions/doc-actions.tsx'
 import { EXPERT_TOOL_NAMES, ExpertToolCard } from '../../packages/bizsim-pack/src/client/expert/tool-views.tsx'
@@ -27,7 +30,6 @@ import {
   createTestInputShell,
   installWholeClientTestHooks,
   makeBizSimFetchStub,
-  makeMinimalPluginCtx,
   makeWholeClientMock,
   makeWorkspacesStub,
   mountDomContainer,
@@ -134,10 +136,9 @@ describe('Whole-Client DSH Web + BizSim decision, cockpit tabs, readonly viewers
         'return to conversation main panel before HeroOptionsEntry Cases CTA click',
       )
 
-      const pluginCtx = makeMinimalPluginCtx({ get: name => ctx.get(name) })
       const triggerImport = () => {
         void importFolderForSession({
-          ctx: pluginCtx,
+          ctx: ctx.raw,
           sessionId: 'sess-intake-1',
           workspace: '/ws',
           inputActions: realInputActions,
@@ -978,42 +979,79 @@ describe('Whole-Client DSH Web + BizSim decision, cockpit tabs, readonly viewers
   it('resumePendingCaseInChat localizes HITL checkpoint without dangling colon and QuickstartDock suppresses idea-only cue on resume drafts', async () => {
     resetQuickstartState()
     resetIntakeState()
+    const prevFetch = globalThis.fetch
     const tZh = (key: string) => ZH[key] ?? key
     const tEn = (key: string) => EN[key] ?? key
-    const started: Array<{ id: string; opts?: { prompt?: string } | undefined }> = []
-    const fakeCtx = makeMinimalPluginCtx({
-      workspaces: makeWorkspacesStub([{ workspaceId: 'w1', id: 'w1', path: '/ws' }]),
-      sessions: { list: { getSnapshot: () => ({ byId: {} }) } },
-      uiWorkspace: {
-        startSession: (id?: string, opts?: Record<string, unknown>) => {
-          started.push({ id: id ?? '', opts: opts })
-        },
-      },
-      get: (n: string) => (n === 'uiWorkspace'
-        ? {
-          startSession: (id?: string, opts?: Record<string, unknown>) => {
-            started.push({ id: id ?? '', opts: opts })
-          },
-        }
-        : undefined),
-    })
-
-    await resumePendingCaseInChat(fakeCtx, '/ws/runs/case-h2', { type: 'candidate_disposition' }, tZh)
-    expect(started.length).toBe(1)
-    const zhPrompt = started[0]?.opts?.prompt ?? ''
-    expect(zhPrompt).toContain('/ws/runs/case-h2')
-    expect(zhPrompt).toContain(ZH['hitl.candidate_disposition'])
-    expect(zhPrompt).not.toContain('candidate_disposition')
-    expect(zhPrompt).not.toMatch(/[:：]\s*$/)
-
-    await resumePendingCaseInChat(fakeCtx, '/ws/runs/case-h2', { type: 'candidate_disposition', question: 'Approve pilot?' }, tEn)
-    const enPrompt = started[1]?.opts?.prompt ?? ''
-    expect(enPrompt).toContain(EN['hitl.candidate_disposition'])
-    expect(enPrompt).toContain('Approve pilot?')
-    expect(enPrompt).not.toContain('candidate_disposition')
-
+    let client: TestClient | undefined
     const { mountEl, root, cleanup } = mountDomContainer()
     try {
+      globalThis.fetch = async (input: RequestInfo | URL): Promise<Response> => {
+        if (requestUrl(input).includes('bizsim/session/enter')) {
+          return new Response(JSON.stringify({ run: '/ws/runs/case-h2', retired: [] }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          })
+        }
+        return new Response(JSON.stringify({}), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      const { mock } = makeWholeClientMock()
+      mock.load({
+        unary: {
+          'session/create': () => ok({ sessionId: 'sess-alpha-1' }),
+        },
+        stream: {
+          'workspace/follow': openStream([{
+            type: 'baseline',
+            value: {
+              items: [{
+                workspaceId: 'w1',
+                path: '/ws',
+                title: 'WS',
+                sessionIds: ['sess-alpha-1'],
+                createdAt: '2026-12-07T00:00:00.000Z',
+                updatedAt: '2026-12-07T00:00:00.000Z',
+              }],
+              archivedSessionIds: [],
+              pinnedSessionIds: [],
+            },
+          }]),
+        },
+      })
+      client = await startWholeClient({ mock, clientOptions: { mount: false } })
+      const ctx = readWholeClientCtx(client)
+      await waitForCondition(
+        () => Boolean(ctx.workspaces?.list?.getSnapshot?.()?.items?.some(w => (w.workspaceId ?? w.id) === 'w1'))
+          && Boolean(ctx.sessions?.binding?.('sess-alpha-1')),
+        4000,
+        'workspace w1 and sess-alpha-1 hydrated in real Cordis context',
+      )
+
+      await resumePendingCaseInChat(ctx.raw, '/ws/runs/case-h2', { type: 'candidate_disposition' }, tZh)
+      const zhBinding = ctx.sessions?.binding?.('sess-alpha-1')
+      await waitForCondition(
+        () => (ctx.conversation?.input?.for?.(zhBinding?.ctx)?.state?.getSnapshot?.().draft ?? '').includes('/ws/runs/case-h2'),
+        2000,
+        'zh resume draft written into real composer',
+      )
+      const zhPrompt = ctx.conversation?.input?.for?.(zhBinding?.ctx)?.state?.getSnapshot?.().draft ?? ''
+      expect(zhPrompt).toContain('/ws/runs/case-h2')
+      expect(zhPrompt).toContain(ZH['hitl.candidate_disposition'])
+      expect(zhPrompt).not.toContain('candidate_disposition')
+      expect(zhPrompt).not.toMatch(/[:：]\s*$/)
+
+      await resumePendingCaseInChat(ctx.raw, '/ws/runs/case-h2', { type: 'candidate_disposition', question: 'Approve pilot?' }, tEn)
+      await waitForCondition(
+        () => (ctx.conversation?.input?.for?.(zhBinding?.ctx)?.state?.getSnapshot?.().draft ?? '').includes('Approve pilot?'),
+        2000,
+        'en resume draft written into real composer',
+      )
+      const enPrompt = ctx.conversation?.input?.for?.(zhBinding?.ctx)?.state?.getSnapshot?.().draft ?? ''
+      expect(enPrompt).toContain(EN['hitl.candidate_disposition'])
+      expect(enPrompt).toContain('Approve pilot?')
+      expect(enPrompt).not.toContain('candidate_disposition')
+
+      await client.dispose()
+      client = undefined
       const baseProps = {
         t: tZh,
         sessionId: 'sess-resume-cue',
@@ -1034,6 +1072,8 @@ describe('Whole-Client DSH Web + BizSim decision, cockpit tabs, readonly viewers
       expect(mountEl.textContent ?? '').toContain(ZH['intake.cue.ideaOnly'])
     } finally {
       cleanup()
+      await client?.dispose()
+      globalThis.fetch = prevFetch
       resetQuickstartState()
       resetIntakeState()
     }
@@ -1062,9 +1102,8 @@ describe('Whole-Client DSH Web + BizSim decision, cockpit tabs, readonly viewers
       await waitForCondition(() => ctx.locale.bind('bizsim')('tab.guide') === '商业决策简报', 4000, 'zh locale active')
       const t = ctx.locale.bind('bizsim')
 
-      const pluginCtx = makeMinimalPluginCtx({ get: name => ctx.get(name) })
       await resumePendingCaseInChat(
-        pluginCtx,
+        ctx.raw,
         '/ws/runs/case-h2',
         { type: 'candidate_disposition', question: 'Approve pilot?' },
         t,
@@ -1398,6 +1437,304 @@ describe('Whole-Client DSH Web + BizSim decision, cockpit tabs, readonly viewers
       cleanup()
       globalThis.fetch = prevFetch
       resetStore()
+    }
+  })
+
+  it('blocked, legacy, and not-ready brief states render honest notices with no misleading options (migrated from cockpit-state-honesty)', async () => {
+    const t: Translator = key => ZH[key] ?? EN[key] ?? key
+    const { mountEl, root, cleanup } = mountDomContainer()
+    try {
+      const blockedProjection: ProjectionData = {
+        run: {
+          id: 'case-blocked',
+          path: '/ws/runs/case-blocked',
+          type: 'decision_review',
+          phase: 'validated',
+          question: 'Proceed?',
+          iteration: 0,
+          schema: 11,
+          updated_at: '2026-11-26T00:00:00.000Z',
+          as_of: '2026-11-26T00:00:00.000Z',
+        },
+        readiness: { state: 'ready_with_gaps', completeness: 'complete', evidence: 'ok', judgments: 'settled' },
+        brief: {
+          call: { recommendation: 'no_go' },
+          crux: [],
+          change: [],
+          gaps: [],
+          ask: {
+            question: 'Proceed?',
+            options: [
+              { label: 'Finalize case', labelKey: 'hitl.option.finalize', protocol_option: 'finalize' },
+              { label: 'Stop case', labelKey: 'hitl.option.stop', protocol_option: 'stop' },
+            ],
+            recommended: null,
+          },
+        },
+        missing: [],
+        process: { level: 'decision', steps: [], refusals: ['retry cap exhausted'], gates: [], conditions: [] },
+        ask: {
+          question: 'Proceed?',
+          options: [
+            { label: 'Finalize case', labelKey: 'hitl.option.finalize', protocol_option: 'finalize' },
+            { label: 'Stop case', labelKey: 'hitl.option.stop', protocol_option: 'stop' },
+          ],
+          recommended: null,
+          hitl: { type: 'blocked', phase: 'validated', options: '' },
+          recorded: null,
+        },
+        provenance: { source_digest: null, sources: [], reviewed_by: null, as_of: '2026-11-26T00:00:00.000Z' },
+        reliability: { evidence: { state: 'unknown' }, panel: { state: 'na' }, validation: { state: 'na' } },
+        audit: { dids: 0, sources: 0, decisions: 0, checks: 0 },
+        final: { path: 'deliverables/FINAL.md', exists: false },
+        session: 'linked',
+        legacy: false,
+        errors: [],
+      }
+      root.render(React.createElement('div', null, briefDocument({ t, cwd: '/ws', sessionId: 's-blocked', readonly: true, p: blockedProjection })))
+      await waitForCondition(() => (mountEl.textContent ?? '').includes(ZH['brief.blockedNotice'] ?? '该案件已阻塞'), 2000, 'blocked brief renders')
+      const blockedText = mountEl.textContent ?? ''
+      expect(blockedText).toContain(ZH['hitl.blocked'] ?? '已阻塞')
+      expect(blockedText).not.toContain(ZH['hitl.option.finalize'] ?? '继续采纳')
+      expect(blockedText).not.toContain(ZH['hitl.option.stop'] ?? '停')
+      expect(blockedText).not.toContain('Finalize case')
+      expect(blockedText).not.toContain('Stop case')
+
+      const legacyProjection: ProjectionData = {
+        run: {
+          id: 'cockpit-smoke',
+          path: '/ws/runs/case-legacy',
+          type: 'decision_review',
+          phase: 'closed',
+          question: 'Should the plan hold?',
+          iteration: 0,
+          schema: 8,
+          updated_at: '2026-11-26T00:00:00.000Z',
+          as_of: '2026-11-26T00:00:00.000Z',
+        },
+        readiness: { state: 'legacy', completeness: 'legacy', evidence: 'unknown', judgments: 'draft' },
+        brief: { call: { recommendation: 'conditional_go' }, crux: [], change: [], gaps: [] },
+        missing: [],
+        process: { level: 'decision', steps: [], refusals: [], gates: [], conditions: [] },
+        ask: {
+          question: 'Should the plan hold?',
+          options: [{ label: 'Adopt', consequence: 'ship', protocol_option: 'adopt' }],
+          recommended: null,
+          hitl: null,
+          recorded: { option: 'adopt', owner: 'operator', note: '' },
+        },
+        provenance: { source_digest: null, sources: [], reviewed_by: null, as_of: '2026-11-26T00:00:00.000Z' },
+        reliability: { evidence: { state: 'unknown' }, panel: { state: 'na' }, validation: { state: 'na' } },
+        audit: { dids: 0, sources: 0, decisions: 0, checks: 0 },
+        final: { path: 'deliverables/FINAL.md', exists: true },
+        session: 'linked',
+        legacy: true,
+        errors: [],
+      }
+      root.render(React.createElement('div', null, briefDocument({ t, cwd: '/ws', sessionId: 's-legacy', readonly: true, p: legacyProjection })))
+      await waitForCondition(() => (mountEl.textContent ?? '').includes(ZH['brief.legacyNotice'] ?? '旧版本案件'), 2000, 'legacy brief renders')
+      const legacyText = mountEl.textContent ?? ''
+      expect(legacyText).not.toContain(ZH['hitl.option.adopt'] ?? '采纳')
+      expect(legacyText).not.toContain('Adopt')
+
+      const notReadyProjection: ProjectionData = {
+        run: {
+          id: 'case-intake',
+          path: '/ws/runs/case-intake',
+          type: 'stress_test',
+          phase: 'intake',
+          question: null,
+          iteration: 0,
+          schema: 11,
+          updated_at: '2026-11-26T00:00:00.000Z',
+          as_of: '2026-11-26T00:00:00.000Z',
+        },
+        readiness: { state: 'not_ready', completeness: 'missing:brief', evidence: 'unknown', judgments: 'draft' },
+        brief: null,
+        missing: [],
+        process: { level: 'stress', steps: [], refusals: [], gates: [], conditions: [] },
+        ask: { question: null, options: [], recommended: null, hitl: { type: 'frame_run', phase: 'intake', options: '' }, recorded: null },
+        provenance: { source_digest: null, sources: [], reviewed_by: null, as_of: '2026-11-26T00:00:00.000Z' },
+        reliability: { evidence: { state: 'unknown' }, panel: { state: 'na' }, validation: { state: 'na' } },
+        audit: { dids: 0, sources: 0, decisions: 0, checks: 0 },
+        final: { path: 'deliverables/FINAL.md', exists: false },
+        session: 'linked',
+        legacy: false,
+        errors: [],
+      }
+      root.render(React.createElement('div', null, briefNotReady({ t, p: notReadyProjection, cwd: '/ws', sessionId: 's-intake', readonly: false })))
+      await waitForCondition(() => (mountEl.textContent ?? '').includes(ZH['brief.notReadyWaiting'] ?? '等你确认'), 2000, 'not-ready brief renders')
+      expect(mountEl.textContent ?? '').not.toContain(ZH['brief.notReadyLead'] ?? '仍在推进中')
+
+      const zh = fill(ZH['hitl.consequence.revise'] ?? '', {})
+      const en = fill(EN['hitl.consequence.revise'] ?? '', {})
+      expect(zh).toBe('修订后重新进入该检查点')
+      expect(en).toBe('Revise, then return to this checkpoint')
+      expect(zh).not.toContain('采纳')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('BUG-711: evidence links surface open failures and the brief banner separates read failures from gate errors', async () => {
+    const t: Translator = key => key
+    const makeProj = (errors: readonly string[], readErrors: readonly string[]): ProjectionData => ({
+      run: {
+        id: 'case-a',
+        path: '/ws/runs/case-a',
+        type: 'decision_review',
+        phase: 'validated',
+        question: 'Should the plan hold?',
+        iteration: 0,
+        schema: 11,
+        updated_at: '2026-12-10T00:00:00Z',
+        as_of: '2026-12-10T00:00:00Z',
+      },
+      readiness: { state: 'ready_with_gaps' },
+      brief: {
+        call: {
+          recommendation: 'conditional_go',
+          confidence: 'medium',
+          confidence_reason: 'arithmetic only',
+          owner: 'owner',
+          clock: 'M24',
+          reversibility: 'one_way',
+          review_date: '2027-07-01',
+        },
+        crux: [],
+        gaps: [],
+        against: { dissent: [] },
+        ask: { question: 'Proceed?', options: [], recommended: null },
+      },
+      process: { level: 'decision', steps: [{ id: 'basis', state: 'ran' }] },
+      ask: { hitl: null },
+      final: { path: 'deliverables/FINAL.md', exists: true },
+      errors,
+      readErrors,
+    })
+
+    const { mountEl, root, cleanup } = mountDomContainer()
+    try {
+      // 1) A refused viewer click is visible in the real DOM, not a dead button.
+      root.render(React.createElement(EvidenceFooter, {
+        t,
+        sessionId: 'session-1',
+        runPath: '/ws/runs/case-a',
+        finalExists: false,
+        finalLabel: 'final',
+        steps: [{ id: 'basis', state: 'ran' }],
+        openDocument: () => false,
+      }))
+      await waitForCondition(() => Boolean(mountEl.querySelector('button')), 2000, 'EvidenceFooter button renders')
+      expect(mountEl.textContent ?? '').not.toContain('doc.openFailed')
+      const basisBtn = [...mountEl.querySelectorAll<HTMLButtonElement>('button')].find(b => (b.textContent ?? '').trim() === 'doc.basis')
+      expect(basisBtn).toBeTruthy()
+      basisBtn?.click()
+      await waitForCondition(() => (mountEl.textContent ?? '').includes('doc.openFailed'), 2000, 'refused evidence click shows alert')
+
+      // 2) View-model error classification separates gate errors from read failures.
+      const gateOnly = deriveCaseViewModel({ p: makeProj(['human/FEEDBACK.md: G12: table has no delimiter row'], []) })
+      expect(gateOnly.degraded).toBe(false)
+      expect(gateOnly.errors.gate).toEqual(['human/FEEDBACK.md: G12: table has no delimiter row'])
+      expect(gateOnly.errors.read).toEqual([])
+      const withRead = deriveCaseViewModel({ p: makeProj(['basis/BASIS.md: EACCES'], ['basis/BASIS.md: EACCES']) })
+      expect(withRead.degraded).toBe(true)
+      expect(withRead.errors.read).toEqual(['basis/BASIS.md: EACCES'])
+      expect(gateFileNames(['human/FEEDBACK.md: G12: one', 'human/FEEDBACK.md: G12: two', 'decisions/DECISIONS.md: EACCES'])).toBe(
+        'human/FEEDBACK.md · decisions/DECISIONS.md',
+      )
+
+      // 3) Brief renders the matching banner and interpolates the offending file name.
+      root.render(React.createElement('div', null, briefDocument({
+        t: key => (key === 'brief.gateErrors' ? 'gate=({files})' : key),
+        p: makeProj(['human/FEEDBACK.md: G12: table has no delimiter row'], []),
+        cwd: '/ws',
+        sessionId: 'session-1',
+        openDocument: () => true,
+      })))
+      await waitForCondition(() => (mountEl.textContent ?? '').includes('gate=(human/FEEDBACK.md)'), 2000, 'gate banner interpolates file')
+      expect(mountEl.textContent ?? '').not.toContain('brief.degraded')
+
+      root.render(React.createElement('div', null, briefDocument({
+        t,
+        p: makeProj(['basis/BASIS.md: EACCES'], ['basis/BASIS.md: EACCES']),
+        cwd: '/ws',
+        sessionId: 'session-1',
+        openDocument: () => true,
+      })))
+      await waitForCondition(() => (mountEl.textContent ?? '').includes('brief.degraded'), 2000, 'read failure banner renders')
+      expect(mountEl.textContent ?? '').not.toContain('brief.gateErrors')
+
+      // 4) FinalLink refuses cleanly and prevents raw navigation when openDocument returns false.
+      root.render(React.createElement(FinalLink, {
+        key: 'final-refusal',
+        finalExists: true,
+        sessionId: 'session-1',
+        runPath: '/ws/runs/case-a',
+        label: 'final-refusal-link',
+        failedLabel: 'doc.openFailed',
+        openDocument: () => false,
+      }))
+      await waitForCondition(
+        () => (mountEl.querySelector('a')?.textContent ?? '') === 'final-refusal-link',
+        2000,
+        'FinalLink renders',
+      )
+      const refusalAnchor = mountEl.querySelector<HTMLAnchorElement>('a')
+      const refusalEv = new MouseEvent('click', { bubbles: true, cancelable: true })
+      refusalAnchor?.dispatchEvent(refusalEv)
+      expect(refusalEv.defaultPrevented).toBe(true)
+      await waitForCondition(() => (mountEl.textContent ?? '').includes('doc.openFailed'), 2000, 'FinalLink shows refusal')
+
+      // 5) Fault injection: throwing openDocument degrades to visible refusal in both FinalLink and EvidenceFooter.
+      const prevWarn = console.warn
+      console.warn = () => {}
+      try {
+        const throwingOpen = (): boolean => { throw new Error('viewer crashed') }
+        root.render(React.createElement(FinalLink, {
+          key: 'final-throw',
+          finalExists: true,
+          sessionId: 'session-1',
+          runPath: '/ws/runs/case-a',
+          label: 'final-throw-link',
+          failedLabel: 'doc.openFailed',
+          openDocument: throwingOpen,
+        }))
+        await waitForCondition(
+          () => (mountEl.querySelector('a')?.textContent ?? '') === 'final-throw-link'
+            && !(mountEl.textContent ?? '').includes('doc.openFailed'),
+          2000,
+          'FinalLink fault test renders',
+        )
+        const throwEv = new MouseEvent('click', { bubbles: true, cancelable: true })
+        mountEl.querySelector<HTMLAnchorElement>('a')?.dispatchEvent(throwEv)
+        expect(throwEv.defaultPrevented).toBe(true)
+        await waitForCondition(() => (mountEl.textContent ?? '').includes('doc.openFailed'), 2000, 'FinalLink catches throw')
+
+        root.render(React.createElement(EvidenceFooter, {
+          key: 'evidence-throw',
+          t,
+          sessionId: 'session-1',
+          runPath: '/ws/runs/case-a',
+          finalExists: false,
+          finalLabel: 'final',
+          steps: [{ id: 'basis', state: 'ran' }],
+          openDocument: throwingOpen,
+        }))
+        await waitForCondition(
+          () => [...mountEl.querySelectorAll('button')].some(b => (b.textContent ?? '').trim() === 'doc.basis')
+            && !(mountEl.textContent ?? '').includes('doc.openFailed'),
+          2000,
+          'EvidenceFooter fault test renders',
+        )
+        const throwBasisBtn = [...mountEl.querySelectorAll<HTMLButtonElement>('button')].find(b => (b.textContent ?? '').trim() === 'doc.basis')
+        throwBasisBtn?.click()
+        await waitForCondition(() => (mountEl.textContent ?? '').includes('doc.openFailed'), 2000, 'EvidenceFooter catches throw')
+      } finally {
+        console.warn = prevWarn
+      }
+    } finally {
+      cleanup()
     }
   })
 })

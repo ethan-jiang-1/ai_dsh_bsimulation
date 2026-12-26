@@ -31,7 +31,6 @@ policy suites stay under `tests/checks/`.
 | `cockpit-client.spec.ts` | the pack declares its client bundle, package edges, bilingual dictionaries, canonical enum completeness, AST hardcoded-English UI literal guard, ambient slots, and dispose cleanup |
 | `cockpit-client-store.spec.ts` | client projection store polling, session-binding, latest-wins race guards, and FINAL links |
 | `cockpit-client-interactions.spec.ts` | `openCase`/`createNewCase` error fallbacks, `ui-primitives` delegation, `CockpitHub` tabs, optional `commandUi`/`shortcuts`, and popovers |
-| `cockpit-ui-failure.spec.ts` | BUG-711: a refused document click stays visible, and the brief banner separates read failures from content-gate errors |
 | `cockpit-client-surfaces.spec.ts` | `Brief`/`DecisionView`/`ProcessTab`/`SettingsTab` rendering fallbacks, read-only viewer guards, narrow doc actions, and helper branches |
 | `cockpit-documents.spec.ts` | the brief, decision and process documents render without a fetch or a model |
 | `cockpit-expert-onboarding.spec.ts` | `tool.call.toolview`, 4-guard `QuickstartDock`, path-scoped `CaseDocActions`, and H1/H2 Brief highlight |
@@ -42,7 +41,6 @@ policy suites stay under `tests/checks/`.
 | `cockpit-first-screen.spec.ts` | the first screen keeps the unified intake statement ([R-039](../../openspec/rejected/cockpit.md#r-039)) in both locales |
 | `cockpit-settings-client.spec.ts` | the composer entry records the active locale through the browser route |
 | `cockpit-shell.spec.ts` | the cockpit shell fills the pane and owns its scroll |
-| `cockpit-state-honesty.spec.ts` | a blocked case shows the block reason and offers no decision options; a legacy case is labelled; a not-ready run says it waits on a human |
 | `cockpit-studio.spec.ts` | `detail=studio` projection, `what-if-calc.ts` formula isomorphism, and Decision Studio components |
 | `cockpit-surface-parity.spec.ts` | cross-surface real-React parity & structural ARIA accessibility (`assertAccessibleMarkup`) oracle over canonical disk cases (`Cases`, `Brief`, `Decision Studio`, `Process`) in `zh` and `en` |
 | `cockpit-wire-narrowing.spec.ts` | the zero-dependency client JSON guards accept their documented wire shapes and make malformed responses land in the existing store error path |
@@ -68,7 +66,7 @@ policy suites stay under `tests/checks/`.
 | `dsh-whole-client-cases.vitest.ts` | whole-client BizSim cases & viewer reuse lifecycle (`pnpm test:client:whole`): workspace archive/delete guards, search/filter/sort, error banners, preview routing (`brief` vs `Studio`), `installViewerReuseGuard` |
 | `dsh-whole-client-intake-expert.vitest.ts` | whole-client BizSim intake & expert panel (`pnpm test:client:whole`): `QuickstartDock`, `HeroOptionsEntry`, `ExpertPanel` / `ExpertToolCard`, workspace file preview |
 | `dsh-whole-client-settings-locale.vitest.ts` | whole-client BizSim settings & 8-locale sync (`pnpm test:client:whole`): `SettingsEntry` unpersisted drafts/rollback, `/pace` pre-hydration, cold-cache single-field writes, `SHIPPED_LOCALE_IDS` coverage |
-| `dsh-whole-client-decision.vitest.ts` | whole-client BizSim decision studio, `/bizsim` commands & real-seam flows (`pnpm test:client:whole`): `WhatIfLab` switch, `openCockpitTab`, `ExpertToolCard`, readonly composer lock, `fast-check` state fuzzing |
+| `dsh-whole-client-decision.vitest.ts` | whole-client BizSim decision studio, `/bizsim` commands, state honesty & BUG-711 UI failure flows (`pnpm test:client:whole`): `WhatIfLab` switch, `openCockpitTab`, `ExpertToolCard`, readonly composer lock, blocked/legacy/not-ready briefs, refused link banners, `fast-check` state fuzzing |
 | `dsh-whole-client-reconnect.vitest.ts` | whole-client Brief reconnect binding state machine (`pnpm test:client:whole`): `idle` blank sessions, 3× failure `failed` recovery banner, `wsConnected` `false -> true` auto-rebind, manual re-link & Cases shortcut, `restricted`/`blocked` recovery truth |
 | `engine-range-authority.spec.ts` | the distribution spec and the shipped manifest name the same engine range |
 | `executive-language.spec.ts` | the five presets carry the case-language rule |

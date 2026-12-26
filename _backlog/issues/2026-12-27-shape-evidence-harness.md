@@ -80,3 +80,4 @@ repo-side 的证据工具本身不够可信：
 - change: `closeout-review-binding` (archived 2026-12-27)
 - change: `eval-organic-and-explain` (archived 2026-12-27)
 - change: `eval-blind-ab-and-e2e` (archived 2026-12-27)
+- change: `repo-test-debt-and-mutants` (proposed)

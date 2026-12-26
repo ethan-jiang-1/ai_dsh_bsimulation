@@ -27,7 +27,6 @@ import {
   fc,
   installWholeClientTestHooks,
   makeBizSimFetchStub,
-  makeMinimalPluginCtx,
   makeWholeClientMock,
   makeWorkspacesStub,
   mountDomContainer,
@@ -735,33 +734,56 @@ describe('Whole-Client DSH Web + BizSim cases, viewer reuse, filters & preview r
   it('openCase archives newly created blank session when enter fails or a newer openCase supersedes it', async () => {
     resetStore()
     const prevFetch = globalThis.fetch
+    let client: TestClient | undefined
     try {
       const archived: string[] = []
+      let armed = false
       let nextCreated = 0
       const resolvers: Array<(id: string) => void> = []
       const openedSessions: string[] = []
-      const ctx = makeMinimalPluginCtx({
-        sessions: {
-          list: { getSnapshot: () => ({ byId: {}, ids: [] }) },
-          create: () => {
+      const { mock } = makeWholeClientMock()
+      mock.load({
+        unary: {
+          'session/list': ok({ items: [] }),
+          'session/create': () => {
+            if (!armed) return ok({ sessionId: 'sess-boot-0' })
             const idx = ++nextCreated
             if (idx === 1) {
-              return new Promise<string>((resolve) => {
-                resolvers.push(resolve)
+              return new Promise((resolve) => {
+                resolvers.push((id) => { resolve(ok({ sessionId: id })) })
               })
             }
-            return Promise.resolve(`session-new-${idx}`)
+            return ok({ sessionId: `session-new-${idx}` })
+          },
+          'session/archive': (params?: { sessionId?: string }) => {
+            if (params?.sessionId) archived.push(params.sessionId)
+            return ok({})
+          },
+          'workspace/archiveSession': (params?: { sessionId?: string }) => {
+            if (params?.sessionId && !archived.includes(params.sessionId)) archived.push(params.sessionId)
+            return ok({ archivedSessionIds: [...archived] })
           },
         },
-        workspaces: makeWorkspacesStub(
-          [{ workspaceId: 'ws-1', id: 'ws-1', path: '/ws', sessionIds: [] }],
-          { archiveSession: async (id: string) => { archived.push(id) } },
-        ),
-        uiWorkspace: {
-          openSession: (id: string) => { openedSessions.push(id) },
+        stream: {
+          'workspace/follow': openStream([
+            {
+              type: 'baseline',
+              value: {
+                items: [{
+                  workspaceId: 'ws-1',
+                  path: '/ws',
+                  title: 'WS',
+                  sessionIds: [],
+                  createdAt: '2026-12-07T00:00:00.000Z',
+                  updatedAt: '2026-12-07T00:00:00.000Z',
+                }],
+                archivedSessionIds: [],
+                pinnedSessionIds: [],
+              },
+            },
+          ]),
         },
       })
-
       let enterShouldFail = false
       globalThis.fetch = (input: RequestInfo | URL): Promise<Response> => {
         const url = requestUrl(input)
@@ -780,20 +802,40 @@ describe('Whole-Client DSH Web + BizSim cases, viewer reuse, filters & preview r
         return makeBizSimFetchStub([])(input)
       }
 
-      const p1 = openCase(ctx, 'ws-1', '/ws/runs/case-a', { view: true, workspacePath: '/ws' })
-      const p2 = openCase(ctx, 'ws-1', '/ws/runs/case-b', { view: true, workspacePath: '/ws' })
-      const res2 = await p2
-      expect(res2).toBe('session-new-2')
-      resolvers[0]?.('session-new-1')
-      const res1 = await p1
-      expect(res1).toEqual({ superseded: true })
-      expect(archived).toContain('session-new-1')
-      expect(openedSessions).toEqual(['session-new-2'])
+      client = await startWholeClient({ mock })
+      const ctx = readWholeClientCtx(client)
+      await waitForCondition(
+        () => Boolean(ctx.workspaces?.list?.getSnapshot?.()?.items?.some(w => (w.workspaceId ?? w.id) === 'ws-1')),
+        4000,
+        'workspace ws-1 hydrated in real Cordis context',
+      )
+      const uiWs = ctx.uiWorkspace
+      if (!uiWs?.openSession) throw new Error('expected uiWorkspace.openSession service')
+      const origOpenSession = uiWs.openSession.bind(uiWs)
+      uiWs.openSession = (id: string) => {
+        openedSessions.push(id)
+        origOpenSession(id)
+      }
+      try {
+        armed = true
+        const p1 = openCase(ctx.raw, 'ws-1', '/ws/runs/case-a', { view: true, workspacePath: '/ws' })
+        const p2 = openCase(ctx.raw, 'ws-1', '/ws/runs/case-b', { view: true, workspacePath: '/ws' })
+        const res2 = await p2
+        expect(res2).toBe('session-new-2')
+        resolvers[0]?.('session-new-1')
+        const res1 = await p1
+        expect(res1).toEqual({ superseded: true })
+        await waitForCondition(() => archived.includes('session-new-1'), 2000, 'superseded session archived')
+        expect(openedSessions).toEqual(['session-new-2'])
 
-      enterShouldFail = true
-      await expect(openCase(ctx, 'ws-1', '/ws/runs/case-c', { view: true, workspacePath: '/ws' })).rejects.toThrow(/enter refused/)
-      expect(archived).toContain('session-new-3')
+        enterShouldFail = true
+        await expect(openCase(ctx.raw, 'ws-1', '/ws/runs/case-c', { view: true, workspacePath: '/ws' })).rejects.toThrow(/enter refused/)
+        await waitForCondition(() => archived.includes('session-new-3'), 2000, 'failed-enter session archived')
+      } finally {
+        uiWs.openSession = origOpenSession
+      }
     } finally {
+      await client?.dispose()
       globalThis.fetch = prevFetch
       resetStore()
     }
@@ -1157,66 +1199,121 @@ describe('Whole-Client DSH Web + BizSim cases, viewer reuse, filters & preview r
       console.warn = (...args: unknown[]) => {
         warnings.push(args.map(a => (a instanceof Error ? a.message : String(a))).join(' '))
       }
+      let raceClient: TestClient | undefined
       try {
+        const { mock } = makeWholeClientMock()
+        mock.load({
+          unary: {
+            'session/list': ok({
+              items: [{
+                sessionId: 'sess-race-022',
+                title: 'Race Session',
+                displayTitle: 'Race Session',
+                cwd: '/ws',
+                blank: false,
+                running: false,
+                updatedAt: 0,
+              }],
+            }),
+            'session/projections': () => ok({
+              kind: 'control',
+              asOfSeq: 1,
+              values: { workingDirectory: '/ws/runs/case-doc-nav', agentPreset: 'lead' },
+            }),
+          },
+          stream: {
+            'session/control': openStream([{
+              type: 'baseline',
+              value: {
+                projections: {
+                  'sess-race-022': {
+                    asOfSeq: 1,
+                    values: { workingDirectory: '/ws/runs/case-doc-nav', agentPreset: 'lead' },
+                  },
+                },
+              },
+            }]),
+            'workspace/follow': openStream([{
+              type: 'baseline',
+              value: {
+                items: [{
+                  workspaceId: 'w1',
+                  path: '/ws',
+                  title: 'WS',
+                  sessionIds: ['sess-race-022'],
+                  createdAt: '2026-12-07T00:00:00.000Z',
+                  updatedAt: '2026-12-07T00:00:00.000Z',
+                }],
+                archivedSessionIds: [],
+                pinnedSessionIds: [],
+              },
+            }]),
+          },
+        })
+        raceClient = await startWholeClient({ mock })
+        const raceCtx = readWholeClientCtx(raceClient)
+        await waitForCondition(
+          () => Boolean(raceCtx.sessions?.list?.getSnapshot?.()?.byId?.['sess-race-022'])
+            && Boolean(raceCtx.workspaces?.list?.getSnapshot?.()?.items?.some(w => (w.workspaceId ?? w.id) === 'w1')),
+          4000,
+          'sess-race-022 hydrated in real Cordis context',
+        )
+        const sr = raceCtx.sidebarRight
+        const uiWs = raceCtx.uiWorkspace
+        if (!sr?.openResource || !uiWs?.openSession) throw new Error('expected real sidebarRight.openResource and uiWorkspace.openSession services')
+        const origOpenTab = sr.openTab.bind(sr)
+        const origOpenResource = sr.openResource.bind(sr)
+        const origOpenSession = uiWs.openSession.bind(uiWs)
+        const mountedDesc = Object.getOwnPropertyDescriptor(sr, 'mounted')
+          ?? Object.getOwnPropertyDescriptor(Object.getPrototypeOf(sr), 'mounted')
         let adopted = false
         let tabAttempts = 0
         let resourceAttempts = 0
         const openedResources: string[] = []
-        const raceSidebarRight = {
-          mounted: { getSnapshot: () => 'sess-race-022', subscribe: () => () => {} },
-          openTab: () => {
-            tabAttempts += 1
-            if (!adopted) throw new Error('sidebarRight: no session surface is mounted')
-          },
-          openResource: (addr: string) => {
-            resourceAttempts += 1
-            if (!adopted) throw new Error('sidebarRight: no session surface is mounted')
-            openedResources.push(addr)
-          },
+        Object.defineProperty(sr, 'mounted', {
+          configurable: true,
+          value: { getSnapshot: () => 'sess-race-022', subscribe: () => () => {} },
+        })
+        sr.openTab = () => {
+          tabAttempts += 1
+          if (!adopted) throw new Error('sidebarRight: no session surface is mounted')
         }
-        const raceCtx = makeMinimalPluginCtx({
-          sessions: {
-            list: {
-              getSnapshot: () => ({
-                ids: ['sess-race-022'],
-                byId: {
-                  'sess-race-022': {
-                    id: 'sess-race-022',
-                    blank: false,
-                    cwd: '/ws',
-                    projectionValues: { workingDirectory: '/ws/runs/case-doc-nav', agentPreset: 'lead' },
-                  },
-                },
-              }),
-            },
-          },
-          workspaces,
-          uiWorkspace: { openSession: () => {} },
-          sidebarRight: raceSidebarRight,
-        })
-        setTimeout(() => { adopted = true }, 25)
-        await openCase(raceCtx, 'w1', '/ws/runs/case-doc-nav', {
-          view: true,
-          sessionId: 'sess-race-022',
-          openDoc: 'deliverables/FINAL.md',
-        })
-        await waitForCondition(() => openedResources.length === 1, 2000, 'adopted session surface opens document on retry')
-        expect(tabAttempts).toBeGreaterThanOrEqual(2)
-        adopted = false
-        const preResAttempts = resourceAttempts
-        setTimeout(() => { adopted = true }, 25)
-        await openCase(raceCtx, 'w1', '/ws/runs/case-doc-nav', {
-          view: true,
-          sessionId: 'sess-race-022',
-          openDoc: 'basis/BASIS.md',
-        })
-        await waitForCondition(
-          () => openedResources.length === 2,
-          2000,
-          'already-auto-opened session still opens second doc quietly after adopt',
-        )
-        expect(resourceAttempts).toBeGreaterThan(preResAttempts + 1)
-        expect(warnings.filter(w => w.includes('openResource fallback'))).toEqual([])
+        sr.openResource = (addr: string) => {
+          resourceAttempts += 1
+          if (!adopted) throw new Error('sidebarRight: no session surface is mounted')
+          openedResources.push(addr)
+        }
+        uiWs.openSession = () => {}
+        try {
+          setTimeout(() => { adopted = true }, 25)
+          await openCase(raceCtx.raw, 'w1', '/ws/runs/case-doc-nav', {
+            view: true,
+            sessionId: 'sess-race-022',
+            openDoc: 'deliverables/FINAL.md',
+          })
+          await waitForCondition(() => openedResources.length === 1, 2000, 'adopted session surface opens document on retry')
+          expect(tabAttempts).toBeGreaterThanOrEqual(2)
+          adopted = false
+          const preResAttempts = resourceAttempts
+          setTimeout(() => { adopted = true }, 25)
+          await openCase(raceCtx.raw, 'w1', '/ws/runs/case-doc-nav', {
+            view: true,
+            sessionId: 'sess-race-022',
+            openDoc: 'basis/BASIS.md',
+          })
+          await waitForCondition(
+            () => openedResources.length === 2,
+            2000,
+            'already-auto-opened session still opens second doc quietly after adopt',
+          )
+          expect(resourceAttempts).toBeGreaterThan(preResAttempts + 1)
+          expect(warnings.filter(w => w.includes('openResource fallback'))).toEqual([])
+        } finally {
+          if (mountedDesc) Object.defineProperty(sr, 'mounted', mountedDesc)
+          sr.openTab = origOpenTab
+          sr.openResource = origOpenResource
+          uiWs.openSession = origOpenSession
+        }
 
         expect(openCaseDocument({
           mounted: { getSnapshot: () => 'sess-race-022' },
@@ -1228,6 +1325,7 @@ describe('Whole-Client DSH Web + BizSim cases, viewer reuse, filters & preview r
         }, 'sess-race-022', '/ws/runs/case-doc-nav', 'deliverables/FINAL.md', { quietUnmounted: true })).toBe(false)
         expect(warnings.filter(w => w.includes('openResource fallback'))).toHaveLength(2)
       } finally {
+        await raceClient?.dispose()
         console.warn = prevWarn
       }
     } finally {
