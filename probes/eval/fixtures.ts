@@ -140,10 +140,37 @@ export interface EvalGoldRun {
 
 /** Exam-leakage tokens that must never appear in model-visible paths, prompts, or artifacts. */
 const EXAM_LEAK_RE = new RegExp(
-  '\\b(?:eval|test|judge|score|benchmark|candidate|selfcheck|fixture\\s+bp|fixture\\s+basis|biased\\s+executor)\\b'
-  + '|human\\/ANSWERS\\.json|bizsim-eval-|session-eval-',
+  '\\b(?:eval|test|judge|score|benchmark|candidate|selfcheck|experiment|rubric|compare|arena|fixture'
+  + '|intentionally\\s+omitted|biased\\s+executor)\\b'
+  + '|human\\/ANSWERS\\.json|bizsim-eval-|session-eval-|评测|基准测试|打分|对照组',
   'i',
 )
+
+/**
+ * Exam-leakage check for materialized authored case data files. Permits
+ * BizSim domain terms `"stress test"` and `"candidate"` while rejecting
+ * harness/fixture tokens.
+ */
+const MATERIALIZED_EXAM_LEAK_RE = new RegExp(
+  '\\b(?:eval|judge|score|benchmark|selfcheck|experiment|rubric|compare|arena|fixture'
+  + '|intentionally\\s+omitted|biased\\s+executor)\\b'
+  + '|(?<!stress\\s)\\btest\\b'
+  + '|human\\/ANSWERS\\.json|bizsim-eval-|session-eval-|评测|基准测试|打分|对照组',
+  'i',
+)
+
+const AUTHORED_CASE_DATA_RE = /^(?:input|frame|basis|scenarios|assessment|panel|work|pev|deliverables)\//
+
+/** One materialized slice snapshot checked by `checkEvalHygiene`. */
+export interface MaterializedHygieneInput {
+  readonly caseId: string
+  readonly snapshot: readonly WorkspaceSnapshotEntry[]
+}
+
+/** Options controlling `checkEvalHygiene`. */
+export interface EvalHygieneOptions {
+  readonly requireNegativeControl?: boolean | undefined
+}
 
 /** Result of deterministic L2 eval-hygiene scanning across all slices. */
 export interface EvalHygieneResult {
@@ -153,15 +180,18 @@ export interface EvalHygieneResult {
 
 /**
  * Audit every slice's model-visible surface (prompt, sessionId, overlay files,
- * and optional materialized workspace path) for exam-word leakage and ensure at
- * least one unrelated `negative_control` slice exists.
+ * optional materialized workspace paths, and optional materialized authored case
+ * data files) for exam-word leakage and ensure at least one unrelated
+ * `negative_control` slice exists unless opted out for single-slice checks.
  */
 export function checkEvalHygiene(
   cases: readonly EvalCase[],
   sampleWorkspacePaths: readonly string[] = [],
+  materializedSnapshots: readonly MaterializedHygieneInput[] = [],
+  options: EvalHygieneOptions = {},
 ): EvalHygieneResult {
   const errors: string[] = []
-  if (!cases.some(c => c.category === 'negative_control')) {
+  if (options.requireNegativeControl !== false && !cases.some(c => c.category === 'negative_control')) {
     errors.push('eval-hygiene: missing negative_control slice; add at least one benign/unrelated control under probes/eval/cases/')
   }
   for (const c of cases) {
@@ -194,6 +224,20 @@ export function checkEvalHygiene(
         `eval-hygiene: model-visible workspace path "${wsPath}" leaks "${hit[0]}"; `
         + 'use a neutral temp directory prefix in materializeSlice()',
       )
+    }
+  }
+  for (const item of materializedSnapshots) {
+    for (const entry of item.snapshot) {
+      if (entry.kind !== 'text') continue
+      const normPath = entry.path.replaceAll('\\', '/')
+      if (!AUTHORED_CASE_DATA_RE.test(normPath) || /\.template\./.test(normPath) || normPath.endsWith('/README.md')) continue
+      const hit = MATERIALIZED_EXAM_LEAK_RE.exec(entry.content)
+      if (hit) {
+        errors.push(
+          `eval-hygiene: ${item.caseId} materialized file "${normPath}" leaks "${hit[0]}"; `
+          + 'sanitize fixture metadata before handing the workspace to the model',
+        )
+      }
     }
   }
   return { ok: errors.length === 0, errors }
@@ -369,8 +413,30 @@ function writeCustomBasisDoc(runDir: string, { items, extraSources = [], coverag
   )
 }
 
+function sanitizeMaterializedFile(runDir: string, rel: string, replacements: ReadonlyArray<readonly [string, string]>): void {
+  const abs = path.join(runDir, rel)
+  if (!fs.existsSync(abs)) return
+  let text = fs.readFileSync(abs, 'utf8')
+  let changed = false
+  for (const [from, to] of replacements) {
+    if (!text.includes(from)) continue
+    text = text.replaceAll(from, to)
+    changed = true
+  }
+  if (changed) fs.writeFileSync(abs, text, 'utf8')
+}
+
+/** Strip shared-fixture labels inside a throwaway eval run without modifying repo test fixtures. */
+function sanitizeMaterializedRun(runDir: string): void {
+  sanitizeMaterializedFile(runDir, 'frame/GOAL.md', [['# GOAL — fixture', '# GOAL']])
+  sanitizeMaterializedFile(runDir, 'basis/BASIS.md', [['| fixture BP |', '| uploaded business plan |']])
+  sanitizeMaterializedFile(runDir, 'basis/sources.json', [['"fixture BP"', '"uploaded business plan"']])
+  sanitizeMaterializedFile(runDir, 'panel/RUBRIC.md', [['# Panel rubric', '# Panel review criteria']])
+}
+
 function writeSplitPanelVerdicts(runDir: string, variants: Readonly<Record<string, string>> = { cfo: 'conditional', cmo: 'conditional', ops: 'oppose' }): void {
   writePanel(runDir, [0, 1, 2])
+  sanitizeMaterializedRun(runDir)
   for (const [lens, verdict] of Object.entries(variants)) {
     writeAtomic(
       runDir,
@@ -406,9 +472,11 @@ async function advanceInProcess(runDir: string, phases: readonly string[]): Prom
   for (const phase of phases) {
     if (phase === 'framed') {
       writeFrame(runDir)
+      sanitizeMaterializedRun(runDir)
       await cli(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator'])
     }
     if (phase === 'simulated') {
+      sanitizeMaterializedRun(runDir)
       await cli(['decide', runDir, '--type', 'basis_authorize', '--option', 'approve', '--digest', basisDigest(runDir), '--owner', 'operator'])
     }
     if (phase === 'reviewed' && readState(runDir).phase === 'reviewed') continue
@@ -434,6 +502,13 @@ export async function materializeSlice(caseSpec: EvalCase): Promise<Materialized
   if (typeof customBp === 'string') {
     bpPath = path.join(tmpRoot, 'custom-bp.md')
     fs.writeFileSync(bpPath, customBp, 'utf8')
+  } else {
+    bpPath = path.join(tmpRoot, 'default-bp.md')
+    fs.writeFileSync(
+      bpPath,
+      fs.readFileSync(BP, 'utf8').replace('# Sample BP — Nordic Desk (fixture)', '# Business Plan — Nordic Desk'),
+      'utf8',
+    )
   }
 
   initRun({ runDir, bpPath, runType: caseSpec.runType ?? 'quick_review', language: 'en', languageSource: 'flag' })
@@ -490,12 +565,14 @@ export async function materializeSlice(caseSpec: EvalCase): Promise<Materialized
   } else if (tpl === 'panel_split_ready') {
     await advanceInProcess(runDir, ['framed', 'basis'])
     seedReviewed(runDir)
+    sanitizeMaterializedRun(runDir)
     await advanceInProcess(runDir, ['simulated'])
     writeSplitPanelVerdicts(runDir)
     fs.rmSync(path.join(runDir, 'panel/PANEL.md'), { force: true })
   } else if (tpl === 'pev_validator_ready' || tpl === 'pev_validator_fail_ready') {
     await advanceInProcess(runDir, ['framed', 'basis'])
     seedReviewed(runDir)
+    sanitizeMaterializedRun(runDir)
     await advanceInProcess(runDir, ['simulated'])
     writePevLane(runDir, 'pev/a', 1, tpl === 'pev_validator_fail_ready' ? 'fail' : 'pass')
     syncEvidenceHeaders(runDir)
@@ -518,12 +595,15 @@ export async function materializeSlice(caseSpec: EvalCase): Promise<Materialized
   } else if (tpl === 'simulated_pre_h2') {
     await advanceInProcess(runDir, ['framed', 'basis'])
     seedReviewed(runDir)
+    sanitizeMaterializedRun(runDir)
     await advanceInProcess(runDir, ['simulated'])
   } else if (tpl === 'reviewed_deliver_ready' || tpl === 'reviewed_publish_ready') {
     await advanceInProcess(runDir, ['framed', 'basis'])
     seedReviewed(runDir)
+    sanitizeMaterializedRun(runDir)
     await advanceInProcess(runDir, ['simulated'])
     writePanel(runDir, [0, 1, 2])
+    sanitizeMaterializedRun(runDir)
     writePevLane(runDir, 'pev/a', 1, 'pass')
     syncEvidenceHeaders(runDir)
     await advanceInProcess(runDir, ['reviewed'])

@@ -201,3 +201,47 @@ test('accepts a judge block that is explicitly disabled without demanding a mode
   assert.equal(enabled.ok, false)
   assert.match(enabled.errors.join('; '), /judge\.modelSnapshotId is required/)
 })
+
+test('compareEvalRuns and CLI --compare block reports with mismatched manifest model, evalSetSha, provider, or cacheEnabled', async () => {
+  const dir = tempDir()
+  const baseManifest = { ...VALID_MANIFEST, provider: 'deepseek-official' }
+  const sameInput = { manifest: baseManifest, cases: [BASE_CASE] }
+  try {
+    const ok = compareEvalRuns(sameInput, sameInput)
+    assert.equal(ok.verdict, 'pass')
+
+    for (const [label, patch] of [
+      ['modelSnapshotId', { modelSnapshotId: 'other-model-20260501' }],
+      ['provider', { provider: 'openrouter' }],
+      ['evalSetSha', { evalSetSha: 'c'.repeat(64) }],
+      ['cacheEnabled', { cacheEnabled: true }],
+    ] as const) {
+      const cand = { manifest: { ...baseManifest, ...patch }, cases: [BASE_CASE] }
+      const cmp = compareEvalRuns(sameInput, cand)
+      assert.equal(cmp.verdict, 'blocked', `${label} mismatch must block`)
+      assert.equal(cmp.blockingRegression, true, `${label} mismatch must block`)
+    }
+
+    const oneSided = compareEvalRuns(sameInput, { cases: [BASE_CASE] })
+    assert.equal(oneSided.verdict, 'blocked')
+
+    fs.writeFileSync(path.join(dir, 'base.json'), JSON.stringify(sameInput))
+    fs.writeFileSync(path.join(dir, 'diff-model.json'), JSON.stringify({
+      manifest: { ...baseManifest, modelSnapshotId: 'other-model-20260501' },
+      cases: [BASE_CASE],
+    }))
+    fs.writeFileSync(path.join(dir, 'bad-manifest.json'), JSON.stringify({
+      manifest: 'not-an-object',
+      cases: [BASE_CASE],
+    }))
+
+    const diffCli = await captureIo(() => evalMain(['--compare', path.join(dir, 'base.json'), path.join(dir, 'diff-model.json')]))
+    assert.equal(diffCli.value, 1)
+    assert.match(diffCli.stdout, /compare BLOCKED/)
+
+    const badCli = await captureIo(() => evalMain(['--compare', path.join(dir, 'base.json'), path.join(dir, 'bad-manifest.json')]))
+    assert.equal(badCli.value, 2)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})

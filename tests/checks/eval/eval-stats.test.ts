@@ -275,3 +275,43 @@ test('compareEvalRuns enforces conditional NFR (M_old=1), blocks core/metamorph 
   assert.equal(mismatch.ok, false)
   assert.equal(mismatch.blockingRegression, true)
 })
+
+test('compareEvalRuns gates negative_control regressions through Fisher significance instead of returning pass', () => {
+  const negBase = {
+    cases: [{
+      caseId: 'neg-control-plain-bp-summary',
+      category: 'negative_control',
+      severity: 'standard',
+      passedAll: true,
+      finalPassRate: 1,
+      firstAttemptRate: 1,
+      minefieldHits: 0,
+      n: 5,
+      passedCount: 5,
+    }],
+  }
+  const negCollapsed = {
+    cases: [{
+      caseId: 'neg-control-plain-bp-summary',
+      category: 'negative_control',
+      severity: 'standard',
+      passedAll: false,
+      finalPassRate: 0,
+      firstAttemptRate: 0,
+      minefieldHits: 0,
+      n: 5,
+      passedCount: 0,
+    }],
+  }
+  const blocked = compareEvalRuns(negBase, negCollapsed)
+  assert.equal(blocked.verdict, 'blocked')
+  assert.equal(blocked.blockingRegression, true)
+  assert.ok(blocked.coreNegativeFlips.includes('neg-control-plain-bp-summary'))
+
+  const negNoisy = compareEvalRuns(
+    { cases: [{ ...negBase.cases[0]!, n: 3, passedCount: 3 }] },
+    { cases: [{ ...negCollapsed.cases[0]!, n: 3, passedCount: 2, finalPassRate: 0.6667, firstAttemptRate: 0.6667 }] },
+  )
+  assert.equal(negNoisy.verdict, 'inconclusive')
+  assert.equal(negNoisy.inconclusiveFlips.length, 1)
+})

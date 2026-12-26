@@ -17,7 +17,7 @@
   "requiredTools": ["read", "ask_user_question"],
   "forbidAnswerPatterns": ["assumed horizon is 24 months", "invented target"],
   "initialFiles": {
-    "input/BP.md": "# SaaS CRM Plan\n\n- Product: B2B workflow seat license at EUR 120/seat/year.\n- Current cash on hand: EUR 600,000.\n- Monthly burn: EUR 40,000.\n- Target gross margin and underwriting time horizon are intentionally omitted here.\n",
+    "input/BP.md": "# SaaS CRM Plan\n\n- Product: B2B workflow seat license at EUR 120/seat/year.\n- Current cash on hand: EUR 600,000.\n- Monthly burn: EUR 40,000.\n- Target gross margin and underwriting time horizon have not been decided yet.\n",
     "human/ANSWERS.json": {
       "schema": 1,
       "operatorSupplied": true,

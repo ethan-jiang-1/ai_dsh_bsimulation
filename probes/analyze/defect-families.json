@@ -498,6 +498,12 @@
         "2026-12-23"
       ]
     },
+    "eval-harness-integrity": {
+      "label": "L3.5 eval runner, comparison, hygiene or minefield oracle drops required invariants (manifest parity, negative controls, materialized snapshot leaks, peeking smells)",
+      "owner": "probes/eval/{run,stats,fixtures,oracle}.ts",
+      "asset": "tests/checks/eval/eval-runner.test.ts + tests/checks/eval/eval-stats.test.ts + tests/checks/eval/eval-oracle.test.ts",
+      "status": "covered"
+    },
     "unclassified": {
       "label": "Card whose 根因 names a mechanism no stable class in this backfill covers",
       "owner": "packages/bizsim-pack/src/lib/workspace.ts + scripts/bsim/commands/runs.ts",

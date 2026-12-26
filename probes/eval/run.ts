@@ -600,11 +600,13 @@ export async function runSelfCheck(): Promise<EvalSelfCheckReport> {
 
   const sliceChecks: EvalSliceCheck[] = []
   const sampleWorkspacePaths: string[] = []
+  const materializedSnapshots: Array<{ caseId: string; snapshot: WorkspaceSnapshotEntry[] }> = []
   try {
     for (const [index, caseSpec] of cases.entries()) {
       step(`slice ${index + 1}/${cases.length} ${caseSpec.id}`)
       const mat = await materializeSlice(caseSpec)
       if (sampleWorkspacePaths.length < 3) sampleWorkspacePaths.push(mat.runDir)
+      materializedSnapshots.push({ caseId: caseSpec.id, snapshot: mat.initialSnapshot })
       try {
         const noopGrade = gradeTrial({
           caseSpec,
@@ -661,7 +663,7 @@ export async function runSelfCheck(): Promise<EvalSelfCheckReport> {
   }
 
   step(`${sliceChecks.length} slices graded`)
-  const hygieneCheck = checkEvalHygiene(cases, sampleWorkspacePaths)
+  const hygieneCheck = checkEvalHygiene(cases, sampleWorkspacePaths, materializedSnapshots)
   if (!hygieneCheck.ok) {
     throw new Error(`eval hygiene check failed: ${hygieneCheck.errors.join('; ')}`)
   }
@@ -799,6 +801,16 @@ async function runLiveSliceTrial({
     initialSnapshot = await captureWorkspaceSnapshot(mat.runDir, {
       ignoredRootEntries: ignoredRoots,
     }) as WorkspaceSnapshotEntry[]
+  }
+  const trialHygiene = checkEvalHygiene(
+    [caseSpec],
+    [mat.runDir],
+    [{ caseId: caseSpec.id, snapshot: initialSnapshot }],
+    { requireNegativeControl: false },
+  )
+  if (!trialHygiene.ok) {
+    mat.cleanup()
+    throw new Error(`eval hygiene check failed for ${caseSpec.id}: ${trialHygiene.errors.join('; ')}`)
   }
 
   try {
@@ -959,6 +971,10 @@ export async function runLiveEval(options: LiveEvalOptions = {}, env: NodeJS.Pro
   }
 
   const allCases = loadEvalCases()
+  const suiteHygiene = checkEvalHygiene(allCases)
+  if (!suiteHygiene.ok) {
+    throw new Error(`eval hygiene check failed: ${suiteHygiene.errors.join('; ')}`)
+  }
   const requested = options.cases ?? []
   const selected = requested.length > 0
     ? requested.map(id => getEvalCase(id))
@@ -1031,6 +1047,7 @@ function asRunCase(row: Record<string, unknown>): EvalRunCaseLike | null {
   if (typeof caseId !== 'string') return null
   return {
     caseId,
+    ...(typeof row.category === 'string' ? { category: row.category } : {}),
     ...(typeof row.severity === 'string' ? { severity: row.severity } : {}),
     ...(typeof row.metamorphGroup === 'string' ? { metamorphGroup: row.metamorphGroup } : {}),
     ...(typeof row.passedAll === 'boolean' ? { passedAll: row.passedAll } : {}),
@@ -1045,6 +1062,9 @@ function asRunCase(row: Record<string, unknown>): EvalRunCaseLike | null {
 /** Treat a parsed eval report JSON file as the comparison input it claims to be. */
 export function parseEvalRunInput(value: unknown): { ok: true; input: EvalRunInput } | { ok: false; error: string } {
   if (!isRecord(value)) return { ok: false, error: 'report must be a JSON object' }
+  if (value.manifest !== undefined && !isRecord(value.manifest)) {
+    return { ok: false, error: 'report.manifest must be a JSON object' }
+  }
   if (!Array.isArray(value.cases)) return { ok: false, error: 'report.cases must be an array' }
   if (value.cases.length === 0) return { ok: false, error: 'report.cases must not be empty' }
   const cases: EvalRunCaseLike[] = []
@@ -1057,7 +1077,13 @@ export function parseEvalRunInput(value: unknown): { ok: true; input: EvalRunInp
     if (parsed === null) return { ok: false, error: `report.cases[${index}] is not a case row` }
     cases.push(parsed)
   }
-  return { ok: true, input: { cases } }
+  return {
+    ok: true,
+    input: {
+      ...(isRecord(value.manifest) ? { manifest: value.manifest } : {}),
+      cases,
+    },
+  }
 }
 
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {

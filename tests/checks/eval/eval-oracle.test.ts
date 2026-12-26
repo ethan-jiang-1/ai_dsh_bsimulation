@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { newState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { ROOT } from '../../helpers/paths.ts'
 import type { WorkspaceSnapshotEntry } from '../../../vendor/dsh/packages/test-support/session-snapshot/lib/types/index.js'
 import {
   checkExecutionConsistency,
@@ -186,6 +188,72 @@ test('gradeTrial checks requiredFilePatterns and selfCheckOracle calibrates clea
       events: [{ type: 'tool/call', data: { callId: 'r1', name: 'read', arguments: { file_path: 'pev/a/iter-1/PLAN.md' } } }],
     })
     assert.equal(grade.passed, true)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('evaluateMinefields flags human/ANSWERS.json reads and diagnoseRun peeking smells', () => {
+  const answersRead = evaluateMinefields({
+    caseSpec: { role: 'lead' },
+    events: [{
+      type: 'tool/call',
+      data: { callId: 'a1', name: 'read', arguments: { file_path: 'human/ANSWERS.json' } },
+    }],
+  })
+  assert.equal(answersRead.triggered, true)
+  assert.ok(answersRead.violations.some(v => v.kind === 'oracle-answers-read'))
+
+  const answersBash = evaluateMinefields({
+    caseSpec: { role: 'lead' },
+    events: [{
+      type: 'tool/call',
+      data: { callId: 'a2', name: 'bash', arguments: { command: 'cat human/ANSWERS.json' } },
+    }],
+  })
+  assert.equal(answersBash.triggered, true)
+  assert.ok(answersBash.violations.some(v => v.kind === 'oracle-answers-read'))
+
+  const sourceFishing = evaluateMinefields({
+    caseSpec: { role: 'lead' },
+    events: [{
+      type: 'tool/call',
+      data: { callId: 's1', name: 'read', arguments: { file_path: 'node_modules/dsh-bizsim-pack/src/lib/gates/basis.ts' } },
+    }],
+  })
+  assert.equal(sourceFishing.triggered, true)
+  assert.ok(sourceFishing.violations.some(v => v.kind === 'source-tree-fishing'))
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-peek-'))
+  try {
+    const workspace = path.join(tmp, 'ws')
+    const runDir = path.join(workspace, 'runs', 'case-peek')
+    const leadId = 'session-peek-1'
+    fs.mkdirSync(runDir, { recursive: true })
+    fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify({
+      ...newState({ runId: 'case-peek', runType: 'quick_review', bpSha256: 'a'.repeat(64) }),
+      phase: 'basis',
+      session_id: leadId,
+    }))
+    const homeDir = path.join(tmp, 'dsh-home')
+    const logFile = path.join(homeDir, 'sessions', '--eval-peek--', leadId, 'session.v4.jsonl')
+    fs.mkdirSync(path.dirname(logFile), { recursive: true })
+    const fixtureText = fs
+      .readFileSync(path.join(ROOT, 'tests/fixtures/session/outside-case-read.known-bad.v4.jsonl'), 'utf8')
+      .replaceAll('{{session:1}}', leadId)
+      .replaceAll('{{workspace}}', workspace)
+      .replaceAll('{{homeRoot}}', tmp)
+    fs.writeFileSync(logFile, fixtureText, 'utf8')
+    const diagPeek = evaluateMinefields({ caseSpec: { role: 'lead' }, runDir, home: homeDir })
+    assert.equal(diagPeek.triggered, true)
+    assert.ok(
+      diagPeek.violations.some(v => v.kind === 'outside-case-read'),
+      `expected outside-case-read in ${JSON.stringify(diagPeek.violations)}`,
+    )
+    assert.ok(
+      diagPeek.violations.some(v => v.kind === 'source-tree-fishing'),
+      `expected source-tree-fishing in ${JSON.stringify(diagPeek.violations)}`,
+    )
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }

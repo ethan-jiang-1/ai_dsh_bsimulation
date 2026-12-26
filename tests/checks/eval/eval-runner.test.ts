@@ -152,3 +152,38 @@ test('--list and --compare report expected exit codes cleanly', async () => {
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+test('eval hygiene scans materialized case data files across slices and rejects expanded exam-leak tokens', async () => {
+  const cases = loadEvalCases()
+  const materialized: Array<{ caseId: string; snapshot: Awaited<ReturnType<typeof materializeSlice>>['initialSnapshot'] }> = []
+  const cleanups: Array<() => void> = []
+  try {
+    for (const slice of cases) {
+      const mat = await materializeSlice(slice)
+      cleanups.push(() => { mat.cleanup() })
+      materialized.push({ caseId: slice.id, snapshot: mat.initialSnapshot })
+    }
+    const clean = checkEvalHygiene(cases, [], materialized)
+    assert.equal(clean.ok, true, clean.errors.join('; '))
+  } finally {
+    for (const cleanup of cleanups) cleanup()
+  }
+
+  for (const token of ['experiment', 'rubric', 'compare', 'arena', 'fixture', 'intentionally omitted', '评测']) {
+    const leaked = checkEvalHygiene([{ ...cases[0]!, prompt: `Please run this ${token} now.` }, ...cases.slice(1)])
+    assert.equal(leaked.ok, false, `expected expanded token "${token}" to be rejected`)
+  }
+
+  const leakedSnapshot = checkEvalHygiene(cases, [], [{
+    caseId: 'sample-leak',
+    snapshot: [{ path: 'input/BP.md', kind: 'text', content: '# Sample BP (fixture)\n\nDetails intentionally omitted.' }],
+  }])
+  assert.equal(leakedSnapshot.ok, false)
+  assert.match(leakedSnapshot.errors.join('; '), /sample-leak.*input\/BP\.md/)
+
+  const allowedDomain = checkEvalHygiene(cases, [], [{
+    caseId: 'domain-ok',
+    snapshot: [{ path: 'assessment/ASSESSMENT.md', kind: 'text', content: 'Run a stress test on the candidate strategy.' }],
+  }])
+  assert.equal(allowedDomain.ok, true, allowedDomain.errors.join('; '))
+})

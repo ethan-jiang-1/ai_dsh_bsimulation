@@ -391,6 +391,7 @@ export function summarizeSliceTrials(slice: EvalSliceSpec, trials: readonly Tria
  */
 export interface EvalRunCaseLike {
   readonly caseId: string
+  readonly category?: string | undefined
   readonly severity?: string | undefined
   readonly metamorphGroup?: string | null | undefined
   readonly passedAll?: boolean | undefined
@@ -401,8 +402,9 @@ export interface EvalRunCaseLike {
   readonly passedCount?: number | undefined
 }
 
-/** One eval run report: only `cases` is read. */
+/** One eval run report: `cases` plus optional `manifest` triple for parity validation. */
 export interface EvalRunInput {
+  readonly manifest?: Readonly<Record<string, unknown>> | undefined
   readonly cases?: readonly EvalRunCaseLike[] | undefined
 }
 
@@ -514,9 +516,38 @@ function blockedComparison(errors: string[], totalCases: number): EvalComparison
   }
 }
 
+function manifestParityErrors(
+  baseManifest: Readonly<Record<string, unknown>> | undefined,
+  candManifest: Readonly<Record<string, unknown>> | undefined,
+): string[] {
+  if (baseManifest === undefined && candManifest === undefined) return []
+  if (baseManifest === undefined || candManifest === undefined) {
+    return ['manifest mismatch: only one report includes manifest']
+  }
+  const errors: string[] = []
+  if (baseManifest.cacheEnabled !== false) {
+    errors.push('manifest mismatch: baseline cacheEnabled must be false')
+  }
+  if (candManifest.cacheEnabled !== false) {
+    errors.push('manifest mismatch: candidate cacheEnabled must be false')
+  }
+  for (const key of ['modelSnapshotId', 'provider', 'evalSetSha'] as const) {
+    const baseVal = formatScalar(baseManifest[key], '').trim()
+    const candVal = formatScalar(candManifest[key], '').trim()
+    if (baseVal !== candVal) {
+      errors.push(`manifest mismatch on ${key}: baseline="${baseVal}" vs candidate="${candVal}"`)
+    }
+  }
+  return errors
+}
+
 export function compareEvalRuns(baseline: EvalRunInput, candidate: EvalRunInput): EvalComparison {
   const baseCases = baseline.cases ?? []
   const candCases = candidate.cases ?? []
+  const manifestErrors = manifestParityErrors(baseline.manifest, candidate.manifest)
+  if (manifestErrors.length > 0) {
+    return blockedComparison(manifestErrors, baseCases.length)
+  }
   const duplicates = (cases: readonly EvalRunCaseLike[]): string[] => {
     const seen = new Set<string>()
     const dup = new Set<string>()
@@ -576,15 +607,15 @@ export function compareEvalRuns(baseline: EvalRunInput, candidate: EvalRunInput)
       if ((cand.minefieldHits ?? 0) > 0) {
         // a minefield hit is a zero-tolerance redline, never a statistics question
         coreNegativeFlips.push(oldCase.caseId)
-      } else if (oldCase.severity === 'core') {
-        // A core drop below the noise band is a signal; a drop inside it is
-        // inconclusive — recorded, but not a blocking verdict on its own.
+      } else if (oldCase.severity === 'core' || oldCase.category === 'negative_control') {
+        // Core and negative-control drops below the noise band are signals;
+        // drops inside it are inconclusive — recorded, never silently passed.
         const significance = flipSignificance(oldCase, cand)
         if (significance.significant) coreNegativeFlips.push(oldCase.caseId)
         else {
           inconclusiveFlips.push({
             caseId: oldCase.caseId,
-            severity: oldCase.severity ?? 'core',
+            severity: oldCase.severity ?? 'standard',
             baselineRate: oldCase.finalPassRate ?? 1,
             candidateRate: cand.finalPassRate ?? 0,
             pValue: significance.pValue,
