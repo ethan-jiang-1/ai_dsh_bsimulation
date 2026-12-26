@@ -22,7 +22,7 @@ After `cockpit-contract-truth` locked `_run-settings.json` and `state-truthful-t
 - Call `validateIngestManifestShape()` in `assertContainedInbox()` (`src/lib/ingest.ts`), failing closed with `invalid_inbox` on schema errors.
 - Wrap `appendPrivateReceipt` (`src/lib/present-receipt.ts`, shared by `appendPresentReceipt` and `appendAskReceipt`) and `recordPresentEvent` (`src/host/receipts.ts`) in `withLock(runDir)` so they serialize strictly with `bsim rerun`.
 - Replace `st.mtimeMs` in `fingerprintStateFile()` (`src/host/retry-breaker.ts`) with a SHA-256 content hash of `state.json` bytes (falling back to `${st.ino}:${st.size}:unreadable` on non-ENOENT read errors).
-- Add reproducible fault-injection and cross-process race tests in `tests/lib/run/write-path-atomicity.spec.ts` with `tests/fixtures/setup-lock-holder.ts` and `tests/fixtures/rerun-lock-holder.ts`.
+- Add reproducible fault-injection and cross-process race tests in `tests/lib/run/write-path-atomicity.e2e.ts` with `tests/fixtures/setup-lock-holder.ts` and `tests/fixtures/rerun-lock-holder.ts`.
 - 明确不做：不重复修改 `_run-settings.json` 锁（已在 `cockpit-contract-truth` 完成）；不新造第二套 lock 原语；不动 `<v7` 分支、`isSupportedSchemaVersion`、`v7..v14` 读兼容、`openspec/changes/state-truthful-types/` 或 `vendor/dsh/`。
 
 ## Capabilities
@@ -50,7 +50,7 @@ After `cockpit-contract-truth` locked `_run-settings.json` and `state-truthful-t
   - `packages/bizsim-pack/src/host/retry-breaker.ts`
   - `tests/fixtures/setup-lock-holder.ts`
   - `tests/fixtures/rerun-lock-holder.ts`
-  - `tests/lib/run/write-path-atomicity.spec.ts`
+  - `tests/lib/run/write-path-atomicity.e2e.ts`
 - Compatibility: `v7..v14` read/write compatibility preserved (`R-028`); portable `node:path` operations only; no new runtime dependencies.
 - Acceptance: all fault-injection / cross-process race tests green alongside existing targeted suites, `pnpm build:pack`, `pnpm typecheck`, `pnpm lint`, `pnpm verify:fast`.
 
@@ -70,7 +70,7 @@ After `cockpit-contract-truth` locked `_run-settings.json` and `state-truthful-t
 - seam: state
 - bounded question: Do all remaining non-settings runtime write paths serialize via existing lock primitives, commit atomically without partial residue, fail closed on malformed inbox manifests, and fingerprint `state.json` deterministically without `mtimeMs`?
 - adjacent contracts: `_run-settings.json` workspace lock (`cockpit-contract-truth`, untouched), `state.json` sole writer (`run/protocol`), `bsim rerun` rollback (`run/lifecycle`), `v7..v14` compat (`R-028`)
-- evidence seam: `tests/lib/run/write-path-atomicity.spec.ts` + targeted existing vitest suites
+- evidence seam: `tests/lib/run/write-path-atomicity.e2e.ts` + targeted existing vitest suites
 - not in scope: `_run-settings.json` locking, `shell-touch-seam`, `<v7` branches, `isSupportedSchemaVersion`, `vendor/dsh/`, `docs/reference/spec-trace.md` (deferred to archive)
 - triggered policies: none
 
@@ -83,4 +83,4 @@ After `cockpit-contract-truth` locked `_run-settings.json` and `state-truthful-t
 - class: contract
 - single home: `packages/bizsim-pack/src/lib/setup-record.ts`, `packages/bizsim-pack/src/lib/case-ops.ts`, `packages/bizsim-pack/src/lib/present-receipt.ts`
 - discovery entry: `writeSetup`, `removeSetup`, `ingestToInbox`, `assertContainedInbox`, `markHostViewSession`, `markHostResetSession`, `appendPresentReceipt`, `appendAskReceipt`, `installRetryCircuitBreaker`
-- earliest capture layer: `tests/lib/run/write-path-atomicity.spec.ts` (unit + cross-process lock race tests)
+- earliest capture layer: `tests/lib/run/write-path-atomicity.e2e.ts` (unit + cross-process lock race tests)
