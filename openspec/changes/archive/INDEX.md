@@ -84,6 +84,7 @@
 | [2026-12-27-cockpit-contract-truth](2026-12-27-cockpit-contract-truth/proposal.md) | 2026-12-27 | artifacts/decision-brief, cockpit/projection | 1 | 3 | 0 | The cockpit read model keeps two parallel shapes for the same runtime facts. The host `RunProjection`/`ProcessDetail`/`StudioDetail` and the client c… | — |
 | [2026-12-27-eval-blind-ab-and-e2e](2026-12-27-eval-blind-ab-and-e2e/proposal.md) | 2026-12-27 | — | 0 | 0 | 0 | 一期 Eval 缺乏针对「Schema 合法但可能胡说」的人类成对盲审 A/B 导出包（容易受 arm 名称、版本号、路径、顺序与同目录答案键污染，且无防篡改 verdict lock）；同时 `probes/eval/run.ts` 与 `probes/e2e/` 存在子进程未进独立进程组导致的… | — |
 | [2026-12-27-eval-organic-and-explain](2026-12-27-eval-organic-and-explain/proposal.md) | 2026-12-27 | — | 0 | 0 | 0 | 现有 29 条 L3.5 Eval 切片存在提示词喂题（直白点出内部文件名、枚举字段与禁令），且缺乏自然经营者提问的 `organic` 轨与 `explain-the-number` 确定性核对；`probes/eval/run.ts` 缺少 `--pack-dir`、`--variant`、`… | — |
+| [2026-12-27-repo-test-debt-and-mutants](2026-12-27-repo-test-debt-and-mutants/proposal.md) | 2026-12-27 | — | 0 | 0 | 0 | Repo-side evidence tooling for `2026-12-27-shape-evidence-harness` still has three concrete blind spots: 1. `checks/gates/document-only.ts` does not … | — |
 | [2026-12-27-state-truthful-types](2026-12-27-state-truthful-types/proposal.md) | 2026-12-27 | — | 0 | 0 | 0 | The runtime-state types still hide their real shape: `cockpit/projection.ts` hangs a `gate` partner list on a `string[]` expando, the rerun invalidat… | — |
 
 ## Sealed epochs

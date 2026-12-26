@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-27
 type: Task
+review: agent
+reviewed: 2026-12-27
+reviewer: subagent:a8299dca-c210-43bf-9dd6-9627f63a032c
+review_note: AC1: probes/eval/organic.ts + probes/eval/skill-read.ts + tests/checks/eval/eval-organic-and-explain.test.ts (eval-organic-and-explain); AC2: probes/eval/blind-ab.ts + probes/e2e/runtime-hygiene.ts + tests/checks/eval/eval-blind-ab.test.ts + tests/checks/e2e/runtime-hygiene.test.ts (eval-blind-ab-and-e2e); AC3: checks/gates/document-only.ts + checks/mutants/run.ts (M81-M89 KILLED) + tests/contracts/dsh-whole-client-cases.vitest.ts + tests/contracts/dsh-whole-client-decision.vitest.ts (repo-test-debt-and-mutants); AC4: tools/openspec/review-binding.ts + tools/openspec/closeout.ts + checks/release/page-evidence.ts + tools/backlog/research-archive.ts + tests/checks/openspec/closeout.test.ts (closeout-review-binding)
 ---
 
 # Issue: 仓内证据底座：Eval 自然轨与盲审、测试/变异体减债与评审绑定
@@ -80,4 +84,4 @@ repo-side 的证据工具本身不够可信：
 - change: `closeout-review-binding` (archived 2026-12-27)
 - change: `eval-organic-and-explain` (archived 2026-12-27)
 - change: `eval-blind-ab-and-e2e` (archived 2026-12-27)
-- change: `repo-test-debt-and-mutants` (proposed)
+- change: `repo-test-debt-and-mutants` (archived 2026-12-27)

@@ -20,7 +20,7 @@
 ## 4. Sighting & verification
 
 - [x] 4.1 Real entry: `document-only` ratchet, `spec-trace`, `typecheck`, `lint`, `pnpm test:client:whole`, `pnpm verify:fast`, and `tsx checks/mutants/run.ts --only M81..M89`
-- [ ] Final verification & archive on master
+- [x] Final verification & archive on master
 
 ## Delivery Record
 
@@ -31,10 +31,10 @@
 - 失败类: rule drift (swallow ratchet bypass), stale mutant bundle / zero-mutant blind spots, fake-context/fake-React masking
 - 选层理由: gate/mutant helpers tested in `tests/checks/`; UI failure/honesty migrated to real React DOM (`whole-client`); disk projection tested in Node lane (`cockpit-process.spec.ts`)
 - 台阶: n/a
-- 实际跑了什么: `pnpm typecheck`, `pnpm lint`, `pnpm openspec:check`, `pnpm exec vitest run tests/checks/gates/document-only.test.ts tests/checks/quality/ tests/contracts/spec-trace.spec.ts tests/contracts/dsh-client-contracts.spec.ts tests/lib/cockpit/cockpit-process.spec.ts`, `pnpm test:client:whole`, `pnpm verify:fast`
+- 实际跑了什么: `pnpm verify:closeout -- --base e91a51ab` PASS (`verify --strict-warnings` 32/32 gates, report `runtime/reports/verify/2026-12-26T20-33-23-483Z.json`; full `pnpm test` 390 files / 3701 tests PASS — checks=123 spec=192 e2e=74 entry=1, 271.3s); `tsx checks/mutants/run.ts --only M81..M89` 9/9 KILLED; independent review `subagent:a8299dca-c210-43bf-9dd6-9627f63a032c` APPROVED on `3a312951`.
 - 证据坐标: `tests/checks/gates/document-only.test.ts`, `tests/checks/quality/mutants.test.ts`, `tests/contracts/dsh-whole-client-cases.vitest.ts`, `tests/contracts/dsh-whole-client-decision.vitest.ts`, `tests/contracts/spec-trace.spec.ts`, `tests/lib/cockpit/cockpit-process.spec.ts`
 - 先红检查: `document-only.test.ts` injected 5 error-swallow classes RED→GREEN; `M81`–`M89` verified via `tsx checks/mutants/run.ts --only <id>` on the committed tree
-- 未执行的检查: full `pnpm test`, `pnpm verify:closeout`, `pnpm test:mutants --record-baseline` (deferred to master / release per branch scope)
+- 未执行的检查: `pnpm test:mutants --record-baseline` (settles at release)
 - 删除项: `cockpit-state-honesty.spec.ts` (deleted), `cockpit-ui-failure.spec.ts` (deleted), `makeMinimalPluginCtx` export in `tests/helpers/whole-client-harness.ts`
 
 ## Deviation Register
