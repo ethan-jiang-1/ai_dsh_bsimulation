@@ -291,9 +291,34 @@ test('the runtime mutant report names the commit and pack digest it measured', (
 })
 
 test('strict release refuses a mutation baseline that no longer measures the current pack', () => {
-  const result = checkRelease(ROOT, { strictRelease: true })
-  assert.equal(result.errors.some(error => error.includes('mutants baseline: the pack changed')), false,
-    'the tracked baseline must be refreshed for the current pack before a strict release')
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mutants-strict-release-'))
+  try {
+    fs.mkdirSync(path.join(tmpRoot, 'packages/bizsim-pack'), { recursive: true })
+    fs.mkdirSync(path.join(tmpRoot, 'checks/mutants'), { recursive: true })
+    fs.writeFileSync(path.join(tmpRoot, 'package.json'), JSON.stringify({ version: '0.7.3' }))
+    fs.writeFileSync(
+      path.join(tmpRoot, 'packages/bizsim-pack/package.json'),
+      JSON.stringify({ name: 'dsh-bizsim-pack', version: '0.7.3', files: ['package.json'] }),
+    )
+    const baselinePath = path.join(tmpRoot, 'checks/mutants/baseline.json')
+    fs.writeFileSync(baselinePath, JSON.stringify({ ...goodBaseline, packDigest: '0'.repeat(64) }))
+
+    const staleStrict = checkRelease(tmpRoot, { strictRelease: true })
+    assert.equal(staleStrict.errors.some(error => error.includes('mutants baseline: the pack changed')), true,
+      'strict release must refuse a stale mutation baseline')
+
+    const staleDaily = checkRelease(tmpRoot, { strictRelease: false })
+    assert.equal(staleDaily.errors.some(error => error.includes('mutants baseline: the pack changed')), false,
+      'daily non-strict checks must keep baseline pack drift advisory')
+
+    const currentDigest = packIdentity(path.join(tmpRoot, 'packages/bizsim-pack')).digest
+    fs.writeFileSync(baselinePath, JSON.stringify({ ...goodBaseline, packDigest: currentDigest }))
+    const freshStrict = checkRelease(tmpRoot, { strictRelease: true })
+    assert.equal(freshStrict.errors.some(error => error.includes('mutants baseline: the pack changed')), false,
+      'strict release must accept a baseline matching the current pack digest')
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true })
+  }
 })
 
 test('selectMutants supports --flag=value and rejects unknown flags instead of running all', () => {

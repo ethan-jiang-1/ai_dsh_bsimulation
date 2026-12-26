@@ -38,7 +38,8 @@ context: |-
   One issue maps to the fewest changes: 0 for direct edits/decisions, 1 by
   default, N only at independent capability/landing/approval boundaries (past 3,
   re-scope). Healthy delta envelope: <= 4 added/modified requirements in <= 2
-  capabilities and <= 6 total A+M+R blocks.
+  capabilities and <= 6 total A+M+R blocks. Keep proposal, design, and tasks
+  concise and contract-dense rather than repeating prose.
 
   Declare `class: contract | protected`. Protected (state semantics, human
   decision rows, FINAL provenance, identity/digest versioning, vendor boundary,
@@ -92,7 +93,7 @@ operations:
     guidance:
       - "Never touch `vendor/dsh/` (iron law: zero edits, patches, dirty files, or unauthorized gitlink changes); enforced by `vendor` gate and `pre-commit`."
       - "Red test first. If the red run was not captured, record why in the Deviation Register instead of claiming it."
-      - "Verify both touched planes: deterministic checks (`pnpm verify`, `pnpm test`, and the narrowest behavior check) AND, when touching `presets/` (incl. `presets/*/skills/`) or `scaffold/`, run `carrier-consistency` + `presets` specs plus keyless replay / L3.5 eval as applicable."
+      - "Verify both touched planes without redundant full-matrix reruns: iterate on the narrowest behavior check (`vitest` / `pnpm test:client:whole` / `pnpm verify:fast`), then settle once with `pnpm verify:closeout` (reserving full `pnpm test` for release or `full`-routed changes) AND, when touching `presets/` (incl. `presets/*/skills/`) or `scaffold/`, run `carrier-consistency` + `presets` specs plus keyless replay / L3.5 eval as applicable."
       - "Never silently relax test, coverage, complexity, or mutant baselines."
       - "After apply: issue stays `待落地`; bug moves to `已落修`. Record real output in the Delivery Record."
   archive:
@@ -100,6 +101,6 @@ operations:
       - "Before archiving, scan `openspec/triggers.md` (including spec-truth inspection/capacity triggers) and verify `docs/reference/spec-trace.md` + Capability Catalog stay 1:1 with `openspec/specs/`."
       - "Confirm any deprecated requirement has a `REMOVED` block (and `retire_capabilities: true` if retiring a whole capability) and no stale requirement survives in main specs."
       - "Review is a guard, not a state: protected -> user; guarded seams (`gate|protocol|state`, `CHARTER.md`, `checks/gates/`) -> user or `subagent:<id>`; contract -> agent|user; skip_specs/0-change -> skipped with a note."
-      - "Closeout: `pnpm openspec:check` -> promote any durable rejected route (or move a superseded `R-NNN` to `## Superseded`) in `openspec/rejected/<domain>.md` -> `pnpm openspec:archive <id> --issue <card> --close --review ...` -> update `openspec/changes/archive/STATUS.md` when superseded or load-bearing."
+      - "Closeout: `pnpm openspec:check` -> promote any durable rejected route (or move a superseded `R-NNN` to `## Superseded`) in `openspec/rejected/<domain>.md` -> `pnpm closeout -- --apply <id> --issue <card> --review ...` (or `pnpm openspec:archive <id> --issue <card> --close --review ...`) -> update `openspec/changes/archive/STATUS.md` when superseded or load-bearing."
 
 skillsScope: project

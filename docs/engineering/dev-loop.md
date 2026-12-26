@@ -16,6 +16,16 @@ When the user says "落地", this slice is what they mean. Writing an issue, a
 research thread, or moving cards is 立项/交接, not a delivery; the one-line
 definition is in `AGENTS.md`, and the archive shape check enforces it.
 
+## Fast landing cadence
+
+Keep the quality floor intact while cutting repeated full-matrix runs and multi-round rework:
+
+1. **Tight iteration, single scoped closeout.** While editing, run only targeted `pnpm vitest run <file>`, `pnpm test:client:whole` (when touching `src/client/**`), and `pnpm verify:fast`. Run `pnpm verify:closeout` (path-scoped with content-addressed receipts) or `pnpm closeout -- --apply` once at closeout; reserve full `pnpm test` / `pnpm verify:ci` for release, cross-cutting core changes, or when `lane-router` selects `full`.
+2. **Front-load contracts to land in one pass.** Before editing code, inspect real `vendor/dsh` exports, `openspec/specs/` + `openspec/rejected/`, doc-maps (`packages/bizsim-pack/src/README.md`, `packages/bizsim-pack/src/client/README.md`, `tests/contracts/README.md`), and `pnpm catalog:gen` triggers so code, maps, and bilingual keys land together without rework loops.
+3. **Reuse repo browser probes first.** For UI geometry and live DSH page behavior, run `pnpm test:page` (`probes/e2e/dom-replay.ts --only <view>`) and `pnpm test:page:dsh` (`probes/e2e/dsh-page.ts`) before authoring any one-off CDP script; keep task-specific sighting scripts minimal and targeted.
+4. **Right-size OpenSpec cardinality and prose.** Default to **1** compact change per coherent feature (split into `N` only at independent capability, landing, or approval boundaries); write short, contract-dense `proposal`/`design`/`tasks`; use `0 change` or `skip_specs: true` / `--conforms-to` whenever external behavior is unchanged.
+5. **Keep release settlements at release.** Leave `pnpm export-dist` and `pnpm test:mutants --record-baseline` for release/handoff (`--strict-release`); during daily work run targeted `pnpm test:mutants -- --changed-since HEAD` only when modifying a guarded seam.
+
 ## Worked example: docs-only, 0 changes
 
 `packages/bizsim-pack/src/README.md` said "three read-only routes"; the code

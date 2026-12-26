@@ -31,35 +31,36 @@ Tracks: issue 推敲中→待落地→已结; bug 调查中→修就绪→已落
 
 - **Backlog flow.** Unknown → research thread; settled → issue with `## OpenSpec 落点` + `## Change map`. One active change at a time. Bugs group by contract family into one change, each with its own RED→GREEN.
 - **Finish means archive.** Closeout archives the change, issue/bug, carried cards; orphaned research uses `git mv`. "收口 / 告一段落" = sweep. Never ask to archive; only method stops, `需要人`, or `protected` Approval pause.
+- **Fast landing.** Iterate targeted specs / `test:client:whole` + `verify:fast`; close via `verify:closeout` / `closeout -- --apply`; default 1 change. [dev-loop](docs/engineering/dev-loop.md#fast-landing-cadence).
 
 ## Commands
 ```sh
-nvm use                            # Node ^24.22.3 || >=26.13.1 (.nvmrc pins 24.23.0)
+nvm use # Node ^24.22.3 || >=26.13.1 (.nvmrc 24.23.0)
 git submodule update --init --recursive
-CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore   # before the root install (BUG-715)
+CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore # before root install (BUG-715)
 pnpm install
-pnpm bootstrap                    # runs sequence above + build + verify:fast
-source tools/dev/env.sh            # DSH_HOME=runtime/harness-home; hooks + bare dsh
-pnpm vendor:build                  # once on fresh clone; before pnpm test/verify
-pnpm build:pack                    # once on fresh clone; before pnpm verify
-pnpm verify / verify:fast / verify:commit / verify:ci / test / test:spec / test:docs / openspec:check / lint / dup / typecheck
-bash tools/dev/run-silent.sh <label> <cmd...>   # 1-line pass; tail<=40 stderr; log runtime/logs/<label>.log
+pnpm bootstrap # sequence above + build + verify:fast
+source tools/dev/env.sh # DSH_HOME=runtime/harness-home; hooks + dsh
+pnpm vendor:build # fresh clone; before pnpm test/verify
+pnpm build:pack # fresh clone; before pnpm verify
+pnpm verify / verify:fast / verify:commit / verify:closeout / verify:ci / test / test:spec / test:docs / openspec:check / lint / dup / typecheck
+bash tools/dev/run-silent.sh <label> <cmd...> # 1-line pass; log runtime/logs/<label>.log
 pnpm probe:eval -- --self-check / probe:escape-rate / probe:surface-audit / probe:trajectory / probe:dev-incident
-pnpm backlog:status / backlog:new / backlog:move / openspec:rejected / openspec:new / openspec:archive
+pnpm backlog:status / backlog:new / backlog:move / openspec:rejected / openspec:new / openspec:archive / closeout
 pnpm dev:gui / tools/dev/gui.sh --dsh-bin dsh / export-dist / handoff / bsim --help
-pnpm runtime:status / runtime:clean -- --apply   # inventory/prune runtime/ per repo-hygiene slots
+pnpm runtime:status / runtime:clean -- --apply # inventory/prune runtime/
 ```
 
 ## Rules
 
 - **Vendor is strictly read-only (iron law).** Never edit, patch, fork, cherry-pick, stage gitlink drift, or leave dirty/untracked files in `vendor/dsh/` (record host gaps in `_backlog/issues/`). Any adjustment to `vendor/dsh/` (including version/commit bumps) is permitted **only** upon an explicit, deterministic human instruction, and **only** via clean upstream sync (enforced by `checks/gates/vendor.ts` + pre-commit hook).
 - **DSH-first & native launch order.** Use preset/bundle/session/tools/client slots (`vendor/dsh` owns the install/profile/launch order, wrapped by `tools/dev/gui.sh`); see [distribution/contract](docs/distribution/contract.md).
-- **Isolated dev home.** Run with `source tools/dev/env.sh` (`DSH_HOME=runtime/harness-home`). Never write `~/.dsh`, run global `dsh plugin` installs, or bind port `3080` without explicit user authorization ([dev-environment](docs/engineering/dev-environment.md)). E2E sandbox: `runtime/workspaces/e2e-sandbox/`.
+- **Isolated dev home.** Run with `source tools/dev/env.sh` (`DSH_HOME=runtime/harness-home`). No `~/.dsh`, global `dsh plugin`, or port `3080` without explicit user auth ([dev-environment](docs/engineering/dev-environment.md)). E2E: `runtime/workspaces/e2e-sandbox/`.
 - **Zero approval cards.** Keep BizSim in the workspace/isolated home ([CHARTER §17](CHARTER.md) · [policy](openspec/policies/zero-approval-runtime.md)); launch: `bash tools/dev/gui.sh --json`, never `plugin_manager` ([dev-environment](docs/engineering/dev-environment.md#launch-protocol-agents)).
-- **Portable by default.** Track only fresh-clone build/test/review needs; keep runtime artifacts local; never hardcode one OS/shell/Chrome path ([repo-hygiene](docs/engineering/repo-hygiene.md)).
+- **Portable by default.** Track fresh-clone needs only; local runtime; no OS/shell/Chrome hardcoding ([repo-hygiene](docs/engineering/repo-hygiene.md)).
 - **One handoff, version, and tag.** Only `_dist/安装手册.md` tracked in `_dist/`. `packages/bizsim-pack/package.json` owns version (root mirrors it; release tag omits `v`; `--at-head` required at release). See [release](docs/distribution/release.md).
 - **One state writer.** `bsim` owns `<workspace>/runs/case-<slug>/state.json`; Lead runs on the project workspace bound to the run.
 - **One vocabulary & bilingual UI copy.** Coined/retired words live in [docs/glossary.md](docs/glossary.md) (`terms` gate). Client strings ship `zh` + `en` together ([cockpit-copy](docs/architecture/cockpit-copy.md)).
-- **No notes layer or second decision ledger.** Single-change reasoning lives in `design.md`; rejected routes are [R-NNN](openspec/rejected/README.md).
+- **One ledger.** Reasoning in `design.md`; rejected routes in [R-NNN](openspec/rejected/README.md).
 - **Gates, tiers, and lanes.** `bsim check` is product-side; `pnpm verify` / `pnpm test` are repo-side (`lint:staged` + `verify:commit` per commit; path-scoped `tools/dev/pre-push.ts` per push; CI runs `verify --strict-warnings` + `test` + `test:mutants`, locally `pnpm verify:ci`; `pack-install` in `verify`; `test:coverage` disabled in CI/local pipelines). Suffixes: `.spec.ts` / `.e2e.ts` / `.entry.ts` / `tests/checks/**/*.test.ts` (CHARTER §11). Bug `已落修` requires `pnpm backlog:prove-red`. New defensive guards ship with fault-injection tests; `pnpm export-dist` and `pnpm test:mutants --record-baseline` settle at release (`--strict-release`).
 - **Report only checks actually run.** Never infer model behavior from static checks; status: [README](README.md#status).

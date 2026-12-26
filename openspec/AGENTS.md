@@ -39,6 +39,7 @@ Authoritative for current behavior and pending changes (`_backlog` is intent; co
   public gate/CLI suites, never an internal helper suite (matched by basename anywhere under `tests/`; `tests/cli/*.e2e.ts` is the public CLI exception).
 - **卡关闭 ≠ 批准:** `待落地` is not authorization; `protected` needs human `Approval` before apply.
 - **收口就是做完:** a change's landing includes its closeout: archive the change and card, then archive any research whose last consumer left via its `git mv` procedure. Routine archive confirmation is not a gate; only a method stop condition, `需要人`, or a `protected` Approval pauses.
+- **快路径不降底线:** keep artifacts compact, default to 1 change (or `0-change`/`skip_specs`), iterate on targeted specs, and close via `pnpm verify:closeout` + `pnpm closeout -- --apply` instead of repeated full `pnpm test` ([dev-loop](../docs/engineering/dev-loop.md#fast-landing-cadence)).
 - **review level:** `protected → user`, `contract with a delta → agent|user`,
   `skip_specs/0-change → skipped` with a note (`seam: tooling|docs` allowed when no guarded path moves). Guarded seams (`gate|protocol|state` or `CHARTER.md` / `checks/gates/`) require `review: user` or `reviewer: subagent:<id>`.
 - **no second tracker:** the card keeps its gate; no "card closed, change alive".
