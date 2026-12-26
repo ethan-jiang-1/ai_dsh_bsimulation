@@ -65,7 +65,7 @@ redirects (deriving `prunedIds` without duplication), `_archive/escape-stats.jso
 and `pnpm backlog:history <id>` reads L2 git history. `docs-links` checks pointers across disk and `ledger.json`.
 
 Issue/bug: `openspec:archive ... --close --review ...` archives change and card together;
-0-change closes via `backlog:move --status 已结 --review`. Research: `git mv` thread + archive index + `> 归档：`.
+0-change closes via `backlog:move --status 已结 --review`. Research: `pnpm research:archive <slug>` (`git mv` thread + archive index + `> 归档：`).
 Templates: [issues](issues/README.md), [bugs](bugs/README.md), [research](research/README.md). Issue bridge:
 [issues-to-openspec](../openspec/methods/issues-to-openspec.md). Bug method:
 [bug-fix](../openspec/methods/bug-fix.md). Downstream: [openspec/AGENTS.md](../openspec/AGENTS.md).

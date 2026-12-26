@@ -1,5 +1,5 @@
 ---
-status: 推敲中
+status: 待落地
 opened: 2026-12-27
 type: Task
 ---
@@ -74,3 +74,7 @@ repo-side 的证据工具本身不够可信：
 
 - [2026-12-26-shape-w2-organic-eval-explain-and-blind-ab](../_archive/issues/2026-12-26-shape-w2-organic-eval-explain-and-blind-ab.md) — Eval 自然轨、explain、盲审、E2E
 - [2026-12-26-shape-w4-test-debt-mutants-and-review-binding](../_archive/issues/2026-12-26-shape-w4-test-debt-mutants-and-review-binding.md) — 测试减债、0-mutant 补盲、吞错棘轮、评审绑定
+
+## 落地关联
+
+- change: `closeout-review-binding` (proposed)

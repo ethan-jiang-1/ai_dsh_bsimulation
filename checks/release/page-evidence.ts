@@ -10,15 +10,21 @@
  *
  *   tsx checks/release/page-evidence.ts [--check] [--evidence <path>] [--max-age-days N] [--json]
  */
+import crypto from 'node:crypto'
+import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { git, repoRoot } from '../gates/lib.ts'
 import { readJsonOrNull } from '../../tools/lib/json.ts'
 
-/** The only evidence schema this module reads. */
-export const PAGE_EVIDENCE_VERSION = 2
+/** The current evidence schema; v3 binds the observation to the client UI bytes. */
+export const PAGE_EVIDENCE_VERSION = 3
+/** Older records stay readable and are not retroactively required to carry a UI digest. */
+export const PAGE_EVIDENCE_LEGACY_VERSIONS = [2] as const
 /** A real commit id; the record binds a page observation to the source it ran. */
 const COMMIT = /^[0-9a-f]{40}$/
+/** SHA-256 hex emitted by `computePageUiDigest`. */
+const UI_DIGEST = /^[0-9a-f]{64}$/
 /** Repository-relative location the probe writes and the release act reads. */
 export const PAGE_EVIDENCE_PATH = 'runtime/reports/e2e/page-evidence.json'
 /** A page observation older than this is not evidence for today's UI. */
@@ -26,19 +32,75 @@ export const PAGE_EVIDENCE_MAX_AGE_DAYS = 14
 /** Clock skew tolerated before a timestamp counts as "from the future". */
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
+/**
+ * UI artifacts whose bytes can change the rendered page. Docs (`*.md`) are
+ * skipped so a pure docs/archive commit never invalidates a page observation.
+ */
+export const PAGE_EVIDENCE_UI_PATHS = [
+  'packages/bizsim-pack/src/client',
+  'packages/bizsim-pack/locale',
+  'packages/bizsim-pack/icon.svg',
+] as const
 
 export interface PageEvidenceOptions {
   /** Pinned host tag (`vendor/MANIFEST.json`); when set, the record must match it. */
   readonly baseline?: string | null | undefined
-  /** Current source commit; when set, the record must have been collected at it. */
+  /** Current source commit; legacy v2 records must have been collected at it (v3 binds by UI digest). */
   readonly commit?: string | null | undefined
   /** Clock used for freshness; defaults to now. */
   readonly now?: number | undefined
   readonly maxAgeDays?: number | undefined
+  /** Current client UI digest; when set the record's UI binding is compared. */
+  readonly uiDigest?: string | null | undefined
 }
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
+
+function walkFiles(root: string, relDir: string, out: string[]): void {
+  const full = path.join(root, relDir)
+  let stat: fs.Stats
+  try {
+    stat = fs.statSync(full)
+  } catch {
+    return
+  }
+  if (stat.isFile()) {
+    out.push(relDir)
+    return
+  }
+  if (!stat.isDirectory()) return
+  for (const entry of fs.readdirSync(full, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue
+    walkFiles(root, `${relDir}/${entry.name}`, out)
+  }
+}
+
+/**
+ * SHA-256 of the bytes that make up the client UI (client TS/TSX/CSS, locale
+ * strings, icon). Only these paths participate, so changing docs, archives, or
+ * server-side code leaves the digest untouched and page evidence stays valid.
+ */
+export function computePageUiDigest(root: string): string | null {
+  try {
+    const files: string[] = []
+    for (const rel of PAGE_EVIDENCE_UI_PATHS) walkFiles(root, rel, files)
+    const sorted = [...new Set(files)]
+      .filter(rel => !rel.endsWith('.md'))
+      .sort((a, b) => a.localeCompare(b))
+    const hash = crypto.createHash('sha256')
+    hash.update('page-ui:1\0')
+    for (const rel of sorted) {
+      const data = fs.readFileSync(path.join(root, rel))
+      hash.update(`file:${rel}\0${data.length}\0`)
+      hash.update(data)
+      hash.update('\0')
+    }
+    return hash.digest('hex')
+  } catch {
+    return null
+  }
+}
 
 /** The host baseline a record names, or null when it names none. */
 export function evidenceBaselineOf(record: unknown): string | null {
@@ -69,8 +131,10 @@ export function pageEvidenceProblems(record: unknown, options: PageEvidenceOptio
   const parsed = asRecord(record)
   if (!parsed) return ['page evidence is missing or not a JSON object; run `pnpm test:page:dsh` to collect it']
   const problems: string[] = []
-  if (parsed.version !== PAGE_EVIDENCE_VERSION) {
-    problems.push(`page evidence version ${String(parsed.version)} != ${PAGE_EVIDENCE_VERSION}; regenerate it with \`pnpm test:page:dsh\``)
+  const legacy = typeof parsed.version === 'number'
+    && (PAGE_EVIDENCE_LEGACY_VERSIONS as readonly number[]).includes(parsed.version)
+  if (parsed.version !== PAGE_EVIDENCE_VERSION && !legacy) {
+    problems.push(`page evidence version ${String(parsed.version)} is not supported (current ${PAGE_EVIDENCE_VERSION}); regenerate it with \`pnpm test:page:dsh\``)
   }
   if (parsed.mode !== 'dsh-page') {
     problems.push(`page evidence mode ${JSON.stringify(parsed.mode)} is not "dsh-page"; regenerate it with \`pnpm test:page:dsh\``)
@@ -81,11 +145,12 @@ export function pageEvidenceProblems(record: unknown, options: PageEvidenceOptio
   problems.push(...checkProblems(parsed.checks))
   problems.push(...freshnessProblems(parsed.finishedAt, options))
   problems.push(...baselineProblems(parsed.host, options.baseline))
-  problems.push(...sourceProblems(parsed, options))
+  problems.push(...sourceProblems(parsed, options, legacy))
+  problems.push(...uiDigestProblems(parsed, options, legacy))
   return problems
 }
 
-function sourceProblems(value: unknown, options: PageEvidenceOptions): string[] {
+function sourceProblems(value: unknown, options: PageEvidenceOptions, legacy: boolean): string[] {
   const source = asRecord(asRecord(value)?.source)
   if (!source) {
     return ['page evidence names no source commit; regenerate it with `pnpm test:page:dsh`']
@@ -94,13 +159,35 @@ function sourceProblems(value: unknown, options: PageEvidenceOptions): string[] 
   const commit = source.commit
   if (typeof commit !== 'string' || !COMMIT.test(commit)) {
     problems.push('page evidence source.commit is not a 40-character git commit; regenerate it with `pnpm test:page:dsh`')
-  } else if (options.commit && commit !== options.commit) {
+  } else if (legacy && options.commit && commit !== options.commit) {
+    // Legacy records have no UI digest, so their only source binding is the
+    // exact commit they were collected at. Current records are bound by the
+    // UI digest below, which docs/archive commits must not invalidate.
     problems.push(`page evidence was collected at commit ${commit} but HEAD is ${options.commit}; rerun \`pnpm test:page:dsh\``)
   }
   if (source.packDirty === true) {
     problems.push('page evidence was collected with uncommitted packages/bizsim-pack changes; commit or stash and rerun `pnpm test:page:dsh`')
   } else if (typeof source.packDirty !== 'boolean') {
     problems.push('page evidence does not record whether packages/bizsim-pack was dirty; regenerate it with `pnpm test:page:dsh`')
+  }
+  return problems
+}
+
+function uiDigestProblems(value: unknown, options: PageEvidenceOptions, legacy: boolean): string[] {
+  if (legacy) return []
+  const problems: string[] = []
+  const source = asRecord(asRecord(value)?.source)
+  const recorded = source?.uiDigest
+  if (typeof recorded !== 'string' || !UI_DIGEST.test(recorded)) {
+    problems.push('page evidence does not record the UI content digest; regenerate it with `pnpm test:page:dsh`')
+    return problems
+  }
+  if (typeof options.uiDigest !== 'string' || options.uiDigest === '') return []
+  if (recorded !== options.uiDigest) {
+    problems.push(
+      `page evidence was collected for UI digest ${recorded.slice(0, 12)} but the current client UI is `
+      + `${options.uiDigest.slice(0, 12)}; rerun \`pnpm test:page:dsh\``,
+    )
   }
   return problems
 }
@@ -201,6 +288,7 @@ function main(): void {
   const problems = pageEvidenceProblems(record, {
     baseline,
     commit: head,
+    uiDigest: computePageUiDigest(root),
     maxAgeDays: Number.isFinite(maxAge) ? maxAge : PAGE_EVIDENCE_MAX_AGE_DAYS,
   })
   if (process.argv.includes('--json')) {

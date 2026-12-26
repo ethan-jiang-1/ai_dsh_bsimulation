@@ -21,7 +21,7 @@ import { repoRoot } from '../../checks/gates/lib.ts'
 import { packDriftedPastCommit } from '../../checks/release/artifact-manifest.ts'
 import type { ArtifactManifestRecord, PackManifestLike } from '../../checks/release/artifact-manifest.ts'
 import { handoffReport, type HandoffReportInput, type HandoffTarballInfo } from '../../checks/release/handoff.ts'
-import { PAGE_EVIDENCE_PATH, readPageEvidence } from '../../checks/release/page-evidence.ts'
+import { PAGE_EVIDENCE_PATH, computePageUiDigest, readPageEvidence } from '../../checks/release/page-evidence.ts'
 import { errorMessageOf } from '../lib/errors.ts'
 import { readJsonOrNull } from '../lib/json.ts'
 
@@ -100,6 +100,7 @@ const handoffInput: HandoffReportInput = {
   vendorCommit: vendor?.commit,
   head,
   pageEvidence,
+  uiDigest: computePageUiDigest(root),
   pageEvidencePath: path.relative(root, evidenceFile),
   now: Date.now(),
   git: hasGit,

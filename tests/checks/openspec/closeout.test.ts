@@ -4,15 +4,18 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { extractChangeDirFacts, readCard, reviewErrors } from '../../../tools/backlog/card.ts'
+import { extractChangeDirFacts, readCard, reviewErrors, section } from '../../../tools/backlog/card.ts'
 import { carriedCards, closeout, formatSkippedCarriedNotice } from '../../../tools/openspec/archive-change.ts'
 import {
   applyCloseout,
   closeoutHistoryPath,
   formatStatusOutput,
   inspectCloseout,
+  reviewBindingErrors,
+  reviewBindingPath,
   renderReviewPacket,
   syncDeliveryRecord,
+  writeReviewBinding,
 } from '../../../tools/openspec/closeout.ts'
 import { recordCommandReceipt } from '../../../tools/dev/closeout-receipt.ts'
 
@@ -457,5 +460,90 @@ test('closeout CLI helpers support --status, --sync-record preservation, --revie
     assert.deepEqual(noGitSync.touched, [])
   } finally {
     fs.rmSync(nonGit, { recursive: true, force: true })
+  }
+})
+
+test('review binding expires when code changes after the packet; legacy/isolated/bypass paths stay valid', () => {
+  const root = makeRepoFixture()
+  const cleanEnv = { ...process.env }
+  delete cleanEnv.CI
+  try {
+    assert.deepEqual(reviewBindingErrors(root, 'chg-one', { env: cleanEnv }), [], 'no record is grandfathered')
+    assert.equal(writeReviewBinding(root, 'chg-one'), reviewBindingPath(root, 'chg-one'))
+    assert.deepEqual(reviewBindingErrors(root, 'chg-one', { env: cleanEnv }), [])
+
+    write(root, 'tools/dev/sample.ts', 'export const ok = 3\n')
+    const expired = reviewBindingErrors(root, 'chg-one', { env: cleanEnv }).join('; ')
+    assert.match(expired, /review expired/)
+    assert.match(expired, /review-packet chg-one/)
+    assert.throws(
+      () => applyCloseout(root, {
+        changeId: 'chg-one',
+        issue: 'issue-main',
+        review: 'skipped',
+        note: 'AC1: tools/dev/sample.ts',
+        skipSpecs: true,
+        base: null,
+        env: cleanEnv,
+        dryRun: true,
+      }),
+      /review expired/,
+    )
+    assert.deepEqual(reviewBindingErrors(root, 'chg-one', { env: { ...cleanEnv, CI: 'true' } }), [])
+    assert.deepEqual(reviewBindingErrors(root, 'chg-one', { env: cleanEnv, noCache: true }), [])
+
+    // Re-running the review packet refreshes the binding to the new code.
+    writeReviewBinding(root, 'chg-one')
+    assert.deepEqual(reviewBindingErrors(root, 'chg-one', { env: cleanEnv }), [])
+
+    // A grandfathered record without a digest is accepted even after code moves.
+    fs.writeFileSync(reviewBindingPath(root, 'chg-one'), JSON.stringify({
+      version: 1,
+      changeId: 'chg-one',
+      codeDigest: null,
+      committedCodeDigest: null,
+      recordedAt: '',
+    }))
+    write(root, 'tools/dev/sample.ts', 'export const ok = 4\n')
+    assert.deepEqual(reviewBindingErrors(root, 'chg-one', { env: cleanEnv }), [])
+
+    // --isolated compares the committed-scope digest, so a foreign untracked file does not expire it.
+    writeReviewBinding(root, 'chg-one')
+    write(root, 'packages/bizsim-pack/src/foreign.ts', 'export const foreign = true\n')
+    assert.ok(reviewBindingErrors(root, 'chg-one', { env: cleanEnv }).length > 0)
+    assert.deepEqual(reviewBindingErrors(root, 'chg-one', { env: cleanEnv, isolated: true }), [])
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('review packet renders structured Attention and Dropped sections plus its machine binding', () => {
+  const root = makeRepoFixture()
+  const cleanEnv = { ...process.env }
+  delete cleanEnv.CI
+  try {
+    const tasksFile = path.join(root, 'openspec/changes/chg-one/tasks.md')
+    fs.writeFileSync(tasksFile, fs.readFileSync(tasksFile, 'utf8')
+      .replace('- 归属文件: pending', '- 删除项: retired the prose-only lane gate\n- 归属文件: pending')
+      .replace(
+        '## Deviation Register\n- none: clean',
+        '## Deviation Register\n- none: clean\n- deviation: swapped lane evidence to receipts',
+      ))
+    assert.equal(fs.existsSync(reviewBindingPath(root, 'chg-one')), false, 'rendering alone is read-only')
+    const packet = renderReviewPacket(root, 'chg-one', { base: null, env: cleanEnv })
+    const attention = section(packet, 'Attention') ?? ''
+    assert.match(attention, /- 未执行的检查: pending/)
+    assert.match(attention, /- 失败类: tooling drift/)
+    assert.match(attention, /- Deviation Register: 1/)
+    assert.match(attention, /swapped lane evidence to receipts/)
+    assert.match(attention, /- Guard Decision Table: present/)
+    const dropped = section(packet, 'Dropped') ?? ''
+    assert.match(dropped, /- 删除项: retired the prose-only lane gate/)
+    assert.match(dropped, /- not in scope: other/)
+    const binding = section(packet, 'Review Binding') ?? ''
+    assert.match(binding, /codeDigest: `[0-9a-f]{64}`/)
+    assert.match(binding, /review-binding\.json/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
   }
 })

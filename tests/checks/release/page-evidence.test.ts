@@ -5,11 +5,16 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { ROOT } from '../../helpers/run.ts'
-import { pageEvidenceProblems, PAGE_EVIDENCE_VERSION } from '../../../checks/release/page-evidence.ts'
+import {
+  computePageUiDigest,
+  pageEvidenceProblems,
+  PAGE_EVIDENCE_VERSION,
+} from '../../../checks/release/page-evidence.ts'
 
 const NOW = Date.parse('2026-12-12T12:00:00.000Z')
 const BASELINE = 'dsh-v0.2.2-rc.5'
 const COMMIT = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim()
+const UI_DIGEST = computePageUiDigest(ROOT) ?? 'a'.repeat(64)
 
 const record = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
   version: PAGE_EVIDENCE_VERSION,
@@ -20,12 +25,15 @@ const record = (overrides: Record<string, unknown> = {}): Record<string, unknown
   checks: { exit: true, report: true, surface: true, start: true, screenshot: true },
   screenshot: 'runtime/e2e/dsh-page/replay.png',
   host: { baseline: BASELINE, version: '0.2.2-rc.5', dsh: 'dsh' },
-  source: { commit: COMMIT, packDirty: false },
+  source: { commit: COMMIT, packDirty: false, uiDigest: UI_DIGEST },
   ...overrides,
 })
 
-const problems = (value: unknown, options: { baseline?: string | null; commit?: string | null } = {}): string =>
-  pageEvidenceProblems(value, { baseline: BASELINE, now: NOW, ...options }).join('\n')
+const problems = (
+  value: unknown,
+  options: { baseline?: string | null; commit?: string | null; uiDigest?: string | null } = {},
+): string =>
+  pageEvidenceProblems(value, { baseline: BASELINE, now: NOW, uiDigest: UI_DIGEST, ...options }).join('\n')
 
 test('a fresh, passing evidence record with the pinned baseline has no problems', () => {
   assert.deepEqual(pageEvidenceProblems(record(), { baseline: BASELINE, now: NOW, commit: COMMIT }), [])
@@ -43,10 +51,36 @@ test('evidence without a source commit is refused', () => {
   assert.match(problems(record({ source: undefined })), /no source commit/)
 })
 
-test('evidence from another source commit is refused', () => {
-  const text = problems(record(), { commit: 'f'.repeat(40) })
-  assert.match(text, /collected at commit/)
-  assert.match(text, /HEAD is f{40}/)
+test('a newer HEAD (a docs-only commit) does not invalidate a UI-digest-bound record', () => {
+  assert.deepEqual(
+    pageEvidenceProblems(record(), {
+      baseline: BASELINE,
+      now: NOW,
+      commit: 'f'.repeat(40),
+      uiDigest: UI_DIGEST,
+    }),
+    [],
+  )
+})
+
+test('a changed client UI digest expires the record and names the rerun command', () => {
+  const text = problems(record(), { uiDigest: 'b'.repeat(64) })
+  assert.match(text, /UI digest/)
+  assert.match(text, /test:page:dsh/)
+  assert.match(text, /b{12}/)
+})
+
+test('a current record without a UI digest is refused', () => {
+  assert.match(problems(record({ source: { commit: COMMIT, packDirty: false } })), /UI content digest/)
+})
+
+test('a legacy v2 record without a UI digest is grandfathered, keeping its commit binding', () => {
+  const legacy = record({ version: 2 })
+  assert.deepEqual(pageEvidenceProblems(legacy, { baseline: BASELINE, now: NOW, commit: COMMIT }), [])
+  assert.match(
+    pageEvidenceProblems(legacy, { baseline: BASELINE, now: NOW, commit: 'f'.repeat(40) }).join('\n'),
+    /collected at commit/,
+  )
 })
 
 test('evidence collected with a dirty pack tree is refused', () => {
@@ -145,4 +179,29 @@ test('version spellings that name the same release are normalized', () => {
     pageEvidenceProblems(record({ host: { baseline: BASELINE, version: 'dsh v0.2.2-rc.5' } }), { baseline: BASELINE, now: NOW }),
     [],
   )
+})
+
+test('the page UI digest covers only client-visible artifacts, so a docs commit cannot move it', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-ui-digest-'))
+  try {
+    const client = path.join(root, 'packages/bizsim-pack/src/client/screen.tsx')
+    const docs = path.join(root, 'docs/guide.md')
+    const locale = path.join(root, 'packages/bizsim-pack/locale/en.json')
+    for (const file of [client, docs, locale]) {
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      fs.writeFileSync(file, 'v1\n')
+    }
+    const before = computePageUiDigest(root)
+    assert.match(before ?? '', /^[0-9a-f]{64}$/)
+    fs.writeFileSync(docs, 'v2\n')
+    fs.mkdirSync(path.join(root, 'openspec'), { recursive: true })
+    fs.writeFileSync(path.join(root, 'openspec/change.md'), 'archive\n')
+    assert.equal(computePageUiDigest(root), before)
+    fs.writeFileSync(client, 'v2\n')
+    assert.notEqual(computePageUiDigest(root), before)
+    fs.writeFileSync(locale, 'v2\n')
+    assert.notEqual(computePageUiDigest(root), before)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
 })

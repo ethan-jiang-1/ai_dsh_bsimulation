@@ -46,6 +46,12 @@ import {
 } from '../../tools/openspec/archive-ledger.ts'
 import { parseFrontmatter } from '../../tools/backlog/frontmatter.ts'
 import { checkResearchShape } from './research.ts'
+import {
+  computeCloseoutDigests,
+  isCacheBypassed,
+  readReceipt,
+  receiptCommandKeys,
+} from '../../tools/dev/closeout-receipt.ts'
 
 const PROPOSAL_SECTIONS = [
   'Why',
@@ -578,13 +584,15 @@ export function unrunEvidenceErrors(tasksText: string | null | undefined): strin
 }
 
 /**
- * A completed change that touches shipped pack code must say it actually ran
- * the two full test lanes. `pnpm verify` is static/structure only; a green
- * verify cannot stand in for `test:spec` or `test:e2e`. Accept either both lane
- * names or a command that runs them (`pnpm test`, `pnpm verify:closeout`).
+ * A completed change that touches shipped pack code must have content-addressed
+ * evidence that the two full test lanes ran: the receipt slot for the current
+ * `codeDigest` must name `test:spec` and `test:e2e` (or a command that runs
+ * them, `test`/`test:coverage`). A prose claim in `实际跑了什么` is not evidence.
+ * `pnpm verify` is static/structure only; it cannot stand in for either lane.
  */
 const CLOSEOUT_CORE_DIRS = ['packages/bizsim-pack/src', 'packages/bizsim-pack/scripts'] as const
-const CLOSEOUT_NEGATION = /\bnot\s+(?:run|executed|exercised)\b|未跑|未执行|未运行|没有跑|没跑|未跑过/i
+const CLOSEOUT_LANE_COMMANDS = ['test:spec', 'test:e2e'] as const
+const CLOSEOUT_FULL_TEST_COMMANDS = ['test', 'test:coverage'] as const
 
 function impactTouchesShippedCode(impact: string): boolean {
   for (const token of extractDeclaredPaths(impact)) {
@@ -596,11 +604,16 @@ function impactTouchesShippedCode(impact: string): boolean {
   return false
 }
 
-function positiveClauseMentions(text: string, pattern: RegExp): boolean {
-  return text.split(/[;；\n。]+/).some(clause => pattern.test(clause) && !CLOSEOUT_NEGATION.test(clause))
+export interface CloseoutLaneEvidenceOptions {
+  root?: string | undefined
+  env?: NodeJS.ProcessEnv | undefined
+  noCache?: boolean | undefined
 }
 
-export function closeoutLaneEvidenceErrors(tasksText: string | null | undefined): string[] {
+export function closeoutLaneEvidenceErrors(
+  tasksText: string | null | undefined,
+  options: CloseoutLaneEvidenceOptions = {},
+): string[] {
   const text = tasksText ?? ''
   const record = section(text, 'Delivery Record')
   if (record === null) return []
@@ -609,22 +622,32 @@ export function closeoutLaneEvidenceErrors(tasksText: string | null | undefined)
   const body = stripComments(record)
   const impact = field(body, '影响面') ?? ''
   if (!impactTouchesShippedCode(impact)) return []
-  const actual = field(body, '实际跑了什么') ?? ''
-  const unrun = field(body, '未执行的检查') ?? ''
-  if (/(?:\btest:(?:spec|e2e)\b|\bverify:closeout\b|\bpnpm\s+test\b(?!:))/.test(unrun)) {
+  const root = options.root
+  if (!root) {
     return [
-      'Delivery Record.未执行的检查 reports a required full test lane for a change touching '
-      + 'packages/bizsim-pack/src or scripts; run it and record it in 实际跑了什么',
+      'closeout-lane evidence needs the repository root to resolve the content-addressed receipt for this codeDigest',
     ]
   }
-  const runsBothLanes = positiveClauseMentions(actual, /\btest:spec\b/)
-    && positiveClauseMentions(actual, /\btest:e2e\b/)
-  const runsAll = positiveClauseMentions(actual, /\bpnpm\s+test\b(?!:)/)
-    || positiveClauseMentions(actual, /\bverify:closeout\b/)
-  if (runsBothLanes || runsAll) return []
+  // CI and --no-cache bypass digest storage; there is no receipt to demand and
+  // a clean clone must not fail for the absence of gitignored runtime state.
+  if (isCacheBypassed({ noCache: options.noCache, env: options.env })) return []
+  const digests = computeCloseoutDigests(root)
+  if (!digests) return []
+  const receipt = readReceipt(root, digests.codeDigest)
+  if (!receipt) {
+    return [
+      `Delivery Record has no verified closeout-lane receipt for codeDigest ${digests.codeDigest.slice(0, 12)}; `
+      + 'run `pnpm verify:closeout` or `pnpm closeout -- --apply` before closeout — a prose claim in 实际跑了什么 is not evidence',
+    ]
+  }
+  const commands = receiptCommandKeys(root, digests.codeDigest)
+  if (CLOSEOUT_FULL_TEST_COMMANDS.some(command => commands.includes(command))) return []
+  const missing = CLOSEOUT_LANE_COMMANDS.filter(command => !commands.includes(command))
+  if (missing.length === 0) return []
   return [
-    'Delivery Record.实际跑了什么 omits test:spec/test:e2e for a change touching packages/bizsim-pack/src or scripts '
-    + '(run `pnpm verify:closeout` or name both lanes); `pnpm verify` alone is not the test suite',
+    `Delivery Record has no verified closeout-lane receipt for ${missing.join(' + ')} at codeDigest `
+    + `${digests.codeDigest.slice(0, 12)}; run \`pnpm verify:closeout\` (records test:spec + test:e2e for this exact tree) `
+    + '— `pnpm verify` alone is not the test suite',
   ]
 }
 
@@ -1269,7 +1292,7 @@ export function seamProofErrors(root: string): string[] {
 export function checkChangeShape(
   root: string,
   changeDir: string,
-  options: { changedFiles?: readonly string[] | null } = {},
+  options: { changedFiles?: readonly string[] | null; env?: NodeJS.ProcessEnv | undefined } = {},
 ): string[] {
   const errors: string[] = []
   const changeId = path.basename(changeDir)
@@ -1557,7 +1580,7 @@ export function checkChangeShape(
     if (deviation === null) errors.push('tasks.md missing Deviation Register')
     else if (!hasContent(tasks, 'Deviation Register')) errors.push('tasks.md Deviation Register is empty')
     for (const error of unrunEvidenceErrors(tasks)) errors.push(error)
-    for (const error of closeoutLaneEvidenceErrors(tasks)) errors.push(error)
+    for (const error of closeoutLaneEvidenceErrors(tasks, { root, env: options.env })) errors.push(error)
     for (const error of landingEvidenceErrors(tasks)) errors.push(error)
     if (revision >= 2) for (const error of uncollectedEvidenceErrors(tasks)) errors.push(error)
   }

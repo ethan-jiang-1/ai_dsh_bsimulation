@@ -18,7 +18,7 @@ import { errorCode, errorMessage, git } from '../../checks/gates/lib.ts'
 import { freshRun, writeAssessment, writeBasis, writeFinal, writeScenarios } from '../../tests/helpers/run.ts'
 import { readSessionText } from '../../packages/bizsim-pack/src/lib/session-log.ts'
 import { resolveInstalledDshBin } from '../../checks/release/smoke-run.ts'
-import { PAGE_EVIDENCE_PATH, PAGE_EVIDENCE_VERSION } from '../../checks/release/page-evidence.ts'
+import { PAGE_EVIDENCE_PATH, PAGE_EVIDENCE_VERSION, computePageUiDigest } from '../../checks/release/page-evidence.ts'
 import { readJsonOrNull } from '../../tools/lib/json.ts'
 import { flag, optionalFlag } from './shared.ts'
 
@@ -113,14 +113,15 @@ function dshVersionOf(bin: string): string | null {
 }
 
 /** The source state a release observation must bind to. */
-function sourceState(): { commit: string | null; packDirty: boolean } {
+function sourceState(): { commit: string | null; packDirty: boolean; uiDigest: string | null } {
   try {
     return {
       commit: git(ROOT, ['rev-parse', 'HEAD']),
       packDirty: git(ROOT, ['status', '--porcelain', '--', 'packages/bizsim-pack']).length > 0,
+      uiDigest: computePageUiDigest(ROOT),
     }
   } catch {
-    return { commit: null, packDirty: true }
+    return { commit: null, packDirty: true, uiDigest: null }
   }
 }
 

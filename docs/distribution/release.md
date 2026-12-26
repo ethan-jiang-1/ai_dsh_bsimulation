@@ -32,10 +32,15 @@ It checks the artifact record, the manual rows, the cut-commit lag, the tarball
 hash when the file is present, `engines.dsh`, and the page evidence. The evidence
 lives at `runtime/reports/e2e/page-evidence.json` (gitignored, written by
 `pnpm test:page:dsh`): schema version, pinned host baseline, the observed `dsh --version`,
-the source commit and clean pack-tree state, every probe check, and timestamps.
-`pnpm release:page-evidence` validates it standalone; a missing, failed, stale
-(older than 14 days), wrong-baseline, wrong-observed-version, wrong-source-commit,
-or dirty-pack record blocks the handoff and names the collecting command. The tarball is gitignored, so
+the source commit and clean pack-tree state, the UI content digest of the client
+sources/locale/icon, every probe check, and timestamps. Current records are bound
+to that UI digest, so a docs/archive commit that moves HEAD does not expire them
+while a changed client UI does; older v2 records without the digest are still read
+and keep their source-commit binding. `pnpm release:page-evidence` validates it
+standalone; a missing, failed, stale
+(older than 14 days), wrong-baseline, wrong-observed-version, changed-UI-digest
+(or legacy wrong-source-commit), or dirty-pack record blocks the handoff and names
+the collecting command. The tarball is gitignored, so
 its absence is a warning, not a failure; a stale record is an error, because
 that is the handoff a receiver cannot reproduce. The `release` gate keeps the
 tarball half of this verdict on every `pnpm verify`; page evidence is a

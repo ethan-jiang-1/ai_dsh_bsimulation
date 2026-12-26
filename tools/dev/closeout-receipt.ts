@@ -133,7 +133,7 @@ export function isCacheBypassed(opts?: { noCache?: boolean | undefined; env?: No
   return lower !== '0' && lower !== 'false'
 }
 
-function listGitPaths(root: string, pathspecs: readonly string[]): string[] {
+function listGitPaths(root: string, pathspecs: readonly string[], includeUntracked = true): string[] {
   if (pathspecs.length === 0) return []
   const tracked = execFileSync('git', ['ls-files', '-z', '--', ...pathspecs], {
     cwd: root,
@@ -141,12 +141,14 @@ function listGitPaths(root: string, pathspecs: readonly string[]): string[] {
     stdio: ['ignore', 'pipe', 'pipe'],
     maxBuffer: 32 * 1024 * 1024,
   })
-  const untracked = execFileSync('git', ['ls-files', '-z', '--others', '--exclude-standard', '--', ...pathspecs], {
-    cwd: root,
-    encoding: 'buffer',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    maxBuffer: 32 * 1024 * 1024,
-  })
+  const untracked = includeUntracked
+    ? execFileSync('git', ['ls-files', '-z', '--others', '--exclude-standard', '--', ...pathspecs], {
+      cwd: root,
+      encoding: 'buffer',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: 32 * 1024 * 1024,
+    })
+    : Buffer.from('')
   const items = new Set<string>()
   for (const buf of [tracked, untracked]) {
     const text = buf.toString('utf8')
@@ -233,14 +235,27 @@ function rootEntriesMatching(root: string, predicate: (name: string) => boolean)
  * for `root`. Returns `null` when git inspection or file reading fails so
  * callers fail open to running checks instead of fabricating a cache hit.
  */
-export function computeCloseoutDigests(root: string): CloseoutDigests | null {
+export interface ComputeCloseoutDigestsOptions {
+  /**
+   * Include untracked working-tree files (default true). `false` computes the
+   * committed-scope digest used by `--isolated` review binding, so a foreign
+   * untracked file cannot expire a review.
+   */
+  includeUntracked?: boolean | undefined
+}
+
+export function computeCloseoutDigests(
+  root: string,
+  options: ComputeCloseoutDigestsOptions = {},
+): CloseoutDigests | null {
   try {
+    const includeUntracked = options.includeUntracked !== false
     const dynamicConfigs = rootEntriesMatching(
       root,
       name => /^tsconfig.*\.json$/.test(name) || /^\.oxlintrc.*\.json$/.test(name),
     )
     const codeSpecs = [...CODE_FIXED_ROOTS, ...dynamicConfigs]
-    const codeFiles = listGitPaths(root, codeSpecs)
+    const codeFiles = listGitPaths(root, codeSpecs, includeUntracked)
     walkDiskFiles(path.join(root, 'packages/bizsim-pack/lib'), 'packages/bizsim-pack/lib', codeFiles)
 
     const vendorStage = execFileSync('git', ['ls-files', '--stage', '--', 'vendor/dsh'], {
@@ -257,18 +272,18 @@ export function computeCloseoutDigests(root: string): CloseoutDigests | null {
     const codeHeader = `schema:1\0node:${process.version}\0vendor:${vendorStage}\0vendor-status:${vendorStatus}\0`
 
     const rootMdOnDisk = rootEntriesMatching(root, name => name.endsWith('.md'))
-    const rootMdGit = listGitPaths(root, ['*.md']).filter(rel => !rel.includes('/'))
+    const rootMdGit = listGitPaths(root, ['*.md'], includeUntracked).filter(rel => !rel.includes('/'))
     const docsFiles = [
-      ...listGitPaths(root, DOCS_FIXED_ROOTS),
-      ...rootMdOnDisk,
+      ...listGitPaths(root, DOCS_FIXED_ROOTS, includeUntracked),
+      ...(includeUntracked ? rootMdOnDisk : []),
       ...rootMdGit,
     ]
     const proseFiles = [
-      ...listGitPaths(root, PROSE_FIXED_ROOTS),
-      ...rootMdOnDisk,
+      ...listGitPaths(root, PROSE_FIXED_ROOTS, includeUntracked),
+      ...(includeUntracked ? rootMdOnDisk : []),
       ...rootMdGit,
     ]
-    const trackedAll = listGitPaths(root, ['.'])
+    const trackedAll = listGitPaths(root, ['.'], includeUntracked)
     const classified = new Set([...codeFiles, ...docsFiles])
     const unclassified = trackedAll.filter(rel => !classified.has(rel))
     const vendorTypes = listVendorTypeDeclarations(root)
@@ -316,6 +331,24 @@ export function readReceipt(storeRoot: string, codeDigest: string): CloseoutRece
   } catch {
     return null
   }
+}
+
+/**
+ * Commands a content-addressed receipt proves for `codeDigest`, regardless of
+ * the docs/prose digest component. Closeout-lane evidence is about the exact
+ * code that ran: the closeout record itself edits `tasks.md` (a docs input)
+ * after the lane passed, so a strict docs-digest hit would always miss there.
+ */
+export function receiptCommandKeys(root: string, codeDigest: string): string[] {
+  const receipt = readReceipt(root, codeDigest)
+  if (!receipt) return []
+  const keys = new Set<string>()
+  for (const key of Object.keys(receipt.codePassed)) keys.add(key)
+  for (const key of Object.keys(receipt.fullPassed)) {
+    const at = key.indexOf('::')
+    keys.add(at >= 0 ? key.slice(at + 2) : key)
+  }
+  return [...keys].sort()
 }
 
 function writeReceiptAtomic(storeRoot: string, receipt: CloseoutReceiptFile): void {

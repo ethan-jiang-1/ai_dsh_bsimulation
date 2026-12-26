@@ -5,6 +5,7 @@ import { PAGE_EVIDENCE_VERSION } from '../../../checks/release/page-evidence.ts'
 
 const HEAD = '7e127cdd4ed0aa1cb5ef4436f3f4f0e68c414ba7'
 const SHA = 'eb1989a719f0028e412457888f8155099b80d5fc63eec82f5822286f6a66186e'
+const UI_DIGEST = 'c'.repeat(64)
 const manifest = { name: 'dsh-bizsim-pack', version: '0.5.6', engines: { dsh: '>=0.2.1-rc.5 <0.3.0' } }
 const artifact = {
   format: 1,
@@ -36,7 +37,7 @@ const evidence = {
   checks: { exit: true, report: true, surface: true, start: true, screenshot: true },
   screenshot: 'runtime/e2e/dsh-page/replay.png',
   host: { baseline: 'dsh-v0.2.1-rc.5', version: '0.2.1-rc.5', dsh: 'dsh' },
-  source: { commit: HEAD, packDirty: false },
+  source: { commit: HEAD, packDirty: false, uiDigest: UI_DIGEST },
 }
 const EVIDENCE_PATH = 'runtime/reports/e2e/page-evidence.json'
 
@@ -50,6 +51,7 @@ const base = {
   vendorCommit: 'b830ec950faba0a46dda564be3e2d854afed94f1',
   head: HEAD,
   pageEvidence: evidence,
+  uiDigest: UI_DIGEST,
   pageEvidencePath: EVIDENCE_PATH,
   now: NOW,
 }
@@ -91,13 +93,18 @@ test('a version that is already tagged names the bump instead of an impossible r
   assert.doesNotMatch(errors, /run pnpm export-dist/)
 })
 
-test('page evidence from another source commit is refused', () => {
+test('page evidence for another client UI is refused', () => {
   const report = handoffReport({
     ...base,
-    pageEvidence: { ...evidence, source: { ...evidence.source, commit: 'b'.repeat(40) } },
+    uiDigest: 'b'.repeat(64),
   })
   assert.equal(report.ok, false)
-  assert.match(report.errors.join('\n'), /collected at commit b{40} but HEAD is/)
+  assert.match(report.errors.join('\n'), /UI digest/)
+})
+
+test('a docs-only commit after collection does not expire page evidence', () => {
+  const report = handoffReport({ ...base, head: 'b'.repeat(40) })
+  assert.deepEqual(report.errors, [])
 })
 
 test('a tarball whose bytes differ from the manifest is blocked', () => {

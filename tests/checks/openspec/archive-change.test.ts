@@ -2,9 +2,12 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import { execFileSync } from 'node:child_process'
 import { closeout } from '../../../tools/openspec/archive-change.ts'
 import { linkCard } from '../../../tools/backlog/move.ts'
 import { changeFileManifest, checkChangeShape, closeoutLaneEvidenceErrors, impactReconciliationErrors, unrunEvidenceErrors } from '../../../checks/gates/openspec.ts'
+import { recordCommandReceipt } from '../../../tools/dev/closeout-receipt.ts'
+import { selectCloseoutPlan } from '../../../tools/dev/lane-router.ts'
 import { ROOT, tempRoot, write } from '../../helpers/paths.ts'
 
 interface GateOutcome {
@@ -293,7 +296,7 @@ test('the archive door surfaces the unrun-task rule and archives nothing', () =>
   assert.equal(archived, false)
 })
 
-test('closeout evidence requires both full test lanes for shipped pack code', () => {
+test('closeout lane evidence is the content-addressed receipt, not a tasks.md prose claim', () => {
   const text = (impact: string, actual: string, unrun = 'none'): string => `# Tasks
 
 - [x] 1.1 touch shipped code
@@ -316,51 +319,73 @@ test('closeout evidence requires both full test lanes for shipped pack code', ()
 
 - none: no deviation
 `
-  assert.match(
-    closeoutLaneEvidenceErrors(text('`packages/bizsim-pack/src/lib/x.ts`', '`pnpm verify` 32 gates PASS')).join('; '),
-    /omits test:spec\/test:e2e/,
-  )
-  assert.deepEqual(closeoutLaneEvidenceErrors(text('`packages/bizsim-pack/src/lib/x.ts`', '`pnpm test:spec` 1 passed; `pnpm test:e2e` 1 passed')), [])
-  assert.deepEqual(closeoutLaneEvidenceErrors(text('`packages/bizsim-pack/scripts/bsim/x.ts`', '`pnpm test` 1 file 1 test passed')), [])
-  assert.deepEqual(closeoutLaneEvidenceErrors(text('`packages/bizsim-pack/src/lib/x.ts`', '`pnpm verify:closeout` PASS')), [])
-  assert.deepEqual(closeoutLaneEvidenceErrors(text('`tests/lib/run/x.spec.ts`', '`pnpm verify` 32 gates PASS')), [])
-  assert.match(
-    closeoutLaneEvidenceErrors(text('`packages/bizsim-pack/scripts`', '`pnpm verify` 32 gates PASS')).join('; '),
-    /omits test:spec\/test:e2e/,
-    'a bare directory token must scope the pack code rule just like impact reconciliation does',
-  )
-  assert.deepEqual(
-    closeoutLaneEvidenceErrors(text('`docs/engineering/testing.md` (describes `packages/bizsim-pack/src/lib/x.ts`)', '`pnpm verify` 32 gates PASS')),
-    [],
-    'a docs path that merely mentions a code path in prose is exempt',
-  )
-  assert.match(
-    closeoutLaneEvidenceErrors(text('`packages/bizsim-pack/src/lib/x.ts`', 'pnpm verify PASS；未跑 test:spec / test:e2e')).join('; '),
-    /omits test:spec\/test:e2e/,
-  )
-  assert.match(
-    closeoutLaneEvidenceErrors(text('`packages/bizsim-pack/src/lib/x.ts`', '未跑 verify:closeout，只跑了 pnpm verify')).join('; '),
-    /omits test:spec\/test:e2e/,
-  )
-  assert.match(
-    closeoutLaneEvidenceErrors(text(
-      '`packages/bizsim-pack/src/lib/x.ts`',
-      '`pnpm test:spec` 1 passed; `pnpm test:e2e` 1 passed',
-      'test:e2e 未跑',
-    )).join('; '),
-    /未执行的检查 reports a required full test lane/,
-  )
-
-  // Prove the error is surfaced through the real change-shape gate, not only through the helper.
   const root = tempRoot()
   try {
+    const git = (args: readonly string[]): void => {
+      execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', ...args], {
+        cwd: root,
+        stdio: 'ignore',
+      })
+    }
+    git(['init', '-q'])
+    write(root, '.gitignore', 'runtime/\n')
+    write(root, 'packages/bizsim-pack/src/lib/x.ts', 'export const x = 1\n')
+    write(root, 'packages/bizsim-pack/scripts/bsim/x.ts', 'export const y = 1\n')
+    write(root, 'tests/lib/run/x.spec.ts', 'export const z = 1\n')
+    git(['add', '.'])
+    git(['commit', '-q', '-m', 'fixture'])
+    const env = { ...process.env }
+    delete env.CI
+    const check = (tasks: string): string[] => closeoutLaneEvidenceErrors(tasks, { root, env })
+    const proseClaim = text('`packages/bizsim-pack/src/lib/x.ts`', '`pnpm test:spec` 1 passed; `pnpm test:e2e` 1 passed')
+
+    // Prose that names both lanes proves nothing: no receipt exists yet.
+    assert.match(check(proseClaim).join('; '), /no verified closeout-lane receipt/)
+    assert.match(check(text('`packages/bizsim-pack/src/lib/x.ts`', '`pnpm verify` 32 gates PASS')).join('; '), /closeout-lane receipt/)
+
+    assert.equal(recordCommandReceipt(root, 'test:spec', { env }), true)
+    assert.match(check(proseClaim).join('; '), /test:e2e/, 'the missing lane is named')
+    assert.equal(recordCommandReceipt(root, 'test:e2e', { env }), true)
+    assert.deepEqual(check(proseClaim), [])
+
+    // One byte of code changes the codeDigest and expires the lane receipt.
+    write(root, 'packages/bizsim-pack/src/lib/x.ts', 'export const x = 2\n')
+    assert.match(check(proseClaim).join('; '), /no verified closeout-lane receipt/)
+    assert.equal(recordCommandReceipt(root, 'test', { env }), true)
+    assert.deepEqual(check(proseClaim), [], 'a full `test` receipt covers both lanes')
+    write(root, 'packages/bizsim-pack/src/lib/x.ts', 'export const x = 3\n')
+
+    // CI and --no-cache bypass digest storage; a clean clone must not fail.
+    assert.deepEqual(closeoutLaneEvidenceErrors(text('`packages/bizsim-pack/src/lib/x.ts`', ''), { root, env: { ...env, CI: 'true' } }), [])
+    assert.deepEqual(closeoutLaneEvidenceErrors(text('`packages/bizsim-pack/src/lib/x.ts`', ''), { root, env, noCache: true }), [])
+
+    // Non-shipped-code changes are exempt, and a docs mention of a code path does not scope the rule.
+    assert.deepEqual(check(text('`tests/lib/run/x.spec.ts`', '`pnpm verify` 32 gates PASS')), [])
+    assert.deepEqual(
+      check(text('`docs/engineering/testing.md` (describes `packages/bizsim-pack/src/lib/x.ts`)', '`pnpm verify` 32 gates PASS')),
+      [],
+      'a docs path that merely mentions a code path in prose is exempt',
+    )
+    assert.match(
+      check(text('`packages/bizsim-pack/scripts`', '`pnpm verify` 32 gates PASS')).join('; '),
+      /closeout-lane receipt/,
+      'a bare directory token must scope the pack code rule just like impact reconciliation does',
+    )
+
+    // Prove the helper is surfaced through the real change-shape gate.
     const dir = path.join(root, 'openspec/changes/closeout-lane-wiring')
     write(root, 'openspec/changes/closeout-lane-wiring/.openspec.yaml', 'schema: bizsim\nskip_specs: true\nx-schema-rev: 4\n')
     write(root, 'openspec/changes/closeout-lane-wiring/proposal.md', '# Proposal: closeout-lane-wiring\n\n## Why\n\nx\n')
     write(root, 'openspec/changes/closeout-lane-wiring/design.md', '# Design\n')
     write(root, 'openspec/changes/closeout-lane-wiring/tasks.md', text('`packages/bizsim-pack/src/lib/x.ts`', '`pnpm verify` 32 gates PASS'))
-    const errors = checkChangeShape(ROOT, dir, { changedFiles: ['packages/bizsim-pack/src/lib/x.ts'] })
-    assert.match(errors.join('; '), /omits test:spec\/test:e2e/)
+    const errors = checkChangeShape(root, dir, { changedFiles: ['packages/bizsim-pack/src/lib/x.ts'], env })
+    assert.match(errors.join('; '), /closeout-lane receipt/)
+
+    // What `pnpm verify:closeout` records for a shipped-code change satisfies the gate.
+    for (const command of selectCloseoutPlan(['packages/bizsim-pack/src/lib/x.ts']).commands) {
+      recordCommandReceipt(root, command.join(' '), { env })
+    }
+    assert.deepEqual(check(proseClaim), [], 'verify:closeout lane receipts satisfy the closeout gate')
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }

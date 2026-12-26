@@ -63,9 +63,12 @@ archiving: it scopes checks to the changed surface (`pack` runs
 scaffold/evidence, `test:checks` for mixed checks/tools/release, and
 `test:client:whole` + `test:page` for UI; `checks`/`docs` run `verify:fast` +
 `test:checks`/`test:docs`; `--full` runs `verify --strict-warnings` +
-`test`). `CI` truthy or `--no-cache` always bypasses receipts. The
-closeout-shape gate rejects a checked Delivery Record that only says `verify`;
-docs/tools-only changes are exempt. CI retains the full `test` +
+`test`). `CI` truthy or `--no-cache` always bypasses receipts. For a checked
+change whose `影响面` touches `packages/bizsim-pack/src/` or `scripts/`, the
+closeout-shape gate requires the receipt for the current `codeDigest` to prove
+`test:spec` + `test:e2e` (or `test`); a prose claim in `实际跑了什么` no longer
+counts, and CI/`--no-cache` skips the receipt check. docs/tools-only changes
+are exempt. CI retains the full `test` +
 `test:mutants` matrix (`test:coverage` is disabled).
 
 The full tarball install gate is `pack-install` in `pnpm verify`; `pnpm test --all`
@@ -140,6 +143,7 @@ pnpm backlog:reverse-patch <card-id> [--write]   # card-scoped reverse patch; --
 pnpm backlog:prove-red --batch <card-id>... [--write-cards]  # per-card RED then GREEN; identical patches share one apply
 pnpm backlog:status          # live cards, next action, triggers, in-flight changes
 pnpm backlog:move <id> --status <state> [--change <id>]... [--review ...]
+pnpm research:archive <slug> [--dry-run] [--date YYYY-MM-DD]
 pnpm bsim --help
 ```
 
@@ -160,11 +164,11 @@ compensates for a red one.
 
 ## Closeout
 
-Recommended sequence: **Checkpoint Commit → Review (`pnpm closeout -- --review-packet <change>`) → single scoped `pnpm closeout -- --apply` → atomic Archive** (so review blockers never trigger a second full closeout pass, and `tooling`/`docs` changes without guarded paths can skip independent review):
+Recommended sequence: **Checkpoint Commit → Review (`pnpm closeout -- --review-packet <change>`) → single scoped `pnpm closeout -- --apply` → atomic Archive** (so review blockers never trigger a second full closeout pass, and `tooling`/`docs` changes without guarded paths can skip independent review). The packet writes its reviewed `codeDigest` to `openspec/changes/<change>/review-binding.json`; `--apply` reports `review expired` if the code moved since then (re-run the packet and re-review). Records without a digest are grandfathered; `--isolated` compares the committed-scope digest; CI/`--no-cache` skips the digest comparison:
 
 `pnpm closeout -- --apply` is the default closeout entry. `pnpm openspec:archive <change> --issue <card> --close --review ...` remains legal. A successful change archive does not mean every carried card closed: carried `已落修` cards missing per-card RED/GREEN stay in `skippedCarried` and must be named as not closed. Do not inherit the primary card's note.
 
-Closeout also covers backlog hygiene: the same operation archives the issue/bug with its change; separately, a research thread is archived by `git mv` once its last consumer is gone. "收口 / 告一段落" is the user asking for this sweep; the owner is `_backlog/AGENTS.md`. Process one active OpenSpec change at a time, in `landing_order`, rather than opening the next before the previous archive.
+Closeout also covers backlog hygiene: the same operation archives the issue/bug with its change; separately, a research thread is archived once its last consumer is gone, via `pnpm research:archive <slug>` (mechanical `git mv` + banner + both indexes + relative links; `--dry-run` previews, re-runs are no-ops; it makes no research judgement). "收口 / 告一段落" is the user asking for this sweep; the owner is `_backlog/AGENTS.md`. Process one active OpenSpec change at a time, in `landing_order`, rather than opening the next before the previous archive.
 
 A change whose `影响面` touches `packages/bizsim-pack/src/` or `packages/bizsim-pack/scripts/` still records `test:spec` + `test:e2e` on that change. There is no wave-closeout gate that lets one change skip those lanes because a sibling change already ran them.
 

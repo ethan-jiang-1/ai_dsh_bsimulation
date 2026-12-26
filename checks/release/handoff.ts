@@ -22,6 +22,8 @@ export interface HandoffReportInput {
   head: string | null | undefined
   /** Parsed page-evidence record; null when the release act has not collected one. */
   pageEvidence?: unknown
+  /** Current client UI digest; current records are compared by it rather than by HEAD. */
+  uiDigest?: string | null | undefined
   /** Repository-relative evidence path, so a failure names the file to regenerate. */
   pageEvidencePath?: string | null | undefined
   /** Clock for the freshness window; tests pin it. */
@@ -66,6 +68,7 @@ export function handoffReport({
   vendorCommit,
   head,
   pageEvidence = null,
+  uiDigest = null,
   pageEvidencePath = null,
   now,
   git = true,
@@ -127,6 +130,7 @@ export function handoffReport({
   const evidenceProblems = pageEvidenceProblems(pageEvidence, {
     baseline: vendorTag ?? null,
     commit: git ? head ?? null : null,
+    uiDigest,
     now,
   })
   const evidenceLocation = pageEvidencePath ?? 'runtime/reports/e2e/page-evidence.json'

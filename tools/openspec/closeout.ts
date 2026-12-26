@@ -53,6 +53,20 @@ import {
 
 export type CommandReceiptState = 'HIT' | 'MISS' | 'BYPASS'
 
+/** Machine record written beside the change by `--review-packet`. */
+export const REVIEW_BINDING_FILE = 'review-binding.json'
+export const REVIEW_BINDING_VERSION = 1
+
+export interface ReviewBindingRecord {
+  readonly version: typeof REVIEW_BINDING_VERSION
+  readonly changeId: string
+  /** Working-tree `codeDigest` the reviewer saw; null in a grandfathered record. */
+  readonly codeDigest: string | null
+  /** Committed-scope digest, so an `--isolated` closeout ignores foreign untracked files. */
+  readonly committedCodeDigest: string | null
+  readonly recordedAt: string
+}
+
 export interface CloseoutInspection {
   readonly changeId: string
   readonly changeDir: string
@@ -97,6 +111,121 @@ function readOptional(file: string): string {
 
 function changeDirFor(root: string, changeId: string): string {
   return path.join(root, 'openspec/changes', changeId)
+}
+
+export function reviewBindingPath(root: string, changeId: string): string {
+  return path.join(changeDirFor(root, changeId), REVIEW_BINDING_FILE)
+}
+
+/**
+ * Capture the exact code state a review packet describes. The working-tree
+ * digest catches uncommitted edits; the committed-scope digest lets
+ * `--isolated` compare without being expired by a foreign untracked file.
+ */
+export function buildReviewBinding(root: string, changeId: string): ReviewBindingRecord | null {
+  const digests = computeCloseoutDigests(root)
+  if (!digests) return null
+  const committed = computeCloseoutDigests(root, { includeUntracked: false })
+  return {
+    version: REVIEW_BINDING_VERSION,
+    changeId,
+    codeDigest: digests.codeDigest,
+    committedCodeDigest: committed?.codeDigest ?? null,
+    recordedAt: new Date().toISOString(),
+  }
+}
+
+/** Write the binding returned by `buildReviewBinding`; returns the file or null when no digest exists. */
+export function writeReviewBinding(
+  root: string,
+  changeId: string,
+  binding: ReviewBindingRecord | null = buildReviewBinding(root, changeId),
+): string | null {
+  if (!binding) return null
+  const file = reviewBindingPath(root, changeId)
+  if (!fs.existsSync(path.dirname(file))) return null
+  fs.writeFileSync(file, `${JSON.stringify(binding, null, 2)}\n`, 'utf8')
+  return file
+}
+
+function parsedReviewBinding(raw: string, changeId: string): { record?: ReviewBindingRecord; error?: string } {
+  let value: unknown
+  try {
+    value = JSON.parse(raw)
+  } catch {
+    return { error: `review binding is malformed JSON; re-run \`pnpm closeout -- --review-packet ${changeId}\` and re-review` }
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return { error: 'review binding is not a JSON object; re-run the review packet' }
+  }
+  const parsed = value as Record<string, unknown>
+  if (parsed.version !== REVIEW_BINDING_VERSION) {
+    return { error: `review binding version ${String(parsed.version)} is not ${REVIEW_BINDING_VERSION}; re-run the review packet` }
+  }
+  if (parsed.changeId !== changeId) {
+    return { error: `review binding names change ${String(parsed.changeId)} but this is ${changeId}; re-run the review packet` }
+  }
+  const digestOf = (value: unknown): string | null | undefined => {
+    if (value === undefined || value === null) return null
+    if (typeof value !== 'string' || !/^[0-9a-f]{64}$/.test(value)) return undefined
+    return value
+  }
+  const codeDigest = digestOf(parsed.codeDigest)
+  const committedCodeDigest = digestOf(parsed.committedCodeDigest)
+  if (codeDigest === undefined || committedCodeDigest === undefined) {
+    return { error: 'review binding has a malformed codeDigest; re-run the review packet' }
+  }
+  return {
+    record: {
+      version: REVIEW_BINDING_VERSION,
+      changeId,
+      codeDigest,
+      committedCodeDigest,
+      recordedAt: typeof parsed.recordedAt === 'string' ? parsed.recordedAt : '',
+    },
+  }
+}
+
+export interface ReviewBindingCheckOptions {
+  isolated?: boolean | undefined
+  noCache?: boolean | undefined
+  env?: NodeJS.ProcessEnv | undefined
+}
+
+/**
+ * Refuse a review whose code moved after the packet. A missing record or a
+ * record without a digest is grandfathered (old review records stay valid),
+ * and digest bypasses (CI / --no-cache) never fail for lack of a digest.
+ */
+export function reviewBindingErrors(
+  root: string,
+  changeId: string,
+  opts: ReviewBindingCheckOptions = {},
+): string[] {
+  const file = reviewBindingPath(root, changeId)
+  if (!fs.existsSync(file)) return []
+  let parsed: { record?: ReviewBindingRecord; error?: string }
+  try {
+    parsed = parsedReviewBinding(fs.readFileSync(file, 'utf8'), changeId)
+  } catch {
+    return [`review binding could not be read: ${path.relative(root, file)}; re-run the review packet`]
+  }
+  if (parsed.error) return [parsed.error]
+  const record = parsed.record
+  if (!record) return []
+  if (isCacheBypassed({ noCache: opts.noCache, env: opts.env })) return []
+  const reviewed = opts.isolated ? record.committedCodeDigest : record.codeDigest
+  if (!reviewed) return []
+  const current = opts.isolated
+    ? computeCloseoutDigests(root, { includeUntracked: false })?.codeDigest
+    : computeCloseoutDigests(root)?.codeDigest
+  if (!current || current === reviewed) return []
+  const scope = opts.isolated ? 'committed ' : ''
+  return [
+    `review expired: the reviewed ${scope}codeDigest ${reviewed.slice(0, 12)} differs from the current `
+    + `${current.slice(0, 12)}; code changed after the review packet. Re-run `
+    + `\`pnpm closeout -- --review-packet ${changeId}\` and re-review before --apply`,
+  ]
 }
 
 function derivedFilesFor(
@@ -269,6 +398,58 @@ function diffStatOf(root: string, files: readonly string[]): string {
   }
 }
 
+function withoutHtmlComments(value: string): string {
+  return value.replace(/<!--[\s\S]*?-->/g, '')
+}
+
+function deviationRegisterEntries(tasks: string): string[] {
+  const register = section(tasks, 'Deviation Register')
+  if (register === null) return []
+  return register.split('\n')
+    .map(line => line.trim())
+    .filter(line => /^[-*]\s+\S/.test(line))
+    .map(line => line.replace(/^[-*]\s+/, ''))
+    .filter(line => line.length > 0 && !/^none\b/i.test(line))
+}
+
+/**
+ * Structured reviewer attention list, derived from existing structured fields
+ * (never prose substring matching): unrun checks, failure class, deviations,
+ * the guard table, and open task boxes.
+ */
+function reviewAttentionLines(tasks: string, design: string, openTasks: number): string[] {
+  const record = section(tasks, 'Delivery Record')
+  const body = record === null ? '' : withoutHtmlComments(record)
+  const items: string[] = []
+  const unrun = field(body, '未执行的检查')
+  if (unrun && !/^none\b/i.test(unrun.trim())) items.push(`- 未执行的检查: ${unrun}`)
+  const failure = field(body, '失败类')
+  if (failure) items.push(`- 失败类: ${failure}`)
+  const deviations = deviationRegisterEntries(tasks)
+  if (deviations.length === 0) {
+    if (section(tasks, 'Deviation Register') !== null) items.push('- Deviation Register: none')
+  } else {
+    items.push(`- Deviation Register: ${deviations.length}`)
+    items.push(...deviations.map(entry => `  - ${entry}`))
+  }
+  if (section(design, 'Guard Decision Table') !== null) {
+    items.push('- Guard Decision Table: present — falsify every cell before reading green tests')
+  }
+  if (openTasks > 0) items.push(`- open tasks: ${openTasks}`)
+  return items.length > 0 ? items : ['- none: no structured attention fields']
+}
+
+/** Structured dropped/deleted list: Delivery Record.删除项 plus Change Focus.not in scope. */
+function reviewDroppedLines(tasks: string, proposal: string): string[] {
+  const record = section(tasks, 'Delivery Record')
+  const body = record === null ? '' : withoutHtmlComments(record)
+  const deletion = field(body, '删除项')
+  const lines = [deletion ? `- 删除项: ${deletion}` : '- 删除项: (missing)']
+  const notInScope = field(section(proposal, 'Change Focus') ?? '', 'not in scope')
+  if (notInScope) lines.push(`- not in scope: ${notInScope}`)
+  return lines
+}
+
 export function renderReviewPacket(
   root: string,
   changeId: string,
@@ -283,6 +464,11 @@ export function renderReviewPacket(
   const guardTable = section(design, 'Guard Decision Table')
   const receiptRows = info.receipts.map(r => `- \`${r.command}\`: ${r.state}`).join('\n')
   const filesList = (info.changedFiles ?? []).map(file => `- \`${file}\``).join('\n') || '- (none / git unavailable)'
+  const tasks = readOptional(path.join(info.changeDir, 'tasks.md'))
+  const attention = reviewAttentionLines(tasks, design, info.openTasks)
+  const dropped = reviewDroppedLines(tasks, proposal)
+  const workingDigest = info.digests?.codeDigest ?? computeCloseoutDigests(root)?.codeDigest ?? null
+  const committedDigest = computeCloseoutDigests(root, { includeUntracked: false })?.codeDigest ?? null
 
   const parts = [
     `# Review Packet: ${info.changeId}`,
@@ -310,6 +496,18 @@ export function renderReviewPacket(
     '## What Changes',
     whatChanges.trim(),
     ...(guardTable ? ['', '## Guard Decision Table', guardTable.trim()] : []),
+    '',
+    '## Attention',
+    ...attention,
+    '',
+    '## Dropped',
+    ...dropped,
+    '',
+    '## Review Binding',
+    `- codeDigest: ${workingDigest ? `\`${workingDigest}\`` : '(unavailable)'}`,
+    `- committedCodeDigest (for \`--isolated\`): ${committedDigest ? `\`${committedDigest}\`` : '(unavailable)'}`,
+    `- machine record: \`${path.relative(root, reviewBindingPath(root, changeId))}\` (written by \`--review-packet\`)`,
+    '- `--apply` compares this digest with the current tree and reports `review expired` if code changed after the packet',
     '',
     '## Blocker-Only Review Checklist',
     '- [ ] Falsify every Guard Decision Table cell (if present) before reading green tests',
@@ -361,6 +559,12 @@ export function applyCloseout(root: string, opts: ApplyCloseoutOptions): ApplyCl
   const started = Date.now()
   const scope: 'working' | 'committed' = opts.isolated ? 'committed' : 'working'
   const info = inspectCloseout(root, opts.changeId, { base: opts.base, noCache: opts.noCache, env: opts.env, scope })
+  const bindingErrors = reviewBindingErrors(root, opts.changeId, {
+    isolated: opts.isolated,
+    noCache: opts.noCache,
+    env: opts.env,
+  })
+  if (bindingErrors.length > 0) throw new Error(bindingErrors.join('; '))
   let receiptHits = 0
   let receiptMisses = 0
   let commandsRun = 0
@@ -524,6 +728,7 @@ function main(): void {
   }
   if (packetId) {
     const md = renderReviewPacket(root, packetId, { base, noCache })
+    const bindingFile = writeReviewBinding(root, packetId)
     const outPath = flag(argv, '--out')
     if (outPath) {
       const resolved = path.resolve(root, outPath)
@@ -532,6 +737,9 @@ function main(): void {
       process.stdout.write(`closeout review-packet: wrote ${path.relative(root, resolved)}\n`)
     } else {
       process.stdout.write(md)
+    }
+    if (bindingFile) {
+      process.stderr.write(`closeout review-packet: bound codeDigest in ${path.relative(root, bindingFile)}\n`)
     }
     return
   }

@@ -21,7 +21,7 @@ Authoritative for current behavior and pending changes (`_backlog` is intent; co
 
 - **proposed** — `pnpm openspec:new <id> --issue <card>` from a `待落地` issue or `修就绪|已落修` bug whose map names it; `## 可观察断言` names its entry. Do not edit `specs/`.
 - **applied** — tasks checked; `Delivery Record` filled; `证据坐标` + `先红检查` collected; `Delivery Record.影响面` reconciles with git diff. Issue stays `待落地`; bug moves to `已落修`.
-- **archived** — `pnpm closeout -- --apply <id> --issue <card> --review ...` (or `pnpm openspec:archive`) merges delta, archives change, and closes/archives the card (`已结`/`已修`, plus carried `已落修` bug cards with per-card `prove-red` evidence). Then archive any research thread whose last consumer is gone by its `git mv` procedure (research/README). Flow: `Checkpoint Commit → Review (--review-packet) → single scoped closeout → atomic Archive`.
+- **archived** — `pnpm closeout -- --apply <id> --issue <card> --review ...` (or `pnpm openspec:archive`) merges delta, archives change, and closes/archives the card (`已结`/`已修`, plus carried `已落修` bug cards with per-card `prove-red` evidence). Then archive any research thread whose last consumer is gone via `pnpm research:archive <slug>` (its README's `git mv` procedure). Flow: `Checkpoint Commit → Review (--review-packet) → single scoped closeout → atomic Archive`.
 
 ## Entry and closeout rules
 
@@ -38,7 +38,7 @@ Authoritative for current behavior and pending changes (`_backlog` is intent; co
 - **证明层级:** `run-gates` rows in `docs/reference/spec-trace.md` and `checks/mutants/run.ts` suites must target
   public gate/CLI suites, never an internal helper suite (matched by basename anywhere under `tests/`; `tests/cli/*.e2e.ts` is the public CLI exception).
 - **卡关闭 ≠ 批准:** `待落地` is not authorization; `protected` needs human `Approval` before apply.
-- **收口就是做完:** a change's landing includes its closeout: archive the change and card, then archive any research whose last consumer left via its `git mv` procedure. Routine archive confirmation is not a gate; only a method stop condition, `需要人`, or a `protected` Approval pauses.
+- **收口就是做完:** a change's landing includes its closeout: archive the change and card, then archive any research whose last consumer left via `pnpm research:archive <slug>`. Routine archive confirmation is not a gate; only a method stop condition, `需要人`, or a `protected` Approval pauses.
 - **快路径不降底线:** keep artifacts compact, default to 1 change (or `0-change`/`skip_specs`), iterate on targeted specs, and close via `pnpm verify:closeout` + `pnpm closeout -- --apply` instead of repeated full `pnpm test` ([dev-loop](../docs/engineering/dev-loop.md#fast-landing-cadence)).
 - **review level:** `protected → user`, `contract with a delta → agent|user`,
   `skip_specs/0-change → skipped` with a note (`seam: tooling|docs` allowed when no guarded path moves). Guarded seams (`gate|protocol|state` or `CHARTER.md` / `checks/gates/`) require `review: user` or `reviewer: subagent:<id>`.
@@ -57,6 +57,7 @@ pnpm openspec:new <change> --issue <card> [--domain <d>] [--no-spec | --conforms
 pnpm openspec:check
 pnpm openspec:archive <change> --issue <card> --close --review agent|user|skipped
 pnpm closeout -- --status|--sync-record|--review-packet|--apply <change>
+pnpm research:archive <slug> [--dry-run] [--date YYYY-MM-DD]
 pnpm openspec:index
 pnpm openspec:audit
 pnpm openspec:gc [--dry-run | --apply] [--keep 50]
