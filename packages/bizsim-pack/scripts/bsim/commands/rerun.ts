@@ -42,7 +42,9 @@ export const rerun = {
       const old = state.iteration
       const invalidation = preparePresentEvidenceInvalidation(runDir, state.session_id)
       const askInvalidation = prepareAskEvidenceInvalidation(runDir, state.session_id, old)
-      const rotation = rotateRunIterationDirs(runDir, old, ARCHIVE_DIRS, templateDir())
+      const rotation = rotateRunIterationDirs(runDir, old, ARCHIVE_DIRS, templateDir(), {
+        snapshotFiles: ['basis/basis.json', 'basis/sources.json'],
+      })
       let next
       try {
         // Whole-case facts travel with the case: the per-iteration ledger is

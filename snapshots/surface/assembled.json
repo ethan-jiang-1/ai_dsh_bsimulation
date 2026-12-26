@@ -117,20 +117,20 @@
       "panelist": {
         "patchBytes": 2341,
         "skillCatalogBytes": 145,
-        "skillBodyBytes": 820,
+        "skillBodyBytes": 1077,
         "skills": 1
       },
       "validator": {
         "patchBytes": 2495,
         "skillCatalogBytes": 150,
-        "skillBodyBytes": 1472,
+        "skillBodyBytes": 1705,
         "skills": 1
       }
     },
     "totals": {
       "patchBytes": 16463,
       "skillCatalogBytes": 1853,
-      "skillBodyBytes": 32396,
+      "skillBodyBytes": 32886,
       "skills": 12
     }
   },

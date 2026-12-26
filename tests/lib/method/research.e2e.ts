@@ -41,10 +41,18 @@ function plannedAtBasis() {
   return cachedCliTemplate('research:plannedAtBasis', () => {
     const runDir = initViaCli('quick_review', { seed: true })
     const goalPath = path.join(runDir, 'frame/GOAL.md')
-    fs.writeFileSync(goalPath, fs.readFileSync(goalPath, 'utf8').replace('| evidence | bp_only |', '| evidence | public_research |'), 'utf8')
+    const setPublic = () => {
+      fs.writeFileSync(
+        goalPath,
+        fs.readFileSync(goalPath, 'utf8').replace('| evidence | bp_only |', '| evidence | public_research |'),
+        'utf8',
+      )
+    }
+    setPublic()
     assert.equal(bsim(['research', 'plan', runDir, '--file', planFile()]).status, 0)
     assert.equal(bsim(['research', 'approve', runDir, '--plan', 'RP-1', '--owner', 'operator']).status, 0)
     advanceViaCli(runDir, ['framed', 'basis'])
+    setPublic()
     return runDir
   })
 }

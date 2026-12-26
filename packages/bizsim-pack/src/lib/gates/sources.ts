@@ -8,7 +8,8 @@ import { gateData } from './gate-data.ts'
 import { caseFiles, readJsonObject } from '../read.ts'
 import { hasSectionContent, sectionTable } from '../md.ts'
 import { parseDocument, registerColumn, registerTable } from '../document.ts'
-import type { RunState } from '../state.ts'
+import { readEvidencePosture } from '../posture.ts'
+import { effectiveStateSchemaVersion, type RunState } from '../state.ts'
 import { asText, isRecord } from '../value.ts'
 import { readVersionedGateState, type GateCheckResult } from './read-state.ts'
 
@@ -43,6 +44,8 @@ function unescapeMdCell(text: string): string {
 
 export const SOURCE_COLUMNS = ['source_id', 'kind', 'locator', 'owner', 'sha256', 'readiness', 'sensitivity'] as const
 export const COVERAGE_COLUMNS = ['item', 'requirement', 'state', 'route'] as const
+export const COVERAGE_REQUIREMENTS = ['required', 'useful'] as const
+export const COVERAGE_STATES = ['available', 'partial', 'missing'] as const
 const COVERAGE_ROUTES = /^(?:human_now|hard_stop|research_batch|revisit:\s*\d{4}-\d{2}-\d{2})$/i
 
 function tokens(value: unknown): string[] {
@@ -260,8 +263,12 @@ function checkCoverage(runDir: string, errors: string[]): CoverageRowEntry[] {
     const coverageState = colOf(row, 'state')
     const route = colOf(row, 'route').trim()
     entries.push({ item, state: coverageState.trim() })
-    if (!['required', 'useful'].includes(requirement)) errors.push(`coverage ${item} has unknown requirement "${requirement}"`)
-    if (!['available', 'partial', 'missing'].includes(coverageState)) errors.push(`coverage ${item} has unknown state "${coverageState}"`)
+    if (!(COVERAGE_REQUIREMENTS as readonly string[]).includes(requirement)) {
+      errors.push(`coverage ${item} has unknown requirement "${requirement}"`)
+    }
+    if (!(COVERAGE_STATES as readonly string[]).includes(coverageState)) {
+      errors.push(`coverage ${item} has unknown state "${coverageState}"`)
+    }
     if (requirement === 'required' && coverageState === 'missing' && !COVERAGE_ROUTES.test(route)) {
       errors.push(`coverage ${item} is required+missing but its route is not human_now, hard_stop, research_batch, or revisit:`)
     }
@@ -374,6 +381,26 @@ export function checkSources(runDir: string): GateCheckResult {
   return gateData(() => checkSourcesInner(runDir))
 }
 
+function checkBpOnlyUrlSources(
+  runDir: string,
+  state: RunState,
+  byId: ReadonlyMap<string, Record<string, unknown>>,
+  errors: string[],
+): void {
+  if ((effectiveStateSchemaVersion(runDir, state) ?? 0) < 14) return
+  const posture = readEvidencePosture(runDir)
+  if (posture.status === 'unreadable') {
+    errors.push(`frame/GOAL.md: ${posture.error}`)
+    return
+  }
+  if (posture.evidence !== 'bp_only') return
+  for (const [id, source] of byId) {
+    if (asText(source.kind).trim() === 'url') {
+      errors.push(`${id} has kind "url", disallowed on v14+ runs declaring evidence: bp_only in frame/GOAL.md`)
+    }
+  }
+}
+
 function checkSourcesInner(runDir: string): GateCheckResult {
   const res = readVersionedGateState(runDir)
   if (res.early !== undefined) return res.early
@@ -381,6 +408,7 @@ function checkSourcesInner(runDir: string): GateCheckResult {
   const errors: string[] = []
   const ledger = checkLedger(runDir, errors, state)
   checkSourceTable(runDir, ledger.ids, ledger.byId, errors, state)
+  checkBpOnlyUrlSources(runDir, state, ledger.byId, errors)
   const coverageRows = checkCoverage(runDir, errors)
   checkIngestManifestCoverage(runDir, coverageRows, errors)
   checkBasisRefs(runDir, ledger.ids, errors)

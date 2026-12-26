@@ -91,6 +91,16 @@ test('a failed invalidation write rolls back the rerun', () => {
     fs.existsSync(path.join(runDir, 'history', `iter-${before.iteration}`, 'deliverables/FINAL.md')),
     'the successful rerun archives the iteration',
   )
+  assert.ok(
+    fs.existsSync(path.join(runDir, 'history', `iter-${before.iteration}`, 'basis/basis.json')),
+    'the successful rerun snapshots basis/basis.json',
+  )
+  assert.ok(
+    fs.existsSync(path.join(runDir, 'history', `iter-${before.iteration}`, 'basis/sources.json')),
+    'the successful rerun snapshots basis/sources.json',
+  )
+  assert.equal(fs.existsSync(path.join(runDir, 'basis/basis.json')), true, 'live basis.json remains intact')
+  assert.equal(fs.existsSync(path.join(runDir, 'basis/sources.json')), true, 'live sources.json remains intact')
   const written = JSON.parse(fs.readFileSync(marker, 'utf8')) as { session_id: string; max_seq: number | null }
   assert.equal(written.session_id, 'session-seq')
   assert.equal(
@@ -98,4 +108,22 @@ test('a failed invalidation write rolls back the rerun', () => {
     null,
     'the successful rerun retires the old presentation receipt',
   )
+})
+
+test('a symlinked basis/basis.json fails closed before rotating iteration directories', () => {
+  const root = tempDir('bsim-round2-rerun-sym-')
+  const runDir = path.join(root, 'ws', 'runs', 'case-rerun-sym')
+  seedReviewedCase(runDir)
+  const outside = path.join(root, 'outside-basis.json')
+  fs.copyFileSync(path.join(runDir, 'basis/basis.json'), outside)
+  fs.rmSync(path.join(runDir, 'basis/basis.json'))
+  fs.symlinkSync(outside, path.join(runDir, 'basis/basis.json'))
+  const before = readState(runDir)
+  assert.throws(
+    () => rerun.run({ positional: ['rerun', runDir], flags: { reason: 'symlink check' } }),
+    /symlink|G18|outside/i,
+  )
+  assert.equal(readState(runDir).iteration, before.iteration)
+  assert.equal(fs.existsSync(path.join(runDir, 'history', `iter-${before.iteration}`)), false)
+  assert.equal(fs.existsSync(path.join(runDir, 'assessment/ASSESSMENT.md')), true)
 })

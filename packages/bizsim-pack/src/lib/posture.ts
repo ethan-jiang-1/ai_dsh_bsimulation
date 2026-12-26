@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { assertContainedPath } from './paths.ts'
 import { caseFiles } from './read.ts'
 import { GrammarError, isPlaceholderText, type DocumentTable } from './document.ts'
 import { sectionTable } from './md.ts'
@@ -126,6 +127,11 @@ export type EvidencePostureResult =
  * enums return `{ status: 'unreadable', error }`.
  */
 export function readEvidencePosture(runDir: string): EvidencePostureResult {
+  try {
+    assertContainedPath(runDir, 'frame/GOAL.md', { rejectSymlinks: true })
+  } catch (error) {
+    return { status: 'unreadable', error: `frame/GOAL.md unreadable: ${errorMessageOf(error)}` }
+  }
   const files = caseFiles(runDir)
   const file = path.join(runDir, 'frame/GOAL.md')
   let kind: ReturnType<typeof files.kind>
@@ -146,8 +152,8 @@ export function readEvidencePosture(runDir: string): EvidencePostureResult {
   }
   const parsed = parsePosture(text)
   if (!parsed.present) return { status: 'ok', evidence: null }
-  const grammarFault = parsed.errors.find(err => /^G\d+:/.test(err))
-  if (grammarFault) return { status: 'unreadable', error: `frame/GOAL.md posture invalid: ${grammarFault}` }
+  const fatalFault = parsed.errors.find(err => /^G\d+:|needs a value column/.test(err))
+  if (fatalFault) return { status: 'unreadable', error: `frame/GOAL.md posture invalid: ${fatalFault}` }
   const evidenceRows = parsed.rows.filter(row => row.field === 'evidence')
   if (evidenceRows.length !== 1) {
     return {
@@ -156,7 +162,7 @@ export function readEvidencePosture(runDir: string): EvidencePostureResult {
     }
   }
   const value = (evidenceRows[0]?.value ?? '').trim()
-  if (placeholder(value)) return { status: 'ok', evidence: null }
+  if (/^<[^>]+>$/.test(value)) return { status: 'ok', evidence: null }
   const allowed = POSTURE_VALUES.evidence ?? []
   if (!allowed.includes(value)) {
     return {

@@ -43,6 +43,7 @@ test('auto-enumerated CLI COMMANDS reject hostile targets without touching outsi
     clean: [['clean', '--yes']],
     uninstall: [['uninstall']],
     status: [['status', corruptRun]],
+    diff: [['diff', corruptRun]],
     digest: [['digest', '--workspace', world.runsFileWs]],
     list: [['list', '--workspace', world.runsSymlinkWs]],
     index: [['index', '--workspace', world.runsSymlinkWs]],

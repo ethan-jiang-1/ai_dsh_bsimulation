@@ -20,6 +20,7 @@ always named after the verb**. This table is that mapping.
 | `calc.ts` | calc |
 | `check.ts` | check |
 | `clean.ts` | clean |
+| `diff.ts` | diff |
 | `compat.ts` | accept-pack |
 | `doctor.ts` | doctor |
 | `ingest.ts` | ingest |

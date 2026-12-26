@@ -26,3 +26,6 @@ description: Use when the Lead assigns a PEV lane and the validator must check t
    PASS. If an input is unreadable, fail and say why.
 6. Do not modify the validated artifact, do not write PLAN/EXECUTE, do not ask
    the user.
+7. Write natural-language evidence explanations and finding descriptions in the
+   case delivery language recorded in `state.json` (`zh` or `en`), keeping
+   required English headings, keys, `pass`/`fail`, and severity enums intact.

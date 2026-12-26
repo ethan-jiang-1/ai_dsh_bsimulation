@@ -27,6 +27,8 @@ import { PANEL_REPORTS, PANEL_VERDICTS, VERDICT_KEYS } from './gates/panel.ts'
 import { TABLES as PLAN_TABLES } from './gates/plan.ts'
 import {
   COVERAGE_COLUMNS,
+  COVERAGE_REQUIREMENTS,
+  COVERAGE_STATES,
   SOURCE_COLUMNS,
   SOURCE_KINDS,
   SOURCE_READINESS,
@@ -102,7 +104,7 @@ const SOURCES_HINT_RULES: readonly HintRule[] = [
     hint: {
       file: 'basis/BASIS.md',
       section_or_key: `## Coverage (${COVERAGE_COLUMNS.join('|')})`,
-      allowed_values: ['required', 'useful', 'available', 'partial', 'missing'],
+      allowed_values: [...COVERAGE_REQUIREMENTS, ...COVERAGE_STATES],
       command: './bin/bsim check <run> --gate sources',
     },
   },

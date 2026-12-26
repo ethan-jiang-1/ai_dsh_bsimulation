@@ -296,16 +296,29 @@ export function rotateRunIterationDirs(
   oldIteration: number | string,
   dirs: readonly string[],
   templateRoot: string,
+  options: { readonly snapshotFiles?: readonly string[] | undefined } = {},
 ): { history: ContainedPath; undo: () => void } {
   const historyRel = `history/iter-${oldIteration}`
   const history = assertRealPath(runDir, historyRel, { label: 'rerun history' }).target
   const moved: string[] = []
   const copied: string[] = []
+  const snapshotCopied: string[] = []
+  const createdSnapshotDirs: string[] = []
   let createdHistory = false
   // The rotation is only half of a rerun; the caller commits the state and the
   // compass after it. `undo` is the same rollback for its own failure and for
   // the caller's, so a failed rerun is a no-op, not a half-rotated case.
   const undo = (): void => {
+    for (const rel of [...snapshotCopied].reverse()) {
+      fs.rmSync(path.join(history, rel), { force: true })
+    }
+    for (const dir of [...createdSnapshotDirs].reverse()) {
+      try {
+        fs.rmdirSync(dir)
+      } catch {
+        /* leave pre-existing or non-empty dir undisturbed */
+      }
+    }
     for (const name of [...copied].reverse()) {
       fs.rmSync(path.join(runDir, name), { recursive: true, force: true })
     }
@@ -333,6 +346,23 @@ export function rotateRunIterationDirs(
       assertRealPath(runDir, name, { label: `rerun ${name}` })
       present.push(name)
     }
+    const presentSnapshots: string[] = []
+    for (const rel of options.snapshotFiles ?? []) {
+      const source = path.join(runDir, rel)
+      let st: fs.Stats
+      try {
+        st = fs.lstatSync(source)
+      } catch (error) {
+        if (errorCodeOf(error) === 'ENOENT') continue
+        throw error
+      }
+      assertRealPath(runDir, rel, { label: `rerun snapshot ${rel}`, requireDir: false })
+      assertRealPath(runDir, `${historyRel}/${rel}`, { label: `rerun snapshot ${historyRel}/${rel}`, requireDir: false })
+      if (!st.isFile()) {
+        throw new GrammarError(RULE.TRANSACTION, `cannot snapshot ${rel}: it is not a regular file`)
+      }
+      presentSnapshots.push(rel)
+    }
     let historyStat: fs.Stats | null = null
     try {
       historyStat = fs.lstatSync(history)
@@ -349,12 +379,37 @@ export function rotateRunIterationDirs(
           if (errorCodeOf(error) !== 'ENOENT') throw error
         }
       }
+      for (const rel of presentSnapshots) {
+        try {
+          fs.lstatSync(path.join(history, rel))
+          throw new GrammarError(RULE.TRANSACTION, `rerun history collision: ${historyRel}/${rel} already exists`)
+        } catch (error) {
+          if (error instanceof GrammarError) throw error
+          if (errorCodeOf(error) !== 'ENOENT') throw error
+        }
+      }
     }
     fs.mkdirSync(history, { recursive: true })
     createdHistory = !historyStat
     for (const name of present) {
       fs.renameSync(path.join(runDir, name), path.join(history, name))
       moved.push(name)
+    }
+    for (const rel of presentSnapshots) {
+      const dst = path.join(history, rel)
+      const parent = path.dirname(dst)
+      if (!fs.existsSync(parent)) {
+        const missingDirs: string[] = []
+        let cursor = parent
+        while (cursor !== history && cursor.startsWith(history) && !fs.existsSync(cursor)) {
+          missingDirs.push(cursor)
+          cursor = path.dirname(cursor)
+        }
+        fs.mkdirSync(parent, { recursive: true })
+        createdSnapshotDirs.push(...missingDirs.reverse())
+      }
+      snapshotCopied.push(rel)
+      fs.copyFileSync(path.join(runDir, rel), dst)
     }
     for (const name of dirs) {
       const source = path.join(templateRoot, name)

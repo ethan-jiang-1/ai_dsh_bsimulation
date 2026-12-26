@@ -186,3 +186,65 @@ test('rerun leaves iteration directories untouched and retryable when state/comp
   assert.equal(retry.status, 0, retry.stderr)
   assert.equal(readState(runDir).iteration, before.iteration + 1)
 })
+
+test('bsim diff reports basis, metric, panel, and decision changes across iterations and degrades cleanly', async () => {
+  const freshDir = initViaCli('decision_review', { seed: true })
+  const zeroIter = await runCliInProcess(['diff', freshDir, '--json'])
+  assert.equal(zeroIter.status, 0, zeroIter.stderr)
+  const zeroJson = JSON.parse(zeroIter.stdout) as { available: boolean; reason?: string }
+  assert.equal(zeroJson.available, false)
+
+  const runDir = reviewedViaCli('quick_review', ['framed', 'basis', 'simulated', 'reviewed'])
+  const rerunRes = await runCliInProcess(['rerun', runDir, '--reason', 'update revenue assumption'])
+  assert.equal(rerunRes.status, 0, rerunRes.stderr)
+
+  // Mutate live basis, model derived metric, panel verdict, and DECISION.json call.
+  const basisPath = path.join(runDir, 'basis/basis.json')
+  const basisDoc = JSON.parse(fs.readFileSync(basisPath, 'utf8')) as { items: Array<Record<string, unknown>> }
+  basisDoc.items[0]!.value = '240'
+  fs.writeFileSync(basisPath, `${JSON.stringify(basisDoc, null, 2)}\n`, 'utf8')
+
+  fs.mkdirSync(path.join(runDir, 'scenarios'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'scenarios/model.json'), JSON.stringify({
+    schema_version: 1,
+    drivers: [],
+    derived: [{ metric_id: 'M1', formula_ref: 'calc.runway.v1', output: 12, unit: 'months' }],
+  }, null, 2), 'utf8')
+
+  fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'panel/verdicts/cfo.json'), JSON.stringify({
+    lens: 'cfo', verdict: 'support', confidence: 4,
+  }, null, 2), 'utf8')
+
+  fs.mkdirSync(path.join(runDir, 'assessment'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'assessment/DECISION.json'), JSON.stringify({
+    call: { recommendation: 'go', confidence: 'high' },
+  }, null, 2), 'utf8')
+
+  const diffJsonRes = await runCliInProcess(['diff', runDir, '--json'])
+  assert.equal(diffJsonRes.status, 0, diffJsonRes.stderr)
+  const diff = JSON.parse(diffJsonRes.stdout) as {
+    available: boolean
+    basis: { available: boolean; changes: Array<{ id: string }> }
+    metrics: Array<{ id: string }>
+    panel: Array<{ lens: string; beforeVerdict: string | null; afterVerdict: string | null }>
+    decision: { beforeRecommendation: string | null; afterRecommendation: string | null }
+  }
+  assert.equal(diff.available, true)
+  assert.equal(diff.basis.available, true)
+  assert.ok(diff.basis.changes.length >= 1)
+  assert.ok(diff.metrics.some(m => m.id === 'M1'))
+  assert.ok(diff.panel.some(p => p.lens === 'cfo' && p.afterVerdict === 'support'))
+  assert.equal(diff.decision.afterRecommendation, 'go')
+
+  const diffTextRes = await runCliInProcess(['diff', runDir])
+  assert.equal(diffTextRes.status, 0, diffTextRes.stderr)
+  assert.match(diffTextRes.stdout, /iter 0 -> iter 1/i)
+
+  // Legacy history dir without basis snapshot degrades gracefully.
+  fs.rmSync(path.join(runDir, 'history/iter-0/basis'), { recursive: true, force: true })
+  const legacyRes = await runCliInProcess(['diff', runDir, '--json'])
+  assert.equal(legacyRes.status, 0, legacyRes.stderr)
+  const legacyDiff = JSON.parse(legacyRes.stdout) as { basis: { available: boolean } }
+  assert.equal(legacyDiff.basis.available, false)
+})

@@ -623,3 +623,65 @@ test('checkSources enforces BASIS.md ## Coverage disclosure for manifest readabi
   assert.match(bareTrunc.errors.join('; '), /BP\.md/)
   assert.match(bareTrunc.errors.join('; '), /bp_assembled_truncated/)
 })
+
+test('v14 sources gate rejects kind:url under bp_only and corrupt GOAL.md while allowing public_research and v13', () => {
+  const postureTable = (ev: string) => [
+    '## Run posture',
+    '',
+    '| field | value | source | note |',
+    '|---|---|---|---|',
+    '| family | underwriting | declared | |',
+    `| evidence | ${ev} | declared | |`,
+    '| output | brief | declared | |',
+  ].join('\n')
+
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  write(runDir, 'frame/GOAL.md', postureTable('bp_only'))
+  const ledgerFile = path.join(runDir, 'basis/sources.json')
+  const mdFile = path.join(runDir, 'basis/BASIS.md')
+  const ledger = JSON.parse(read(runDir, 'basis/sources.json')) as LedgerDoc
+  ledger.sources.push({
+    source_id: 'SRC-2',
+    kind: 'url',
+    locator: 'https://example.test/data',
+    owner: 'lead',
+    sha256: 'not_available',
+    readiness: 'reference_only',
+    sensitivity: 'public',
+  })
+  write(runDir, 'basis/sources.json', `${JSON.stringify(ledger, null, 2)}\n`)
+  const md = read(runDir, 'basis/BASIS.md')
+  write(
+    runDir,
+    'basis/BASIS.md',
+    md.replace(
+      /(## Sources[\s\S]*?\| SRC-1 \|[^\n]*\n)/,
+      '$1| SRC-2 | url | https://example.test/data | lead | not_available | reference_only | public | |\n',
+    ),
+  )
+
+  const bpOnlyFail = runGate(runDir, 'sources')
+  assert.equal(bpOnlyFail.ok, false)
+  assert.match(bpOnlyFail.errors.join('; '), /bp_only/i)
+  assert.match(bpOnlyFail.errors.join('; '), /SRC-2/)
+
+  write(runDir, 'frame/GOAL.md', postureTable('bogus'))
+  const corruptFail = runGate(runDir, 'sources')
+  assert.equal(corruptFail.ok, false)
+  assert.match(corruptFail.errors.join('; '), /GOAL\.md|posture/i)
+
+  write(runDir, 'frame/GOAL.md', postureTable('public_research'))
+  const pubPass = runGate(runDir, 'sources')
+  assert.equal(pubPass.ok, true, pubPass.errors.join('; '))
+
+  // v13 remains exempt.
+  write(runDir, 'frame/GOAL.md', postureTable('bp_only'))
+  const statePath = path.join(runDir, 'state.json')
+  const st = JSON.parse(fs.readFileSync(statePath, 'utf8')) as Record<string, unknown>
+  st.run_schema_version = 13
+  fs.writeFileSync(statePath, `${JSON.stringify(st, null, 2)}\n`, 'utf8')
+  assert.equal(fs.existsSync(ledgerFile) && fs.existsSync(mdFile), true)
+  const v13Pass = runGate(runDir, 'sources')
+  assert.equal(v13Pass.ok, true, v13Pass.errors.join('; '))
+})

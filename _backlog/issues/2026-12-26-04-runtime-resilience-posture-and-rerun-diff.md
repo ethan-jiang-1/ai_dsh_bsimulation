@@ -79,3 +79,4 @@ type: Feature
 
 - change: `gate-streak-breaker-and-hints` (proposed)
 - change: `posture-bp-only-and-panel-guard` (proposed)
+- change: `rerun-basis-snapshot-and-diff` (proposed)

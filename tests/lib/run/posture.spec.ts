@@ -219,6 +219,51 @@ test('readEvidencePosture distinguishes bp_only, public_research, placeholder/ab
     fs.symlinkSync(outside, path.join(runDir, 'frame/GOAL.md'))
     assert.equal(readEvidencePosture(runDir).status, 'unreadable')
 
+    // Missing `value` column, blank cell, bare TBD, and intra-case symlink must all fail closed.
+    fs.rmSync(path.join(runDir, 'frame/GOAL.md'))
+    fs.writeFileSync(
+      path.join(runDir, 'frame/GOAL.md'),
+      [
+        '## Run posture',
+        '',
+        '| field | val | source | note |',
+        '| --- | --- | --- | --- |',
+        '| family | underwriting | declared |  |',
+        '| evidence | bp_only | declared |  |',
+        '| output | brief | declared |  |',
+      ].join('\n'),
+      'utf8',
+    )
+    assert.equal(readEvidencePosture(runDir).status, 'unreadable')
+
+    fs.writeFileSync(
+      path.join(runDir, 'frame/GOAL.md'),
+      TABLE(['| family | underwriting | declared |  |', '| evidence |  | declared |  |', '| output | brief | declared |  |']),
+      'utf8',
+    )
+    assert.equal(readEvidencePosture(runDir).status, 'unreadable')
+
+    fs.writeFileSync(
+      path.join(runDir, 'frame/GOAL.md'),
+      TABLE(['| family | underwriting | declared |  |', '| evidence | TBD | declared |  |', '| output | brief | declared |  |']),
+      'utf8',
+    )
+    assert.equal(readEvidencePosture(runDir).status, 'unreadable')
+
+    const decoy = path.join(runDir, 'other.md')
+    fs.writeFileSync(
+      decoy,
+      TABLE([
+        '| family | underwriting | declared |  |',
+        '| evidence | public_research | declared |  |',
+        '| output | brief | declared |  |',
+      ]),
+      'utf8',
+    )
+    fs.rmSync(path.join(runDir, 'frame/GOAL.md'))
+    fs.symlinkSync('../other.md', path.join(runDir, 'frame/GOAL.md'))
+    assert.equal(readEvidencePosture(runDir).status, 'unreadable')
+
     fs.rmSync(path.join(runDir, 'frame/GOAL.md'))
     fs.mkdirSync(path.join(runDir, 'frame/GOAL.md'))
     assert.equal(readEvidencePosture(runDir).status, 'unreadable')

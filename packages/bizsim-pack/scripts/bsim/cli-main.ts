@@ -8,6 +8,7 @@ import { basis } from './commands/basis.ts'
 import { brief } from './commands/brief.ts'
 import { calc } from './commands/calc.ts'
 import { check } from './commands/check.ts'
+import { diff } from './commands/diff.ts'
 import { advance, init, publish, status } from './commands/lifecycle.ts'
 import { decide, block, feedback, session, trace } from './commands/ledger.ts'
 import { research } from './commands/research.ts'
@@ -42,6 +43,7 @@ export const COMMANDS: Readonly<Record<string, CliCommand>> = {
   calc,
   basis,
   check,
+  diff,
   brief,
   pack,
   advance,

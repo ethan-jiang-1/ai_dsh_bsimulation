@@ -69,12 +69,21 @@ function simulatedStressRun() {
 test('help lists every command', () => {
   const { status, stdout } = bsim(['--help'])
   assert.equal(status, 0)
-  for (const name of ['init', 'status', 'check', 'brief', 'advance', 'decide', 'session', 'feedback', 'trace', 'publish']) {
+  for (const name of ['init', 'status', 'check', 'brief', 'diff', 'advance', 'decide', 'session', 'feedback', 'trace', 'publish']) {
     assert.match(stdout, new RegExp(`bsim ${name} `))
   }
   assert.match(stdout, /bsim setup \[--home <dir>\]/)
   assert.doesNotMatch(stdout, /Checkers are read-only/)
   assert.match(stdout, /failing checks append to logs\/checks\.md under the run lock/)
+})
+
+test('diff help and flag validation are pinned', async () => {
+  const help = await runCliInProcess(['diff', '--help'])
+  assert.equal(help.status, 0)
+  assert.match(help.stdout, /bsim diff <runDir>/)
+  const badFlag = await runCliInProcess(['diff', tempRun(), '--bogus'])
+  assert.equal(badFlag.status, 2)
+  assert.match(badFlag.stderr, /unknown flag/i)
 })
 
 test('status prints the run state and regenerates CURRENT', () => {

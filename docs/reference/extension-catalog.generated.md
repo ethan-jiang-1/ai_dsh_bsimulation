@@ -55,6 +55,7 @@
 | `check` | — | 1 |
 | `clean` | — | 0 |
 | `decide` | — | 1 |
+| `diff` | — | 1 |
 | `digest` | — | 1 |
 | `doctor` | — | 0 |
 | `export` | — | 1 |
