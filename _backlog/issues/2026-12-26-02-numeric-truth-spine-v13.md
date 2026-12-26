@@ -78,4 +78,4 @@ type: Feature
 
 ## 落地关联
 
-- change: `basis-single-source-v13` (proposed)
+- change: `basis-single-source-v13` (archived 2026-12-26)
