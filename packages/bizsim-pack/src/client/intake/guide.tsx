@@ -76,7 +76,7 @@ interface GuideProps {
 function FirstVisitDot({ workspaces }: { workspaces: WorkspacesService | undefined }): ReactElement | null {
   const { view, paths } = useCases(workspaces)
   const empty = paths.length > 0 && !view.loading && !view.error && view.rows.length === paths.length
-    && view.rows.every(row => !row.error && row.runs?.length === 0)
+    && view.rows.every(row => !row.error && row.runs.length === 0)
   return empty ? <span className="bsim-guide-dot" aria-hidden="true" /> : null
 }
 

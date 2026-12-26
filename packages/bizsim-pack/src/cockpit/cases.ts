@@ -7,7 +7,7 @@ import { readQuestionSafe } from '../lib/navigation.ts'
 import { readState, type RunState } from '../lib/state.ts'
 import { errorCodeOf, errorMessageOf } from '../lib/value.ts'
 import { hasRunSetMarker, qualifiesAsRunSet, qualifiesAsWorkspace, readRunSetEntries, runSetDir } from '../lib/workspace.ts'
-import { isRunDir, pendingHitl, portableProjectionText } from './projection.ts'
+import { artifactSink, isRunDir, pendingHitl, portableProjectionText } from './projection.ts'
 import type {
   CaseRunRow as SharedCaseRunRow,
   WorkspaceCasesRow as SharedWorkspaceCasesRow,
@@ -38,17 +38,10 @@ export interface CaseRunRow extends SharedCaseRunRow {
 }
 
 /** Per-workspace summary row returned by `readCases`. */
-export interface WorkspaceCasesRow extends SharedWorkspaceCasesRow {
+export type WorkspaceCasesRow = SharedWorkspaceCasesRow & {
   readonly path: string | null
   readonly isWorkspace: boolean
   readonly runs: CaseRunRow[]
-  readonly error?: string | undefined
-  readonly legacyRun?: boolean | undefined
-  readonly isDefaultWorkspace?: boolean | undefined
-  /** The posted path is a run set, not a project workspace. */
-  readonly runSet?: boolean | undefined
-  /** The project workspace a run set belongs to (its parent). */
-  readonly workspace?: string | undefined
 }
 
 /** The derived readiness state & optional call recommendation, or nulls when unreadable. */
@@ -149,7 +142,7 @@ function readCase(pathValue: string): CaseRunRow {
       else throw failure
     }
     try {
-      pending = pendingHitl(runDir, state, ledgerErrors)
+      pending = pendingHitl(runDir, state, artifactSink(ledgerErrors))
     } catch (failure) {
       error = error ?? errorMessageOf(failure)
     }

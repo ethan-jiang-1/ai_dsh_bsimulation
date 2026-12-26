@@ -1,4 +1,4 @@
-import type { CSSProperties, ComponentType, ReactElement, ReactNode, RefObject } from 'react'
+import type { ComponentType, ReactElement, RefObject } from 'react'
 import type {
   AskOptionItem,
   AskSpec,
@@ -82,10 +82,6 @@ export type LocaleGetter = (() => string) | string
 export type LocaleSubscriber = (listener: () => void) => () => void
 
 export type TagTone = 'neutral' | 'success' | 'warn' | 'warning' | 'danger' | 'info' | 'outline' | 'solid' | 'quiet'
-
-export interface StoreEntry<T> {
-  value: T
-}
 
 export interface StoreList<TSnapshot> {
   getSnapshot?: (() => TSnapshot | null) | undefined
@@ -477,12 +473,6 @@ export interface HeroOptionsSlotProps {
 export type HeroOptionsComponent = ComponentType<HeroOptionsSlotProps>
 
 export type ButtonRefLike = RefObject<HTMLButtonElement | null>
-
-export interface CommonStyleProps {
-  className?: string | undefined
-  style?: CSSProperties | undefined
-  children?: ReactNode | undefined
-}
 
 export function isArrayOf<T>(value: readonly T[] | null | undefined): value is readonly T[] {
   return Array.isArray(value)

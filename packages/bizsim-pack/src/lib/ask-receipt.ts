@@ -1,12 +1,13 @@
 import { decisionNoteValue, decisionRows } from './decisions.ts'
 import { GrammarError, RULE } from './document.ts'
 import { assertContainedPath, type ContainedPath } from './paths.ts'
-import { appendPrivateReceipt, maxSessionEventSeq } from './present-receipt.ts'
+import { appendPrivateReceipt, maxSessionEventSeq, type PresentWatermark } from './present-receipt.ts'
 import { caseFiles, readJsonObject } from './read.ts'
 import { describeSessionLookup, forEachSessionEvent, type SessionEventRecord } from './session-log.ts'
 import type { RunState } from './state.ts'
 import { errorMessageOf, isRecord } from './value.ts'
 import type { TransactionEntry } from './write.ts'
+import { assertNever } from '../shared/contracts.ts'
 
 export const ASK_RECEIPT_FILE = 'logs/asks.jsonl'
 export const ASK_INVALIDATED_FILE = 'logs/asks.invalidated.json'
@@ -49,13 +50,16 @@ export interface AskEvidenceInvalidationPlan {
   readonly retiredCallIds: readonly string[]
 }
 
-export interface AskEvidenceInvalidation {
-  readonly at: number
-  readonly sessionId: string | null
-  readonly maxSeq: number | null
-  readonly iteration: number | null
-  readonly retiredCallIds: readonly string[]
-}
+export type AskEvidenceInvalidation =
+  | { readonly kind: 'never' }
+  | {
+    readonly kind: 'at'
+    readonly at: number
+    readonly sessionId: string | null
+    readonly watermark: PresentWatermark
+    readonly iteration: number | null
+    readonly retiredCallIds: readonly string[]
+  }
 
 export interface ExtractedAskAnswer {
   readonly callId: string | null
@@ -298,25 +302,24 @@ export function readAskInvalidation(runDir: string): AskEvidenceInvalidation | n
   assertContainedPath(runDir, ASK_INVALIDATED_FILE, { rejectSymlinks: true })
   const res = readJsonObject(runDir, ASK_INVALIDATED_FILE)
   if (!res.ok) {
-    return res.status === 'absent'
-      ? null
-      : { at: Number.MAX_SAFE_INTEGER, sessionId: null, maxSeq: Number.MAX_SAFE_INTEGER, iteration: null, retiredCallIds: [] }
+    return res.status === 'absent' ? null : { kind: 'never' }
   }
   const at = typeof res.value.invalidated_at === 'string' ? Date.parse(res.value.invalidated_at) : Number.NaN
+  if (!Number.isFinite(at)) return { kind: 'never' }
   const sessionId = typeof res.value.session_id === 'string' ? res.value.session_id : null
   const rawMax = res.value.max_seq
-  const maxSeq = typeof rawMax === 'number' && Number.isInteger(rawMax) && rawMax >= 0
-    ? rawMax
+  const watermark: PresentWatermark = typeof rawMax === 'number' && Number.isInteger(rawMax) && rawMax >= 0
+    ? { kind: 'seq', maxSeq: rawMax }
     : rawMax === undefined || rawMax === null
-      ? null
-      : Number.MAX_SAFE_INTEGER
+      ? { kind: 'since_rerun' }
+      : { kind: 'never' }
   const iteration = typeof res.value.iteration === 'number' && Number.isInteger(res.value.iteration) ? res.value.iteration : null
   const rawRetired = res.value.retired_call_ids
   if (rawRetired !== undefined && (!Array.isArray(rawRetired) || rawRetired.some(id => typeof id !== 'string' || id.trim() === ''))) {
-    return { at: Number.MAX_SAFE_INTEGER, sessionId: null, maxSeq: Number.MAX_SAFE_INTEGER, iteration: null, retiredCallIds: [] }
+    return { kind: 'never' }
   }
   const retiredCallIds = Array.isArray(rawRetired) ? rawRetired : []
-  return { at: Number.isFinite(at) ? at : Number.MAX_SAFE_INTEGER, sessionId, maxSeq, iteration, retiredCallIds }
+  return { kind: 'at', at, sessionId, watermark, iteration, retiredCallIds }
 }
 
 function isBeforeInvalidation(
@@ -327,10 +330,21 @@ function isBeforeInvalidation(
   callId: string | null = null,
 ): boolean {
   if (!invalidation) return false
-  if (invalidation.at === Number.MAX_SAFE_INTEGER) return true
+  if (invalidation.kind === 'never') return true
   if (callId !== null && invalidation.retiredCallIds.includes(callId)) return true
-  if (seq !== null && invalidation.maxSeq !== null && invalidation.sessionId === sessionId) {
-    return seq <= invalidation.maxSeq
+  if (invalidation.sessionId === sessionId) {
+    switch (invalidation.watermark.kind) {
+      case 'seq':
+        if (seq !== null) return seq <= invalidation.watermark.maxSeq
+        break
+      case 'never':
+        if (seq !== null) return true
+        break
+      case 'since_rerun':
+        break
+      default:
+        return assertNever(invalidation.watermark, 'PresentWatermark')
+    }
   }
   return !Number.isFinite(timeMs) || timeMs < invalidation.at
 }

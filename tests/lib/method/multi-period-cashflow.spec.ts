@@ -23,6 +23,7 @@ import {
   evaluateCashflowModel,
   roundCashflow2,
   validateCashflowUnitConsistency,
+  type CashflowPeriodInput,
   type CashflowTimeseriesInput,
 } from '../../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts'
 import { formulaUnitError, parseUnitSpec } from '../../../packages/bizsim-pack/src/shared/what-if.ts'
@@ -816,12 +817,14 @@ test('cashflow validation covers non-finite anchors, scalar currency, anchor uni
     () => evaluateCashflowModel(ts, { opening_cash: Number.NaN }),
     /opening_cash must be a finite number/,
   )
-  const bothBases = base.periods.map((period, index) => (index === 0 ? { ...period, cogs: 1 } : period))
+  const bothBases: CashflowPeriodInput[] = base.periods.map(period => ({ ...period }))
+  Object.assign(bothBases[0]!, { cogs: 1 })
   assert.throws(
     () => evaluateCashflowModel({ ...ts, strategies: [{ ...base, periods: bothBases }] }, { opening_cash: 100 }),
     /exactly one of gross_margin/,
   )
-  const badMargin = base.periods.map((period, index) => (index === 0 ? { ...period, gross_margin: 1.2 } : period))
+  const badMargin: CashflowPeriodInput[] = base.periods.map(period => ({ ...period }))
+  Object.assign(badMargin[0]!, { gross_margin: 1.2 })
   assert.throws(
     () => evaluateCashflowModel({ ...ts, strategies: [{ ...base, periods: badMargin }] }, { opening_cash: 100 }),
     /gross_margin must be within 0\.\.1/,

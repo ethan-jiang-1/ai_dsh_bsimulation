@@ -555,14 +555,6 @@ export interface WhatIfDerivedInputSpec {
   readonly inputs: Readonly<Record<string, string>>
 }
 
-/** Raw scenario entry from `scenarios/model.json.scenarios[]`. */
-export interface WhatIfScenarioInput {
-  readonly id: string
-  readonly label?: string | undefined
-  readonly overrides?: Readonly<Record<string, number>> | undefined
-  readonly uncomputed_reason?: string | undefined
-}
-
 /** Evaluated scenario entry written back to `scenarios/model.json.scenarios[]`. */
 export interface WhatIfScenarioComputed {
   readonly id: string

@@ -9,7 +9,6 @@ import {
   PHASES,
   RUN_TYPES,
   TRANSITIONS,
-  deriveCurrent,
   isTransitionAllowed,
   mutateState,
   readState,
@@ -184,7 +183,6 @@ test('seeded phase-graph walks enumerate RUN_TYPES and keep gate derivations con
 
     for (const phase of path) {
       const state = modelState(phase, runType, schemaVersion, terminal === 'draft_by_agent' ? 'draft_by_agent' : terminal)
-      assert.match(deriveCurrent(state), new RegExp(`^- phase: ${phase}$`, 'm'))
       const gate = nextGate(state)
       if (gate.target !== null) assert.deepEqual(gate.gates, phaseGates(runType, gate.target, schemaVersion))
       if (terminal !== 'draft_by_agent') assert.deepEqual(gate.gates, [])

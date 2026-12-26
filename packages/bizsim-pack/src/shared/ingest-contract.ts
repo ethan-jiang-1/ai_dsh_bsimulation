@@ -3,8 +3,6 @@
  * `bsim check --gate sources`, host projections, and cockpit UI receipts.
  */
 
-export type IngestFileStatus = 'converted' | 'raw_only' | 'scanned_pdf' | 'skipped'
-
 export type IngestNoticeCode =
   | 'pdf_image_pages'
   | 'pdf_page_order_approx'

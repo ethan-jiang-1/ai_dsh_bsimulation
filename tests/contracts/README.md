@@ -89,6 +89,7 @@ policy suites stay under `tests/checks/`.
 | `session-trace.spec.ts` | the session trace fixture exposes preset, persona, tool face, assistant and turn end |
 | `situation-engine.spec.ts` | pure 3-axis `deriveCaseSituation()`, `store.ts` `syncStale` action freeze / `no-run` eviction, and expanded `projectionFingerprint` |
 | `spec-trace.spec.ts` | every requirement has exactly one proof row |
+| `state-truthful-types.spec.ts` | state-truthful type unions, one shared `assertNever`, `BIZSIM_ERROR_CODES`-owned web codes, `getHostService` validation, and the `ArtifactSink` error-class split |
 | `capability-guide.spec.ts` | the capability guide exists with its six blocks, stays 1:1 with `openspec/specs/`, and is reachable from the entry chain |
 | `stale-phrases.spec.ts` | live carriers do not repeat retired phrases |
 | `surface.spec.ts` | the recorded surface matches the pack the tarball ships |

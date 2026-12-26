@@ -138,22 +138,28 @@ test('presentEvidenceInvalidation returns a discriminated PresentWatermark for s
   const marker = path.join(runDir, 'logs', 'present.invalidated.json')
   fs.mkdirSync(path.dirname(marker), { recursive: true })
   fs.writeFileSync(marker, JSON.stringify({ invalidated_at: '2026-12-21T00:00:00.000Z', session_id: SESSION, max_seq: 12 }))
-  assert.deepEqual(presentEvidenceInvalidation(runDir)?.watermark, { kind: 'seq', maxSeq: 12 })
+  assert.deepEqual(presentEvidenceInvalidation(runDir), {
+    kind: 'at',
+    at: Date.parse('2026-12-21T00:00:00.000Z'),
+    sessionId: SESSION,
+    watermark: { kind: 'seq', maxSeq: 12 },
+  })
 
   fs.writeFileSync(marker, JSON.stringify({ invalidated_at: '2026-12-21T00:00:00.000Z', session_id: SESSION, max_seq: null }))
-  assert.deepEqual(presentEvidenceInvalidation(runDir)?.watermark, { kind: 'since_rerun' })
+  assert.equal(presentEvidenceInvalidation(runDir)?.kind, 'at')
+  assert.deepEqual((presentEvidenceInvalidation(runDir) as { watermark: unknown }).watermark, { kind: 'since_rerun' })
 
   fs.writeFileSync(marker, JSON.stringify({ invalidated_at: '2026-12-21T00:00:00.000Z', session_id: SESSION }))
-  assert.deepEqual(presentEvidenceInvalidation(runDir)?.watermark, { kind: 'since_rerun' })
+  assert.deepEqual((presentEvidenceInvalidation(runDir) as { watermark: unknown }).watermark, { kind: 'since_rerun' })
 
   fs.writeFileSync(marker, JSON.stringify({ invalidated_at: '2026-12-21T00:00:00.000Z', session_id: SESSION, max_seq: -1 }))
-  assert.deepEqual(presentEvidenceInvalidation(runDir)?.watermark, { kind: 'seq', maxSeq: Number.MAX_SAFE_INTEGER })
+  assert.deepEqual((presentEvidenceInvalidation(runDir) as { watermark: unknown }).watermark, { kind: 'never' })
 
   fs.writeFileSync(marker, JSON.stringify({ invalidated_at: '2026-12-21T00:00:00.000Z', session_id: SESSION, max_seq: 'bad' }))
-  assert.deepEqual(presentEvidenceInvalidation(runDir)?.watermark, { kind: 'seq', maxSeq: Number.MAX_SAFE_INTEGER })
+  assert.deepEqual((presentEvidenceInvalidation(runDir) as { watermark: unknown }).watermark, { kind: 'never' })
 
   fs.writeFileSync(marker, '{not-json')
-  assert.deepEqual(presentEvidenceInvalidation(runDir)?.watermark, { kind: 'seq', maxSeq: Number.MAX_SAFE_INTEGER })
+  assert.deepEqual(presentEvidenceInvalidation(runDir), { kind: 'never' })
 })
 
 test('receipt-backed publishRun honors since_rerun invalidation marker timestamps', () => {
@@ -210,4 +216,3 @@ test('receipt-backed publishRun honors since_rerun invalidation marker timestamp
     fs.rmSync(base, { recursive: true, force: true })
   }
 })
-

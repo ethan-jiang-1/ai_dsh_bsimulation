@@ -1,6 +1,7 @@
 import path from 'node:path'
 import type { BasisStatusCounts } from './basis-counts.ts'
 import {
+  artifactSink,
   basisStats,
   portableProjectionText,
   pushUniqueError,
@@ -14,7 +15,7 @@ import { panelVerdictClass } from '../lib/gates/panel.ts'
 import { decisionRows } from '../lib/decisions.ts'
 import { GrammarError, parseDocument, type ParsedDocument } from '../lib/document.ts'
 import { validationVerdict } from '../lib/md.ts'
-import { PHASES, type RunState } from '../lib/state.ts'
+import { PHASES, type RunPhase, type RunState } from '../lib/state.ts'
 import { PHASE_LOG_GATES, phaseGates } from '../lib/check.ts'
 import { hasSessionLog, listChildSubagents, type ChildSubagentSummary } from '../lib/session-log.ts'
 import { asText, fsFailureClauseOf, isRecord } from '../lib/value.ts'
@@ -29,6 +30,7 @@ import type {
   ProcessVerdictRow,
   SubagentEntry,
 } from '../shared/contracts.ts'
+import { assertNever } from '../shared/contracts.ts'
 
 /**
  * Read-only process document for the cockpit. It reads only known bundle files,
@@ -74,6 +76,7 @@ interface PhaseArtifactPresence {
 }
 
 interface PhaseEntry extends ProcessPhaseEntry {
+  readonly id: RunPhase
   readonly artifacts: readonly PhaseArtifactPresence[]
   readonly gates: readonly AggregatedGate[]
 }
@@ -287,7 +290,7 @@ function readFindings(doc: ParsedDocument): ProcessFindingRow[] {
 }
 
 function readPev(runDir: string, state: RunState, errors: string[]): ProcessPevSummary {
-  const picked = selectLatestPevLane(runDir, state, errors, { maxDirs: MAX_PEV_DIRS, maxFileBytes: MAX_FILE_BYTES })
+  const picked = selectLatestPevLane(runDir, state, artifactSink(errors), { maxDirs: MAX_PEV_DIRS, maxFileBytes: MAX_FILE_BYTES })
   if (!picked) {
     return {
       lane: null,
@@ -520,7 +523,7 @@ function summaryOf(
     case 'closed':
       return phase.state !== 'pending' && present('final') ? { key: 'closedDelivered' } : { key: 'closedPending' }
     default:
-      return { key: 'unknown' }
+      return assertNever(phase.id, 'ProcessPhaseEntry.id')
   }
 }
 
@@ -586,9 +589,9 @@ export function buildProcessDetail(runDir: string, state: RunState, options: Bui
   const { verdicts, truncated: verdictsTruncated, distribution, seats: verdictSeats } = readVerdicts(runDir, errors)
   const pev = readPev(runDir, state, errors)
   const artifacts = phaseArtifacts(runDir, state, verdicts, pev, errors)
-  const basis = basisStats(runDir, errors)
-  const members = safeComparisonSet(runDir, errors)
-  const exhausted = safeRetryExhausted(runDir, members, errors)
+  const basis = basisStats(runDir, artifactSink(errors))
+  const members = safeComparisonSet(runDir, artifactSink(errors))
+  const exhausted = safeRetryExhausted(runDir, members, artifactSink(errors))
   const phases = phaseStates(state, hitl, exhausted).map((phase) => {
     const withGates: PhaseEntry = {
       ...phase,

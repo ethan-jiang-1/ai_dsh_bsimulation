@@ -70,17 +70,23 @@ function parsePeriodInputs(rawPeriods: unknown, strategyId: string): CashflowPer
     if (!isRecord(entry)) {
       throw new Error(`strategy ${strategyId}.periods[${index}] must be an object`)
     }
-    return {
+    const hasMargin = entry.gross_margin !== undefined
+    const hasCogs = entry.cogs !== undefined
+    if (hasMargin === hasCogs) {
+      throw new Error(`strategy ${strategyId} period ${index + 1} must define exactly one of gross_margin (0..1) or cogs (>= 0)`)
+    }
+    const common = {
       t: typeof entry.t === 'number' ? entry.t : Number.NaN,
       revenue: typeof entry.revenue === 'number' ? entry.revenue : Number.NaN,
-      ...(entry.gross_margin !== undefined ? { gross_margin: asOptionalFiniteNumber(entry.gross_margin) ?? Number.NaN } : {}),
-      ...(entry.cogs !== undefined ? { cogs: asOptionalFiniteNumber(entry.cogs) ?? Number.NaN } : {}),
       fixed_opex: typeof entry.fixed_opex === 'number' ? entry.fixed_opex : Number.NaN,
       ...(entry.variable_spend !== undefined ? { variable_spend: asOptionalFiniteNumber(entry.variable_spend) ?? Number.NaN } : {}),
       ...(entry.capex !== undefined ? { capex: asOptionalFiniteNumber(entry.capex) ?? Number.NaN } : {}),
       ...(entry.ar_days !== undefined ? { ar_days: asOptionalFiniteNumber(entry.ar_days) ?? Number.NaN } : {}),
       ...(entry.ap_days !== undefined ? { ap_days: asOptionalFiniteNumber(entry.ap_days) ?? Number.NaN } : {}),
     }
+    return hasMargin
+      ? { ...common, gross_margin: asOptionalFiniteNumber(entry.gross_margin) ?? Number.NaN }
+      : { ...common, cogs: asOptionalFiniteNumber(entry.cogs) ?? Number.NaN }
   })
 }
 

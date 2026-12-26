@@ -1,13 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { removePathForce } from './case-ops.ts'
 import { GrammarError, RULE } from './document.ts'
 import { assertContainedPath, canonicalPath, type ContainedPath } from './paths.ts'
 import { caseFiles, readJsonObject } from './read.ts'
 import { describeSessionLookup, forEachSessionEvent } from './session-log.ts'
 import { errorCodeOf, errorMessageOf, isRecord } from './value.ts'
 import { isDirectoryPath } from './workspace.ts'
-import { appendContained, writeAtomic, type TransactionEntry } from './write.ts'
+import { appendContained, type TransactionEntry } from './write.ts'
 
 const RECEIPT_FILE = 'logs/present.jsonl'
 const INVALIDATED_FILE = 'logs/present.invalidated.json'
@@ -189,28 +188,24 @@ export function presentEvidenceInvalidationEntries(
   return entries
 }
 
-export function invalidatePresentEvidence(
-  runDir: string,
-  plan: PresentEvidenceInvalidationPlan = { sessionId: null, maxSeq: null },
-): void {
-  const receipt = assertContainedPath(runDir, RECEIPT_FILE, { rejectSymlinks: true }).target
-  removePathForce(receipt)
-  writeAtomic(
-    runDir,
-    INVALIDATED_FILE,
-    `${JSON.stringify({ invalidated_at: new Date().toISOString(), session_id: plan.sessionId, max_seq: plan.maxSeq })}\n`,
-  )
-}
-
 /**
- * Discriminated union replacing nullable `maxSeq`: callers must handle both
- * an observed sequence watermark and a rerun whose linked log was unreadable.
+ * Discriminated union replacing nullable `maxSeq`: callers must handle an
+ * observed sequence watermark, a rerun whose linked log was unreadable, and an
+ * invalid watermark that invalidates every candidate.
  */
 export type PresentWatermark =
   | { readonly kind: 'seq'; readonly maxSeq: number }
   | { readonly kind: 'since_rerun' }
+  | { readonly kind: 'never' }
 
-export interface PresentEvidenceInvalidation {
+/** A readable invalidation marker; `kind: 'never'` invalidates every candidate. */
+export type PresentEvidenceInvalidation =
+  | { readonly kind: 'never' }
+  | PresentEvidenceInvalidationRecord
+
+/** The readable timestamp/session record behind a `kind: 'at'` invalidation. */
+export interface PresentEvidenceInvalidationRecord {
+  readonly kind: 'at'
   readonly at: number
   readonly sessionId: string | null
   readonly watermark: PresentWatermark
@@ -220,29 +215,19 @@ export interface PresentEvidenceInvalidation {
 export function presentEvidenceInvalidation(runDir: string): PresentEvidenceInvalidation | null {
   const res = readJsonObject(runDir, INVALIDATED_FILE)
   if (!res.ok) {
-    return res.status === 'absent'
-      ? null
-      : { at: Number.MAX_SAFE_INTEGER, sessionId: null, watermark: { kind: 'seq', maxSeq: Number.MAX_SAFE_INTEGER } }
+    return res.status === 'absent' ? null : { kind: 'never' }
   }
   const value = res.value.invalidated_at
   const at = typeof value === 'string' ? Date.parse(value) : Number.NaN
+  if (!Number.isFinite(at)) return { kind: 'never' }
   const sessionId = typeof res.value.session_id === 'string' ? res.value.session_id : null
   const rawMax = res.value.max_seq
   const watermark: PresentWatermark = typeof rawMax === 'number' && Number.isInteger(rawMax) && rawMax >= 0
     ? { kind: 'seq', maxSeq: rawMax }
     : rawMax === undefined || rawMax === null
       ? { kind: 'since_rerun' }
-      : { kind: 'seq', maxSeq: Number.MAX_SAFE_INTEGER }
-  return {
-    at: Number.isFinite(at) ? at : Number.MAX_SAFE_INTEGER,
-    sessionId,
-    watermark,
-  }
-}
-
-/** The timestamp of the last rerun invalidation, or null when none was recorded. */
-export function presentEvidenceInvalidatedAt(runDir: string): number | null {
-  return presentEvidenceInvalidation(runDir)?.at ?? null
+      : { kind: 'never' }
+  return { kind: 'at', at, sessionId, watermark }
 }
 
 export function readPresentReceipts(runDir: string): PresentReceiptRow[] {

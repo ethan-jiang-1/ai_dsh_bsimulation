@@ -394,7 +394,7 @@ function hasRunBoundTarget(workingDirectory?: string, cwd?: string): boolean {
 function findMatchedRunPath(rows: readonly CaseWorkspaceGroupRow[], props: { sessionId?: string | undefined }): string | null {
   let matchPath: string | null = null
   for (const ws of rows) {
-    for (const run of ws.runs ?? []) {
+    for (const run of ws.runs) {
       if (run.isRun && run.sessionId === props.sessionId) {
         matchPath = run.path
         break

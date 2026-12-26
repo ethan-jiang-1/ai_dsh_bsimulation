@@ -34,6 +34,7 @@ import type {
   ProjectionPublishState,
   ProjectionResearchState,
 } from '../shared/contracts.ts'
+import type { ArtifactSink } from './projection.ts'
 
 /** Enriched read-only v9 fields attached to `RunProjection`. */
 export interface ProjectionEnrichment {
@@ -50,14 +51,14 @@ export interface ProjectionEnrichment {
   readonly materials: ProjectionMaterialsReadability | null
 }
 
-function recordReadFailure(errors: string[], label: string, error: unknown): void {
+function recordReadFailure(errors: ArtifactSink, label: string, error: unknown): void {
   if (!isArtifactReadError(error)) throw error
   const line = `${label}: ${fsFailureClauseOf(error)}`
-  const sink = errors as string[] & { gate?: string[] }
-  if (error instanceof GrammarError && sink.gate) {
-    if (!sink.gate.includes(line)) sink.gate.push(line)
-    return
-  }
+  if (error instanceof GrammarError) pushOnce(errors.gateErrors, line)
+  else pushOnce(errors.readErrors, line)
+}
+
+function pushOnce(errors: string[], line: string): void {
   if (!errors.includes(line)) errors.push(line)
 }
 
@@ -97,7 +98,7 @@ function summarizeCandidate(
   runDir: string,
   id: string,
   inSet: boolean,
-  errors: string[],
+  errors: ArtifactSink,
 ): ProjectionCandidateSummary {
   const files = caseFiles(runDir)
   let digestPlan: string | null = null
@@ -138,7 +139,7 @@ function summarizeCandidate(
   }
 }
 
-function collectCandidatesState(runDir: string, state: RunState, errors: string[]): ProjectionCandidatesState {
+function collectCandidatesState(runDir: string, state: RunState, errors: ArtifactSink): ProjectionCandidatesState {
   let setMembers: string[] = []
   let exhausted = false
   try {
@@ -170,12 +171,12 @@ function collectCandidatesState(runDir: string, state: RunState, errors: string[
   }
 }
 
-function collectResearchState(runDir: string, errors: string[]): ProjectionResearchState {
+function collectResearchState(runDir: string, errors: ArtifactSink): ProjectionResearchState {
   const res = readJsonObject(runDir, 'research/plan.json')
   if (!res.ok) {
     if (res.status !== 'absent') {
       const line = `research/plan.json: ${fsFailureClauseOf(res.error)}`
-      if (!errors.includes(line)) errors.push(line)
+      pushOnce(errors.readErrors, line)
     }
     return { status: 'absent', urlCount: 0, approved: false }
   }
@@ -191,20 +192,15 @@ function collectResearchState(runDir: string, errors: string[]): ProjectionResea
 }
 
 /** Record a content-shape complaint in the sink's gate sibling when it has one. */
-function noteContentError(errors: string[], line: string): void {
-  const gate = (errors as string[] & { gate?: string[] }).gate
-  if (gate) {
-    if (!gate.includes(line)) gate.push(line)
-    return
-  }
-  if (!errors.includes(line)) errors.push(line)
+function noteContentError(errors: ArtifactSink, line: string): void {
+  pushOnce(errors.gateErrors, line)
 }
 
 function collectPublishState(
   runDir: string,
   state: RunState,
   finalInfo: { readonly exists: boolean },
-  errors: string[],
+  errors: ArtifactSink,
 ): ProjectionPublishState {
   let receiptCount = 0
   let finalReceipt = false
@@ -237,20 +233,30 @@ function collectPublishState(
   const status = typeof state.status === 'string' ? state.status : ''
   const closedUnpublished = state.phase === 'closed' && status === 'closed_unpublished'
   const acceptedWorkingView = state.phase === 'closed' && status === 'accepted_working_view'
-  const published = acceptedWorkingView
-  const finalIsFile = finalInfo.exists && !errors.some(line => /^deliverables\/FINAL\.md:/.test(line))
-  return {
-    published,
-    verified: finalReceipt && finalIsFile,
-    finalExists: finalInfo.exists,
-    receiptCount,
-    status,
-    closedUnpublished,
-    acceptedWorkingView,
-  }
+  const finalIsFile = finalInfo.exists && !errors.readErrors.some(line => /^deliverables\/FINAL\.md:/.test(line))
+  const verified = finalReceipt && finalIsFile
+  return acceptedWorkingView
+    ? {
+      published: true,
+      verified,
+      finalExists: finalInfo.exists,
+      receiptCount,
+      status,
+      closedUnpublished: false,
+      acceptedWorkingView: true,
+    }
+    : {
+      published: false,
+      verified,
+      finalExists: finalInfo.exists,
+      receiptCount,
+      status,
+      closedUnpublished,
+      acceptedWorkingView: false,
+    }
 }
 
-function collectLineageState(runDir: string, state: RunState, errors: string[]): ProjectionLineage {
+function collectLineageState(runDir: string, state: RunState, errors: ArtifactSink): ProjectionLineage {
   const files = caseFiles(runDir)
   const iterations = new Set<string>()
   for (const dir of ['reruns', 'history']) {
@@ -265,15 +271,16 @@ function collectLineageState(runDir: string, state: RunState, errors: string[]):
       recordReadFailure(errors, dir, error)
     }
   }
-  const parentRun = isRecord(state) && typeof state.parent_run === 'string' ? state.parent_run : null
   return {
-    parentRun,
+    // `state.parent_run` was never a RunState field; the lineage slot stays a
+    // wire placeholder (always null) instead of reading a ghost property.
+    parentRun: null,
     iteration: state.iteration,
     rerunCount: iterations.size,
   }
 }
 
-function collectDecisions(runDir: string, errors: string[]): ProjectionDecisionRow[] {
+function collectDecisions(runDir: string, errors: ArtifactSink): ProjectionDecisionRow[] {
   try {
     return decisionRows(runDir).map(row => ({
       id: row.id,
@@ -291,7 +298,7 @@ function collectDecisions(runDir: string, errors: string[]): ProjectionDecisionR
   }
 }
 
-function collectFeedbackNotes(runDir: string, errors: string[]): ProjectionFeedbackNotes {
+function collectFeedbackNotes(runDir: string, errors: ArtifactSink): ProjectionFeedbackNotes {
   const files = caseFiles(runDir)
   const file = path.join(runDir, 'human/FEEDBACK.md')
   const problems: string[] = []
@@ -354,11 +361,11 @@ export function readMaterialsManifest(
 
 function collectMaterialsReadability(
   runDir: string,
-  errors: string[],
+  errors: ArtifactSink,
 ): ProjectionMaterialsReadability | null {
   return readMaterialsManifest(
     runDir,
-    (line) => { if (!errors.includes(line)) errors.push(line) },
+    (line) => { pushOnce(errors.readErrors, line) },
     (line) => { noteContentError(errors, line) },
   )
 }
@@ -399,7 +406,7 @@ export function collectProjectionEnrichment(
   state: RunState,
   refusals: readonly string[],
   finalInfo: { readonly exists: boolean },
-  readErrors: string[],
+  readErrors: ArtifactSink,
 ): ProjectionEnrichment {
   const packCompat = collectPackCompat(runDir, state)
   const candidates = collectCandidatesState(runDir, state, readErrors)
@@ -417,7 +424,7 @@ export function collectProjectionEnrichment(
       method_version: simulation.method_version,
     },
     pack_compat: packCompat,
-    blockers: collectBlockers(state, refusals, packCompat, readErrors),
+    blockers: collectBlockers(state, refusals, packCompat, readErrors.readErrors),
     candidates,
     research,
     publish,

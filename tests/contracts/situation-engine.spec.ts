@@ -91,7 +91,14 @@ test('deriveCaseSituation maps every stage, owner, and fault axis deterministica
   const pubSit = deriveCaseSituation({
     projection: {
       run: { id: 'case-pub', phase: 'closed', status: 'closed_unpublished' },
-      publish: { published: true, verified: true, finalExists: true, receiptCount: 1 },
+      publish: {
+        published: true,
+        verified: true,
+        finalExists: true,
+        receiptCount: 1,
+        closedUnpublished: false,
+        acceptedWorkingView: true,
+      },
     },
     wsConnected: true,
   })

@@ -64,18 +64,30 @@ export interface GateAggregateResult {
   readonly legacy?: string[]
 }
 
-export interface RunGateResult {
+interface RunGateResultBase {
   readonly gate: string
   readonly ok: boolean
   readonly errors: string[]
-  readonly legacy?: boolean | string[] | undefined
   readonly note?: string | undefined
   readonly readiness?: unknown
   readonly digest?: string | null | undefined
   readonly validator_provenance?: ValidatorProvenance | undefined
-  readonly parts?: NamedGateResult[] | undefined
   readonly name?: string | undefined
 }
+
+/** One gate's result: `legacy` is the gate-level boolean skip label. */
+export interface RunGateLeafResult extends RunGateResultBase {
+  readonly legacy?: boolean | undefined
+  readonly parts?: undefined
+}
+
+/** An aggregate (`all`/`full`/composite) result: `legacy` lists the skipped gate names. */
+export interface RunGateAggregateResult extends RunGateResultBase {
+  readonly parts: NamedGateResult[]
+  readonly legacy: string[]
+}
+
+export type RunGateResult = RunGateLeafResult | RunGateAggregateResult
 
 /**
  * The append-only `logs/checks.md` gate strings each phase's rail shows. This is

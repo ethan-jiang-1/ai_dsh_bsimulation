@@ -18,15 +18,23 @@ export interface CliRunInput {
   flags: Record<string, string | boolean | undefined>
 }
 
-/** Declaration for one `bsim` CLI command or nested subcommand. */
-export interface CliCommand {
+interface CliCommandBase {
   readonly usage: string
   readonly destructive?: boolean | undefined
   readonly positionalMax?: number | undefined
   readonly flags?: Readonly<Record<string, CliFlagSpec>> | undefined
-  readonly subcommands?: Readonly<Record<string, CliCommand>> | undefined
-  readonly run?: ((args: CliRunInput) => number | Promise<number>) | undefined
 }
+
+/** A command either handles itself or owns a subcommand table (a group may do both). */
+export type CliCommand =
+  | (CliCommandBase & {
+    readonly run: (args: CliRunInput) => number | Promise<number>
+    readonly subcommands?: Readonly<Record<string, CliCommand>> | undefined
+  })
+  | (CliCommandBase & {
+    readonly subcommands: Readonly<Record<string, CliCommand>>
+    readonly run?: undefined
+  })
 
 /** Result returned by `parseCommand`. */
 export interface ParsedCommand {

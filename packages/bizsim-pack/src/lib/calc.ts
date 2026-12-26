@@ -17,12 +17,6 @@ export { parseStrictNumeric } from '../shared/what-if.ts'
 /** Closed formula definition shared across host and client. */
 export type FormulaEntry = FormulaDefinition
 
-export interface BasisItemInput {
-  readonly basis_id?: unknown
-  readonly unit?: unknown
-  readonly value?: unknown
-}
-
 export interface ComputeMetricOptions {
   readonly inputUnits?: unknown
 }

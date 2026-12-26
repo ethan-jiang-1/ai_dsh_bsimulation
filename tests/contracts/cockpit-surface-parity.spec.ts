@@ -728,7 +728,18 @@ test('Decision Desk renders six-section full-lifecycle dossier, preserves middle
     flushSync(() => {
       root.render(RealReact.createElement(decisionDocument, {
         t,
-        p: { ...readyProjection, publish: { published: true, verified: true, finalExists: true, receiptCount: 2, status: 'published' } },
+        p: {
+          ...readyProjection,
+          publish: {
+            published: true,
+            verified: true,
+            finalExists: true,
+            receiptCount: 2,
+            status: 'published',
+            closedUnpublished: false,
+            acceptedWorkingView: true,
+          },
+        },
         studio: multiStudio,
         cwd: '/ws/runs/case-b2-ready',
         sessionId: 's-b2',
@@ -744,9 +755,16 @@ test('Decision Desk renders six-section full-lifecycle dossier, preserves middle
     ;[...mountEl.querySelectorAll<HTMLButtonElement>('button')].find(b => b.getAttribute('title') === 'scenarios/SCENARIOS.md')?.click()
     ;[...mountEl.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.includes(t('studio.backToChat')))?.click()
 
-    const draftNotReady = {
+    const draftNotReady: ProjectionData = {
       ...notReadyProjection,
-      publish: { published: false, verified: false, finalExists: false, receiptCount: 0, status: 'draft' },
+      publish: {
+        published: false,
+        verified: false,
+        finalExists: false,
+        receiptCount: 0,
+        status: 'draft',
+        closedUnpublished: false,
+      },
       ask: undefined,
     }
     flushSync(() => {

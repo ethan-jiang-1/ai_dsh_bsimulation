@@ -50,20 +50,23 @@ export type CashflowPeriodUnit = 'month' | 'quarter'
 /** Classification of a strategy's cumulative net cash recovery across the forecast horizon. */
 export type CashflowPaybackKind = 'recovered' | 'positive_from_start' | 'unrecovered'
 
-/** Input assumptions for one discrete operating period `t` (`1..horizon_periods`). */
-export interface CashflowPeriodInput {
+interface CashflowPeriodInputBase {
   readonly t: number
   readonly revenue: number
-  /** Mutually exclusive with `cogs`; ratio within `0..1`. */
-  readonly gross_margin?: number | undefined
-  /** Mutually exclusive with `gross_margin`; non-negative monetary cost. */
-  readonly cogs?: number | undefined
   readonly fixed_opex: number
   readonly variable_spend?: number | undefined
   readonly capex?: number | undefined
   readonly ar_days?: number | undefined
   readonly ap_days?: number | undefined
 }
+
+/**
+ * Input assumptions for one discrete operating period `t` (`1..horizon_periods`):
+ * a gross-margin basis and a COGS basis are mutually exclusive.
+ */
+export type CashflowPeriodInput =
+  | (CashflowPeriodInputBase & { readonly gross_margin: number; readonly cogs?: undefined })
+  | (CashflowPeriodInputBase & { readonly cogs: number; readonly gross_margin?: undefined })
 
 /** Input strategy definition inside `scenarios/timeseries.json`. */
 export interface CashflowStrategyInput {
@@ -105,18 +108,22 @@ export interface CashflowComputedPeriod {
   readonly ending_cash: number
 }
 
-/** Deterministic summary KPIs computed from a strategy trajectory. */
-export interface CashflowStrategySummary {
+interface CashflowStrategySummaryBase {
   readonly min_cash: number
   readonly cash_trough_period: number
   readonly peak_funding_need: number
-  readonly payback_period: number | null
-  /** Recovery classification; `payback_period` is `null` unless `payback_kind === 'recovered'`. */
-  readonly payback_kind: CashflowPaybackKind
   readonly cumulative_net_cash: number
   readonly ending_cash: number
   readonly tco_total: number
 }
+
+/** Recovery classification; `payback_period` is `null` unless `payback_kind === 'recovered'`. */
+export type CashflowPaybackClassification =
+  | { readonly payback_kind: 'recovered'; readonly payback_period: number }
+  | { readonly payback_kind: 'positive_from_start' | 'unrecovered'; readonly payback_period: null }
+
+/** Deterministic summary KPIs computed from a strategy trajectory. */
+export type CashflowStrategySummary = CashflowStrategySummaryBase & CashflowPaybackClassification
 
 /** Full deterministic evaluation output for one strategy. */
 export interface CashflowComputedStrategy {
@@ -324,7 +331,7 @@ function resolvePayback(
   dipped: boolean,
   hadActivity: boolean,
   paybackPeriod: number | null,
-): { readonly payback_period: number | null; readonly payback_kind: CashflowPaybackKind } {
+): CashflowPaybackClassification {
   if (dipped && paybackPeriod !== null) return { payback_period: paybackPeriod, payback_kind: 'recovered' }
   if (!dipped && hadActivity) return { payback_period: null, payback_kind: 'positive_from_start' }
   return { payback_period: null, payback_kind: 'unrecovered' }
@@ -363,16 +370,17 @@ function summarizeCashflowSeries(
   const payback = resolvePayback(dipped, hadActivity, paybackPeriod)
   const safeMin = Number.isFinite(minCash) ? roundCashflow2(minCash) : 0
   const endingCash = series[series.length - 1]?.ending_cash ?? 0
-  return {
+  const summary = {
     min_cash: safeMin,
     cash_trough_period: troughPeriod,
     peak_funding_need: roundCashflow2(Math.max(0, safetyBuffer - safeMin)),
-    payback_period: payback.payback_period,
-    payback_kind: payback.payback_kind,
     cumulative_net_cash: cumulativeNet,
     ending_cash: endingCash,
     tco_total: totalTco,
   }
+  return payback.payback_kind === 'recovered'
+    ? { ...summary, payback_kind: 'recovered', payback_period: payback.payback_period }
+    : { ...summary, payback_kind: payback.payback_kind, payback_period: null }
 }
 
 function resolveOptionalNote(value: unknown, label: string): string | undefined {

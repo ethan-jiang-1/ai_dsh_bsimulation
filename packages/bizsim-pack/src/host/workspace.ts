@@ -10,7 +10,8 @@ import { readRunSetEntries, runSetDir } from '../lib/workspace.ts'
 import { readState, withLock, type RunState } from '../lib/state.ts'
 import { deriveCompass } from '../lib/navigation.ts'
 import { writeTransaction } from '../lib/write.ts'
-import { hostService, hostStateDirOf, logHost, type HostLoggerContext } from './trace-log.ts'
+import { hostStateDirOf, logHost, type HostLoggerContext } from './trace-log.ts'
+import { getHostService, type HostWorkingDirectoryService } from './host-services.ts'
 
 /** The renderable-run predicate shared with the cockpit (`lib/read.ts`). */
 export const isRunDir = isRenderableRun
@@ -20,12 +21,20 @@ export interface StartupWorkspaceResult {
   readonly source: 'env' | 'setup' | null
 }
 
-export interface ResolveRunResult {
-  readonly run?: string | undefined
-  readonly source?: 'binding' | 'owner' | 'single' | undefined
-  readonly error?: string | undefined
-  readonly runs?: readonly string[] | undefined
-}
+/** A resolved run binding, or the refusal with the candidate runs it saw. */
+export type ResolveRunResult =
+  | {
+    readonly run: string
+    readonly source: 'binding' | 'owner' | 'single'
+    readonly error?: undefined
+    readonly runs?: undefined
+  }
+  | {
+    readonly error: string
+    readonly runs: readonly string[]
+    readonly run?: undefined
+    readonly source?: undefined
+  }
 
 export interface RetirePriorViewersOptions {
   readonly workspace?: string | undefined
@@ -44,35 +53,32 @@ export interface EnterSessionOptions {
   readonly workspace?: string | undefined
 }
 
-export interface EnterSessionResult {
-  readonly run?: unknown
-  readonly retired?: readonly string[] | undefined
-  readonly reset?: string | undefined
-  readonly error?: string | undefined
-  /** A machine-readable refusal code the routes forward to the client. */
-  readonly code?: string | undefined
-}
+/** A bound/viewed run, a retired workspace, a reset workspace, or a refusal. */
+export type EnterSessionResult =
+  | {
+    readonly run: unknown
+    readonly retired: readonly string[]
+    readonly reset?: undefined
+    readonly error?: undefined
+    /** A machine-readable refusal code the routes forward to the client. */
+    readonly code?: undefined
+  }
+  | {
+    readonly run: null
+    readonly reset: string
+    readonly retired?: undefined
+    readonly error?: undefined
+    readonly code?: undefined
+  }
+  | {
+    readonly error: string
+    readonly code?: string | undefined
+    readonly run?: undefined
+    readonly retired?: undefined
+    readonly reset?: undefined
+  }
 
 export type HostWorkspaceContext = HostLoggerContext
-
-interface WorkingDirectoryService {
-  readonly get?: ((session: unknown) => unknown) | undefined
-  readonly set?: ((agent: unknown, target: string) => unknown) | undefined
-}
-
-interface WorkspaceRegistryService {
-  readonly archivedSessionIds?: Iterable<unknown> | undefined
-  readonly list?: (() => unknown) | undefined
-  readonly archiveSession?: ((id: string) => unknown) | undefined
-}
-
-interface SessionQueryService {
-  readonly observeSession?: ((id: string, opts: { readonly signal: AbortSignal }) => Promise<unknown>) | undefined
-}
-
-interface AgentsService {
-  readonly get?: ((id: string) => unknown) | undefined
-}
 
 const ENTER_MODES: readonly string[] = ['bind', 'view', 'retire', 'reset']
 
@@ -183,7 +189,7 @@ export function resolveRunForSession(
     return { error: 'session was reset; no run bound to this session', runs: runsIn(workspace).cases }
   }
   let effective: unknown = null
-  const wdService = isRecord(workingDirectory) ? (workingDirectory as WorkingDirectoryService) : null
+  const wdService = isRecord(workingDirectory) ? (workingDirectory as HostWorkingDirectoryService) : null
   try {
     effective = typeof wdService?.get === 'function' ? wdService.get(session) : null
   } catch {
@@ -324,8 +330,7 @@ export async function retirePriorViewers(
   if (ids.length === 0) return []
   const workspacePath = canonicalOrNull(workspace)
   if (!workspacePath) return []
-  const rawRegistry = hostService(ctx, 'workspaceRegistry')
-  const registry = isRecord(rawRegistry) ? (rawRegistry as WorkspaceRegistryService) : null
+  const registry = getHostService(ctx, 'workspaceRegistry')
   if (!registry || typeof registry.list !== 'function' || typeof registry.archiveSession !== 'function') return []
   let entity: Record<string, unknown> | null = null
   try {
@@ -339,11 +344,9 @@ export async function retirePriorViewers(
   }
   if (!entity || !Array.isArray(entity.sessionIds)) return []
   const sessionIdSet = new Set(entity.sessionIds as unknown[])
-  const rawQuery = hostService(ctx, 'sessionQuery')
-  const query = isRecord(rawQuery) ? (rawQuery as SessionQueryService) : null
+  const query = getHostService(ctx, 'sessionQuery')
   if (!query || typeof query.observeSession !== 'function') return []
-  const rawAgents = hostService(ctx, 'agents')
-  const agents = isRecord(rawAgents) ? (rawAgents as AgentsService) : null
+  const agents = getHostService(ctx, 'agents')
   const retired: string[] = []
   const deadline = Date.now() + RETIRE_BUDGET_MS
   for (const id of ids) {
@@ -507,18 +510,12 @@ function presetField(obj: unknown, key: string): string | null {
   return typeof val === 'string' && val.trim() !== '' ? val.trim() : null
 }
 
-interface PresetsServiceLike {
-  readonly composedPreset?: ((c: unknown) => unknown) | undefined
-  readonly presetForSession?: ((s: unknown) => unknown) | undefined
-}
-
 function livePresetFromService(
   ctx: HostWorkspaceContext | null | undefined,
   agentCtx: Record<string, unknown> | null,
   session: Record<string, unknown> | null,
 ): string | null {
-  const presets = hostService(ctx, 'agentPresets')
-  const presetsRec = isRecord(presets) ? (presets as PresetsServiceLike) : null
+  const presetsRec = getHostService(ctx, 'agentPresets')
   const fromComposed = agentCtx && typeof presetsRec?.composedPreset === 'function'
     ? presetsRec.composedPreset(agentCtx)
     : null
@@ -588,8 +585,7 @@ function collectStringIds(value: unknown, out: Set<string>): void {
 
 function archivedSessionIdsOf(ctx: HostWorkspaceContext | null | undefined): Set<string> {
   const archived = new Set<string>()
-  const raw = hostService(ctx, 'workspaceRegistry')
-  const registry = isRecord(raw) ? (raw as WorkspaceRegistryService) : null
+  const registry = getHostService(ctx, 'workspaceRegistry')
   if (!registry) return archived
   try {
     // DSH WorkspaceRegistry exposes archivedSessionIds on the registry instance itself.
@@ -611,8 +607,7 @@ function archivedSessionIdsOf(ctx: HostWorkspaceContext | null | undefined): Set
 function isLiveOwnerAgent(ctx: HostWorkspaceContext | null | undefined, owner: string): boolean {
   const archived = archivedSessionIdsOf(ctx)
   if (archived.has(owner)) return false
-  const rawAgents = hostService(ctx, 'agents')
-  const agents = isRecord(rawAgents) ? (rawAgents as AgentsService) : null
+  const agents = getHostService(ctx, 'agents')
   const agent = typeof agents?.get === 'function' ? agents.get(owner) : null
   if (!isRecord(agent)) return false
   return agent.status !== 'archived'
@@ -653,8 +648,7 @@ function disposeObserved(observed: unknown): void {
 }
 
 async function observeSessionSafely(ctx: HostWorkspaceContext | null | undefined, sessionId: string): Promise<unknown> {
-  const rawQuery = hostService(ctx, 'sessionQuery')
-  const query = isRecord(rawQuery) ? (rawQuery as SessionQueryService) : null
+  const query = getHostService(ctx, 'sessionQuery')
   if (!query || typeof query.observeSession !== 'function') return null
   try {
     return (await query.observeSession(sessionId, { signal: AbortSignal.timeout(RETIRE_READ_TIMEOUT_MS) })) ?? null
@@ -717,11 +711,10 @@ export async function resolveSessionRun(
   { allowSingle = false }: { readonly allowSingle?: boolean } = {},
 ): Promise<ResolveRunResult | null> {
   if (typeof sessionId !== 'string' || sessionId === '') return null
-  const rawAgents = hostService(ctx, 'agents')
-  const agents = isRecord(rawAgents) ? (rawAgents as AgentsService) : null
+  const agents = getHostService(ctx, 'agents')
   const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
   if (isRecord(agent)) {
-    return resolveRunForSession(agent.session, { ctx, workingDirectory: hostService(ctx, 'workingDirectory'), allowSingle })
+    return resolveRunForSession(agent.session, { ctx, workingDirectory: getHostService(ctx, 'workingDirectory'), allowSingle })
   }
   const observed = await observeSessionSafely(ctx, sessionId)
   if (!observed) return null
@@ -761,8 +754,7 @@ async function resetSessionWorkspace(
   // must not demote a viewer (BUG-735 review). `wasView` restores it if the
   // working-directory write itself fails.
   const wasView = isHostViewSession(ctx, sessionId)
-  const rawAgents = hostService(ctx, 'agents')
-  const agents = isRecord(rawAgents) ? (rawAgents as AgentsService) : null
+  const agents = getHostService(ctx, 'agents')
   const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
   const agentRec = isRecord(agent) ? agent : null
   const sessionRec = agentRec && isRecord(agentRec.session) ? agentRec.session : null
@@ -776,8 +768,7 @@ async function resetSessionWorkspace(
   // the same refusal bind/view give instead of a 200 for an effect that did not
   // happen (a dormant persisted session hits this too).
   if (!agentRec) return { error: `session ${sessionId} has no live agent`, code: 'no-live-agent' }
-  const rawService = hostService(ctx, 'workingDirectory')
-  const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
+  const service = getHostService(ctx, 'workingDirectory')
   if (!service || typeof service.set !== 'function') {
     return { error: 'workingDirectory service is unavailable', code: 'no-working-directory' }
   }
@@ -919,8 +910,7 @@ export async function rehydrateLegacySessionDirectory(
   if (isHostViewSession(ctx, sessionId) || isHostResetSession(ctx, sessionId)) return { rehydrated: false }
   if (ownershipRefusalReason(ctx, agentOrSession) !== null) return { rehydrated: false }
 
-  const rawService = hostService(ctx, 'workingDirectory')
-  const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
+  const service = getHostService(ctx, 'workingDirectory')
   if (!service || typeof service.set !== 'function') return { rehydrated: false }
   try {
     const current = typeof service.get === 'function' ? service.get(session) : null
@@ -936,8 +926,7 @@ export async function rehydrateLegacySessionDirectory(
     return { rehydrated: false }
   }
 
-  const rawAgents = hostService(ctx, 'agents')
-  const agents = isRecord(rawAgents) ? (rawAgents as AgentsService) : null
+  const agents = getHostService(ctx, 'agents')
   const targetAgent = (rec && isRecord(rec.session) ? rec : null)
     ?? (typeof agents?.get === 'function' ? agents.get(sessionId) : null)
     ?? { session }
@@ -964,8 +953,7 @@ export async function enterSession(
   if (typeof sessionId !== 'string' || sessionId === '') return { error: 'sessionId is required' }
   if (mode === 'reset') return resetSessionWorkspace(ctx, sessionId, requestedWorkspace)
   if (typeof run !== 'string' || run === '') return { error: 'run is required' }
-  const rawAgents = hostService(ctx, 'agents')
-  const agents = isRecord(rawAgents) ? (rawAgents as AgentsService) : null
+  const agents = getHostService(ctx, 'agents')
   const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
   if (!isRecord(agent)) {
     return enterDormantSession(ctx, sessionId, run, mode, takeover, candidates, activeSessions)
@@ -979,8 +967,7 @@ export async function enterSession(
   const workspace = headerRec?.cwd ?? null
   const check = validateEnterTarget(ctx, workspace, run, mode, sessionId, takeover)
   if (check.error !== undefined) return { error: check.error }
-  const rawService = hostService(ctx, 'workingDirectory')
-  const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
+  const service = getHostService(ctx, 'workingDirectory')
   if (!service || typeof service.set !== 'function') return { error: 'working-directory service is unavailable' }
   const wasView = isHostViewSession(ctx, sessionId)
   let takeoverSnapshot: RunState | null = null
@@ -1058,8 +1045,7 @@ export function effectiveWorkingDirOf(ctx: HostWorkspaceContext | null | undefin
   const session = agentRec && isRecord(agentRec.session) ? agentRec.session : null
   if (!session) return null
   try {
-    const rawService = typeof ctx?.get === 'function' ? ctx.get('workingDirectory') : null
-    const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
+    const service = getHostService(ctx, 'workingDirectory')
     const fromService = service && typeof service.get === 'function' ? service.get(session) : null
     if (typeof fromService === 'string' && fromService.trim() !== '') return fromService
   } catch {
@@ -1080,11 +1066,10 @@ export function sessionDirectoryOf(ctx: HostWorkspaceContext | null | undefined,
   const agentRec = isRecord(agent) ? agent : null
   const session = agentRec && isRecord(agentRec.session) ? agentRec.session : null
   if (!session) return null
-  let service: WorkingDirectoryService | null = null
+  let service: HostWorkingDirectoryService | null = null
   let fromService: unknown = null
   try {
-    const rawService = typeof ctx?.get === 'function' ? ctx.get('workingDirectory') : null
-    service = isRecord(rawService) ? rawService : null
+    service = getHostService(ctx, 'workingDirectory')
     fromService = service && typeof service.get === 'function' ? service.get(session) : null
   } catch {
     // Fall through cleanly if the optional service throws.
@@ -1159,8 +1144,7 @@ export function activeLeadCaseDirOf(ctx: HostWorkspaceContext | null | undefined
     : (typeof session.id === 'string' && session.id !== '' ? session.id : null)
   if (sessionId === null || isHostViewSession(ctx, sessionId)) return null
   if (typeof header?.cwd !== 'string' || header.cwd.trim() === '' || isRunDir(header.cwd)) return null
-  const rawService = hostService(ctx, 'workingDirectory')
-  const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
+  const service = getHostService(ctx, 'workingDirectory')
   if (isHostResetSession(ctx, sessionId)) {
     let rawEffective: unknown = null
     try {

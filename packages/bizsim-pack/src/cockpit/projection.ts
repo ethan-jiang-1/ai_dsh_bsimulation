@@ -189,32 +189,34 @@ export interface RunProjection extends ProjectionData {
 
 
 /**
- * A sink for artifact failures that carries its sibling gate list.
- *
- * Most helpers read documents; a parse (`GrammarError`) is a content error the
- * gate class owns, while an fs failure is a true read failure. The array carries
- * the gate list so the helper signatures stay one-sink.
+ * The two artifact failure classes of one projection read pass: unreadable
+ * artifacts and content/gate complaints. Most helpers read documents; a parse
+ * (`GrammarError`) is a content error the gate class owns, while an fs failure
+ * is a true read failure.
  */
-interface ArtifactSink extends Array<string> {
-  gate?: string[] | undefined
+export interface ArtifactSink {
+  readonly readErrors: string[]
+  readonly gateErrors: string[]
+}
+
+/** A sink over one plain list, for callers that do not split the two classes. */
+export function artifactSink(errors: string[]): ArtifactSink {
+  return { readErrors: errors, gateErrors: errors }
 }
 
 function isGrammarError(error: unknown): boolean {
   return Boolean(error && typeof error === 'object' && 'name' in error && (error as { name?: unknown }).name === 'GrammarError')
 }
 
-/** Record one caught artifact failure into its class, if the sink names one. */
-function noteArtifact(sink: string[], error: unknown, line: string): void {
-  const gate = (sink as ArtifactSink).gate
-  if (gate && isGrammarError(error)) pushUniqueError(gate, line)
-  else pushUniqueError(sink, line)
+/** Record one caught artifact failure into its class. */
+function noteArtifact(sink: ArtifactSink, error: unknown, line: string): void {
+  if (isGrammarError(error)) pushUniqueError(sink.gateErrors, line)
+  else pushUniqueError(sink.readErrors, line)
 }
 
 /** Record one known content/parse failure without an error object. */
-function noteContent(sink: string[], line: string): void {
-  const gate = (sink as ArtifactSink).gate
-  if (gate) pushUniqueError(gate, line)
-  else pushUniqueError(sink, line)
+function noteContent(sink: ArtifactSink, line: string): void {
+  pushUniqueError(sink.gateErrors, line)
 }
 
 /** Push one error line if not already recorded. */
@@ -242,7 +244,7 @@ export function portableProjectionText(runDir: string, text: string): string {
 }
 
 /** `comparisonSet` reads the decisions ledger; an unreadable one is data, not a crash. */
-export function safeComparisonSet(runDir: string, errors: string[]): string[] | null {
+export function safeComparisonSet(runDir: string, errors: ArtifactSink): string[] | null {
   try {
     return comparisonSet(runDir)
   } catch (error) {
@@ -253,7 +255,7 @@ export function safeComparisonSet(runDir: string, errors: string[]): string[] | 
 }
 
 /** `retryExhausted` reads candidate PEV-C lanes; unreadable lanes degrade to false + error. */
-export function safeRetryExhausted(runDir: string, members: readonly string[] | null, errors: string[]): boolean {
+export function safeRetryExhausted(runDir: string, members: readonly string[] | null, errors: ArtifactSink): boolean {
   if (members === null) return false
   try {
     return retryExhausted(runDir, members)
@@ -265,7 +267,7 @@ export function safeRetryExhausted(runDir: string, members: readonly string[] | 
 }
 
 /** `latestDecision` reads the decisions ledger; an unreadable one is data, not a crash. */
-function safeLatestDecision(runDir: string, type: string, phases: readonly string[] | null, errors: string[]) {
+function safeLatestDecision(runDir: string, type: string, phases: readonly string[] | null, errors: ArtifactSink) {
   try {
     return latestDecision(runDir, type, phases)
   } catch (error) {
@@ -276,7 +278,7 @@ function safeLatestDecision(runDir: string, type: string, phases: readonly strin
 }
 
 /** Count the data rows of one table through the grammar; a malformed table is an error row. */
-function countTableRows(runDir: string, errors: string[], rel: string, matcher: RegExp | null = null): number {
+function countTableRows(runDir: string, errors: ArtifactSink, rel: string, matcher: RegExp | null = null): number {
   const file = path.join(runDir, rel)
   const files = caseFiles(runDir)
   try {
@@ -291,7 +293,7 @@ function countTableRows(runDir: string, errors: string[], rel: string, matcher: 
   }
 }
 
-function sourceIds(runDir: string, errors: string[]): string[] | null {
+function sourceIds(runDir: string, errors: ArtifactSink): string[] | null {
   const res = readJsonObject(runDir, 'basis/sources.json')
   if (res.status === 'absent') return []
   if (!res.ok) {
@@ -313,7 +315,7 @@ function sourceIds(runDir: string, errors: string[]): string[] | null {
 }
 
 /** Read `basis/basis.json` status breakdown, degrading corrupt files into `errors[]`. */
-export function basisStats(runDir: string, errors: string[]): BasisStatusCounts | null {
+export function basisStats(runDir: string, errors: ArtifactSink): BasisStatusCounts | null {
   const res = readJsonObject(runDir, 'basis/basis.json')
   if (res.status === 'absent') return null
   if (!res.ok) {
@@ -328,7 +330,7 @@ export function basisStats(runDir: string, errors: string[]): BasisStatusCounts 
   return counts
 }
 
-function panelStats(runDir: string, errors: string[]): PanelStatsSummary | null {
+function panelStats(runDir: string, errors: ArtifactSink): PanelStatsSummary | null {
   const dir = path.join(runDir, 'panel/verdicts')
   const files = caseFiles(runDir)
   const distribution: PanelDistribution = { support: 0, conditional: 0, oppose: 0, other: 0 }
@@ -361,7 +363,7 @@ function panelStats(runDir: string, errors: string[]): PanelStatsSummary | null 
 }
 
 /** The candidates whose PEV-C lane the projection may read: the confirmed set, else the active slot. */
-function candidateLaneIds(runDir: string, state: ProjectionRunState | null | undefined, errors: string[]): string[] {
+function candidateLaneIds(runDir: string, state: ProjectionRunState | null | undefined, errors: ArtifactSink): string[] {
   const set = safeComparisonSet(runDir, errors)
   if (set && set.length > 0) return set
   return state?.active_candidate ? [state.active_candidate] : []
@@ -445,17 +447,17 @@ function readValidateFile(
   file: string,
   shown: string,
   maxFileBytes: number,
-  errors: string[],
+  errors: ArtifactSink,
 ): { readonly verdict: string | null; readonly metrics: ValidateMetrics } {
   try {
     const stat = files.stat(file)
     if (stat === null) return { verdict: null, metrics: EMPTY_VALIDATE_METRICS }
     if (!stat.isFile()) {
-      pushUniqueError(errors, `${shown}: not a regular file`)
+      pushUniqueError(errors.readErrors, `${shown}: not a regular file`)
       return { verdict: null, metrics: EMPTY_VALIDATE_METRICS }
     }
     if (stat.size > maxFileBytes) {
-      pushUniqueError(errors, `${shown}: larger than ${maxFileBytes} bytes; ignored`)
+      pushUniqueError(errors.readErrors, `${shown}: larger than ${maxFileBytes} bytes; ignored`)
       return { verdict: null, metrics: EMPTY_VALIDATE_METRICS }
     }
     const content = files.read(file)
@@ -478,7 +480,7 @@ function readValidateFile(
 export function selectLatestPevLane(
   runDir: string,
   state: ProjectionRunState | null | undefined,
-  errors: string[],
+  errors: ArtifactSink,
   { maxDirs = 50, maxFileBytes = 1024 * 1024 }: SelectPevLaneOptions = {},
 ): PevLaneSelection | null {
   const lanes: Array<{ readonly dir: string; readonly label: string; readonly lane: 'a' | 'c'; readonly candidate: string | null }> = [
@@ -549,10 +551,10 @@ export function selectLatestPevLane(
  * root candidate (c) lane, and the real `candidates/<id>/pev/c` lanes the
  * protocol, gates, and scaffold write.
  */
-function latestValidation(runDir: string, state: RunState, errors: string[]) {
-  const before = errors.length
+function latestValidation(runDir: string, state: RunState, errors: ArtifactSink) {
+  const before = errors.readErrors.length
   const picked = selectLatestPevLane(runDir, state, errors)
-  const readFailed = errors.length > before
+  const readFailed = errors.readErrors.length > before
   if (!picked || !picked.verdict) {
     return readFailed ? { unreadable: true as const } : null
   }
@@ -567,7 +569,7 @@ function latestValidation(runDir: string, state: RunState, errors: string[]) {
   }
 }
 
-function reliability(runDir: string, state: RunState, errors: string[], panel: PanelStatsSummary | null): RunProjection['reliability'] {
+function reliability(runDir: string, state: RunState, errors: ArtifactSink, panel: PanelStatsSummary | null): RunProjection['reliability'] {
   const quick = state.run_type === 'quick_review'
   const basis = basisStats(runDir, errors)
   const validation = latestValidation(runDir, state, errors)
@@ -588,7 +590,7 @@ function reliability(runDir: string, state: RunState, errors: string[], panel: P
   }
 }
 
-function hasIteration(files: CaseFilesHandle, dir: string, rel: string, errors: string[]): boolean {
+function hasIteration(files: CaseFilesHandle, dir: string, rel: string, errors: ArtifactSink): boolean {
   try {
     if (!files.exists(dir)) return false
     return files.list(dir).some(name => /^iter-\d+$/.test(name))
@@ -600,7 +602,7 @@ function hasIteration(files: CaseFilesHandle, dir: string, rel: string, errors: 
 }
 
 /** "This step ran" is a regular file (or a directory of entries), not a path. */
-function evidenceState(files: CaseFilesHandle, runDir: string, rel: string, want: 'file' | 'dir', errors: string[]): string {
+function evidenceState(files: CaseFilesHandle, runDir: string, rel: string, want: 'file' | 'dir', errors: ArtifactSink): string {
   let kind: string
   try {
     kind = files.kind(path.join(runDir, rel))
@@ -614,7 +616,7 @@ function evidenceState(files: CaseFilesHandle, runDir: string, rel: string, want
   return 'ran'
 }
 
-function processEvidence(runDir: string, state: RunState, panel: PanelStatsSummary | null, errors: string[]): ProcessStepEvidence[] {
+function processEvidence(runDir: string, state: RunState, panel: PanelStatsSummary | null, errors: ArtifactSink): ProcessStepEvidence[] {
   const files = caseFiles(runDir)
   const basis = [
     evidenceState(files, runDir, 'basis/BASIS.md', 'file', errors),
@@ -646,13 +648,13 @@ function processEvidence(runDir: string, state: RunState, panel: PanelStatsSumma
 }
 
 /** The one FINAL answer for the page: contained, regular, never served through a link. */
-function finalProjection(runDir: string, errors: string[]): { readonly path: string; readonly exists: boolean } {
+function finalProjection(runDir: string, errors: ArtifactSink): { readonly path: string; readonly exists: boolean } {
   try {
     const final = finalFile(runDir)
     // A same-named directory is not "absent": reporting it absent made the rail
     // say pending while the gate rejected the case (BUG-776).
     if (!final.isFile && final.exists) {
-      errors.push('deliverables/FINAL.md: not a regular file')
+      errors.readErrors.push('deliverables/FINAL.md: not a regular file')
       return { path: 'deliverables/FINAL.md', exists: true }
     }
     return { path: 'deliverables/FINAL.md', exists: final.isFile }
@@ -669,7 +671,7 @@ function processLevel(runType: string): 'quick' | 'stress' | 'decision' {
 }
 
 /** The checkpoint a human still owes, or null; exported for the cases home. */
-export function pendingHitl(runDir: string, state: ProjectionRunState, errors: string[] = []): PendingHitlPrompt | null {
+export function pendingHitl(runDir: string, state: ProjectionRunState, errors: ArtifactSink = artifactSink([])): PendingHitlPrompt | null {
   const phase = state.phase ?? ''
   if (state.status === 'superseded' || phase === 'closed') return null
   const members = safeComparisonSet(runDir, errors)
@@ -715,7 +717,7 @@ export function pendingHitl(runDir: string, state: ProjectionRunState, errors: s
         if (mdKind === 'missing' || jsonKind === 'missing') return true
         if (mdKind !== 'file' || jsonKind !== 'file') {
           const bad = mdKind !== 'file' ? 'basis/BASIS.md' : 'basis/basis.json'
-          pushUniqueError(errors, `${bad}: unreadable or non-regular file`)
+          pushUniqueError(errors.readErrors, `${bad}: unreadable or non-regular file`)
           return false
         }
         const expected = basisDigest(runDir)
@@ -724,7 +726,7 @@ export function pendingHitl(runDir: string, state: ProjectionRunState, errors: s
         // basisDigest wraps unreadable/corrupt basis or sources.json into plain Error;
         // degrade into errors[] rather than crashing the read-only projection.
         const msg = isRecord(error) && typeof error.message === 'string' ? error.message : fsFailureClauseOf(error)
-        pushUniqueError(errors, `basis/BASIS.md: ${msg}`)
+        pushUniqueError(errors.readErrors, `basis/BASIS.md: ${msg}`)
         return false
       }
     }
@@ -778,7 +780,7 @@ export function pendingHitl(runDir: string, state: ProjectionRunState, errors: s
 /**
  * Reasons the brief cannot be answered, in the order a reader needs them.
  */
-function refusal(runDir: string, errors: string[], state: { readonly status?: string | undefined } | null = null): string[] {
+function refusal(runDir: string, errors: ArtifactSink, state: { readonly status?: string | undefined } | null = null): string[] {
   const members = safeComparisonSet(runDir, errors)
   const exhausted = safeRetryExhausted(runDir, members, errors)
   // Both terminal reasons at once: "record resume" would send the reader down a
@@ -840,27 +842,26 @@ export function buildProjection(runDir: string, options: BuildProjectionOptions 
   }
   // Read failures are collected apart from the gate/readiness errors: the page
   // must be able to say "a file could not be read" only when that is true.
-  const readErrors: ArtifactSink = [...statusReadErrors]
-  readErrors.gate = gateErrors
-  const sources = sourceIds(runDir, readErrors)
-  const record = safeLatestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated', 'closed'], readErrors)
+  const sink: ArtifactSink = { readErrors: [...statusReadErrors], gateErrors }
+  const sources = sourceIds(runDir, sink)
+  const record = safeLatestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated', 'closed'], sink)
   let hitl: PendingHitlPrompt | null = null
   try {
-    hitl = pendingHitl(runDir, state, readErrors)
+    hitl = pendingHitl(runDir, state, sink)
   } catch (error) {
     if (!isArtifactReadError(error)) throw error
-    pushUniqueError(readErrors, `decisions/DECISIONS.md: ${fsFailureClauseOf(error)}`)
+    pushUniqueError(sink.readErrors, `decisions/DECISIONS.md: ${fsFailureClauseOf(error)}`)
   }
-  const panel = panelStats(runDir, readErrors)
+  const panel = panelStats(runDir, sink)
   // Gate lines can also arrive while the payload below reads documents (a parse
   // failure lands in the sink's gate sibling), so the union is composed after.
   const errors: string[] = []
   const readFailures: string[] = []
   const rawQuestion = readQuestionSafe(runDir)
   const question = rawQuestion && rawQuestion !== '(H0 pending)' ? rawQuestion : null
-  const refusals = refusal(runDir, readErrors, state)
-  const finalInfo = finalProjection(runDir, readErrors)
-  const enriched = collectProjectionEnrichment(runDir, state, refusals, finalInfo, readErrors)
+  const refusals = refusal(runDir, sink, state)
+  const finalInfo = finalProjection(runDir, sink)
+  const enriched = collectProjectionEnrichment(runDir, state, refusals, finalInfo, sink)
   const payload: RunProjection = {
     run: {
       id: state.run_id,
@@ -882,7 +883,7 @@ export function buildProjection(runDir: string, options: BuildProjectionOptions 
     missing: readiness.missing,
     process: {
       level: processLevel(state.run_type),
-      steps: processEvidence(runDir, state, panel, readErrors),
+      steps: processEvidence(runDir, state, panel, sink),
       refusals,
       gates: phaseGates(state.run_type, state.phase, state.run_schema_version),
       conditions: brief?.instrument?.validation?.conditions ?? [],
@@ -900,12 +901,12 @@ export function buildProjection(runDir: string, options: BuildProjectionOptions 
       reviewed_by: record?.owner ?? null,
       as_of: state.updated_at,
     },
-    reliability: reliability(runDir, state, readErrors, panel),
+    reliability: reliability(runDir, state, sink, panel),
     audit: {
-      dids: countTableRows(runDir, readErrors, 'assessment/DECISIONS.md', /^D-\d+$/),
+      dids: countTableRows(runDir, sink, 'assessment/DECISIONS.md', /^D-\d+$/),
       sources: sources?.length ?? 0,
-      decisions: countTableRows(runDir, readErrors, 'decisions/DECISIONS.md', /^DEC-\d+$/),
-      checks: countTableRows(runDir, readErrors, 'logs/checks.md'),
+      decisions: countTableRows(runDir, sink, 'decisions/DECISIONS.md', /^DEC-\d+$/),
+      checks: countTableRows(runDir, sink, 'logs/checks.md'),
     },
     final: finalInfo,
     session: state.session_id ? 'linked' : 'unlinked',
@@ -925,12 +926,12 @@ export function buildProjection(runDir: string, options: BuildProjectionOptions 
   }
   // Every helper above has run by now; the combined list keeps its legacy
   // meaning (all errors) while `readErrors` names the read subset.
-  for (const line of readErrors) {
-    if (gateErrors.includes(line)) continue
+  for (const line of sink.readErrors) {
+    if (sink.gateErrors.includes(line)) continue
     pushUniqueError(readFailures, line)
   }
-  const knownArtifactErrors = [...gateErrors, ...readFailures]
-  for (const line of gateErrors) {
+  const knownArtifactErrors = [...sink.gateErrors, ...readFailures]
+  for (const line of sink.gateErrors) {
     const crossCheckPrefix = /^crossCheck\.[a-z]+:\s+([^\s]+)\s+is\s+(?:escaped|unreadable|absent|malformed)\b/.exec(line)
     if (crossCheckPrefix?.[1] && knownArtifactErrors.some(failure => failure.startsWith(`${crossCheckPrefix[1]}:`))) {
       continue

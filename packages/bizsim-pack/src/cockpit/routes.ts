@@ -12,7 +12,12 @@ import {
   resolveDefaultWorkspaceDirName,
   resolveHostHomeAndProfile,
 } from '../host/default-workspace.ts'
-import { emitHostTrace, hostService, type HostLoggerContext } from '../host/trace-log.ts'
+import { emitHostTrace, type HostLoggerContext } from '../host/trace-log.ts'
+import {
+  getHostService,
+  type HostConnectionService,
+  type HostWorkingDirectoryService,
+} from '../host/host-services.ts'
 import type { RetryBreakerTracker } from '../host/retry-breaker.ts'
 import { enterSession, resolveRunForSession, resolveSessionRun } from '../host/workspace.ts'
 import { isLoopingSymlink, lstatOrNull } from '../lib/case-ops.ts'
@@ -104,22 +109,10 @@ export interface RegisterCockpitRoutesOptions {
 /** Cordis child context consumed by `registerCockpitRoutes`. */
 export interface CockpitRouteContext extends HostLoggerContext {
   readonly webServer?: CockpitWebServerLike | undefined
-  readonly connection?: { readonly admit?: ((req: CockpitRouteRequest) => unknown) | undefined } | undefined
+  readonly connection?: HostConnectionService | undefined
 }
 
 type RouteHandler = (req: CockpitRouteRequest, res: CockpitRouteResponse) => void | Promise<void>
-
-interface AgentsServiceLike {
-  readonly get?: ((id: string) => unknown) | undefined
-}
-
-interface WorkingDirectoryServiceLike {
-  readonly get?: ((session: unknown) => unknown) | undefined
-}
-
-interface ConnectionServiceLike {
-  readonly admit?: ((req: CockpitRouteRequest) => unknown) | undefined
-}
 
 function send(
   res: CockpitRouteResponse,
@@ -224,15 +217,10 @@ function symlinkedRunRefusal(run: string): { readonly error: string; readonly co
 const SESSION_TRACE_TIMEOUT_MS = 1500
 const MAX_TRACED_SUBAGENTS = 32
 
-interface SessionQueryTraceService {
-  readonly traceSession?: ((sessionId: string, signal?: AbortSignal) => Promise<unknown>) | undefined
-}
-
 function traceSessionServiceOf(
   ctx: CockpitRouteContext,
 ): ((sessionId: string, signal?: AbortSignal) => Promise<unknown>) | null {
-  const raw = hostService(ctx, 'sessionQuery')
-  const service = isRecord(raw) ? (raw as SessionQueryTraceService) : null
+  const service = getHostService(ctx, 'sessionQuery')
   return service && typeof service.traceSession === 'function'
     ? service.traceSession.bind(service)
     : null
@@ -646,8 +634,7 @@ async function casesRoute(
   const sessionId = body.session
   if (typeof sessionId === 'string' && sessionId !== '') {
     try {
-      const rawAgents = hostService(ctx, 'agents')
-      const agents = isRecord(rawAgents) ? (rawAgents as AgentsServiceLike) : null
+      const agents = getHostService(ctx, 'agents')
       const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
       if (isRecord(agent)) {
         const service = safeService(ctx)
@@ -1007,10 +994,9 @@ function callerRefusal(
     }
   }
   if (!attempted || admission === undefined) {
-    let connection: ConnectionServiceLike | undefined
+    let connection: HostConnectionService | undefined
     try {
-      const rawConnection = hostService(ctx, 'connection')
-      connection = isRecord(rawConnection) ? rawConnection : undefined
+      connection = getHostService(ctx, 'connection') ?? undefined
       if (connection === undefined) connection = ctx.connection
     } catch {
       connection = undefined
@@ -1350,8 +1336,7 @@ function bindRoute(ctx: CockpitRouteContext, handler: RouteHandler): RouteHandle
       if (allRuns.every(v => v.trim() === '') && sessionId) {
         let agent: unknown = null
         try {
-          const rawAgents = hostService(ctx, 'agents')
-          const agents = isRecord(rawAgents) ? (rawAgents as AgentsServiceLike) : null
+          const agents = getHostService(ctx, 'agents')
           agent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
         } catch {
           agent = null
@@ -1372,10 +1357,9 @@ function bindRoute(ctx: CockpitRouteContext, handler: RouteHandler): RouteHandle
   }
 }
 
-function safeService(ctx: CockpitRouteContext): WorkingDirectoryServiceLike | null {
+function safeService(ctx: CockpitRouteContext): HostWorkingDirectoryService | null {
   try {
-    const raw = hostService(ctx, 'workingDirectory')
-    const service = isRecord(raw) ? (raw as WorkingDirectoryServiceLike) : null
+    const service = getHostService(ctx, 'workingDirectory')
     return service && typeof service.get === 'function' ? service : null
   } catch {
     // bizsim-lint-allow no-silent-error-collapse: optional DSH workingDirectory service returns null when unregistered

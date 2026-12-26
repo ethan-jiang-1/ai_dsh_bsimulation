@@ -817,59 +817,6 @@ export function mutateState(runDir: string, mutate: (draft: RunState) => void, o
   return mutateStateWithAudit(runDir, mutate, options)
 }
 
-const NEXT_ACTION: Readonly<Record<string, string>> = {
-  intake: 'H0: fill frame/GOAL.md and record frame_run confirm; then advance to framed.',
-  framed: 'Build the Simulation Basis (B-* rows, gaps, routes); then advance to basis.',
-  basis: 'Record basis_authorize approve with the digest from `bsim digest`; then advance to simulated.',
-  simulated: 'H1: review the assessment, scenarios, and panel; choose finalize, candidates, rerun, or stop.',
-  reviewed: 'H1 route: record review_route finalize/candidates/stop; then advance or stop.',
-  candidates: 'Run PEV-C on the selected candidate; then advance to validated.',
-  validated: 'H2: adopt, revise, choose an alternative, or reject; then close.',
-  closed: 'Present FINAL and run `bsim publish`; publish is the terminal status write.',
-}
-
-/** Render the legacy derived `CURRENT.md` body for `state`. */
-export function deriveCurrent(state: RunState): string {
-  const packLine = state.agent_pack
-    ? `${state.agent_pack.name}@${state.agent_pack.version} (${state.agent_pack.digest.slice(0, 12)}${
-      state.agent_pack.behaviorDigest ? `, behavior ${state.agent_pack.behaviorDigest.slice(0, 12)}` : ''
-    })`
-    : 'unpinned'
-  const lines = [
-    '# CURRENT',
-    '',
-    '> Derived view. Do not edit. Regenerate with `bsim advance` or `bsim status`.',
-    '',
-    `- run: ${state.run_id}`,
-    `- run_type: ${state.run_type}`,
-    `- language: ${languageOf(state)}`,
-    `- simulation: ${simulationMethodOf(state).method}`,
-    `- run_schema_version: ${state.run_schema_version ?? 'legacy'}`,
-    `- agent_pack: ${packLine}`,
-    ...(state.pack_accept ? [`- pack_accept: ${state.pack_accept.version ?? 'unknown'} (${asText(state.pack_accept.digest).slice(0, 12)})`] : []),
-    ...(state.migrated_from ? [`- migrated_from: ${state.migrated_from.run_id} (${asText(state.migrated_from.schema, 'legacy')})`] : []),
-    `- phase: ${state.phase}`,
-    `- status: ${state.status}`,
-    `- iteration: ${state.iteration}`,
-    `- basis_digest: ${state.basis_digest ?? 'none'}`,
-    `- revision: ${state.revision}`,
-    `- active_decision: ${state.active_decision ?? 'none'}`,
-    `- active_candidate: ${state.active_candidate ?? 'none'}`,
-    `- session_id: ${state.session_id ?? 'none'}`,
-    '',
-    '## Next action',
-    '',
-    NEXT_ACTION[state.phase] ?? 'No next action defined.',
-    '',
-    '## Human checkpoints',
-    '',
-    '- H0: framing; H1: assessment review; H2: candidate disposition.',
-    '- Do not ask mid-phase. Ordinary gaps become assumptions, branches, or backlog.',
-    '',
-  ]
-  return lines.join('\n')
-}
-
 /** Atomically refresh `CURRENT.md` inside `runDir`. */
 export function writeCurrent(runDir: string, state: RunState = readState(runDir)): void {
   writeAtomic(runDir, 'CURRENT.md', deriveCompass(runDir, state))

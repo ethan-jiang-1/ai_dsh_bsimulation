@@ -8,8 +8,6 @@ import { asText } from './value.ts'
 /** The run-set marker filename; bookkeeping, not a state file. */
 export const RUN_SET_MARKER = '.bizsim.json'
 
-export type CaseRootPath = string & { readonly __brand: 'CaseRootPath' }
-export type WorkspaceRootPath = string & { readonly __brand: 'WorkspaceRootPath' }
 export type ContainedPath = string & { readonly __brand: 'ContainedPath' }
 
 export interface ContainedPathResult {

@@ -11,6 +11,8 @@ import {
   presentEvidenceInvalidation,
   receiptPath,
   type PresentReceiptRow,
+  type PresentEvidenceInvalidation,
+  type PresentEvidenceInvalidationRecord,
   type PresentWatermark,
 } from './present-receipt.ts'
 import { describeSessionLookup, findSessionEvent, SUPPORTED_GENERATIONS, type SessionEventRecord } from './session-log.ts'
@@ -155,20 +157,24 @@ function watermarkAllowsEvidence(
       const ms = eventTimeMs(opts.time)
       return Number.isFinite(ms) && ms >= opts.invalidatedAt
     }
+    case 'never':
+      return false
     default:
       return assertNever(watermark)
   }
 }
 
-function isAfterInvalidation(invalidation: NonNullable<ReturnType<typeof presentEvidenceInvalidation>> | null, time: unknown): boolean {
+function isAfterInvalidation(invalidation: PresentEvidenceInvalidation | null, time: unknown): boolean {
+  if (invalidation?.kind === 'never') return true
+  if (invalidation === null) return false
   const ms = eventTimeMs(time)
-  return invalidation !== null && Number.isFinite(ms) && ms >= invalidation.at
+  return Number.isFinite(ms) && ms >= invalidation.at
 }
 
 function assertReceiptAfterInvalidation(
   runDir: string,
   receipt: PresentReceiptRow | null,
-  invalidation: ReturnType<typeof presentEvidenceInvalidation>,
+  invalidation: PresentEvidenceInvalidationRecord | null,
   watermarkApplies: boolean,
 ): void {
   if (invalidation === null || receipt === null) return
@@ -200,7 +206,7 @@ function publishFromSessionLog(
   receiptFile: string,
   receipt: PresentReceiptRow | null,
   logPath: string,
-  invalidation: ReturnType<typeof presentEvidenceInvalidation>,
+  invalidation: PresentEvidenceInvalidationRecord | null,
   watermarkApplies: boolean,
   foreignWatermark: boolean,
 ): RunState {
@@ -305,10 +311,11 @@ export function publishRun(runDir: string): RunState {
   } catch (error) {
     fail(runDir, `receipt file at ${receiptFile} is unreadable: ${errorMessageOf(error)}`)
   }
-  const invalidation = presentEvidenceInvalidation(runDir)
-  if (invalidation !== null && invalidation.at === Number.MAX_SAFE_INTEGER) {
+  const invalidationRead = presentEvidenceInvalidation(runDir)
+  if (invalidationRead?.kind === 'never') {
     fail(runDir, 'cannot publish: present invalidation marker is unreadable; present FINAL again')
   }
+  const invalidation = invalidationRead?.kind === 'at' ? invalidationRead : null
   const watermarkApplies = invalidation !== null && invalidation.sessionId === state.session_id
   // A rerun watermark belongs to the session it was captured from. A takeover
   // changes the linked session while the marker stays; reading that as "no

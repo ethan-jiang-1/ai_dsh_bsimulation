@@ -461,7 +461,7 @@ test('guard contract: presentEvidenceInvalidation clears all 6 canonical cells p
       cleanup: cleanupFixture,
     },
     malformed: {
-      name: 'malformed JSON marker fails closed with MAX_SAFE_INTEGER watermark',
+      name: 'malformed JSON marker fails closed with the never invalidation variant',
       setup: () => {
         const f = makeCaseFixture('gc-inv-malformed-')
         writeMarker(f.runDir, '{corrupt')
@@ -470,16 +470,12 @@ test('guard contract: presentEvidenceInvalidation clears all 6 canonical cells p
       snapshot: f => fileHashes(f.runDir),
       act: f => presentEvidenceInvalidation(f.runDir),
       assert: (res) => {
-        assert.deepEqual(res, {
-          at: Number.MAX_SAFE_INTEGER,
-          sessionId: null,
-          watermark: { kind: 'seq', maxSeq: Number.MAX_SAFE_INTEGER },
-        })
+        assert.deepEqual(res, { kind: 'never' })
       },
       cleanup: cleanupFixture,
     },
     staleIdentity: {
-      name: 'negative max_seq sentinel fails closed to MAX_SAFE_INTEGER',
+      name: 'negative max_seq fails closed to the never watermark',
       setup: () => {
         const f = makeCaseFixture('gc-inv-stale-')
         writeMarker(f.runDir, { invalidated_at: '2026-12-21T00:00:00.000Z', session_id: 'session-old', max_seq: -1 })
@@ -487,7 +483,7 @@ test('guard contract: presentEvidenceInvalidation clears all 6 canonical cells p
       },
       act: f => presentEvidenceInvalidation(f.runDir),
       assert: (res) => {
-        assert.deepEqual((res as { watermark: unknown }).watermark, { kind: 'seq', maxSeq: Number.MAX_SAFE_INTEGER })
+        assert.deepEqual((res as { watermark: unknown }).watermark, { kind: 'never' })
       },
       cleanup: cleanupFixture,
     },
@@ -548,8 +544,8 @@ test('guard contract: presentEvidenceInvalidation clears all 6 canonical cells p
         return { first, second }
       },
       assert: (res) => {
-        const pair = res as { first: { watermark: unknown }; second: { watermark: unknown } }
-        assert.deepEqual(pair.first.watermark, { kind: 'seq', maxSeq: Number.MAX_SAFE_INTEGER })
+        const pair = res as { first: unknown; second: { watermark: unknown } }
+        assert.deepEqual(pair.first, { kind: 'never' })
         assert.deepEqual(pair.second.watermark, { kind: 'seq', maxSeq: 4 })
       },
       cleanup: cleanupFixture,
@@ -566,7 +562,7 @@ test('guard contract: presentEvidenceInvalidation clears all 6 canonical cells p
       },
       act: f => presentEvidenceInvalidation(f.runDir),
       assert: (res) => {
-        assert.deepEqual((res as { watermark: unknown }).watermark, { kind: 'seq', maxSeq: Number.MAX_SAFE_INTEGER })
+        assert.deepEqual(res, { kind: 'never' })
       },
       cleanup: cleanupFixture,
     },
@@ -579,7 +575,7 @@ test('guard contract: presentEvidenceInvalidation clears all 6 canonical cells p
       },
       act: f => presentEvidenceInvalidation(f.runDir),
       assert: (res) => {
-        assert.deepEqual((res as { watermark: unknown }).watermark, { kind: 'seq', maxSeq: Number.MAX_SAFE_INTEGER })
+        assert.deepEqual(res, { kind: 'never' })
       },
       cleanup: cleanupFixture,
     },

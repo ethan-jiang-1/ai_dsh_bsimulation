@@ -4,9 +4,6 @@
  */
 
 export type LocaleId = 'zh' | 'en'
-export type PaceId = 'auto' | 'fast' | 'medium' | 'slow' | 'custom'
-export type EvidencePrefId = 'auto' | 'bp_only' | 'public_research' | 'internal_data' | 'named_human' | 'custom'
-export type OutputFormatId = 'auto' | 'brief' | 'one_pager' | 'board_memo' | 'custom'
 
 export const RUN_PHASES = [
   'intake',
@@ -32,8 +29,6 @@ export type RunPhase = (typeof RUN_PHASES)[number]
 export type RunStatus = (typeof RUN_STATUSES)[number]
 export type RunType = 'quick_review' | 'stress_test' | 'decision_review'
 export type ReadinessState = 'ready' | 'ready_with_gaps' | 'not_ready' | 'legacy'
-export type PanelVerdictBucket = 'support' | 'conditional' | 'oppose' | 'other'
-export type ConfidenceBucket = 'high' | 'medium' | 'low'
 
 export const PACE_VALUES: readonly string[] = ['auto', 'fast', 'medium', 'slow', 'custom']
 export const EVIDENCE_VALUES: readonly string[] = [
@@ -85,6 +80,20 @@ export const BIZSIM_ERROR_CODES = {
   WEB_PLAN_UNRECORDED: 'BIZSIM_WEB_PLAN_UNRECORDED',
   WEB_POSTURE_UNREADABLE: 'BIZSIM_WEB_POSTURE_UNREADABLE',
   WEB_BP_ONLY: 'BIZSIM_WEB_BP_ONLY',
+  WEB_LEDGER_UNREADABLE: 'BIZSIM_WEB_LEDGER_UNREADABLE',
+  WEB_SENSITIVE_SOURCE: 'BIZSIM_WEB_SENSITIVE_SOURCE',
+  WEB_STATE_UNREADABLE: 'BIZSIM_WEB_STATE_UNREADABLE',
+  WEB_V2_LEDGER_UNREADABLE: 'BIZSIM_WEB_V2_LEDGER_UNREADABLE',
+  WEB_V2_LEDGER_INVALID: 'BIZSIM_WEB_V2_LEDGER_INVALID',
+  WEB_SEARCH_DENIED: 'BIZSIM_WEB_SEARCH_DENIED',
+  WEB_PHASE_FROZEN: 'BIZSIM_WEB_PHASE_FROZEN',
+  WEB_PLAN_ABSENT: 'BIZSIM_WEB_PLAN_ABSENT',
+  WEB_PLAN_UNREADABLE: 'BIZSIM_WEB_PLAN_UNREADABLE',
+  WEB_PLAN_UNAPPROVED: 'BIZSIM_WEB_PLAN_UNAPPROVED',
+  WEB_URL_MISSING: 'BIZSIM_WEB_URL_MISSING',
+  WEB_PLAN_URLS_INVALID: 'BIZSIM_WEB_PLAN_URLS_INVALID',
+  WEB_PLAN_ENTRY_INVALID: 'BIZSIM_WEB_PLAN_ENTRY_INVALID',
+  WEB_URL_NOT_APPROVED: 'BIZSIM_WEB_URL_NOT_APPROVED',
   WORKSPACE_UNREADABLE: 'BIZSIM_WORKSPACE_UNREADABLE',
   EGRESS_FAIL_CLOSED: 'BIZSIM_EGRESS_FAIL_CLOSED',
   TOOL_ROLE_DENIED: 'BIZSIM_TOOL_ROLE_DENIED',
@@ -340,15 +349,25 @@ export interface ProjectionResearchState {
   readonly approved: boolean
 }
 
-export interface ProjectionPublishState {
-  readonly published: boolean
+interface ProjectionPublishStateBase {
   readonly verified: boolean
   readonly finalExists: boolean
   readonly receiptCount: number
   readonly status?: string | undefined
-  readonly closedUnpublished?: boolean | undefined
-  readonly acceptedWorkingView?: boolean | undefined
 }
+
+/** The publish lifecycle state: a published (accepted working view) record or an unpublished one. */
+export type ProjectionPublishState =
+  | (ProjectionPublishStateBase & {
+    readonly published: true
+    readonly acceptedWorkingView: true
+    readonly closedUnpublished?: false | undefined
+  })
+  | (ProjectionPublishStateBase & {
+    readonly published: false
+    readonly acceptedWorkingView?: false | undefined
+    readonly closedUnpublished: boolean
+  })
 
 export interface ProjectionLineage {
   readonly parentRun?: string | null | undefined
@@ -778,17 +797,51 @@ export interface CaseRunRow {
   legacyRun?: boolean | undefined
 }
 
-/** One workspace group row in the cockpit cases list. */
-export interface WorkspaceCasesRow {
-  path?: string | null | undefined
-  isWorkspace?: boolean | undefined
-  isDefaultWorkspace?: boolean | undefined
-  error?: string | undefined
-  legacyRun?: boolean | undefined
-  runs?: readonly CaseRunRow[] | undefined
-  runSet?: boolean | undefined
-  workspace?: string | undefined
-}
+/**
+ * One workspace group row in the cockpit cases list: a normal workspace row,
+ * a legacy-run / run-set marker, or a degraded error row.
+ */
+export type WorkspaceCasesRow =
+  | {
+    readonly path: string
+    readonly isWorkspace: boolean
+    readonly runs: readonly CaseRunRow[]
+    readonly isDefaultWorkspace?: true | undefined
+    readonly error?: undefined
+    readonly legacyRun?: undefined
+    readonly runSet?: undefined
+    readonly workspace?: undefined
+  }
+  | {
+    readonly path: string
+    readonly isWorkspace: false
+    readonly runs: readonly CaseRunRow[]
+    readonly legacyRun: true
+    readonly error?: undefined
+    readonly isDefaultWorkspace?: undefined
+    readonly runSet?: undefined
+    readonly workspace?: undefined
+  }
+  | {
+    readonly path: string
+    readonly isWorkspace: false
+    readonly runs: readonly CaseRunRow[]
+    readonly runSet: true
+    readonly workspace: string
+    readonly error?: undefined
+    readonly isDefaultWorkspace?: undefined
+    readonly legacyRun?: undefined
+  }
+  | {
+    readonly path: string | null
+    readonly isWorkspace: boolean
+    readonly runs: readonly CaseRunRow[]
+    readonly error: string
+    readonly isDefaultWorkspace?: undefined
+    readonly legacyRun?: undefined
+    readonly runSet?: undefined
+    readonly workspace?: undefined
+  }
 
 /** Workspace-level run settings (`_run-settings.json`), the one declaration. */
 export interface RunSettings {
@@ -814,9 +867,13 @@ export function stableStringify(value: unknown): string {
   return JSON.stringify(value)
 }
 
-/** Compile-time exhaustiveness helper for discriminated unions and closed enums. */
-export function assertNever(value: never): never {
-  throw new Error(`unexpected variant: ${String(value)}`)
+/**
+ * The one exhaustiveness helper for discriminated unions and closed enums.
+ * @param value - Unreachable value in exhaustive branch checks.
+ * @param context - Label describing the switched value domain.
+ */
+export function assertNever(value: never, context = 'value'): never {
+  throw new Error(`unexpected ${context}: ${JSON.stringify(value)}`)
 }
 
 /** Coarse lifecycle class derived exhaustively from `RUN_STATUSES`. */

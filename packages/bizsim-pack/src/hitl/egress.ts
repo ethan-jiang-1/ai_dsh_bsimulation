@@ -1575,7 +1575,7 @@ export function webEgressDecision(scope: unknown, toolName: string, args: unknow
   const ledgerRes = readJsonObject(runDir, 'basis/sources.json')
   if (ledgerRes.status === 'escaped' || ledgerRes.status === 'corrupt') {
     return denyPolicy(
-      'BIZSIM_WEB_LEDGER_UNREADABLE',
+      BIZSIM_ERROR_CODES.WEB_LEDGER_UNREADABLE,
       `web access denied: the source ledger is unreadable (${errorMessageOf(ledgerRes.error) || ledgerRes.status})`,
     )
   }
@@ -1583,14 +1583,14 @@ export function webEgressDecision(scope: unknown, toolName: string, args: unknow
   const blocked = ledgerSources?.find(src => isRecord(src) && (src.sensitivity === 'restricted' || src.sensitivity === 'secret'))
   if (isRecord(blocked)) {
     return denyPolicy(
-      'BIZSIM_WEB_SENSITIVE_SOURCE',
+      BIZSIM_ERROR_CODES.WEB_SENSITIVE_SOURCE,
       `web access denied: ${asText(blocked.source_id, 'a source')} is ${asText(blocked.sensitivity)}; remove/exclude it or start a new run`,
     )
   }
 
   const stateRes = readJsonObject(runDir, 'state.json')
   if (stateRes.status === 'escaped' || stateRes.status === 'corrupt') {
-    return denyPolicy('BIZSIM_WEB_STATE_UNREADABLE', `web access denied: state.json is ${stateRes.status}`)
+    return denyPolicy(BIZSIM_ERROR_CODES.WEB_STATE_UNREADABLE, `web access denied: state.json is ${stateRes.status}`)
   }
   if (!stateRes.ok) return null
   const state = stateRes.value
@@ -1614,22 +1614,22 @@ export function webEgressDecision(scope: unknown, toolName: string, args: unknow
 
   if (!ledgerRes.ok) {
     return denyPolicy(
-      'BIZSIM_WEB_V2_LEDGER_UNREADABLE',
+      BIZSIM_ERROR_CODES.WEB_V2_LEDGER_UNREADABLE,
       `web access denied: the v2+ source ledger is unreadable (${errorMessageOf(ledgerRes.error)})`,
     )
   }
   if (!ledgerSources) {
-    return denyPolicy('BIZSIM_WEB_V2_LEDGER_INVALID', 'web access denied: the v2+ source ledger has no sources array')
+    return denyPolicy(BIZSIM_ERROR_CODES.WEB_V2_LEDGER_INVALID, 'web access denied: the v2+ source ledger has no sources array')
   }
   if (toolName === 'web_search') {
     return denyPolicy(
-      'BIZSIM_WEB_SEARCH_DENIED',
+      BIZSIM_ERROR_CODES.WEB_SEARCH_DENIED,
       'web access denied: governed research v1 is fetch-only; add exact URLs to research/plan.json',
     )
   }
   if (typeof state.phase === 'string' && FROZEN_PHASES.includes(state.phase)) {
     return denyPolicy(
-      'BIZSIM_WEB_PHASE_FROZEN',
+      BIZSIM_ERROR_CODES.WEB_PHASE_FROZEN,
       `web access denied: the research batch is frozen at ${state.phase}; no fetch after H1`,
     )
   }
@@ -1638,19 +1638,19 @@ export function webEgressDecision(scope: unknown, toolName: string, args: unknow
   if (!planRes.ok) {
     if (planRes.status === 'absent') {
       return denyPolicy(
-        'BIZSIM_WEB_PLAN_ABSENT',
+        BIZSIM_ERROR_CODES.WEB_PLAN_ABSENT,
         'web access denied: no approved research plan; run bsim research plan|approve first',
       )
     }
     return denyPolicy(
-      'BIZSIM_WEB_PLAN_UNREADABLE',
+      BIZSIM_ERROR_CODES.WEB_PLAN_UNREADABLE,
       `web access denied: research plan is unreadable (${errorMessageOf(planRes.error)})`,
     )
   }
   const plan = planRes.value
   if (plan.status !== 'approved') {
     return denyPolicy(
-      'BIZSIM_WEB_PLAN_UNAPPROVED',
+      BIZSIM_ERROR_CODES.WEB_PLAN_UNAPPROVED,
       `web access denied: research plan is ${asText(plan.status, 'unapproved')}, not approved`,
     )
   }
@@ -1664,17 +1664,17 @@ export function webEgressDecision(scope: unknown, toolName: string, args: unknow
     )
   }
   const url = isRecord(args) && typeof args.url === 'string' ? args.url : null
-  if (!url) return denyPolicy('BIZSIM_WEB_URL_MISSING', 'web access denied: web_fetch has no URL')
+  if (!url) return denyPolicy(BIZSIM_ERROR_CODES.WEB_URL_MISSING, 'web access denied: web_fetch has no URL')
   if (!Array.isArray(plan.urls)) {
-    return denyPolicy('BIZSIM_WEB_PLAN_URLS_INVALID', 'web access denied: research plan urls must be an array')
+    return denyPolicy(BIZSIM_ERROR_CODES.WEB_PLAN_URLS_INVALID, 'web access denied: research plan urls must be an array')
   }
   const planUrls: unknown[] = plan.urls
   if (planUrls.some(entry => !isRecord(entry))) {
-    return denyPolicy('BIZSIM_WEB_PLAN_ENTRY_INVALID', 'web access denied: research plan urls must contain objects')
+    return denyPolicy(BIZSIM_ERROR_CODES.WEB_PLAN_ENTRY_INVALID, 'web access denied: research plan urls must contain objects')
   }
   const allowed = planUrls.some(entry => isRecord(entry) && entry.url === url)
   if (!allowed) {
-    return denyPolicy('BIZSIM_WEB_URL_NOT_APPROVED', `web access denied: ${url} is not in the approved research plan`)
+    return denyPolicy(BIZSIM_ERROR_CODES.WEB_URL_NOT_APPROVED, `web access denied: ${url} is not in the approved research plan`)
   }
   return null
 }

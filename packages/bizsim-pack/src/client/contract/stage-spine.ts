@@ -1,4 +1,4 @@
-import { classifyRunStatus, isKnownRunStatus } from '../../shared/contracts.ts'
+import { RUN_PHASES, assertNever, classifyRunStatus, isKnownRunStatus, type RunPhase } from '../../shared/contracts.ts'
 import type { ProjectionData, ProjectionStep } from './types.ts'
 
 /**
@@ -8,7 +8,6 @@ import type { ProjectionData, ProjectionStep } from './types.ts'
  * view and is not replaced.
  */
 export const STAGE_IDS = ['frame', 'basis', 'simulate', 'review', 'decide'] as const
-export type StageId = typeof STAGE_IDS[number]
 
 /**
  * `you`: a human decision is pending (or a refusal needs a human); `running`: nothing is needed from the human;
@@ -25,6 +24,10 @@ export interface StageSpine {
 const REVIEW = STAGE_IDS.indexOf('review')
 const DECIDE = STAGE_IDS.indexOf('decide')
 
+function isRunPhase(value: string): value is RunPhase {
+  return (RUN_PHASES as readonly string[]).includes(value)
+}
+
 function started(steps: readonly ProjectionStep[], id: string): boolean {
   const state = steps.find(step => step.id === id)?.state
   return state === 'ran' || state === 'running' || state === 'active'
@@ -34,6 +37,7 @@ function started(steps: readonly ProjectionStep[], id: string): boolean {
 function currentStage(
   phase: string, quick: boolean, steps: readonly ProjectionStep[], hitl: string | null, stopped: boolean, answeredRoute: boolean,
 ): number {
+  if (!isRunPhase(phase)) return -1
   switch (phase) {
     case 'intake': return 0
     case 'framed':
@@ -44,7 +48,7 @@ function currentStage(
     case 'candidates':
     case 'validated': return DECIDE
     case 'closed': return STAGE_IDS.length
-    default: return -1
+    default: return assertNever(phase, 'RunPhase')
   }
 }
 

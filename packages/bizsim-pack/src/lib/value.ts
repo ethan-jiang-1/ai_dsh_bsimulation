@@ -7,9 +7,9 @@
  * they live here now.
  */
 
-import { stableStringify } from '../shared/contracts.ts'
+import { assertNever, stableStringify } from '../shared/contracts.ts'
 
-export { stableStringify }
+export { assertNever, stableStringify }
 
 /** True for a plain JSON object: not null, not an array, not a primitive. */
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -43,7 +43,8 @@ export type FsFailureCategory = 'directory' | 'permission' | 'symlink' | 'space'
  */
 export function fsFailureClauseOf(error: unknown): string {
   if (errorCodeOf(error) === undefined) return errorMessageOf(error)
-  switch (fsFailureCategoryOf(error)) {
+  const category = fsFailureCategoryOf(error)
+  switch (category) {
     case 'directory':
       return 'it is a directory, not a regular file'
     case 'permission':
@@ -54,8 +55,10 @@ export function fsFailureClauseOf(error: unknown): string {
       return 'the volume is out of space'
     case 'missing':
       return 'a parent directory is missing or not a directory'
-    default:
+    case 'unknown':
       return 'the write failed'
+    default:
+      return assertNever(category, 'FsFailureCategory')
   }
 }
 
@@ -104,13 +107,4 @@ export function asText(value: unknown, fallback = ''): string {
     // A hostile or broken toString is data, not a reason to crash a gate.
     return fallback
   }
-}
-
-/**
- * Exhaustive branch guard for discriminated unions and closed enums.
- * @param value - Unreachable value in exhaustive branch checks.
- * @param context - Label describing the switched value domain.
- */
-export function assertNever(value: never, context = 'value'): never {
-  throw new Error(`unexpected ${context}: ${JSON.stringify(value)}`)
 }

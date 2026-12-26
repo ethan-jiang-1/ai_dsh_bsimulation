@@ -9,7 +9,6 @@ import {
   STATUSES,
   TRANSITIONS,
   isTransitionAllowed,
-  deriveCurrent,
   languageOf,
   mutateState,
   newState,
@@ -59,7 +58,6 @@ test('validateState rejects an unknown language and reads an absent one as zh', 
   assert.ok(state.language)
   assert.equal(validateState(legacy), true)
   assert.equal(languageOf(legacy), 'zh')
-  assert.match(deriveCurrent({ ...state, language: 'en' }), /- language: en/)
 })
 
 test('validateState rejects an unknown phase', () => {
@@ -86,15 +84,6 @@ test('validateState accepts digest versions 1 and 2 and rejects others', () => {
   assert.equal(validateState(legacy), true, 'an absent field is legacy version 1')
   assert.throws(() => validateState({ ...state, basis_digest_version: 3 }), /basis_digest_version/)
   assert.throws(() => validateState({ ...state, basis_digest_version: '2' }), /basis_digest_version/)
-})
-
-test('CURRENT is derived from state', () => {
-  const state = newState({ runId: 'r1', runType: 'quick_review', bpSha256: 'b'.repeat(64) })
-  const text = deriveCurrent(state)
-  assert.match(text, /- phase: intake/)
-  assert.match(text, /- session_id: none/)
-  assert.match(text, /## Next action/)
-  assert.match(text, /H0/)
 })
 
 test('CURRENT.md must match every derived field, not only phase', () => {

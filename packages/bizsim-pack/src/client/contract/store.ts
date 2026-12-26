@@ -524,7 +524,7 @@ export function useCases(
         const rows = data.cases ?? []
         const currentRun = data.currentRun
         for (const ws of rows) {
-          for (const run of ws.runs ?? []) {
+          for (const run of ws.runs) {
             if (!run.isRun || !run.sessionId) continue
             const prev = passiveBySession.get(run.sessionId)
             if (prev && !prev.noCase && !passiveSeeded.get(run.sessionId)) continue

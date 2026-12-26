@@ -382,7 +382,7 @@ export const MUTANTS: MutantSpec[] = [
   {
     id: 'M34',
     name: 'assertNever exhaustiveness check disabled',
-    file: 'packages/bizsim-pack/src/lib/value.ts',
+    file: 'packages/bizsim-pack/src/shared/contracts.ts',
     from: '  throw new Error(`unexpected ${context}: ${JSON.stringify(value)}`)',
     to: '  return value as never',
     suite: 'tests/lib/method/read.spec.ts',
@@ -491,14 +491,14 @@ export const MUTANTS: MutantSpec[] = [
     return
   }
   const run = runFrom(req)
-  const detail = url.searchParams.get('detail')`,
+  if (!run) {`,
     to: `  const onRunSet = runSetRefusal(req)
   if (false && onRunSet) {
     send(res, 404, { error: 'this workspace is a run set, not a project directory', ...onRunSet })
     return
   }
   const run = runFrom(req)
-  const detail = url.searchParams.get('detail')`,
+  if (!run) {`,
     suite: 'tests/lib/cockpit/routes-adversarial.spec.ts',
   },
   {

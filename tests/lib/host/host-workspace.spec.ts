@@ -343,7 +343,7 @@ test('unbound fresh session in single-run workspace does not project unrelated s
   const fresh = { header: { id: 'session-fresh-0002', cwd: ws } }
   const resolvedForeign = resolveRunForSession(fresh, { allowSingle: false })
   assert.equal(resolvedForeign.run, undefined, 'foreign single run must not project onto fresh session')
-  assert.match(resolvedForeign.error!, /no run bound/)
+  assert.match(resolvedForeign.error, /no run bound/)
 
   const unowned = tmp()
   run(unowned, 'case-unowned')
@@ -977,5 +977,4 @@ test('ancestor workspace lookup skips unrelated ancestors with a non-directory o
     /not a run set directory|runs-not-directory/i,
   )
 })
-
 
