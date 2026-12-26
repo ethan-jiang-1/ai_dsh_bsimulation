@@ -117,7 +117,7 @@ A current-schema case SHALL require `assessment/DECISION.json` from `simulated` 
 
 ### Requirement: The trace gate reports child session evidence
 
-`bsim check --gate trace` SHALL report each child session of the linked Lead with its `agentPreset`, depth, and label, enforce the required role set, and reject `lead`-preset clones, unknown presets, or unreadable logs. At `v14+`, `decision_review`/`stress_test` SHALL also reconcile human decision proofs, require `>= max(3, verdictFiles.length)` completed `panelist` children, reject Lead writes or single-seat multi-verdict ghostwriting, and require `session_verified` when PEV applies.
+`bsim check --gate trace` SHALL report each Lead child session with its `agentPreset`, depth, and label, enforce required roles, and reject `lead` clones, unknown presets, or unreadable logs. At `v14+`, full reviews reconcile unique human proofs (`call_id`/`turn_seq`), require `>= max(3, verdicts)` completed `panelist` children, reject Lead, non-panelist, or multi-verdict writes, attribute every on-disk verdict file to a completed `panelist`, and require `session_verified` PEV.
 
 #### Scenario: Required worker roles pass while role-clone Lead child or missing validator fails
 
@@ -126,7 +126,7 @@ A current-schema case SHALL require `assessment/DECISION.json` from `simulated` 
 
 #### Scenario: v14 trace rejects ghostwritten panel verdicts and unverified human or validator evidence
 
-- **WHEN** a `v14+` `decision_review`/`stress_test` has fewer than `max(3, verdicts)` completed `panelist` children, a Lead or single-seat writing multiple `panel/verdicts/*.json`, missing human proof, or non-`session_verified` PEV
+- **WHEN** a `v14+` `decision_review`/`stress_test` has fewer than `max(3, verdicts)` completed `panelist` children, Lead/non-panelist/multi-verdict writes, an unattributed on-disk `panel/verdicts/*.json`, missing/opening/reused human proof (`call_id` or `turn_seq`), or non-`session_verified` PEV
 - **THEN** `bsim check --gate trace` fails naming the violation while `v7–v13` stays exempt
 
 ### Requirement: PEV gate enforces disposition, validator identity, attempt cap, and anti-tamper

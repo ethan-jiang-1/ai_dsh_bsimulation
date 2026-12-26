@@ -44,11 +44,11 @@ In headless mode, automated HITL answers SHALL be read strictly from the active 
 
 ### Requirement: Decisions carry provenance, unique ids, finite phase-bound options, and machine-first ordering
 
-`bsim decide` SHALL append decisions to `decisions/DECISIONS.md` with explicit owner provenance, monotonic `DEC-*` IDs, idempotent `call_id` retry deduplication, and machine facts ahead of user notes. At `v14+`, `--owner human` SHALL verify a valid `ask_receipt` (or `user_turn` when `--call-id` is omitted) and record `proof=*`; `--owner operator` SHALL record `proof=operator`. `bsim rerun` SHALL invalidate only per-iteration checkpoints, preserving `frame_run` and `research_approve`.
+`bsim decide` SHALL append decisions to `decisions/DECISIONS.md` with explicit owner provenance, monotonic `DEC-*` IDs, idempotent `call_id` retries, and machine facts ahead of user notes. At `v14+`, `--owner human` requires an unconsumed `ask_receipt` or (without `--call-id`) a fresh post-prompt, post-unresolved-ask `user_turn` (`turn_seq=<n>`). `--owner operator` records `proof=operator`. `bsim rerun` invalidates only per-iteration checkpoints.
 
 #### Scenario: Unique decision IDs and machine-first provenance cannot be shadowed
 
-- **WHEN** `bsim decide` appends decisions after a deleted ID or with a user note mimicking `basis_digest=...` or `call_id=...`
+- **WHEN** `bsim decide` appends decisions after a deleted ID or with a user note mimicking `basis_digest=...`, `call_id=...`, or `turn_seq=...`
 - **THEN** the new `DEC-*` ID never reuses a prior ID and machine-authored facts precede user notes
 
 #### Scenario: Repeated decide calls with identical call_id are idempotent and conflicts fail closed
@@ -63,8 +63,8 @@ In headless mode, automated HITL answers SHALL be read strictly from the active 
 
 #### Scenario: v14 human decisions require non-pending receipts while rerun preserves whole-case approvals
 
-- **WHEN** a v14+ case invokes `bsim decide --owner human` without proof or with a `pending`/skipped `call_id`, versus with a valid receipt, real chat turn, or `--owner operator`, or runs `bsim rerun`
-- **THEN** missing, pending, or skipped proofs exit non-zero, valid proofs record `proof=ask_receipt|user_turn|operator`, and `bsim rerun` invalidates only per-iteration checkpoints while keeping `frame_run` and `research_approve` valid
+- **WHEN** a v14+ case invokes `bsim decide --owner human` with only an opening BP prompt, after a `pending`/skipped `ask_user_question` without a later reply, or reusing a consumed `call_id`/`turn_seq`, versus with an unconsumed receipt, fresh post-prompt chat turn, or `--owner operator`, or runs `bsim rerun`
+- **THEN** opening, unresolved, or reused proofs exit non-zero, valid proofs record `proof=ask_receipt` or `proof=user_turn; turn_seq=<n>` or `proof=operator`, and `bsim rerun` invalidates only per-iteration checkpoints while keeping `frame_run` and `research_approve` valid
 
 ### Requirement: H0 frame confirmation and Basis authorization gate entry into framed and simulated phases
 
