@@ -97,3 +97,18 @@ test('stress_test route step wording uses finalize-or-stop / 继续定案/停 in
   assert.ok(comm.includes('finalize-or-stop'), 'COMMUNICATION.md must say finalize-or-stop for stress_test English briefing')
   assert.ok(!comm.includes('adopt-or-stop'), 'COMMUNICATION.md must not say adopt-or-stop')
 })
+
+test('the start skill inspects manifest readability signals uniformly and discloses them in Step 4 before the H0 card', () => {
+  const start = read(START)
+  const step1 = start.slice(start.indexOf('1. **Read material**'), start.indexOf('1b. **Create the run goal'))
+  const step4 = start.slice(start.indexOf('4. **Kickoff briefing**'), start.indexOf('5. **On confirm'))
+  assert.ok(step1.length > 0 && step4.length > 0, 'start skill must keep Step 1 and Step 4 boundaries')
+  for (const field of ['summary.rawOnly', 'files[].signals', 'files[].notices', 'warnings', 'bpTruncated', 'omittedFromBp']) {
+    assert.ok(step1.includes(field), `Step 1 must inspect manifest field ${field} for both single-file and folder intake`)
+  }
+  assert.match(step1, /single-file.*folder|both/iu, 'Step 1 must apply the readability check to both single-file ingest and folder inbox')
+  assert.match(step1, /extracted\/\*\.md/u, 'Step 1 must instruct reading omitted extracted/*.md directly when truncated')
+  assert.match(step1, /never claim.*full|do not claim.*complete/iu, 'Step 1 must forbid claiming a full read on blind-spot/truncated/raw_only files')
+  assert.match(step4, /readability receipt|读取回执/iu, 'Step 4 must require a plain-language readability receipt before the H0 card')
+  assert.match(step4, /clean|完整读取/iu, 'Step 4 must include a positive clean-read confirmation when there are zero blind spots')
+})

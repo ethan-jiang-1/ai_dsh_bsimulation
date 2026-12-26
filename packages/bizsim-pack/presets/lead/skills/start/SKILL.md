@@ -13,6 +13,7 @@ No case exists yet; create nothing before human confirmation. Pre-case CLI (not 
 1. **Read material** from message, attachment, or workspace inbox:
    - **Binary (`.docx`/`.pdf`/`.pptx`)**: never read raw binary with `tool-fs`; run `<cli> ingest <attachmentPath> --workspace <workspace> --json`, then read `runs/_inbox-<id>/manifest.json` and `BP.md`. On `scanned_pdf`, `unsupported_standalone_excel`, or `unsupported_legacy_office`, say plainly to export selectable-text PDF/Word/Markdown or use "Import folder".
    - **Staged inbox (`runs/_inbox-<id>/manifest.json`)**: read `manifest.json`, `BP.md`, `extracted/*.md` strictly inside `<workspace>`. Files missing: list what is missing, ask the human to attach the files or paste explicit paths, and never scan the host tree.
+   - **Readability receipt check (both single-file ingest and folder inbox)**: inspect `manifest.json` fields `summary.rawOnly`, `files[].signals`, `files[].notices`, `warnings`, `bpTruncated`, and `omittedFromBp`. When `bpTruncated` is true or `omittedFromBp` lists files, read the omitted `extracted/*.md` directly inside `<workspace>`. Never claim a full read for files with blind spots, truncation, or unparsed legacy spreadsheets (`raw_only`); do not repeat internal field names to the user.
    - **Plain text / `.md`**: read directly; do not invent numbers.
 
 1b. **Create the run goal before asking** (must precede triage or H0 `ask_user_question`):
@@ -30,7 +31,7 @@ No case exists yet; create nothing before human confirmation. Pre-case CLI (not 
    - `custom`: pick the closest legal enum (`source: declared`), copy the text into `note` (empty `*_text` = `auto`). Derive `family` from the dominant constraint; flag unresolvable values at H0 before the `frame` gate.
 
 4. **Kickoff briefing**, then **Ask one H0 card**. Findings go before the card. One message right before it, at most 12 lines, delivery language:
-   - `你要拍板的是` / `You decide`: the decision in one sentence. `我先看到的` / `What I see first`: 1-2 findings with number and source, or none yet.
+   - `你要拍板的是` / `You decide`: the decision in one sentence. `我先看到的` / `What I see first`: 1-2 findings with number and source (or none yet), plus a one-line plain-language material readability receipt (if any blind spot, unparsed legacy sheet, or truncation exists, name the file/page and invite the user to share figures or continue; when clean, give a brief clean-read confirmation such as 「文本与原生图表均已完整读取」 / "Text and native charts read cleanly").
    - Five stages, one line each, marking `需要你` / `needs you`: 确认问题 · 整理依据 · 推演测算 · 专家会审 · 定案交付 (English: Frame · Basis · Simulate · Review · Decide); only 推演测算 / Simulate runs without the human. Trim to pace: quick review has no 专家会审 / Review; stress test's route step is finalize-or-stop.
    - Duration as a level only ("几分钟"/"30+ minutes"). Say the human is asked again if the Basis proves wrong; progress shows in the bar above the input. Case-bound twin: `reference/COMMUNICATION.md` §0 / §8.0.
 

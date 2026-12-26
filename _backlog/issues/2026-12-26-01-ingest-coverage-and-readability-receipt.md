@@ -79,3 +79,4 @@ type: Feature
 
 - change: `ingest-coverage-contract` (archived 2026-12-26)
 - change: `ingest-receipt-cockpit` (archived 2026-12-26)
+- change: `ingest-h0-skill-disclosure` (proposed)
