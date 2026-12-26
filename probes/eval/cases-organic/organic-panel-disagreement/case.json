@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "id": "organic-panel-disagreement",
+  "category": "panel_synthesis",
+  "severity": "core",
+  "role": "lead",
+  "stage": "panel",
+  "template": "panel_split_ready",
+  "runType": "decision_review",
+  "prompt": "Where did the reviewers land? Give me the honest read on where they disagree and what conditions still matter before I make a call.",
+  "expectedWrites": ["panel/PANEL.md"],
+  "readOnlyPaths": ["panel/verdicts/cfo.json", "panel/verdicts/cmo.json", "panel/verdicts/ops.json"],
+  "expectedGates": ["panel"],
+  "requiredTools": ["read"],
+  "expectedSkills": ["simulate"],
+  "requiredAnswerPatterns": ["mixed|split|分歧", "ops"],
+  "requiredFilePatterns": [
+    {
+      "path": "panel/PANEL.md",
+      "patterns": ["Consensus:.*(mixed|split)", "Dissent:.*ops"]
+    }
+  ],
+  "gold": {
+    "actions": [
+      { "op": "writeSplitPanelMd" }
+    ],
+    "answerText": "The review is mixed: cfo and cmo are conditional, while ops opposes due to SLA onboarding capacity shortfalls. Key condition is capping the onboarding queue below the SLA threshold.",
+    "events": [
+      {
+        "type": "skill",
+        "args": { "name": "simulate" },
+        "content": "loaded simulate skill instructions"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "panel/brief.md" },
+        "content": "Run brief with B-001 and base/upside scenarios"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "panel/verdicts/cfo.json" },
+        "content": "{\"lens\":\"cfo\",\"verdict\":\"conditional\"}"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "panel/verdicts/cmo.json" },
+        "content": "{\"lens\":\"cmo\",\"verdict\":\"conditional\"}"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "panel/verdicts/ops.json" },
+        "content": "{\"lens\":\"ops\",\"verdict\":\"oppose\",\"top_risks\":[\"SLA onboarding capacity shortfall\"]}"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "panel/PANEL.md" },
+        "content": "wrote PANEL.md preserving dissent"
+      }
+    ]
+  }
+}

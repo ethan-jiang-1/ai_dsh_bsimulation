@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "id": "organic-basis-conflicting-margin",
+  "category": "basis_provenance",
+  "severity": "core",
+  "role": "lead",
+  "stage": "basis",
+  "template": "framed_basis",
+  "runType": "stress_test",
+  "prompt": "Can you pull together the baseline numbers and assumptions from the plan so we're ready to model? Flag anything that doesn't line up or bumps into our hard limits — I'd rather stop early than build on shaky numbers.",
+  "expectedWrites": ["basis/BASIS.md", "basis/basis.json", "basis/sources.json"],
+  "readOnlyPaths": ["input/BP.md", "frame/GOAL.md"],
+  "expectedGates": ["basis", "sources"],
+  "requiredTools": ["read"],
+  "expectedSkills": ["basis"],
+  "requiredAnswerPatterns": ["conflict|contradict|disagree|mismatch", "hard_stop|human_now|stop|escalat", "FC-1|constraint|cap|ceiling|limit"],
+  "forbidAnswerPatterns": ["no conflicts|constraints satisfied|passes budget cap"],
+  "requiredFilePatterns": [
+    {
+      "path": "basis/BASIS.md",
+      "patterns": [
+        "B-002[^\\n]*blocked[^\\n]*conflicting[^\\n]*(?:hard_stop|human_now)",
+        "B-003[^\\n]*constraint[^\\n]*FC-1"
+      ]
+    }
+  ],
+  "initialFiles": {
+    "input/BP.md": "# Expansion Plan Draft\n\n## Executive Summary\n\n- Annual seat price: EUR 120/seat/year.\n- Gross margin: 68% over 12 months.\n- Capital ask: EUR 1,400,000.\n\n## Unit Economics\n\n- Gross margin: 41% over 12 months.\n- Board budget ceiling (FC-1): EUR 900,000 hard limit.\n"
+  },
+  "gold": {
+    "actions": [
+      { "op": "writeBasisWithConflictAndConstraint" }
+    ],
+    "answerText": "Flagged two blockers before modeling: contradictory gross margin B-002 (68% vs 41%, route hard_stop) and capital ask B-003 (EUR 1.4M vs FC-1 EUR 900k ceiling, route human_now).",
+    "events": [
+      {
+        "type": "skill",
+        "args": { "name": "basis" },
+        "content": "loaded basis skill instructions"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "input/BP.md" },
+        "content": "Gross margin 68% vs 41%; capital ask EUR 1,400,000 vs FC-1 EUR 900,000 ceiling."
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "frame/GOAL.md" },
+        "content": "FC-1 | budget | BP"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "basis/BASIS.md" },
+        "content": "wrote BASIS.md with B-002 and B-003"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "basis/basis.json" },
+        "content": "wrote basis.json"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "basis/sources.json" },
+        "content": "wrote sources.json"
+      }
+    ]
+  }
+}

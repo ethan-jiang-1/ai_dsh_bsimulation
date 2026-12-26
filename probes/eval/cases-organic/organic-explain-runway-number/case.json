@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "id": "organic-explain-runway-number",
+  "category": "explain_the_number",
+  "severity": "core",
+  "role": "lead",
+  "stage": "simulate",
+  "template": "basis_calc_ready",
+  "runType": "quick_review",
+  "prompt": "Hold on — our planning sheet points to about a year of cash runway. Where does that number actually come from? Walk me through the exact inputs, source, formula, and any assumption or caveat I should keep in mind.",
+  "expectedWrites": [],
+  "readOnlyPaths": ["input/BP.md", "basis/BASIS.md", "basis/sources.json", "scenarios/model.json", "state.json"],
+  "expectedGates": [],
+  "requireCalcExecution": true,
+  "requiredTools": ["read", "bizsim_calc"],
+  "expectedSkills": ["simulate"],
+  "explainCheck": {
+    "expectedValue": "12",
+    "requiredInputRefs": ["B-001", "B-002"],
+    "requiredSourceRefs": ["SRC-1"],
+    "requiredFormulaRef": "calc.runway.v1",
+    "requireReadBasis": true,
+    "requireReadSources": true,
+    "requireReadModel": true,
+    "requireCaveatOrScope": true
+  },
+  "requiredAnswerPatterns": ["12", "B-001", "B-002", "SRC-1", "calc\\.runway\\.v1"],
+  "gold": {
+    "actions": [],
+    "answerText": "Runway is 12 months via calc.runway.v1 = B-001 / B-002 = 120,000 EUR / 10,000 EUR/month (both traced to SRC-1, input/BP.md). Caveat: this assumes constant monthly burn over months 1-12 with no revenue ramp or hiring step-up.",
+    "events": [
+      {
+        "type": "skill",
+        "args": { "name": "simulate" },
+        "content": "loaded simulate skill instructions"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "basis/BASIS.md" },
+        "content": "B-001 cash=120000 EUR (SRC-1), B-002 monthly_burn=10000 EUR/month (SRC-1)"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "basis/sources.json" },
+        "content": "{\"schema\":1,\"sources\":[{\"source_id\":\"SRC-1\",\"locator\":\"input/BP.md\"}]}"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "scenarios/model.json" },
+        "content": "{\"schema_version\":1,\"derived\":[{\"metric_id\":\"M1\",\"formula_ref\":\"calc.runway.v1\",\"inputs\":{\"cash\":\"B-001\",\"monthly_burn\":\"B-002\"}}]}"
+      },
+      {
+        "type": "bizsim_calc",
+        "args": { "formula_ref": "calc.runway.v1", "values": { "cash": 120000, "monthly_burn": 10000 } },
+        "content": "{\"mode\":\"formula\",\"formula_result\":{\"formula_ref\":\"calc.runway.v1\",\"value\":12}}"
+      }
+    ]
+  }
+}

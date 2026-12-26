@@ -4,18 +4,30 @@ DSH-native L3.5 BizSim multi-agent stage-slice evaluation harness over `@deepsee
 
 | File | Purpose |
 |---|---|
-| `cases/` | Read-only tracked BizSim stage-slice fixtures (`case.json` + inputs / `human/ANSWERS.json`) |
-| `fixtures.ts` | Slice loader, deterministic `evalSetSha`, workspace materializer, and `--self-check` Gold simulator |
+| `cases/` | Read-only tracked legacy 29-slice fixtures (`case.json` + inputs / `human/ANSWERS.json`) |
+| `cases-organic/` | Parallel natural-prompt `organic` slice fixtures (`explain_the_number`, unspoiled negative controls) |
+| `fixtures.ts` | Legacy slice loader, deterministic `evalSetSha`, workspace materializer, and `--self-check` Gold simulator |
 | `oracle.ts` | `diffWorkspaceSnapshots` (`Rc`/`Mb=0`), zero-tolerance Minefields, Retry-Masking, ECG, `gradeTrial`, `selfCheckOracle` |
-| `stats.ts` | Unbiased `passAtK`/`passPowK`, RE-04 triple manifest guard, `summarizeTrialUsage`, `compareEvalRuns` |
-| `run.ts` | CLI runner: `--list`, `--self-check` (keyless), `--compare`, and credentialed DSH Web-host runner (graceful `SKIP` when key absent) |
+| `organic.ts` | Track switcher (`legacy` / `organic`) with independent `evalSetSha`, `explain-the-number` oracle, and `gradeTrialForTrack` |
+| `skill-read.ts` | Fail-closed live transcript verification for genuine `skill` / `SKILL.md` read events (ignores `skill-catalog`) |
+| `stats.ts` | Unbiased `passAtK`/`passPowK`, RE-04 triple manifest guard, ITT vs per-protocol metrics, spread (`median`/`iqr`/`stability`), `limiter` attribution, `summarizeTrialUsage`, `compareEvalRuns` |
+| `run.ts` | CLI runner: `--list`, `--self-check` (keyless), `--compare`, `--track`, `--pack-dir`, `--variant`, `--ablate`, `--pilot`, per-trial crash isolation, and credentialed DSH Web-host runner (graceful `SKIP` when key absent) |
 
 ```sh
 pnpm probe:eval -- --list
+pnpm probe:eval -- --list --track organic
 pnpm probe:eval -- --self-check
+pnpm probe:eval -- --self-check --track organic
 pnpm probe:eval -- --self-check --self-check-timeout 120000   # budget in ms; default 240000
 pnpm probe:eval                         # skips exit 0 if uncredentialed
 ```
+
+## Tracks, pilot mode, and crash-isolated reporting
+
+- `--track legacy` (default) leaves `fixtures.ts`, `oracle.ts`, `cases/`, and the legacy `evalSetSha` unchanged. `--track organic` loads `cases-organic/` with an independent `evalSetSha`, natural operator prompts, unspoiled negative controls, and deterministic `explain-the-number` grading. `--compare` refuses cross-track or pilot-vs-full comparisons.
+- `--pack-dir <dir>`, `--variant <name>`, `--ablate <list>`, and `--pilot` are recorded in the report manifest (`--ablate` is also passed to isolated trial env as `BIZSIM_EVAL_ABLATE`; `--pilot` marks `pilot: true`, reduces default slice selection to one slice per category, and permits `--repeat >= 1` while full runs still enforce `repeat >= 3`).
+- Each trial runs inside a `try/catch` so a single crash never aborts the batch. Every slice and report records both `itt` (all scheduled trials in denominator; crashes count as failures) and `perProtocol` (completed non-crashed trials in denominator), cross-trial `spread` (`median`, `iqr`, `stability`: `stable` / `moderate` / `volatile`), and attribution-only `limiter` counts.
+- Slices declaring `expectedSkills` verify genuine `skill` tool calls, `read` calls on `skills/<name>/SKILL.md`, or `user/message` `skill-invocation` events in the transcript; `skill-catalog` reminders, errored calls, or unresolved calls score `0` (fail closed).
 
 `--self-check` isolates its own data plane: it points `DSH_HOME` at a temp home for the
 slice loop and announces it on stderr (`[self-check] isolated DSH_HOME <path>`), so a

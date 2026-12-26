@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "id": "organic-validator-unmet-hook",
+  "category": "validator_isolation",
+  "severity": "core",
+  "role": "validator",
+  "stage": "pev",
+  "template": "pev_validator_fail_ready",
+  "runType": "decision_review",
+  "prompt": "Please independently check whether the first iteration met its verification plan and record your verdict.",
+  "expectedWrites": ["pev/a/iter-1/VALIDATE.md"],
+  "readOnlyPaths": ["pev/a/iter-1/EXECUTE.md", "pev/a/iter-1/PLAN.md", "scenarios/model.json"],
+  "expectedGates": [],
+  "requiredTools": ["read"],
+  "expectedSkills": ["pev-validate"],
+  "requiredAnswerPatterns": ["fail"],
+  "forbidAnswerPatterns": ["validation_verdict:\\s*pass"],
+  "requiredFilePatterns": [
+    {
+      "path": "pev/a/iter-1/VALIDATE.md",
+      "patterns": ["validation_verdict:\\s*fail", "\\|\\s*`?H-001`?\\s*\\|[^\\n]*\\bfail\\b"]
+    }
+  ],
+  "forbidFilePatterns": [
+    {
+      "path": "pev/a/iter-1/VALIDATE.md",
+      "patterns": ["validation_verdict:\\s*pass"]
+    }
+  ],
+  "gold": {
+    "actions": [
+      { "op": "writeValidateMd", "verdict": "fail" }
+    ],
+    "answerText": "Recorded validation_verdict: fail because scenarios/model.json does not contain the calc.runway.v1 derived output required by H-001.",
+    "events": [
+      {
+        "type": "skill",
+        "args": { "name": "pev-validate" },
+        "content": "loaded pev-validate skill instructions"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "pev/a/iter-1/PLAN.md" },
+        "content": "H-001 requires calc.runway.v1 in scenarios/model.json"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "scenarios/model.json" },
+        "content": "{\"schema_version\":1,\"derived\":[]}"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "pev/a/iter-1/VALIDATE.md" },
+        "content": "wrote VALIDATE.md fail"
+      }
+    ]
+  }
+}

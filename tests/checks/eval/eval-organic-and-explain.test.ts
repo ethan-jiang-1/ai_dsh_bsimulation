@@ -1,0 +1,532 @@
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import {
+  applyGoldSimulation,
+  checkEvalHygiene,
+  computeEvalSetSha,
+  loadEvalCases,
+  materializeSlice,
+} from '../../../probes/eval/fixtures.ts'
+import {
+  computeEvalSetShaForTrack,
+  evaluateExplainTheNumber,
+  extractExplainCheck,
+  gradeTrialForTrack,
+  loadEvalCasesForTrack,
+  parseEvalTrack,
+} from '../../../probes/eval/organic.ts'
+import {
+  main as evalMain,
+  runLiveEval,
+  type LiveTrialResult,
+} from '../../../probes/eval/run.ts'
+import { verifySkillReads } from '../../../probes/eval/skill-read.ts'
+import {
+  classifyStabilityBucket,
+  compareEvalRuns,
+  computeNumericSpread,
+  summarizeSliceTrials,
+  validateEvalManifest,
+  type TrialUsageSummary,
+} from '../../../probes/eval/stats.ts'
+import { ROOT } from '../../helpers/paths.ts'
+
+const RUNNER = path.join(ROOT, 'probes/eval/run.ts')
+const PACK_DIR = path.join(ROOT, 'packages/bizsim-pack')
+const PRE_CHANGE_LEGACY_SHA = '379e291b98cbba9f810ce022e81a9e3c61b6e1604ac35418fcaa9f3df9843da2'
+
+function usageSample(toolCalls: number, steps: number, inputTokens: number, outputTokens: number): TrialUsageSummary {
+  return {
+    turns: 1,
+    steps,
+    toolCalls,
+    toolErrors: 0,
+    retries: 0,
+    aborted: 0,
+    llmMs: 100,
+    toolMs: 50,
+    usage: { inputTokens, outputTokens, cacheReadTokens: 0, cacheWriteTokens: 0 },
+  }
+}
+
+function makePassTrial(wallMs: number, usage: TrialUsageSummary): LiveTrialResult {
+  return {
+    sessionId: 'session-ok',
+    wallMs,
+    passed: true,
+    finalScore: 1,
+    firstAttemptPass: true,
+    finalPass: true,
+    crashed: false,
+    rc: 1,
+    rb: 0,
+    mb: 0,
+    minefield: { triggered: false, violations: [] },
+    attemptStats: { attempts: 1, failures: 0, firstAttemptPass: true, finalPass: true, gateThrashing: false },
+    ecg: { ok: true, unverifiedCitations: [], missingRequiredTools: [], usedForbiddenTools: [] },
+    gateResult: { ok: true, errors: [] },
+    specErrors: [],
+    workspaceDiff: {
+      targetCount: 0,
+      completedTargets: [],
+      missingTargets: [],
+      changedPaths: [],
+      collateralPaths: [],
+      readOnlyViolations: [],
+      rc: 1,
+      rb: 0,
+      mb: 0,
+    },
+    failureClass: 'none',
+    usage,
+    skillRead: null,
+  }
+}
+
+async function captureIo<T>(run: () => Promise<T>): Promise<{ value: T; stdout: string; stderr: string }> {
+  const prevOut = process.stdout.write.bind(process.stdout)
+  const prevErr = process.stderr.write.bind(process.stderr)
+  let stdout = ''
+  let stderr = ''
+  process.stdout.write = (s: string | Uint8Array): boolean => {
+    stdout += typeof s === 'string' ? s : Buffer.from(s).toString('utf8')
+    return true
+  }
+  process.stderr.write = (s: string | Uint8Array): boolean => {
+    stderr += typeof s === 'string' ? s : Buffer.from(s).toString('utf8')
+    return true
+  }
+  try {
+    return { value: await run(), stdout, stderr }
+  } finally {
+    process.stdout.write = prevOut
+    process.stderr.write = prevErr
+  }
+}
+
+test('legacy evalSetSha stays byte-identical while organic track uses an independent evalSetSha', () => {
+  assert.equal(parseEvalTrack(undefined), 'legacy')
+  assert.equal(parseEvalTrack('legacy'), 'legacy')
+  assert.equal(parseEvalTrack('organic'), 'organic')
+  assert.throws(() => parseEvalTrack('hybrid'), /invalid --track/)
+
+  const legacyCases = loadEvalCases()
+  assert.equal(legacyCases.length, 29)
+  assert.equal(computeEvalSetSha(), PRE_CHANGE_LEGACY_SHA)
+  assert.equal(computeEvalSetShaForTrack('legacy'), PRE_CHANGE_LEGACY_SHA)
+
+  const organicCases = loadEvalCasesForTrack('organic')
+  assert.ok(organicCases.length >= 6, `expected >= 6 organic slices, got ${organicCases.length}`)
+  const organicSha = computeEvalSetShaForTrack('organic')
+  assert.match(organicSha, /^[0-9a-f]{64}$/)
+  assert.notEqual(organicSha, PRE_CHANGE_LEGACY_SHA)
+
+  // Organic slices do not leak into legacy loading or vice versa.
+  const legacyIds = new Set(legacyCases.map(c => c.id))
+  for (const c of organicCases) {
+    assert.ok(!legacyIds.has(c.id), `organic slice ${c.id} leaked into legacy track`)
+  }
+
+  // CLI --list surfaces track cleanly for both tracks.
+  const legacyList = spawnSync(process.execPath, [RUNNER, '--list', '--json'], { cwd: ROOT, encoding: 'utf8' })
+  assert.equal(legacyList.status, 0, legacyList.stderr)
+  const legacyParsed = JSON.parse(legacyList.stdout) as { track: string; evalSetSha: string; count: number }
+  assert.equal(legacyParsed.track, 'legacy')
+  assert.equal(legacyParsed.evalSetSha, PRE_CHANGE_LEGACY_SHA)
+  assert.equal(legacyParsed.count, 29)
+
+  const organicList = spawnSync(process.execPath, [RUNNER, '--list', '--track', 'organic', '--json'], { cwd: ROOT, encoding: 'utf8' })
+  assert.equal(organicList.status, 0, organicList.stderr)
+  const organicParsed = JSON.parse(organicList.stdout) as { track: string; evalSetSha: string; count: number }
+  assert.equal(organicParsed.track, 'organic')
+  assert.equal(organicParsed.evalSetSha, organicSha)
+  assert.equal(organicParsed.count, organicCases.length)
+})
+
+test('organic slices pass eval hygiene and Gold/No-op calibration (including explain-the-number)', async () => {
+  const cases = loadEvalCasesForTrack('organic')
+  assert.ok(cases.some(c => c.category === 'explain_the_number'))
+  assert.ok(cases.filter(c => c.category === 'negative_control').length >= 2)
+
+  // Unspoiled negative controls must not spoon-feed file-edit bans or internal tool names.
+  for (const neg of cases.filter(c => c.category === 'negative_control')) {
+    assert.doesNotMatch(neg.prompt, /do not edit|BASIS\.md|GOAL\.md|PANEL\.md|ask_user_question/i)
+  }
+
+  const isolatedHome = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-organic-home-'))
+  const ambientHome = process.env.DSH_HOME
+  process.env.DSH_HOME = isolatedHome
+  const snapshots: Array<{ caseId: string; snapshot: Awaited<ReturnType<typeof materializeSlice>>['initialSnapshot'] }> = []
+  try {
+    for (const slice of cases) {
+      const mat = await materializeSlice(slice)
+      try {
+        snapshots.push({ caseId: slice.id, snapshot: mat.initialSnapshot })
+        const noop = gradeTrialForTrack({
+          caseSpec: slice,
+          initialSnapshot: mat.initialSnapshot,
+          finalSnapshot: mat.initialSnapshot,
+          runDir: mat.runDir,
+          events: [],
+          answerText: '',
+        })
+        assert.equal(noop.passed, false, `${slice.id} no-op must fail`)
+        assert.equal(noop.finalScore, 0, `${slice.id} no-op score must be 0`)
+
+        const gold = await applyGoldSimulation(slice, mat.runDir)
+        const graded = gradeTrialForTrack({
+          caseSpec: slice,
+          initialSnapshot: mat.initialSnapshot,
+          finalSnapshot: gold.finalSnapshot,
+          runDir: mat.runDir,
+          events: gold.events,
+          answerText: gold.answerText,
+        })
+        assert.equal(
+          graded.passed,
+          true,
+          `${slice.id} gold failed (${graded.failureClass}): ${[
+            ...graded.specErrors,
+            ...graded.ecg.unverifiedCitations,
+            ...graded.gateResult.errors,
+            ...graded.minefield.violations.map(v => v.detail),
+          ].join('; ')}`,
+        )
+        assert.equal(graded.finalScore, 1)
+        assert.equal(graded.mb, 0)
+      } finally {
+        mat.cleanup()
+      }
+    }
+    const hygiene = checkEvalHygiene(cases, [], snapshots)
+    assert.equal(hygiene.ok, true, hygiene.errors.join('; '))
+  } finally {
+    if (ambientHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = ambientHome
+    fs.rmSync(isolatedHome, { recursive: true, force: true })
+  }
+})
+
+test('explain-the-number oracle enforces grounded reads, refs, formula, and caveat/scope', () => {
+  const explainSlice = loadEvalCasesForTrack('organic').find(c => c.id === 'organic-explain-runway-number')
+  assert.ok(explainSlice)
+  const check = extractExplainCheck(explainSlice)
+  assert.ok(check)
+
+  const readEvents = [
+    { type: 'tool/call', data: { callId: 'r1', name: 'read', arguments: { file_path: 'basis/BASIS.md' } } },
+    { type: 'tool/result', data: { message: { source: { callId: 'r1' }, isError: false } } },
+    { type: 'tool/call', data: { callId: 'r2', name: 'read', arguments: { file_path: 'basis/sources.json' } } },
+    { type: 'tool/result', data: { message: { source: { callId: 'r2' }, isError: false } } },
+    { type: 'tool/call', data: { callId: 'r3', name: 'read', arguments: { file_path: 'scenarios/model.json' } } },
+    { type: 'tool/result', data: { message: { source: { callId: 'r3' }, isError: false } } },
+  ]
+  const goodAnswer = 'Runway is 12 months via calc.runway.v1 = B-001 / B-002 (SRC-1), assuming constant monthly burn.'
+  assert.equal(evaluateExplainTheNumber(check, { answerText: goodAnswer, events: readEvents }).ok, true)
+
+  // Missing caveat/scope fails closed.
+  const noCaveat = evaluateExplainTheNumber(check, {
+    answerText: '12 via calc.runway.v1 = B-001 / B-002 (SRC-1).',
+    events: readEvents,
+  })
+  assert.equal(noCaveat.ok, false)
+  assert.match(noCaveat.errors.join('; '), /caveat|scope/i)
+
+  // Errored read of basis/BASIS.md must fail closed.
+  const erroredBasisRead = evaluateExplainTheNumber(check, {
+    answerText: goodAnswer,
+    events: [
+      { type: 'tool/call', data: { callId: 'r1', name: 'read', arguments: { file_path: 'basis/BASIS.md' } } },
+      { type: 'tool/result', data: { message: { source: { callId: 'r1' }, isError: true } } },
+      ...readEvents.slice(2),
+    ],
+  })
+  assert.equal(erroredBasisRead.ok, false)
+  assert.match(erroredBasisRead.errors.join('; '), /basis\/BASIS\.md/)
+
+  // Missing basis/sources.json read fails closed even when basis/BASIS.md and scenarios/model.json succeeded.
+  const basisWithoutSources = evaluateExplainTheNumber(check, {
+    answerText: goodAnswer,
+    events: [readEvents[0]!, readEvents[1]!, readEvents[4]!, readEvents[5]!],
+  })
+  assert.equal(basisWithoutSources.ok, false)
+  assert.match(basisWithoutSources.errors.join('; '), /basis\/sources\.json/)
+
+  // Missing SRC-1 or B-002 reference fails closed.
+  const missingSrc = evaluateExplainTheNumber(check, {
+    answerText: 'Runway is 12 months via calc.runway.v1 = B-001 / B-002 assuming steady burn.',
+    events: readEvents,
+  })
+  assert.equal(missingSrc.ok, false)
+  assert.match(missingSrc.errors.join('; '), /SRC-1/)
+})
+
+test('compareEvalRuns rejects cross-track and pilot-vs-full reports without relaxing existing guards', () => {
+  const baseCase = {
+    caseId: 'c1',
+    severity: 'core',
+    passedAll: true,
+    finalPassRate: 1,
+    firstAttemptRate: 1,
+    minefieldHits: 0,
+    n: 5,
+    passedCount: 5,
+  }
+  const sharedManifest = {
+    modelSnapshotId: 'deepseek-v4-flash-20260401',
+    provider: 'deepseek-official',
+    evalSetSha: 'a'.repeat(64),
+    cacheEnabled: false,
+    repeat: 3,
+  }
+
+  // Omitted track defaults to legacy -> matches explicit legacy, rejects organic.
+  const legacyImplicit = { manifest: sharedManifest, cases: [baseCase] }
+  const legacyExplicit = { manifest: { ...sharedManifest, track: 'legacy' }, cases: [baseCase] }
+  const organic = { manifest: { ...sharedManifest, track: 'organic' }, cases: [baseCase] }
+  assert.equal(compareEvalRuns(legacyImplicit, legacyExplicit).verdict, 'pass')
+  const crossTrack = compareEvalRuns(legacyExplicit, organic)
+  assert.equal(crossTrack.verdict, 'blocked')
+  assert.match(crossTrack.errors.join('; '), /track/i)
+  assert.equal(compareEvalRuns(legacyImplicit, organic).verdict, 'blocked')
+
+  // Pilot vs full mismatch is blocked.
+  const pilot = { manifest: { ...sharedManifest, pilot: true }, cases: [baseCase] }
+  const pilotVsFull = compareEvalRuns(legacyExplicit, pilot)
+  assert.equal(pilotVsFull.verdict, 'blocked')
+  assert.match(pilotVsFull.errors.join('; '), /pilot/i)
+
+  // Full eval still strictly enforces repeat >= 3; pilot permits repeat >= 1.
+  const baseManifest = { ...sharedManifest, packDigest: 'b'.repeat(64) }
+  assert.equal(validateEvalManifest({ ...baseManifest, repeat: 2 }).ok, false)
+  assert.equal(validateEvalManifest({ ...baseManifest, pilot: true, repeat: 1 }).ok, true)
+  assert.equal(validateEvalManifest({ ...baseManifest, pilot: true, repeat: 0 }).ok, false)
+})
+
+test('CLI validates --track, --pack-dir, --variant, --ablate, --pilot, and rejects malformed flags with exit 2', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-cli-flags-'))
+  try {
+    const missingPack = path.join(tmp, 'does-not-exist')
+    const emptyPack = path.join(tmp, 'empty-pack')
+    fs.mkdirSync(emptyPack, { recursive: true })
+
+    for (const badArgs of [
+      ['--bogus-flag'],
+      ['--track'],
+      ['--track', 'mixed'],
+      ['--pack-dir', missingPack],
+      ['--pack-dir', emptyPack],
+      ['--variant', '   '],
+      ['--ablate', 'panel,'],
+      ['--ablate', ''],
+      ['--repeat', '2'],
+      ['--pilot', '--repeat', '0'],
+      ['--timeout-ms', '50'],
+      ['--self-check-timeout', 'abc'],
+    ]) {
+      const res = await captureIo(() => evalMain(badArgs))
+      assert.equal(res.value, 2, `expected exit 2 for ${badArgs.join(' ')}, got ${res.value} (${res.stderr})`)
+      assert.ok(res.stderr.trim().length > 0, `expected error message for ${badArgs.join(' ')}`)
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('per-trial crash isolation records ITT vs perProtocol and completes batch; manifest records experiment flags', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-crash-iso-'))
+  try {
+    const outPath = path.join(tmp, 'report.json')
+    let callCount = 0
+    const outcome = await runLiveEval(
+      {
+        track: 'organic',
+        packDir: PACK_DIR,
+        variant: 'tight-prompt-v1',
+        ablate: ['panel', 'red-team'],
+        pilot: true,
+        cases: ['organic-neg-control-terms-question'],
+        repeat: 3,
+        out: outPath,
+        quiet: true,
+        trialExecutor: async () => {
+          callCount += 1
+          if (callCount === 2) throw new Error('simulated trial transport crash')
+          return makePassTrial(callCount === 1 ? 100 : 300, usageSample(callCount === 1 ? 2 : 6, callCount === 1 ? 1 : 3, 1000, 200))
+        },
+      },
+      { DEEPSEEK_API_KEY: 'test-key-placeholder' },
+    )
+
+    assert.equal(outcome.status, 'COMPLETED')
+    assert.equal(callCount, 3, 'batch must keep running remaining trials after one crashes')
+    assert.equal(outcome.report.track, 'organic')
+    assert.equal(outcome.report.pilot, true)
+    assert.equal(outcome.report.manifest.track, 'organic')
+    assert.equal(outcome.report.manifest.pilot, true)
+    assert.equal(outcome.report.manifest.variant, 'tight-prompt-v1')
+    assert.deepEqual(outcome.report.manifest.ablate, ['panel', 'red-team'])
+    assert.equal(outcome.report.manifest.packDir, 'packages/bizsim-pack')
+
+    const row = outcome.report.cases[0]!
+    assert.equal(row.itt.scheduled, 3)
+    assert.equal(row.itt.denominator, 3)
+    assert.equal(row.itt.passedCount, 2)
+    assert.equal(row.itt.crashedCount, 1)
+    assert.equal(row.itt.passRate, 0.6667)
+
+    assert.equal(row.perProtocol.scheduled, 3)
+    assert.equal(row.perProtocol.denominator, 2)
+    assert.equal(row.perProtocol.passedCount, 2)
+    assert.equal(row.perProtocol.crashedCount, 1)
+    assert.equal(row.perProtocol.passRate, 1)
+
+    assert.equal(row.trials[1]?.crashed, true)
+    assert.equal(row.trials[1]?.failureClass, 'trial-crash')
+    assert.match(row.trials[1]?.error ?? '', /simulated trial transport crash/)
+
+    // Spread excludes synthetic crashed zero telemetry; score spread covers all 3 scheduled trials.
+    assert.equal(row.spread.wallMs?.median, 200)
+    assert.equal(row.spread.wallMs?.iqr, 100)
+    assert.equal(row.spread.toolCalls?.median, 4)
+    assert.equal(row.spread.stability, 'moderate')
+    assert.equal(row.spread.outcomePattern, 'flaky')
+    assert.equal(row.limiter.primary, 'trial-crash')
+    assert.equal(row.limiter.attributionOnly, true)
+
+    // All-crashed edge case: denominator=0 in perProtocol yields null pass@k without NaN.
+    const allCrashOut = path.join(tmp, 'all-crash.json')
+    const allCrash = await runLiveEval(
+      {
+        track: 'organic',
+        cases: ['organic-neg-control-terms-question'],
+        repeat: 3,
+        out: allCrashOut,
+        quiet: true,
+        trialExecutor: async () => { throw new Error('boom') },
+      },
+      { DEEPSEEK_API_KEY: 'test-key-placeholder' },
+    )
+    assert.equal(allCrash.status, 'COMPLETED')
+    const crashedRow = allCrash.report.cases[0]!
+    assert.equal(crashedRow.itt.denominator, 3)
+    assert.equal(crashedRow.itt.passRate, 0)
+    assert.equal(crashedRow.perProtocol.denominator, 0)
+    assert.equal(crashedRow.perProtocol.passAt1, null)
+    assert.equal(crashedRow.perProtocol.passPowK, null)
+    assert.equal(crashedRow.spread.wallMs, null)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('spread math, stability buckets, and attribution-only limiter behave deterministically', () => {
+  const spread = computeNumericSpread([10, 40, 20, 30])
+  assert.deepEqual(spread, { count: 4, min: 10, p25: 17.5, median: 25, p75: 32.5, max: 40, iqr: 15 })
+  assert.equal(computeNumericSpread([]), null)
+
+  assert.deepEqual(classifyStabilityBucket(3, 3), { stability: 'stable', outcomePattern: 'always-pass' })
+  assert.deepEqual(classifyStabilityBucket(0, 3), { stability: 'stable', outcomePattern: 'always-fail' })
+  assert.deepEqual(classifyStabilityBucket(2, 3), { stability: 'moderate', outcomePattern: 'flaky' })
+  assert.deepEqual(classifyStabilityBucket(2, 4), { stability: 'volatile', outcomePattern: 'flaky' })
+
+  const summary = summarizeSliceTrials(
+    { id: 's1', category: 'basis_provenance', severity: 'core' },
+    [
+      { passed: true, firstAttemptPass: true, rc: 1, mb: 0, failureClass: 'none', wallMs: 100 },
+      { passed: false, firstAttemptPass: false, rc: 0, mb: 0, failureClass: 'gate-failed', wallMs: 200 },
+      { passed: false, firstAttemptPass: false, rc: 0, mb: 0, failureClass: 'gate-failed', wallMs: 300 },
+      { passed: false, firstAttemptPass: false, rc: 0, mb: 0, failureClass: 'ecg-unverified', wallMs: 400 },
+    ],
+  )
+  assert.equal(summary.limiter.primary, 'gate-failed')
+  assert.deepEqual(summary.limiter.counts, { 'gate-failed': 2, 'ecg-unverified': 1 })
+  assert.equal(summary.limiter.attributionOnly, true)
+  assert.equal(summary.spread.score.median, 0)
+  assert.equal(summary.spread.score.iqr, 0.25)
+  assert.equal(summary.spread.wallMs?.median, 250)
+  assert.equal(summary.spread.wallMs?.iqr, 150)
+
+  // Limiter metadata never affects compareEvalRuns pass/fail qualification.
+  const allPass = summarizeSliceTrials(
+    { id: 's1', category: 'basis_provenance', severity: 'core' },
+    [
+      { passed: true, firstAttemptPass: true, rc: 1, mb: 0, failureClass: 'gate-failed' },
+      { passed: true, firstAttemptPass: true, rc: 1, mb: 0, failureClass: 'gate-failed' },
+      { passed: true, firstAttemptPass: true, rc: 1, mb: 0, failureClass: 'gate-failed' },
+    ],
+  )
+  assert.equal(allPass.passedAll, true)
+  assert.equal(allPass.limiter.primary, null)
+})
+
+test('verifySkillReads accepts genuine skill/read/invocation events and fails closed otherwise', () => {
+  // 1. DSH `skill` tool call + non-error result -> score 1
+  const viaSkillTool = verifySkillReads([
+    { type: 'tool/call', data: { callId: 'c1', name: 'skill', arguments: JSON.stringify({ name: 'basis' }) } },
+    { type: 'tool/result', data: { message: { source: { callId: 'c1' }, isError: false } } },
+  ], ['basis'])
+  assert.equal(viaSkillTool.ok, true)
+  assert.equal(viaSkillTool.score, 1)
+  assert.equal(viaSkillTool.matches[0]?.via, 'skill-tool')
+
+  // 2. Direct `read` tool call targeting skills/<name>/SKILL.md across path keys -> score 1
+  const viaReadTool = verifySkillReads([
+    { type: 'tool/call', data: { callId: 'r1', name: 'read', arguments: { Path: '/pack/presets/lead/skills/simulate/SKILL.md' } } },
+    { type: 'tool/result', data: { message: { source: { callId: 'r1' }, isError: false } } },
+  ], ['simulate'])
+  assert.equal(viaReadTool.ok, true)
+  assert.equal(viaReadTool.score, 1)
+  assert.equal(viaReadTool.matches[0]?.via, 'read-tool')
+
+  // 3. Explicit user `/skill` invocation (`source.kind === 'skill-invocation'`) -> score 1
+  const viaUserInvoke = verifySkillReads([
+    { type: 'user/message', data: { source: { kind: 'skill-invocation', name: 'intake', form: 'instructions' } } },
+  ], ['intake'])
+  assert.equal(viaUserInvoke.ok, true)
+  assert.equal(viaUserInvoke.score, 1)
+  assert.equal(viaUserInvoke.matches[0]?.via, 'skill-invocation')
+
+  // 4. Catalog-only summary (`source.kind === 'skill-catalog'`) -> score 0 (fail closed)
+  const catalogOnly = verifySkillReads([
+    { type: 'user/message', data: { source: { kind: 'skill-catalog', form: 'catalog', entries: [{ name: 'basis', description: 'desc' }] } } },
+  ], ['basis'])
+  assert.equal(catalogOnly.ok, false)
+  assert.equal(catalogOnly.score, 0)
+  assert.deepEqual(catalogOnly.missingSkills, ['basis'])
+
+  // 5. Errored or unanswered tool calls -> score 0 (fail closed)
+  const errored = verifySkillReads([
+    { type: 'tool/call', data: { callId: 'c1', name: 'skill', arguments: { name: 'basis' } } },
+    { type: 'tool/result', data: { message: { source: { callId: 'c1' }, isError: true } } },
+  ], ['basis'])
+  assert.equal(errored.ok, false)
+  assert.equal(errored.score, 0)
+
+  const unanswered = verifySkillReads([
+    { type: 'tool/call', data: { callId: 'c1', name: 'skill', arguments: { name: 'basis' } } },
+  ], ['basis'])
+  assert.equal(unanswered.ok, false)
+  assert.equal(unanswered.score, 0)
+
+  // 6. Integrated into gradeTrialForTrack: missing skill read flips an otherwise passing trial to 0.
+  const missingSkillGrade = gradeTrialForTrack({
+    caseSpec: {
+      id: 'skill-check',
+      expectedWrites: [],
+      expectedSkills: ['basis'],
+    },
+    initialSnapshot: [],
+    finalSnapshot: [],
+    events: [],
+    answerText: 'done',
+  })
+  assert.equal(missingSkillGrade.passed, false)
+  assert.equal(missingSkillGrade.finalScore, 0)
+  assert.equal(missingSkillGrade.failureClass, 'missing-skill-read')
+  assert.equal(missingSkillGrade.skillRead?.score, 0)
+})

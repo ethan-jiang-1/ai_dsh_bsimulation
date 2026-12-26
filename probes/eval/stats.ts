@@ -182,9 +182,15 @@ export function validateEvalManifest(input?: unknown): EvalManifestValidation {
     errors.push('cacheEnabled must be false to prevent cross-run cached illusions')
   }
 
+  const isPilot = cfg.pilot === true
+  const minRepeat = isPilot ? 1 : 3
   const repeat = cfg.repeat
-  if (typeof repeat !== 'number' || !Number.isInteger(repeat) || repeat < 3) {
-    errors.push('repeat must be an integer >= 3 for reliable pass^k claims')
+  if (typeof repeat !== 'number' || !Number.isInteger(repeat) || repeat < minRepeat) {
+    errors.push(
+      isPilot
+        ? 'repeat must be an integer >= 1 for pilot runs'
+        : 'repeat must be an integer >= 3 for reliable pass^k claims',
+    )
   }
 
   const judgeEnabled = Boolean(cfg.judge) && (isRecord(cfg.judge) ? cfg.judge.enabled !== false : true)
@@ -324,6 +330,57 @@ export interface TrialGradeLike {
   readonly rc?: number | undefined
   readonly mb?: number | undefined
   readonly minefield?: { readonly triggered?: boolean | undefined } | null | undefined
+  readonly crashed?: boolean | undefined
+  readonly error?: string | undefined
+  readonly failureClass?: string | undefined
+  readonly wallMs?: number | undefined
+  readonly usage?: TrialUsageSummary | undefined
+}
+
+/** Robust order-statistic spread summary across trials. */
+export interface NumericSpread {
+  readonly count: number
+  readonly min: number
+  readonly p25: number
+  readonly median: number
+  readonly p75: number
+  readonly max: number
+  readonly iqr: number
+}
+
+/** Cross-trial pass-outcome stability bucket. */
+export type StabilityBucket = 'stable' | 'moderate' | 'volatile'
+
+/** Outcome consistency label alongside the numeric stability bucket. */
+export type OutcomePattern = 'always-pass' | 'flaky' | 'always-fail'
+
+/** Pass metrics under either ITT (all scheduled) or per-protocol (non-crashed). */
+export interface ProtocolPassMetrics {
+  readonly scheduled: number
+  readonly denominator: number
+  readonly passedCount: number
+  readonly crashedCount: number
+  readonly passRate: number
+  readonly passAt1: number | null
+  readonly passPowK: number | null
+}
+
+/** Failure-class attribution (explains misses; never alters pass/fail). */
+export interface LimiterAttribution {
+  readonly primary: string | null
+  readonly counts: Record<string, number>
+  readonly attributionOnly: true
+}
+
+/** Cross-trial spread metrics and stability classification for one slice. */
+export interface SliceSpreadSummary {
+  readonly score: NumericSpread
+  readonly wallMs: NumericSpread | null
+  readonly toolCalls: NumericSpread | null
+  readonly steps: NumericSpread | null
+  readonly totalTokens: NumericSpread | null
+  readonly stability: StabilityBucket
+  readonly outcomePattern: OutcomePattern
 }
 
 /** One slice's aggregate trial statistics. */
@@ -347,22 +404,156 @@ export interface SliceTrialSummary {
   /** 95% Wilson interval of `finalPassRate`: an n=3 point estimate is nearly binary. */
   readonly passRateLow: number
   readonly passRateHigh: number
+  /** Intention-to-treat metrics: every scheduled trial stays in denominator; crashes count as failures. */
+  readonly itt: ProtocolPassMetrics
+  /** Per-protocol metrics: crashed trials excluded from denominator (`null` pass@k if all crashed). */
+  readonly perProtocol: ProtocolPassMetrics
+  /** Cross-trial spread (`median`, `iqr`, `stability`, `outcomePattern`). */
+  readonly spread: SliceSpreadSummary
+  /** Failure-class attribution only; never affects pass/fail qualification. */
+  readonly limiter: LimiterAttribution
+}
+
+function round4(value: number): number {
+  return Number(value.toFixed(4))
+}
+
+function quantileSorted(sorted: readonly number[], p: number): number {
+  if (sorted.length === 0) throw new RangeError('quantile requires at least one value')
+  if (sorted.length === 1) return round4(sorted[0] ?? 0)
+  const pos = p * (sorted.length - 1)
+  const lo = Math.floor(pos)
+  const hi = Math.ceil(pos)
+  const loVal = sorted[lo] ?? 0
+  const hiVal = sorted[hi] ?? loVal
+  return round4(loVal + (hiVal - loVal) * (pos - lo))
+}
+
+/** Compute min / p25 / median / p75 / max / iqr for a list of finite numbers. */
+export function computeNumericSpread(values: readonly number[]): NumericSpread | null {
+  const finite = values.filter(v => typeof v === 'number' && Number.isFinite(v)).sort((a, b) => a - b)
+  if (finite.length === 0) return null
+  const p25 = quantileSorted(finite, 0.25)
+  const median = quantileSorted(finite, 0.5)
+  const p75 = quantileSorted(finite, 0.75)
+  return {
+    count: finite.length,
+    min: round4(finite[0] ?? 0),
+    p25,
+    median,
+    p75,
+    max: round4(finite[finite.length - 1] ?? 0),
+    iqr: round4(p75 - p25),
+  }
+}
+
+/** Classify cross-trial outcome consistency into `stable` / `moderate` / `volatile`. */
+export function classifyStabilityBucket(
+  passedCount: number,
+  total: number,
+): { readonly stability: StabilityBucket; readonly outcomePattern: OutcomePattern } {
+  if (total <= 0) return { stability: 'stable', outcomePattern: 'always-fail' }
+  if (passedCount === total) return { stability: 'stable', outcomePattern: 'always-pass' }
+  if (passedCount === 0) return { stability: 'stable', outcomePattern: 'always-fail' }
+  const minorityRate = Math.min(passedCount, total - passedCount) / total
+  return {
+    stability: minorityRate <= 0.34 ? 'moderate' : 'volatile',
+    outcomePattern: 'flaky',
+  }
+}
+
+/** Compute ITT and per-protocol pass metrics from one trial list. */
+export function computeProtocolMetrics(trials: readonly TrialGradeLike[]): {
+  readonly itt: ProtocolPassMetrics
+  readonly perProtocol: ProtocolPassMetrics
+} {
+  const scheduled = trials.length
+  if (scheduled === 0) throw new RangeError('cannot compute protocol metrics for 0 trials')
+  const completed = trials.filter(t => t.crashed !== true)
+  const crashedCount = scheduled - completed.length
+  const passedCount = completed.filter(t => t.passed).length
+
+  const itt: ProtocolPassMetrics = {
+    scheduled,
+    denominator: scheduled,
+    passedCount,
+    crashedCount,
+    passRate: round4(passedCount / scheduled),
+    passAt1: passAtK(scheduled, passedCount, 1),
+    passPowK: passPowK(scheduled, passedCount, scheduled),
+  }
+
+  const perProtocol: ProtocolPassMetrics = completed.length === 0
+    ? {
+      scheduled,
+      denominator: 0,
+      passedCount: 0,
+      crashedCount,
+      passRate: 0,
+      passAt1: null,
+      passPowK: null,
+    }
+    : {
+      scheduled,
+      denominator: completed.length,
+      passedCount,
+      crashedCount,
+      passRate: round4(passedCount / completed.length),
+      passAt1: passAtK(completed.length, passedCount, 1),
+      passPowK: passPowK(completed.length, passedCount, completed.length),
+    }
+
+  return { itt, perProtocol }
+}
+
+/** Attribute non-passing trials to their primary failure class (attribution only). */
+export function computeLimiterAttribution(trials: readonly TrialGradeLike[]): LimiterAttribution {
+  const tally = new Map<string, number>()
+  for (const trial of trials) {
+    const succeeded = trial.crashed !== true && trial.passed
+    if (succeeded) continue
+    const raw = formatScalar(trial.failureClass, '').trim()
+    const key = raw !== '' && raw !== 'none'
+      ? raw
+      : (trial.crashed === true ? 'trial-crash' : 'unknown-failure')
+    tally.set(key, (tally.get(key) ?? 0) + 1)
+  }
+  const ordered = [...tally.entries()].sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0]))
+  const counts: Record<string, number> = {}
+  for (const [key, count] of ordered) counts[key] = count
+  return {
+    primary: ordered[0]?.[0] ?? null,
+    counts,
+    attributionOnly: true,
+  }
+}
+
+function trialTotalTokens(usage: TrialUsageSummary | undefined): number | null {
+  if (!usage) return null
+  return usage.usage.inputTokens + usage.usage.outputTokens + usage.usage.cacheReadTokens + usage.usage.cacheWriteTokens
 }
 
 /**
  * Aggregate trial results for one slice into `pass@1`, `pass^k`, `firstAttemptPassRate`,
- * mean `Rc`/`Mb`, and cost counters.
+ * mean `Rc`/`Mb`, ITT vs per-protocol metrics, spread (`median`/`iqr`/`stability`), and `limiter`.
  */
 export function summarizeSliceTrials(slice: EvalSliceSpec, trials: readonly TrialGradeLike[] = []): SliceTrialSummary {
   const n = trials.length
   if (n === 0) throw new RangeError(`slice ${slice.id}: cannot summarize 0 trials`)
-  const passedCount = trials.filter(t => t.passed).length
-  const firstAttemptCount = trials.filter(t => t.firstAttemptPass).length
+  const effectivePassed = (t: TrialGradeLike): boolean => t.crashed !== true && t.passed
+  const passedCount = trials.filter(effectivePassed).length
+  const firstAttemptCount = trials.filter(t => t.crashed !== true && t.firstAttemptPass).length
   const minefieldHits = trials.filter(t => t.minefield?.triggered).length
-  const rcMean = Number((trials.reduce((s, t) => s + (t.rc ?? 0), 0) / n).toFixed(4))
+  const rcMean = round4(trials.reduce((s, t) => s + (t.rc ?? 0), 0) / n)
   const mbMax = Math.max(...trials.map(t => t.mb ?? 0))
   const band = wilsonInterval(passedCount, n)
+  const { itt, perProtocol } = computeProtocolMetrics(trials)
+  const scoreSpread = computeNumericSpread(trials.map(t => (effectivePassed(t) ? 1 : 0)))
+  if (scoreSpread === null) throw new RangeError(`slice ${slice.id}: missing score spread`)
+  const { stability, outcomePattern } = classifyStabilityBucket(passedCount, n)
+  const limiter = computeLimiterAttribution(trials)
 
+  const completedTrials = trials.filter(t => t.crashed !== true)
   return {
     caseId: slice.id,
     category: slice.category,
@@ -374,14 +565,93 @@ export function summarizeSliceTrials(slice: EvalSliceSpec, trials: readonly Tria
     minefieldHits,
     passAt1: passAtK(n, passedCount, 1),
     passPowK: passPowK(n, passedCount, n),
-    firstAttemptRate: Number((firstAttemptCount / n).toFixed(4)),
-    finalPassRate: Number((passedCount / n).toFixed(4)),
-    firstAttemptGap: Number(((passedCount - firstAttemptCount) / n).toFixed(4)),
+    firstAttemptRate: round4(firstAttemptCount / n),
+    finalPassRate: round4(passedCount / n),
+    firstAttemptGap: round4((passedCount - firstAttemptCount) / n),
     rcMean,
     mbMax,
     passedAll: passedCount === n && mbMax === 0 && minefieldHits === 0,
     passRateLow: band.low,
     passRateHigh: band.high,
+    itt,
+    perProtocol,
+    spread: {
+      score: scoreSpread,
+      wallMs: computeNumericSpread(completedTrials.flatMap(t => (typeof t.wallMs === 'number' ? [t.wallMs] : []))),
+      toolCalls: computeNumericSpread(completedTrials.flatMap(t => (t.usage ? [t.usage.toolCalls] : []))),
+      steps: computeNumericSpread(completedTrials.flatMap(t => (t.usage ? [t.usage.steps] : []))),
+      totalTokens: computeNumericSpread(completedTrials.flatMap((t) => {
+        const total = trialTotalTokens(t.usage)
+        return total === null ? [] : [total]
+      })),
+      stability,
+      outcomePattern,
+    },
+    limiter,
+  }
+}
+
+/** Report-level `explain-the-number` rollup across all slices and trials. */
+export interface ReportExplainSummary {
+  readonly itt: {
+    readonly scheduled: number
+    readonly denominator: number
+    readonly passedCount: number
+    readonly crashedCount: number
+    readonly passRate: number
+  }
+  readonly perProtocol: {
+    readonly scheduled: number
+    readonly denominator: number
+    readonly passedCount: number
+    readonly crashedCount: number
+    readonly passRate: number
+  }
+  readonly stabilityCounts: Record<StabilityBucket, number>
+  readonly limiter: LimiterAttribution
+}
+
+/** Roll up ITT vs per-protocol rates, stability counts, and limiter attribution across slice summaries. */
+export function summarizeReportExplain(cases: readonly SliceTrialSummary[]): ReportExplainSummary {
+  const scheduled = cases.reduce((acc, c) => acc + c.itt.scheduled, 0)
+  const crashedCount = cases.reduce((acc, c) => acc + c.itt.crashedCount, 0)
+  const passedCount = cases.reduce((acc, c) => acc + c.itt.passedCount, 0)
+  const ppDenom = cases.reduce((acc, c) => acc + c.perProtocol.denominator, 0)
+  const ppPassed = cases.reduce((acc, c) => acc + c.perProtocol.passedCount, 0)
+
+  const stabilityCounts: Record<StabilityBucket, number> = { stable: 0, moderate: 0, volatile: 0 }
+  const limiterTally = new Map<string, number>()
+  for (const c of cases) {
+    stabilityCounts[c.spread.stability] += 1
+    for (const [key, count] of Object.entries(c.limiter.counts)) {
+      limiterTally.set(key, (limiterTally.get(key) ?? 0) + count)
+    }
+  }
+  const ordered = [...limiterTally.entries()].sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0]))
+  const counts: Record<string, number> = {}
+  for (const [key, count] of ordered) counts[key] = count
+
+  return {
+    itt: {
+      scheduled,
+      denominator: scheduled,
+      passedCount,
+      crashedCount,
+      passRate: scheduled === 0 ? 0 : round4(passedCount / scheduled),
+    },
+    perProtocol: {
+      scheduled,
+      denominator: ppDenom,
+      passedCount: ppPassed,
+      crashedCount,
+      passRate: ppDenom === 0 ? 0 : round4(ppPassed / ppDenom),
+    },
+    stabilityCounts,
+    limiter: {
+      primary: ordered[0]?.[0] ?? null,
+      counts,
+      attributionOnly: true,
+    },
   }
 }
 
@@ -537,6 +807,16 @@ function manifestParityErrors(
     if (baseVal !== candVal) {
       errors.push(`manifest mismatch on ${key}: baseline="${baseVal}" vs candidate="${candVal}"`)
     }
+  }
+  const baseTrack = formatScalar(baseManifest.track, 'legacy').trim().toLowerCase() || 'legacy'
+  const candTrack = formatScalar(candManifest.track, 'legacy').trim().toLowerCase() || 'legacy'
+  if (baseTrack !== candTrack) {
+    errors.push(`manifest mismatch on track: baseline="${baseTrack}" vs candidate="${candTrack}"`)
+  }
+  const basePilot = baseManifest.pilot === true
+  const candPilot = candManifest.pilot === true
+  if (basePilot !== candPilot) {
+    errors.push(`manifest mismatch on pilot: baseline=${String(basePilot)} vs candidate=${String(candPilot)}`)
   }
   return errors
 }
