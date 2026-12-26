@@ -1,7 +1,12 @@
 import { decisionNoteValue, decisionRows } from './decisions.ts'
 import { GrammarError, RULE } from './document.ts'
 import { assertContainedPath, type ContainedPath } from './paths.ts'
-import { appendPrivateReceipt, maxSessionEventSeq, type PresentWatermark } from './present-receipt.ts'
+import {
+  appendPrivateReceipt,
+  invalidationStampOf,
+  maxSessionEventSeq,
+  type PresentWatermark,
+} from './present-receipt.ts'
 import { caseFiles, readJsonObject } from './read.ts'
 import { describeSessionLookup, forEachSessionEvent, type SessionEventRecord } from './session-log.ts'
 import type { RunState } from './state.ts'
@@ -304,22 +309,15 @@ export function readAskInvalidation(runDir: string): AskEvidenceInvalidation | n
   if (!res.ok) {
     return res.status === 'absent' ? null : { kind: 'never' }
   }
-  const at = typeof res.value.invalidated_at === 'string' ? Date.parse(res.value.invalidated_at) : Number.NaN
-  if (!Number.isFinite(at)) return { kind: 'never' }
-  const sessionId = typeof res.value.session_id === 'string' ? res.value.session_id : null
-  const rawMax = res.value.max_seq
-  const watermark: PresentWatermark = typeof rawMax === 'number' && Number.isInteger(rawMax) && rawMax >= 0
-    ? { kind: 'seq', maxSeq: rawMax }
-    : rawMax === undefined || rawMax === null
-      ? { kind: 'since_rerun' }
-      : { kind: 'never' }
+  const stamp = invalidationStampOf(res.value)
+  if (stamp === null) return { kind: 'never' }
   const iteration = typeof res.value.iteration === 'number' && Number.isInteger(res.value.iteration) ? res.value.iteration : null
   const rawRetired = res.value.retired_call_ids
   if (rawRetired !== undefined && (!Array.isArray(rawRetired) || rawRetired.some(id => typeof id !== 'string' || id.trim() === ''))) {
     return { kind: 'never' }
   }
   const retiredCallIds = Array.isArray(rawRetired) ? rawRetired : []
-  return { kind: 'at', at, sessionId, watermark, iteration, retiredCallIds }
+  return { kind: 'at', at: stamp.at, sessionId: stamp.sessionId, watermark: stamp.watermark, iteration, retiredCallIds }
 }
 
 function isBeforeInvalidation(

@@ -160,12 +160,12 @@ function watermarkAllowsEvidence(
     case 'never':
       return false
     default:
-      return assertNever(watermark)
+      return assertNever(watermark, 'PresentWatermark')
   }
 }
 
 function isAfterInvalidation(invalidation: PresentEvidenceInvalidation | null, time: unknown): boolean {
-  if (invalidation?.kind === 'never') return true
+  if (invalidation?.kind === 'never') return false
   if (invalidation === null) return false
   const ms = eventTimeMs(time)
   return Number.isFinite(ms) && ms >= invalidation.at

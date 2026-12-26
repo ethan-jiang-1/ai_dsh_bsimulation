@@ -211,23 +211,35 @@ export interface PresentEvidenceInvalidationRecord {
   readonly watermark: PresentWatermark
 }
 
+/** The timestamp/session/max_seq stamp shared by the present and ask markers. */
+export interface InvalidationStamp {
+  readonly at: number
+  readonly sessionId: string | null
+  readonly watermark: PresentWatermark
+}
+
+/** Parse the shared marker stamp; `null` means the stamp is unreadable (fail closed). */
+export function invalidationStampOf(value: Record<string, unknown>): InvalidationStamp | null {
+  const at = typeof value.invalidated_at === 'string' ? Date.parse(value.invalidated_at) : Number.NaN
+  if (!Number.isFinite(at)) return null
+  const sessionId = typeof value.session_id === 'string' ? value.session_id : null
+  const rawMax = value.max_seq
+  const watermark: PresentWatermark = typeof rawMax === 'number' && Number.isInteger(rawMax) && rawMax >= 0
+    ? { kind: 'seq', maxSeq: rawMax }
+    : rawMax === undefined || rawMax === null
+      ? { kind: 'since_rerun' }
+      : { kind: 'never' }
+  return { at, sessionId, watermark }
+}
+
 /** The last rerun invalidation marker, or null when none was recorded. */
 export function presentEvidenceInvalidation(runDir: string): PresentEvidenceInvalidation | null {
   const res = readJsonObject(runDir, INVALIDATED_FILE)
   if (!res.ok) {
     return res.status === 'absent' ? null : { kind: 'never' }
   }
-  const value = res.value.invalidated_at
-  const at = typeof value === 'string' ? Date.parse(value) : Number.NaN
-  if (!Number.isFinite(at)) return { kind: 'never' }
-  const sessionId = typeof res.value.session_id === 'string' ? res.value.session_id : null
-  const rawMax = res.value.max_seq
-  const watermark: PresentWatermark = typeof rawMax === 'number' && Number.isInteger(rawMax) && rawMax >= 0
-    ? { kind: 'seq', maxSeq: rawMax }
-    : rawMax === undefined || rawMax === null
-      ? { kind: 'since_rerun' }
-      : { kind: 'never' }
-  return { kind: 'at', at, sessionId, watermark }
+  const stamp = invalidationStampOf(res.value)
+  return stamp === null ? { kind: 'never' } : { kind: 'at', ...stamp }
 }
 
 export function readPresentReceipts(runDir: string): PresentReceiptRow[] {
