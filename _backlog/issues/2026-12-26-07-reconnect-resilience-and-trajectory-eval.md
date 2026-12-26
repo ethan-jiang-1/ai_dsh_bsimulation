@@ -69,3 +69,7 @@ type: Task
 - why_this_many: 严守 `R-049`（`<= 2` capabilities / `<= 4` requirements）收紧为 1 个 `standard` 变更，同时涵盖客户端重连绑定状态机（`cockpit/workspace-ui`）与无头轨迹嗅探器及 L3.5 高危切片（`run/evidence`）。
 - not_split_because: 均服务 `#5` 长跑稳定性与持续体检闭环，合计仅涉 2 个 capability 且保留 100% AC1–AC4。
 - landing_order: reconnect-resilience-and-trajectory-eval
+
+## 落地关联
+
+- change: `reconnect-resilience-and-trajectory-eval` (proposed)

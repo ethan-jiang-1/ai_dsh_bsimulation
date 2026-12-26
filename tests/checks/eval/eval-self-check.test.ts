@@ -111,7 +111,7 @@ describe.concurrent('eval self-check', () => {
 
       const report = JSON.parse(res.stdout) as EvalSelfCheckReport
       assert.equal(report.ok, true)
-      assert.equal(report.sliceCount, 26)
+      assert.equal(report.sliceCount, 29)
       assert.equal(report.hygieneCheck.ok, true)
       assert.equal(report.oracleCheck.ok, true)
       assert.equal(report.selfCompare.ok, true)

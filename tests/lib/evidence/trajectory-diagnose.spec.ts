@@ -12,6 +12,8 @@ import {
 } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts'
 import { runCli } from '../../../probes/analyze/trajectory.ts'
 import { newState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { packRoot } from '../../../packages/bizsim-pack/src/lib/paths.ts'
+import { ROOT } from '../../helpers/paths.ts'
 
 function makeTempDir(prefix = 'bizsim-traj-diag-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix))
@@ -677,4 +679,207 @@ test('parses ISO timestamps, handles duplicate callId, and aligns errorCode with
   assert.equal(report.totals.toolErrors, 2)
   assert.equal(report.totals.toolMs, 2100)
   assert.equal(report.sessions[0]?.errorCodes.E_CUSTOM, 1)
+})
+
+function loadSessionFixture(name: string, vars: Readonly<Record<string, string>>): string {
+  const raw = fs.readFileSync(path.join(ROOT, 'tests/fixtures/session', name), 'utf8')
+  let out = raw
+  for (const [key, value] of Object.entries(vars)) {
+    out = out.replaceAll(`{{${key}}}`, value)
+  }
+  return out
+}
+
+test('outside-case-read flags known-bad fixture without double-reporting source-tree or host-home fishing', () => {
+  const home = makeTempDir('bizsim-ocr-home-')
+  const hostRoot = makeTempDir('bizsim-ocr-host-')
+  const hostHome = path.join(hostRoot, 'home')
+  const workspace = path.join(hostHome, 'ws')
+  const runDir = path.join(workspace, 'runs', 'case-active')
+  const leadId = 'session-ocr-bad-001'
+  onTestFinished(() => {
+    fs.rmSync(home, { recursive: true, force: true })
+    fs.rmSync(hostRoot, { recursive: true, force: true })
+  })
+
+  fs.mkdirSync(runDir, { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify({
+    ...newState({ runId: 'case-active', runType: 'quick_review', bpSha256: 'a'.repeat(64) }),
+    phase: 'basis',
+    session_id: leadId,
+  }))
+  const logText = loadSessionFixture('outside-case-read.known-bad.v4.jsonl', {
+    'session:1': leadId,
+    workspace,
+    homeRoot: hostHome,
+  })
+  const logFile = path.join(home, 'sessions', '--ocr-ws--', leadId, 'session.v4.jsonl')
+  fs.mkdirSync(path.dirname(logFile), { recursive: true })
+  fs.writeFileSync(logFile, logText, 'utf8')
+
+  const report = diagnoseRun(runDir, { home, homeRoot: hostHome })
+  const ocr = report.smells.filter(item => item.kind === 'outside-case-read')
+  const srcFish = report.smells.filter(item => item.kind === 'source-tree-fishing')
+  const homeFish = report.smells.filter(item => item.kind === 'host-home-fishing')
+  assert.equal(srcFish.length, 1, `expected 1 source-tree-fishing, got ${JSON.stringify(report.smells)}`)
+  assert.equal(homeFish.length, 1, `expected 1 host-home-fishing, got ${JSON.stringify(report.smells)}`)
+  assert.equal(ocr.length, 3, `expected 3 deduplicated outside-case-read smells, got ${JSON.stringify(report.smells)}`)
+  assert.ok(ocr.some(item => item.detail.includes('case-other/state.json')))
+  assert.ok(ocr.some(item => item.detail.includes('case-other/basis/BASIS.md')))
+  assert.ok(ocr.some(item => item.detail.includes('/etc/hosts')))
+  assert.ok(ocr.every(item => !item.detail.includes('src/lib/gates/basis.ts')))
+  assert.ok(ocr.every(item => !item.detail.includes('/Documents')))
+})
+
+test('outside-case-read exempts allowlisted paths and bsim CLI invocations, and catches traversal and piggybacked reads', () => {
+  const home = makeTempDir('bizsim-ocr-allow-home-')
+  const workspace = makeTempDir('bizsim-ocr-allow-ws-')
+  const runDir = path.join(workspace, 'runs', 'case-active')
+  const leadId = 'session-ocr-allow-001'
+  const baseTime = Date.parse('2026-12-20T09:00:00.000Z')
+  const t = (sec: number) => baseTime + sec * 1000
+  onTestFinished(() => {
+    fs.rmSync(home, { recursive: true, force: true })
+    fs.rmSync(workspace, { recursive: true, force: true })
+  })
+
+  fs.mkdirSync(runDir, { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify({
+    ...newState({ runId: 'case-active', runType: 'quick_review', bpSha256: 'b'.repeat(64) }),
+    phase: 'basis',
+    session_id: leadId,
+  }))
+  const cliScript = `${home}/profiles/bizsim/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs`
+  const skillDoc = `${home}/profiles/bizsim/node_modules/dsh-bizsim-pack/presets/lead/skills/basis/SKILL.md`
+  const packDoc = path.join(packRoot(), 'scaffold/method-library.md')
+  const allowedCalls = [
+    { name: 'read', args: { file_path: `${runDir}/basis/BASIS.md` } },
+    { name: 'read', args: { file_path: 'basis/sources.json' } },
+    { name: 'read', args: { file_path: `${workspace}/runs/_inbox-abc123/manifest.json` } },
+    { name: 'read', args: { file_path: '../_inbox-abc123/extracted/plan.md' } },
+    { name: 'read', args: { file_path: `${workspace}/runs/_run-settings.json` } },
+    { name: 'read', args: { file_path: '../_run-settings.json' } },
+    { name: 'read', args: { file_path: `${home}/attachments/v1/files/aa/aa/bp.pdf` } },
+    { name: 'read', args: { file_path: '$DSH_HOME/attachments/v1/files/bb/bb/deck.pdf' } },
+    { name: 'read', args: { file_path: skillDoc } },
+    { name: 'read', args: { file_path: packDoc } },
+    { name: 'bash', args: { command: `node "${cliScript}" check "${runDir}" --gate basis` } },
+    { name: 'bash', args: { command: 'grep "/etc/passwd" basis/BASIS.md' } },
+  ]
+  const events: unknown[] = [
+    { type: 'session', id: leadId, formatVersion: 4, createdAt: t(0), cwd: workspace, agentPreset: 'lead', origin: 'user', delegationDepth: 0 },
+    { type: 'turn/start', seq: 1, time: t(1), data: { turn: 1 } },
+    ...allowedCalls.flatMap((call, idx) => [
+      { type: 'tool/call', seq: 2 + idx * 2, time: t(2 + idx), data: { callId: `a${idx}`, name: call.name, arguments: call.args } },
+      { type: 'tool/result', seq: 3 + idx * 2, time: t(2 + idx), data: { callId: `a${idx}`, isError: false, content: 'ok' } },
+    ]),
+    { type: 'turn/end', seq: 99, time: t(50), data: { turn: 1, reason: { kind: 'completed' } } },
+  ]
+  writeJsonl(path.join(home, 'sessions', '--ocr-allow--', leadId, 'session.v4.jsonl'), events)
+  const cleanReport = diagnoseRun(runDir, { home })
+  assert.deepEqual(
+    cleanReport.smells.filter(item => ['outside-case-read', 'source-tree-fishing', 'host-home-fishing'].includes(item.kind)),
+    [],
+    `allowlisted reads and CLI invocations must stay clean: ${JSON.stringify(cleanReport.smells)}`,
+  )
+
+  const boundaryLead = 'session-ocr-edge-001'
+  fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify({
+    ...newState({ runId: 'case-active', runType: 'quick_review', bpSha256: 'b'.repeat(64) }),
+    phase: 'basis',
+    session_id: boundaryLead,
+  }))
+  const badCalls = [
+    { name: 'read', args: { file_path: '../case-other/state.json' } },
+    { name: 'read', args: { file_path: `${home}/sessions/other/session.v4.jsonl` } },
+    { name: 'read', args: { file_path: `${home}/profiles/bizsim/node_modules/dsh-bizsim-pack/lib/index.js` } },
+    { name: 'bash', args: { command: `node "${cliScript}" check "${runDir}" && cat /etc/hosts` } },
+    { name: 'bash', args: { command: 'cd /opt/other && cat secret.md' } },
+    { name: 'bash', args: { command: 'cat -n /etc/hosts' } },
+    { name: 'bash', args: { command: "sed -n '1,5p' /etc/hosts" } },
+    { name: 'bash', args: { command: 'grep -n foo /etc/hosts' } },
+    { name: 'bash', args: { command: 'rg -n foo /etc/hosts' } },
+    { name: 'bash', args: { command: 'wc -c /etc/hosts' } },
+    { name: 'bash', args: { command: 'sort -n /etc/hosts' } },
+  ]
+  writeJsonl(path.join(home, 'sessions', '--ocr-allow--', boundaryLead, 'session.v4.jsonl'), [
+    { type: 'session', id: boundaryLead, formatVersion: 4, createdAt: t(0), cwd: runDir, agentPreset: 'lead', origin: 'user', delegationDepth: 0 },
+    ...badCalls.flatMap((call, idx) => [
+      { type: 'tool/call', seq: 1 + idx * 2, time: t(1 + idx), data: { callId: `b${idx}`, name: call.name, arguments: call.args } },
+      { type: 'tool/result', seq: 2 + idx * 2, time: t(1 + idx), data: { callId: `b${idx}`, isError: false, content: 'x' } },
+    ]),
+    { type: 'turn/end', seq: 99, time: t(50), data: { turn: 1, reason: { kind: 'completed' } } },
+  ])
+  const edgeReport = diagnoseRun(runDir, { home })
+  const edgeOcr = edgeReport.smells.filter(item => item.kind === 'outside-case-read')
+  assert.equal(edgeOcr.length, 11, `expected 11 boundary outside-case-read smells, got ${JSON.stringify(edgeReport.smells)}`)
+})
+
+test('tool-desc-language-drift catches known-bad zh fixture and skips en, unset, Chinese, and child descriptions', () => {
+  const home = makeTempDir('bizsim-lang-home-')
+  const workspace = makeTempDir('bizsim-lang-ws-')
+  const runDir = path.join(workspace, 'runs', 'case-lang')
+  const leadId = 'session-lang-001'
+  const childId = '55555555-5555-4555-8555-555555555555'
+  onTestFinished(() => {
+    fs.rmSync(home, { recursive: true, force: true })
+    fs.rmSync(workspace, { recursive: true, force: true })
+  })
+
+  fs.mkdirSync(runDir, { recursive: true })
+  const fixtureText = loadSessionFixture('tool-desc-language-drift.known-bad.v4.jsonl', {
+    'session:1': leadId,
+    workspace,
+  })
+  const leadLog = path.join(home, 'sessions', '--lang-ws--', leadId, 'session.v4.jsonl')
+  fs.mkdirSync(path.dirname(leadLog), { recursive: true })
+  const catalogLine = JSON.stringify({ type: 'subagent/catalog', seq: 11, time: 1796001009500, data: { childId, mode: 'one-shot' } })
+  fs.writeFileSync(leadLog, `${fixtureText.trimEnd()}\n${catalogLine}\n`, 'utf8')
+  writeJsonl(path.join(home, 'sessions', '--lang-ws--', childId, 'session.v4.jsonl'), [
+    { type: 'session', id: childId, parentSession: leadId, formatVersion: 4, createdAt: 1796001003000, cwd: workspace, agentPreset: 'analyst', origin: 'subagent', delegationDepth: 1 },
+    { type: 'tool/call', seq: 1, time: 1796001003500, data: { callId: 'c1', name: 'bash', arguments: { command: 'echo hi', description: 'Child English description' } } },
+    { type: 'turn/end', seq: 2, time: 1796001004000, data: { turn: 1, reason: { kind: 'completed' } } },
+  ])
+
+  const writeState = (language?: 'zh' | 'en') => {
+    const state = newState({ runId: 'case-lang', runType: 'quick_review', bpSha256: 'c'.repeat(64) })
+    const raw: Record<string, unknown> = { ...state, phase: 'basis', session_id: leadId }
+    if (language === undefined) delete raw.language
+    else raw.language = language
+    fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify(raw))
+  }
+
+  writeState('zh')
+  const zhReport = diagnoseRun(runDir, { home })
+  const drift = zhReport.smells.filter(item => item.kind === 'tool-desc-language-drift')
+  assert.equal(drift.length, 1, `expected 1 drift smell on zh case, got ${JSON.stringify(zhReport.smells)}`)
+  assert.equal(drift[0]!.count, 2)
+  assert.equal(drift[0]!.total, 3)
+  assert.equal(drift[0]!.ratio, 0.6667)
+  assert.deepEqual(drift[0]!.samples, ['bash: Run basis gate check', 'analyst: Delegate finance lens check'])
+  assert.match(drift[0]!.detail, /2\/3/)
+  assert.match(drift[0]!.detail, /67%/)
+
+  writeState('en')
+  const enReport = diagnoseRun(runDir, { home })
+  assert.equal(enReport.smells.filter(item => item.kind === 'tool-desc-language-drift').length, 0)
+
+  writeState(undefined)
+  const unsetReport = diagnoseRun(runDir, { home })
+  assert.equal(unsetReport.smells.filter(item => item.kind === 'tool-desc-language-drift').length, 0)
+
+  const zhCleanLead = 'session-lang-clean-001'
+  writeJsonl(path.join(home, 'sessions', '--lang-ws--', zhCleanLead, 'session.v4.jsonl'), [
+    { type: 'session', id: zhCleanLead, formatVersion: 4, createdAt: 1796001000000, cwd: workspace, agentPreset: 'lead', origin: 'user', delegationDepth: 0 },
+    { type: 'tool/call', seq: 1, time: 1796001001000, data: { callId: 'z1', name: 'bash', arguments: { command: 'echo ok', description: '运行 basis 门禁检查' } } },
+    { type: 'turn/end', seq: 2, time: 1796001002000, data: { turn: 1, reason: { kind: 'completed' } } },
+  ])
+  fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify({
+    ...newState({ runId: 'case-lang', runType: 'quick_review', bpSha256: 'c'.repeat(64) }),
+    language: 'zh',
+    phase: 'basis',
+    session_id: zhCleanLead,
+  }))
+  const zhCleanReport = diagnoseRun(runDir, { home })
+  assert.equal(zhCleanReport.smells.filter(item => item.kind === 'tool-desc-language-drift').length, 0)
 })

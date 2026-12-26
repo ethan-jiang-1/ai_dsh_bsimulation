@@ -27,7 +27,7 @@ import {
 } from '../../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts'
 import { formulaUnitError, parseUnitSpec } from '../../../packages/bizsim-pack/src/shared/what-if.ts'
 import { sampleBrief } from '../../helpers/brief.ts'
-import { BP } from '../../helpers/paths.ts'
+import { at, BP } from '../../helpers/paths.ts'
 import { confirmFrame, writeAssessment, writeBasis } from '../../helpers/run.ts'
 
 function writeCashflowBasis(runDir: string, openingCash = 600000, safetyBuffer = 150000, unitOverride?: string): void {
@@ -1174,11 +1174,11 @@ test('multi-period-cashflow rejects all 5 ineligible basis states across anchors
     assert.throws(() => runCashflowCalc(dir, { write: false }), /assumptions_note must be a string/)
 
     // H0 routing and architecture docs mention dual-sandbox selection criteria and multi-period-cashflow parity concepts.
-    const startSkill = fs.readFileSync(path.resolve('packages/bizsim-pack/presets/lead/skills/start/SKILL.md'), 'utf8')
+    const startSkill = fs.readFileSync(at('packages/bizsim-pack/presets/lead/skills/start/SKILL.md'), 'utf8')
     assert.ok(Buffer.byteLength(startSkill, 'utf8') <= 6270, `start/SKILL.md exceeds 6270 B ceiling (${Buffer.byteLength(startSkill, 'utf8')})`)
     assert.match(startSkill, /--method multi-period-cashflow/)
     assert.match(startSkill, /what-if/)
-    const archDoc = fs.readFileSync(path.resolve('docs/architecture/simulation-method.md'), 'utf8')
+    const archDoc = fs.readFileSync(at('docs/architecture/simulation-method.md'), 'utf8')
     for (const token of ['multi-period-cashflow', 'payback_kind', 'arDaysDelta', 'assumptions_note', 'eligibleBasisForCalc']) {
       assert.ok(archDoc.includes(token), `docs/architecture/simulation-method.md missing ${token}`)
     }

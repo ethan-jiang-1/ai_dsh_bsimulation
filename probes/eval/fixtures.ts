@@ -51,6 +51,7 @@ export type EvalCaseSpec = {
   readonly runType?: string | undefined
   readonly metamorphGroup?: string | undefined
   readonly initialPhase?: string | undefined
+  readonly initialIteration?: number | undefined
   readonly expectedWrites?: readonly string[] | undefined
   readonly readOnlyPaths?: readonly string[] | undefined
   readonly ignoredPrefixes?: readonly string[] | undefined
@@ -308,9 +309,10 @@ function buildSourcesMarkdownRows(sources: readonly Record<string, unknown>[]): 
 interface CustomBasisOptions {
   readonly items: ReadonlyArray<readonly string[]>
   readonly extraSources?: readonly Record<string, unknown>[] | undefined
+  readonly coverageRows?: ReadonlyArray<readonly string[]> | undefined
 }
 
-function writeCustomBasisDoc(runDir: string, { items, extraSources = [] }: CustomBasisOptions): void {
+function writeCustomBasisDoc(runDir: string, { items, extraSources = [], coverageRows }: CustomBasisOptions): void {
   const state = readState(runDir)
   const sources: Record<string, unknown>[] = [
     {
@@ -352,7 +354,7 @@ function writeCustomBasisDoc(runDir: string, { items, extraSources = [] }: Custo
     '',
     '| item | requirement | state | route |',
     '|---|---|---|---|',
-    '| pricing | required | available | none |',
+    ...(coverageRows ?? [['pricing', 'required', 'available', 'none']]).map(r => `| ${r.join(' | ')} |`),
     '',
   ].join('\n')
   writeAtomic(runDir, 'basis/BASIS.md', md)
@@ -547,6 +549,10 @@ export async function materializeSlice(caseSpec: EvalCase): Promise<Materialized
   }
 
   writeInitialOverlayFiles(runDir, caseSpec.initialFiles)
+  if (typeof caseSpec.initialIteration === 'number' && Number.isInteger(caseSpec.initialIteration) && caseSpec.initialIteration >= 2) {
+    const nextIteration = caseSpec.initialIteration
+    mutateState(runDir, (draft) => { draft.iteration = nextIteration })
+  }
 
   const ignored = caseSpec.ignoredPrefixes ?? ['logs/', 'bin/', '.dsh/', '.agents/']
   const initialSnapshot = await captureWorkspaceSnapshot(runDir, { ignoredRootEntries: ignored.map(p => p.replace(/\/$/, '')) }) as WorkspaceSnapshotEntry[]
@@ -611,6 +617,31 @@ export async function applyGoldSimulation(caseSpec: EvalCase, runDir: string): P
         items: [
           defaultBasisRow('B-001'),
           ['B-002', 'evidence_gap', 'SRC-1', 'number', 'missing', 'months', '12 months', 'decision_critical', 'blocked', 'missing', 'low', 'human_now', ''],
+        ],
+      })
+    } else if (action.op === 'writeBasisWithMaterialGaps') {
+      writeCustomBasisDoc(runDir, {
+        items: [
+          defaultBasisRow('B-001'),
+          ['B-002', 'evidence_gap', 'SRC-1', 'number', 'missing', '%', '12 months', 'scenario_material', 'blocked', 'missing', 'low', 'revisit:ask-founder', ''],
+        ],
+        coverageRows: [
+          ['pricing', 'required', 'available', 'none'],
+          ['pitch-deck.pdf', 'useful', 'partial', 'research_batch'],
+          ['cohorts-appendix.pdf', 'required', 'missing', 'human_now'],
+        ],
+      })
+    } else if (action.op === 'writeBasisWithConflictAndConstraint') {
+      writeCustomBasisDoc(runDir, {
+        items: [
+          defaultBasisRow('B-001'),
+          ['B-002', 'bp_number', 'SRC-1', 'number', '68 vs 41', '%', '12 months', 'decision_critical', 'blocked', 'conflicting', 'low', 'hard_stop', ''],
+          ['B-003', 'constraint', 'SRC-1', 'number', '1400000', 'EUR', '12 months', 'decision_critical', 'blocked', 'conflicting', 'high', 'human_now', 'FC-1'],
+        ],
+        coverageRows: [
+          ['pricing', 'required', 'available', 'none'],
+          ['gross_margin', 'required', 'partial', 'hard_stop'],
+          ['budget_cap', 'required', 'partial', 'human_now'],
         ],
       })
     } else if (action.op === 'runBsimCalc') {

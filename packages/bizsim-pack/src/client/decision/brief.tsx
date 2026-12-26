@@ -257,99 +257,27 @@ export function Brief(props: BriefProps): ReactElement {
   const cwd = sessionInfo?.cwd
   const key = cwdKey(props, cwd)
   const view = useProjection(key)
-  const bindRef = useRef<string | null>(null)
-  const bindAttemptsRef = useRef({ scope: '', count: 0 })
-  const [bindRetry, setBindRetry] = useState(0)
   const [localFilled, setLocalFilled] = useState(false)
   const draftAck = props.draftAck ?? { filled: localFilled, onFilled: () => { setLocalFilled(true) } }
-  const reloadRef = useRef(view.reload)
-  reloadRef.current = view.reload
   const noCase = projectionState(view).kind === 'no-case'
-
-  useEffect(() => {
-    const scope = `${props.sessionId ?? ''}|${cwd ?? ''}`
-    if (!noCase) {
-      bindRef.current = null
-      bindAttemptsRef.current = { scope, count: 0 }
-      return undefined
-    }
-    if (bindAttemptsRef.current.scope !== scope) {
-      bindAttemptsRef.current = { scope, count: 0 }
-    }
-    if (!props.sessionId || !cwd) return undefined
-    let alive = true
-    let retryTimer: ReturnType<typeof setTimeout> | null = null
-    const scheduleBindRetry = (): void => {
-      if (!alive || retryTimer !== null || typeof setTimeout !== 'function') return
-      if (bindAttemptsRef.current.scope !== scope || bindAttemptsRef.current.count >= 3) return
-      bindAttemptsRef.current.count += 1
-      retryTimer = setTimeout(() => {
-        retryTimer = null
-        if (alive) setBindRetry(value => value + 1)
-      }, POLL_MS)
-      unrefTimer(retryTimer)
-    }
-    void fetch('bizsim/cases', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ paths: [cwd] }),
-      cache: 'no-store',
-    })
-      .then(async response => (response.ok ? await response.json() as { cases?: CaseWorkspaceGroupRow[] } : null))
-      .then((data) => {
-        if (!alive || !data) return undefined
-        const rows = data.cases ?? []
-        let matchPath: string | null = null
-        for (const ws of rows) {
-          for (const run of ws.runs ?? []) {
-            if (run.isRun && run.sessionId === props.sessionId) {
-              matchPath = run.path
-              break
-            }
-          }
-          if (matchPath) break
-        }
-        if (!matchPath) return undefined
-        const token = `${props.sessionId ?? ''}|${matchPath}`
-        if (bindRef.current === token) return undefined
-        bindRef.current = token
-        return fetch('bizsim/session/enter', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sessionId: props.sessionId, run: matchPath }),
-          cache: 'no-store',
-        }).then((response) => {
-          if (!response.ok) {
-            if (bindRef.current === token) bindRef.current = null
-            if (alive) scheduleBindRetry()
-            return
-          }
-          if (alive) reloadRef.current?.()
-        }).catch(() => {
-          if (bindRef.current === token) bindRef.current = null
-          if (alive) scheduleBindRetry()
-        })
-      })
-      .catch((err: unknown) => {
-        reportClientWarn('case lookup for auto-bind failed', err)
-      })
-    return () => {
-      alive = false
-      if (retryTimer !== null) {
-        clearTimeout(retryTimer)
-        retryTimer = null
-      }
-    }
-  }, [props.sessionId, cwd, noCase, bindRetry])
-
   const p = view.data
   const sessionObj = props.session ?? sessionInfo
   const wsConnected = useConnectionConnected()
+  const isResumed = isResumedSession(props.sessionId)
+  const hasTargetHint = isResumed || hasRunBoundTarget(sessionObj?.projectionValues?.workingDirectory, cwd)
+  const { bindState, retryBind } = useAutoBindCase({
+    sessionId: props.sessionId,
+    cwd,
+    noCase,
+    wsConnected,
+    hasTargetHint,
+    reload: view.reload,
+  })
   const userQuestions = useSessionUserQuestions(props.sessionId)
   const vm = deriveCaseViewModel({
     view,
     session: sessionObj,
-    isResumed: isResumedSession(props.sessionId),
+    isResumed,
     cwd,
     missingWorkspace: !cwd && !props.sessionId,
     wsConnected,
@@ -358,7 +286,7 @@ export function Brief(props: BriefProps): ReactElement {
     onResumePendingCase: props.onResumePendingCase,
   })
   const isHistoricalDossier = vm.capabilities.readonly || Boolean(props.readonly)
-    || (Boolean(sessionObj?.blank) && !isResumedSession(props.sessionId))
+    || (Boolean(sessionObj?.blank) && !isResumed)
   const studioView = useStudio(isHistoricalDossier ? key : null)
   const level = p?.process?.level ? tr(t, `level.${p.process.level}`, p.process.level) : null
   const readiness = p?.readiness?.state
@@ -386,7 +314,9 @@ export function Brief(props: BriefProps): ReactElement {
   })
   const isGuardOrUnreadable = (vm.status !== 'ready' && vm.status !== 'not_ready') || isUnreadableBrief(p)
   let body: ReactElement
-  if (isGuardOrUnreadable && guardOrStatus) {
+  if (bindState === 'failed' && noCase) {
+    body = <BindFailedBanner t={t} onRetry={retryBind} onOpenCases={props.onOpenCases} />
+  } else if (isGuardOrUnreadable && guardOrStatus) {
     body = guardOrStatus
   } else if (isHistoricalDossier) {
     body = (
@@ -426,7 +356,7 @@ export function Brief(props: BriefProps): ReactElement {
     })
   }
   if (props.embedded) {
-    return <div className="bsim-embedded">{body}</div>
+    return <div className="bsim-embedded" data-bind-state={bindState}>{body}</div>
   }
   const caseId = p?.run?.id ?? null
   return (
@@ -446,6 +376,221 @@ export function Brief(props: BriefProps): ReactElement {
       {body}
     </CockpitShell>
   )
+}
+
+/** Auto-bind state for a session whose projection is currently `no-case`. */
+export type BindState = 'idle' | 'binding' | 'bound' | 'failed'
+
+const MAX_BIND_ATTEMPTS = 3
+
+function hasRunBoundTarget(workingDirectory?: string, cwd?: string): boolean {
+  return typeof workingDirectory === 'string'
+    && workingDirectory !== ''
+    && Boolean(cwd)
+    && workingDirectory !== cwd
+}
+
+function findMatchedRunPath(rows: readonly CaseWorkspaceGroupRow[], props: { sessionId?: string | undefined }): string | null {
+  let matchPath: string | null = null
+  for (const ws of rows) {
+    for (const run of ws.runs ?? []) {
+      if (run.isRun && run.sessionId === props.sessionId) {
+        matchPath = run.path
+        break
+      }
+    }
+    if (matchPath) break
+  }
+  return matchPath
+}
+
+function BindFailedBanner(props: {
+  t: Translator
+  onRetry: () => void
+  onOpenCases?: (() => void) | undefined
+}): ReactElement {
+  const { t } = props
+  return (
+    <div
+      className="bsim-state bsim-bind-recovery"
+      role="status"
+      data-bind-state="failed"
+      style={{
+        borderColor: 'var(--dsw-alias-state-warn-primary)',
+        background: 'var(--dsw-alias-state-warn-tertiary)',
+        color: 'var(--dsw-alias-label-primary)',
+      }}
+    >
+      <div className="bsim-notready-head">
+        <strong>{tr(t, 'brief.bindFailed.title')}</strong>
+      </div>
+      <p className="bsim-notready-lead" style={{ marginBottom: 8 }}>{tr(t, 'brief.bindFailed.body')}</p>
+      <div className="bsim-notready-actions" style={{ marginBottom: 0 }}>
+        <DshButton variant="primary" size="sm" onClick={props.onRetry}>
+          {tr(t, 'brief.bindFailed.relink')}
+        </DshButton>
+        <DshButton
+          variant="ghost"
+          size="sm"
+          disabled={typeof props.onOpenCases !== 'function'}
+          onClick={() => { props.onOpenCases?.() }}
+        >
+          {tr(t, 'brief.bindFailed.openCases')}
+        </DshButton>
+      </div>
+    </div>
+  )
+}
+
+function useAutoBindCase(props: {
+  sessionId?: string | undefined
+  cwd?: string | undefined
+  noCase: boolean
+  wsConnected: boolean
+  hasTargetHint: boolean
+  reload: (() => void) | undefined
+}): { bindState: BindState; retryBind: () => void } {
+  const { cwd, noCase, wsConnected, hasTargetHint, reload } = props
+  const bindRef = useRef<{ token: string; settled: boolean } | null>(null)
+  const attemptsRef = useRef({ scope: '', count: 0, matched: false })
+  const [bindRetry, setBindRetry] = useState(0)
+  const [bindState, setBindState] = useState<BindState>(noCase ? 'idle' : 'bound')
+  const prevWsConnectedRef = useRef(wsConnected)
+  const reloadRef = useRef(reload)
+  reloadRef.current = reload
+
+  const retryBind = (): void => {
+    const scope = `${props.sessionId ?? ''}|${cwd ?? ''}`
+    bindRef.current = null
+    attemptsRef.current = {
+      scope,
+      count: 0,
+      matched: attemptsRef.current.scope === scope ? attemptsRef.current.matched : hasTargetHint,
+    }
+    setBindState('binding')
+    setBindRetry(value => value + 1)
+  }
+
+  useEffect(() => {
+    const scope = `${props.sessionId ?? ''}|${cwd ?? ''}`
+    const reconnected = !prevWsConnectedRef.current && wsConnected
+    prevWsConnectedRef.current = wsConnected
+    if (attemptsRef.current.scope !== scope) {
+      attemptsRef.current = { scope, count: 0, matched: hasTargetHint }
+      bindRef.current = null
+    } else if (hasTargetHint) {
+      attemptsRef.current.matched = true
+    }
+    if (!noCase) {
+      bindRef.current = null
+      attemptsRef.current = { scope, count: 0, matched: hasTargetHint }
+      setBindState('bound')
+      if (reconnected) reloadRef.current?.()
+      return undefined
+    }
+    if (reconnected) {
+      bindRef.current = null
+      attemptsRef.current.count = 0
+    }
+    if (!props.sessionId || !cwd) {
+      setBindState('idle')
+      return undefined
+    }
+    if (!wsConnected) return undefined
+    if (!reconnected && attemptsRef.current.count >= MAX_BIND_ATTEMPTS) {
+      setBindState('failed')
+      return undefined
+    }
+    let alive = true
+    let ownsToken: string | null = null
+    let retryTimer: ReturnType<typeof setTimeout> | null = null
+    const handleFailure = (): void => {
+      if (!alive || attemptsRef.current.scope !== scope) return
+      attemptsRef.current.count += 1
+      if (attemptsRef.current.count >= MAX_BIND_ATTEMPTS) {
+        setBindState('failed')
+        return
+      }
+      if (retryTimer !== null || typeof setTimeout !== 'function') return
+      retryTimer = setTimeout(() => {
+        retryTimer = null
+        if (alive) setBindRetry(value => value + 1)
+      }, POLL_MS)
+      unrefTimer(retryTimer)
+    }
+    setBindState('binding')
+    void fetch('bizsim/cases', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paths: [cwd] }),
+      cache: 'no-store',
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`cases HTTP ${response.status}`)
+        return await response.json() as { cases?: CaseWorkspaceGroupRow[] }
+      })
+      .then((data) => {
+        if (!alive) return undefined
+        const matchPath = findMatchedRunPath(data.cases ?? [], { sessionId: props.sessionId })
+        if (!matchPath) {
+          attemptsRef.current.matched = false
+          attemptsRef.current.count = 0
+          setBindState('idle')
+          return undefined
+        }
+        attemptsRef.current.matched = true
+        const token = `${props.sessionId ?? ''}|${matchPath}`
+        if (bindRef.current?.token === token) {
+          if (bindRef.current.settled) setBindState('bound')
+          return undefined
+        }
+        bindRef.current = { token, settled: false }
+        ownsToken = token
+        return fetch('bizsim/session/enter', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: props.sessionId, run: matchPath }),
+          cache: 'no-store',
+        }).then((response) => {
+          if (!alive) return
+          if (!response.ok) {
+            if (bindRef.current?.token === token) bindRef.current = null
+            ownsToken = null
+            handleFailure()
+            return
+          }
+          bindRef.current = { token, settled: true }
+          ownsToken = null
+          attemptsRef.current.count = 0
+          setBindState('bound')
+          reloadRef.current?.()
+        }).catch((err: unknown) => {
+          reportClientWarn('session auto-bind failed', err)
+          if (!alive) return
+          if (bindRef.current?.token === token) bindRef.current = null
+          ownsToken = null
+          handleFailure()
+        })
+      })
+      .catch((err: unknown) => {
+        reportClientWarn('case lookup for auto-bind failed', err)
+        if (!alive) return
+        if (attemptsRef.current.matched || hasTargetHint) handleFailure()
+        else setBindState('idle')
+      })
+    return () => {
+      alive = false
+      if (ownsToken !== null && bindRef.current?.token === ownsToken && !bindRef.current.settled) {
+        bindRef.current = null
+      }
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer)
+        retryTimer = null
+      }
+    }
+  }, [props.sessionId, cwd, noCase, bindRetry, wsConnected, hasTargetHint])
+
+  return { bindState, retryBind }
 }
 
 export type BriefDocumentProps = BriefPreviewRenderProps

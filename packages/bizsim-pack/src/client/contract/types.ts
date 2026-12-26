@@ -548,6 +548,7 @@ export interface HubSectionViewProps {
   draftAck?: DraftAck | undefined
   onUseDefaultWorkspace?: (() => Promise<unknown> | void) | undefined
   onResumePendingCase?: ResumePendingCaseFn | undefined
+  onOpenCases?: (() => void) | undefined
 }
 
 /** In-panel acknowledgement that a draft was handed to the composer (no view jump). */

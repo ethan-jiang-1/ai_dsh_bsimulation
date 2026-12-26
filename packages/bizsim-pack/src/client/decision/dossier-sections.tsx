@@ -907,7 +907,9 @@ function DossierDecisionSection(props: DossierRenderProps & { vm: CaseViewModel 
       <div className="bsim-ask-banner">
         <div style={{ flex: '1 1 320px' }}>
           <p className="bsim-ask-question">{text(ask.question, '')}</p>
-          <AskOptions t={t} ask={ask} expanded footnote={props.readonly || ask.recorded ? null : tr(t, 'view.answerInComposer')} />
+          {p.ask?.hitl?.type === 'blocked' || p.legacy
+            ? null
+            : <AskOptions t={t} ask={ask} expanded footnote={props.readonly || ask.recorded ? null : tr(t, 'view.answerInComposer')} />}
           {hasCriticalOpen || notDone
             ? (
               <div className="bsim-decision-boundary" data-decision-boundary="true">

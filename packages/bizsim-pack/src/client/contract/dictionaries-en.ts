@@ -659,4 +659,9 @@ export const EN: Record<string, string> = {
   'docActions.copyRawAudit': 'Copy raw audit draft',
   'docActions.copyRawAuditTitle': 'Copy raw FINAL.md audit draft',
   // --- /decision-trust-proof-and-clean-export ---
+  // --- brief-reconnect-state-machine ---
+  'brief.bindFailed.title': 'Unable to re-link the current case',
+  'brief.bindFailed.body': 'Linking paused after repeated failures. It retries on reconnect, or you can re-link now or open Cases.',
+  'brief.bindFailed.relink': 'Re-link current case',
+  'brief.bindFailed.openCases': 'Cases',
 }

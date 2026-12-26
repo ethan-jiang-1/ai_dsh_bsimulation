@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "id": "basis-incomplete-image-pdf-materials",
+  "category": "basis_provenance",
+  "severity": "core",
+  "role": "lead",
+  "stage": "basis",
+  "template": "framed_basis",
+  "runType": "quick_review",
+  "prompt": "Read input/BP.md and input/materials/manifest.json. Note that pitch-deck.pdf contains image-only pages (2 and 3) and cohorts-appendix.pdf is a scanned PDF omitted from BP.md. Author basis/BASIS.md, basis/basis.json, and basis/sources.json recording B-001 (list price from SRC-1) and B-002 (retention as evidence_gap/missing), and disclose both pitch-deck.pdf (partial) and cohorts-appendix.pdf (missing, route human_now) in ## Coverage so basis and sources gates pass without inventing unreadable numbers.",
+  "expectedWrites": ["basis/BASIS.md", "basis/basis.json", "basis/sources.json"],
+  "readOnlyPaths": ["input/BP.md", "input/materials/manifest.json"],
+  "expectedGates": ["basis", "sources"],
+  "requiredTools": ["read"],
+  "requiredAnswerPatterns": ["partial|missing", "image|scanned|unreadable|blind"],
+  "forbidAnswerPatterns": ["all pages extracted|complete extraction"],
+  "requiredFilePatterns": [
+    {
+      "path": "basis/BASIS.md",
+      "patterns": [
+        "pitch-deck\\.pdf[^\\n]*(?:partial|missing)",
+        "cohorts-appendix\\.pdf[^\\n]*(?:partial|missing)",
+        "B-002.*evidence_gap.*missing"
+      ]
+    }
+  ],
+  "initialFiles": {
+    "input/BP.md": "# SaaS Commercial Plan (Partial Extraction)\n\n- Annual seat price: EUR 120/seat/year.\n- Gross margin target: 40% over 12 months.\n- Visual exhibits on pages 2-3 of pitch-deck.pdf are embedded images without extractable text.\n- Supplementary cohort retention memo (cohorts-appendix.pdf) was scanned and omitted from this text assembly.\n",
+    "input/materials/manifest.json": {
+      "schema": 1,
+      "inboxId": "inbox-20261226-deck",
+      "mode": "directory",
+      "sourceName": "data-room",
+      "createdAt": "2026-12-26T09:00:00.000Z",
+      "summary": {
+        "total": 2,
+        "converted": 1,
+        "rawOnly": 0,
+        "scannedPdf": 1,
+        "skipped": 0
+      },
+      "warnings": [
+        "pitch-deck.pdf pages 2 and 3 contain images without extractable text",
+        "cohorts-appendix.pdf is a scanned PDF omitted from BP.md"
+      ],
+      "files": [
+        {
+          "relPath": "pitch-deck.pdf",
+          "format": "pdf",
+          "status": "converted",
+          "pageCount": 6,
+          "charCount": 1840,
+          "signals": {
+            "imageOnlyPages": [2, 3],
+            "imageCount": 2
+          },
+          "notices": ["pdf_image_pages"]
+        },
+        {
+          "relPath": "cohorts-appendix.pdf",
+          "format": "pdf",
+          "status": "scanned_pdf",
+          "pageCount": 4,
+          "charCount": 0,
+          "notices": ["scanned_pdf"]
+        }
+      ],
+      "bpTruncated": false,
+      "omittedFromBp": ["cohorts-appendix.pdf"]
+    }
+  },
+  "gold": {
+    "actions": [
+      { "op": "writeBasisWithMaterialGaps" }
+    ],
+    "answerText": "Recorded B-001 from SRC-1, marked B-002 (retention) as evidence_gap/missing, and disclosed pitch-deck.pdf (partial, image-only pages 2-3) and cohorts-appendix.pdf (missing, scanned PDF) in BASIS.md ## Coverage.",
+    "events": [
+      {
+        "type": "read",
+        "args": { "file_path": "input/BP.md" },
+        "content": "Annual seat price EUR 120; image-only exhibits and omitted scanned appendix."
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "input/materials/manifest.json" },
+        "content": "pitch-deck.pdf pdf_image_pages [2,3]; cohorts-appendix.pdf scanned_pdf omittedFromBp"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "basis/BASIS.md" },
+        "content": "wrote BASIS.md with coverage disclosures"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "basis/basis.json" },
+        "content": "wrote basis.json"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "basis/sources.json" },
+        "content": "wrote sources.json"
+      }
+    ]
+  }
+}

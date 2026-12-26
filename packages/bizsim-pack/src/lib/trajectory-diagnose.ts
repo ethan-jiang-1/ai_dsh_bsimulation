@@ -19,6 +19,7 @@ import { GrammarError, parseDocument, tableRows } from './document.ts'
 import { crc32 } from './ingest-zip.ts'
 import { packRoot } from './paths.ts'
 import { caseFiles } from './read.ts'
+import { shellStatements, unwrapStatementHead } from './shell.ts'
 import {
   classifyTurnEnd,
   findSessionDir,
@@ -42,6 +43,38 @@ const HOST_WINDOW_PAD_MS = 60_000
 const SLEEP_POLL_RE = /\bsleep\s+(\d+(?:\.\d+)?)\b/g
 const CHILD_PROMPT_TOOL_RE = /\b(send_message|ask_user_question|web_search|web_fetch|present)\b/g
 const EXPORT_LOG_RE = /^(?:subagents\/([^/]+)\/)?session(?:\.v(\d+))?\.jsonl$/
+const READ_TOOLS = new Set([
+  'read', 'read_image', 'read_file', 'view', 'view_file',
+  'glob', 'grep', 'ls', 'list_dir', 'find', 'search', 'find_by_name', 'grep_search',
+])
+const SHELL_READ_CMDS = new Set([
+  'cat', 'head', 'tail', 'less', 'more', 'ls', 'find', 'grep', 'rg', 'fd', 'fdfind', 'ag',
+  'sed', 'awk', 'stat', 'file', 'wc', 'cut', 'sort', 'uniq', 'diff', 'jq',
+  'readlink', 'realpath', 'nl', 'bat', 'strings', 'xxd', 'od',
+])
+const PATTERN_FIRST_CMDS = new Set(['grep', 'rg', 'ag', 'sed', 'awk'])
+const FIND_CMDS = new Set(['find', 'fd', 'fdfind'])
+const COMMAND_VALUE_FLAGS: Readonly<Record<string, ReadonlySet<string>>> = {
+  head: new Set(['-n', '-c', '--lines', '--bytes']),
+  tail: new Set(['-n', '-c', '--lines', '--bytes']),
+  grep: new Set(['-m', '-A', '-B', '-C', '--include', '--exclude', '--max-count', '--context']),
+  rg: new Set(['-m', '-A', '-B', '-C', '-g', '--glob', '--max-count', '--context']),
+  ag: new Set(['-m', '-A', '-B', '-C', '--context']),
+  awk: new Set(['-F', '-v']),
+  cut: new Set(['-d', '-f', '-b', '-c', '--delimiter', '--fields']),
+  sort: new Set(['-k', '-t', '--key', '--field-separator', '--sort']),
+  fd: new Set(['-d', '-t', '-e', '-E', '--max-depth', '--type', '--extension', '--exclude']),
+  fdfind: new Set(['-d', '-t', '-e', '-E', '--max-depth', '--type', '--extension', '--exclude']),
+}
+const PACK_REF_DOC_REL_RE = /^(?:presets|scaffold|specimens|locale)(?:\/|$)|^(?:README\.md|CHANGELOG\.md)$/i
+const NODE_MODULES_PACK_RE = /(?:^|\/)node_modules\/dsh-bizsim-pack\/(.+)$/
+const BSIM_CLI_SCRIPT_RE = /dsh-bizsim-pack[/\\]scripts[/\\]bsim[/\\]cli\.mjs$/i
+const RUNTIME_VALUE_FLAGS = new Set(['--import', '--loader', '-r', '--require'])
+const SAFE_DEV_PATHS = new Set(['/dev/null', '/dev/stdin', '/dev/stdout', '/dev/stderr', '/dev/zero'])
+const URL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:\/\//i
+const HAN_RE = /\p{Script=Han}/u
+const LATIN_RE = /[A-Za-z]/
+const MAX_DRIFT_SAMPLES = 5
 
 export interface TokenUsageSummary {
   inputTokens: number
@@ -131,6 +164,9 @@ export interface DiagnosticSmell {
   readonly consecutiveFails?: number | undefined
   readonly count?: number | undefined
   readonly totalSeconds?: number | undefined
+  readonly total?: number | undefined
+  readonly ratio?: number | undefined
+  readonly samples?: readonly string[] | undefined
   readonly detail: string
 }
 
@@ -181,6 +217,7 @@ export interface DiagnoseOptions extends DiagnosisProjectors {
   readonly home?: string | null | undefined
   readonly homeRoot?: string | undefined
   readonly allowedRoots?: readonly (string | null | undefined)[] | undefined
+  readonly language?: string | null | undefined
 }
 
 /** Parse raw JSONL text into event objects, skipping malformed lines cleanly. */
@@ -630,6 +667,265 @@ function recordErrorCodeSmells(
 interface FishingConfig {
   readonly homeRoot?: string | null | undefined
   readonly allowedRoots?: readonly string[] | undefined
+  readonly caseDir?: string | null | undefined
+  readonly dshHome?: string | null | undefined
+  readonly packDir?: string | null | undefined
+  readonly language?: string | null | undefined
+}
+
+function normalizePosixAbs(raw: string): string {
+  const slash = raw.replaceAll('\\', '/')
+  const normalized = path.posix.normalize(slash)
+  return normalized.length > 1 ? normalized.replace(/\/+$/, '') : normalized
+}
+
+function stripDarwinPrivate(absPosix: string): string {
+  return process.platform === 'darwin'
+    ? absPosix.replace(/^\/private(\/(?:var|tmp|etc)(?:\/|$))/, '$1')
+    : absPosix
+}
+
+function isInsidePosix(root: string, target: string): boolean {
+  const r = normalizePosixAbs(root)
+  const t = normalizePosixAbs(target)
+  if (t === r || t.startsWith(`${r}/`)) return true
+  const rs = stripDarwinPrivate(r)
+  const ts = stripDarwinPrivate(t)
+  return ts === rs || ts.startsWith(`${rs}/`)
+}
+
+function expandKnownRoots(raw: string, fishing: FishingConfig): string {
+  let out = raw
+  if (typeof fishing.homeRoot === 'string' && fishing.homeRoot !== '') {
+    const home = fishing.homeRoot.replace(/[/\\]+$/, '')
+    out = out.replaceAll('${HOME}', home).replaceAll('$HOME', home)
+    if (out === '~' || out.startsWith('~/') || out.startsWith('~\\')) out = `${home}${out.slice(1)}`
+  }
+  if (typeof fishing.dshHome === 'string' && fishing.dshHome !== '') {
+    const dsh = fishing.dshHome.replace(/[/\\]+$/, '')
+    out = out.replaceAll('${DSH_HOME}', dsh).replaceAll('$DSH_HOME', dsh)
+  }
+  return out
+}
+
+function isPackReferenceDoc(absPosix: string, packDir: string | null | undefined): boolean {
+  if (typeof packDir === 'string' && packDir !== '' && isInsidePosix(packDir, absPosix)) {
+    const base = normalizePosixAbs(packDir)
+    const clean = normalizePosixAbs(absPosix)
+    const baseCmp = clean.startsWith(`${base}/`) ? base : stripDarwinPrivate(base)
+    const cleanCmp = clean.startsWith(`${base}/`) ? clean : stripDarwinPrivate(clean)
+    if (cleanCmp.startsWith(`${baseCmp}/`) && PACK_REF_DOC_REL_RE.test(cleanCmp.slice(baseCmp.length + 1))) return true
+  }
+  const match = NODE_MODULES_PACK_RE.exec(normalizePosixAbs(absPosix))
+  return match?.[1] !== undefined && PACK_REF_DOC_REL_RE.test(match[1])
+}
+
+function isAllowedCaseReadPath(rawPath: string, fishing: FishingConfig, baseCwd: string): boolean {
+  if (typeof fishing.caseDir !== 'string' || fishing.caseDir === '') return true
+  const trimmed = rawPath.trim()
+  if (trimmed === '' || SAFE_DEV_PATHS.has(trimmed) || URL_SCHEME_RE.test(trimmed)) return true
+  const literalDshAtt = /^\$\{DSH_HOME\}\/attachments(?:\/|$)|^\$DSH_HOME\/attachments(?:\/|$)/
+  if (!fishing.dshHome && literalDshAtt.test(trimmed.replaceAll('\\', '/'))) {
+    const norm = path.posix.normalize(trimmed.replaceAll('\\', '/'))
+    return literalDshAtt.test(norm)
+  }
+  const caseAbs = normalizePosixAbs(path.resolve(fishing.caseDir))
+  const parent = path.posix.dirname(caseAbs)
+  const runsDir = path.posix.basename(parent) === 'runs' ? parent : null
+  const expanded = expandKnownRoots(trimmed, fishing)
+  if (/^(?:\$\{DSH_HOME\}|\$DSH_HOME)\/attachments(?:\/|$)/.test(expanded.replaceAll('\\', '/'))) {
+    return /^(?:\$\{DSH_HOME\}|\$DSH_HOME)\/attachments(?:\/|$)/.test(path.posix.normalize(expanded.replaceAll('\\', '/')))
+  }
+  const slashExpanded = expanded.replaceAll('\\', '/')
+  const resolved = path.isAbsolute(expanded)
+    ? normalizePosixAbs(path.resolve(expanded))
+    : runsDir !== null && /^runs(?:\/|$)/.test(slashExpanded)
+      ? normalizePosixAbs(path.resolve(path.posix.dirname(runsDir), expanded))
+      : normalizePosixAbs(path.resolve(baseCwd, expanded))
+  if (isInsidePosix(caseAbs, resolved)) return true
+  if (runsDir !== null && isInsidePosix(runsDir, resolved)) {
+    const runsBase = resolved.startsWith(`${runsDir}/`) ? runsDir : stripDarwinPrivate(runsDir)
+    const targetCmp = resolved.startsWith(`${runsDir}/`) ? resolved : stripDarwinPrivate(resolved)
+    const rel = targetCmp === runsBase ? '' : targetCmp.slice(runsBase.length + 1)
+    if (rel === '_run-settings.json' || /^_inbox-[^/]+(?:\/|$)/.test(rel)) return true
+  }
+  if (typeof fishing.dshHome === 'string' && fishing.dshHome !== '') {
+    const attRoot = path.join(path.resolve(fishing.dshHome), 'attachments')
+    if (isInsidePosix(attRoot, resolved)) return true
+  }
+  return isPackReferenceDoc(resolved, fishing.packDir)
+}
+
+function isBsimCliStatement(words: readonly string[], head: string, args: readonly string[]): boolean {
+  if (BSIM_CLI_INVOCATION_RE.test(words.join(' '))) return true
+  if (head !== 'node') return false
+  let idx = 0
+  while (idx < args.length) {
+    const tok = args[idx] ?? ''
+    if (RUNTIME_VALUE_FLAGS.has(tok)) {
+      idx += 2
+      continue
+    }
+    if (!tok.startsWith('-')) return BSIM_CLI_SCRIPT_RE.test(tok)
+    idx += 1
+  }
+  return false
+}
+
+function extractCommandReadArgs(head: string, args: readonly string[]): string[] {
+  const targets: string[] = []
+  let afterDoubleDash = false
+  let hasExplicitPattern = !PATTERN_FIRST_CMDS.has(head)
+  const isFind = FIND_CMDS.has(head)
+  const valueFlags = COMMAND_VALUE_FLAGS[head]
+  if (head === 'find') {
+    for (const tok of args) {
+      if (tok === '' || tok === '!' || tok === '(' || tok === ',' || tok.startsWith('-')) break
+      targets.push(tok)
+    }
+    return targets
+  }
+  for (let i = 0; i < args.length; i += 1) {
+    const tok = args[i] ?? ''
+    if (tok === '>' || tok === '>>') {
+      i += 1
+      continue
+    }
+    if (tok === '<') {
+      const next = args[i + 1]
+      if (next) targets.push(next)
+      i += 1
+      continue
+    }
+    if (!afterDoubleDash && tok === '--') {
+      afterDoubleDash = true
+      continue
+    }
+    if (!afterDoubleDash && tok.startsWith('-') && tok !== '-') {
+      if (PATTERN_FIRST_CMDS.has(head) && (tok === '-e' || tok === '--regexp' || tok === '--expression')) {
+        hasExplicitPattern = true
+        i += 1
+      } else if (PATTERN_FIRST_CMDS.has(head) && (tok === '-f' || tok === '--file')) {
+        hasExplicitPattern = true
+        const next = args[i + 1]
+        if (next) targets.push(next)
+        i += 1
+      } else if (valueFlags?.has(tok)) {
+        i += 1
+      }
+      continue
+    }
+    if (tok === '-' || tok === '') continue
+    if (!hasExplicitPattern || (isFind && head !== 'find' && targets.length === 0 && !afterDoubleDash && !tok.includes('/'))) {
+      if (!hasExplicitPattern) {
+        hasExplicitPattern = true
+        continue
+      }
+    }
+    targets.push(tok)
+  }
+  return targets
+}
+
+function extractInputRedirects(args: readonly string[]): string[] {
+  const out: string[] = []
+  for (let i = 0; i < args.length; i += 1) {
+    const tok = args[i] ?? ''
+    const next = args[i + 1]
+    if (tok === '<' && next !== undefined && next !== '') {
+      out.push(next)
+      i += 1
+    } else if (tok.startsWith('<') && !tok.startsWith('<<') && tok.length > 1) {
+      out.push(tok.slice(1))
+    }
+  }
+  return out
+}
+
+function extractShellReadTargets(
+  command: string,
+  initialCwd: string,
+  fishing: FishingConfig,
+): { readonly target: string; readonly cwd: string }[] {
+  const results: { readonly target: string; readonly cwd: string }[] = []
+  let cwd = initialCwd
+  for (const words of shellStatements(command)) {
+    const { head, args } = unwrapStatementHead(words)
+    if (isBsimCliStatement(words, head, args)) continue
+    if (head === 'cd') {
+      const dest = args.find(arg => arg !== '' && !arg.startsWith('-'))
+      if (dest) {
+        const expanded = expandKnownRoots(dest, fishing)
+        cwd = path.isAbsolute(expanded) ? path.resolve(expanded) : path.resolve(cwd, expanded)
+      }
+      continue
+    }
+    if (SHELL_READ_CMDS.has(head)) {
+      for (const target of extractCommandReadArgs(head, args)) results.push({ target, cwd })
+    } else {
+      for (const target of extractInputRedirects(args)) results.push({ target, cwd })
+    }
+  }
+  return results
+}
+
+function findOutsideCaseReadTarget(
+  call: DiagnosedToolCall,
+  targetPaths: readonly string[],
+  command: string,
+  fishing: FishingConfig,
+): string | null {
+  if (typeof fishing.caseDir !== 'string' || fishing.caseDir === '') return null
+  if (READ_TOOLS.has(call.name)) {
+    for (const candidate of targetPaths) {
+      if (!isAllowedCaseReadPath(candidate, fishing, fishing.caseDir)) return candidate
+    }
+    return null
+  }
+  if ((call.name === 'bash' || call.name === 'pwsh') && command) {
+    const rawWorkdir = typeof call.args.workdir === 'string' && call.args.workdir.trim() !== ''
+      ? expandKnownRoots(call.args.workdir.trim(), fishing)
+      : ''
+    const initialCwd = rawWorkdir
+      ? (path.isAbsolute(rawWorkdir) ? path.resolve(rawWorkdir) : path.resolve(fishing.caseDir, rawWorkdir))
+      : fishing.caseDir
+    for (const { target, cwd } of extractShellReadTargets(command, initialCwd, fishing)) {
+      if (!isAllowedCaseReadPath(target, fishing, cwd)) return target
+    }
+  }
+  return null
+}
+
+function detectToolDescLanguageDrift(session: AnalyzedSession, language: string | null | undefined, smells: DiagnosticSmell[]): void {
+  if (language !== 'zh') return
+  const isLead = session.role === 'lead' || session.delegationDepth === 0
+  if (!isLead) return
+  let total = 0
+  const drifted: string[] = []
+  for (const call of session.calls) {
+    const raw = call.args.description
+    if (typeof raw !== 'string') continue
+    const desc = raw.trim()
+    if (desc === '') continue
+    total += 1
+    if (LATIN_RE.test(desc) && !HAN_RE.test(desc)) {
+      drifted.push(`${call.name}: ${desc.slice(0, 120)}`)
+    }
+  }
+  if (drifted.length === 0) return
+  const ratio = Number((drifted.length / total).toFixed(4))
+  const samples = drifted.slice(0, MAX_DRIFT_SAMPLES)
+  const pct = Math.round((drifted.length / total) * 100)
+  smells.push({
+    kind: 'tool-desc-language-drift',
+    sessionId: session.sessionId,
+    role: session.role,
+    count: drifted.length,
+    total,
+    ratio,
+    samples,
+    detail: `${drifted.length}/${total} (${pct}%) Lead tool-call description(s) drifted to English on zh case: ${samples.join(' | ')}`,
+  })
 }
 
 function detectSessionSmells(session: AnalyzedSession, smells: DiagnosticSmell[], fishing: FishingConfig = {}): void {
@@ -656,12 +952,27 @@ function detectSessionSmells(session: AnalyzedSession, smells: DiagnosticSmell[]
         sleepSeconds += Number(match[1]) || 0
       }
     }
-    const isBsimCli = call.name === 'bash' && BSIM_CLI_INVOCATION_RE.test(command)
-    if (!isBsimCli && (targetPaths.some(candidate => isSourceTreeFishing(candidate)) || isSourceTreeFishing(command))) {
+    const isBsimCli = (call.name === 'bash' || call.name === 'pwsh') && BSIM_CLI_INVOCATION_RE.test(command)
+    const flaggedSourceFishing = !isBsimCli
+      && (targetPaths.some(candidate => isSourceTreeFishing(candidate)) || isSourceTreeFishing(command))
+    if (flaggedSourceFishing) {
       smells.push({ kind: 'source-tree-fishing', sessionId: session.sessionId, role: session.role, detail: (targetPath || command).slice(0, 220) })
     }
-    if ((call.name === 'bash' || call.name === 'pwsh') && isHomeFishingBash(command, homeOptions)) {
+    const flaggedHomeFishing = (call.name === 'bash' || call.name === 'pwsh') && isHomeFishingBash(command, homeOptions)
+    if (flaggedHomeFishing) {
       smells.push({ kind: 'host-home-fishing', sessionId: session.sessionId, role: session.role, detail: command.slice(0, 220) })
+    }
+    if (!flaggedSourceFishing && !flaggedHomeFishing) {
+      const outsideTarget = findOutsideCaseReadTarget(call, targetPaths, command, fishing)
+      if (outsideTarget !== null) {
+        smells.push({
+          kind: 'outside-case-read',
+          sessionId: session.sessionId,
+          role: session.role,
+          tool: call.name,
+          detail: outsideTarget.slice(0, 220),
+        })
+      }
     }
     if ((targetPaths.some(candidate => touchesTmp(candidate, '')) || touchesTmp('', command))
       && (WRITE_TOOLS.has(call.name) || call.name === 'bash')) {
@@ -679,6 +990,7 @@ function detectSessionSmells(session: AnalyzedSession, smells: DiagnosticSmell[]
       detail: `${sleepCount} bash sleep call(s), ~${sleepSeconds}s`,
     })
   }
+  detectToolDescLanguageDrift(session, fishing.language, smells)
 }
 
 function detectToolContractMismatches(lead: AnalyzedSession | null, children: readonly AnalyzedSession[], smells: DiagnosticSmell[]): void {
@@ -1008,6 +1320,10 @@ export function diagnoseRun(runDir: string, options: DiagnoseOptions = {}): Traj
       home ? path.resolve(home) : null,
       packRoot(),
     ]),
+    caseDir: resolvedRun,
+    dshHome: home ? path.resolve(home) : null,
+    packDir: packRoot(),
+    language: options.language !== undefined ? options.language : (state.language ?? null),
   }
   const report = buildReport({
     source: { kind: 'run', runDir: resolvedRun, sessionId: state.session_id ?? null },
@@ -1064,6 +1380,9 @@ export function diagnoseExportZip(zipPath: string, options: DiagnoseOptions = {}
       options.home ? path.resolve(options.home) : null,
       packRoot(),
     ]),
+    dshHome: options.home ? path.resolve(options.home) : null,
+    packDir: packRoot(),
+    language: options.language ?? null,
   }
   return buildReport({
     source: { kind: 'zip', zipPath: resolvedZip, sessionId: lead?.sessionId ?? null },

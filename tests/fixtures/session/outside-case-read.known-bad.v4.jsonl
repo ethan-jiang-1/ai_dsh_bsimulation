@@ -1,0 +1,15 @@
+{"type":"session","id":"{{session:1}}","formatVersion":4,"createdAt":1796000000000,"cwd":"{{workspace}}","agentPreset":"lead","origin":"user","delegationDepth":0}
+{"type":"turn/start","seq":1,"time":1796000001000,"data":{"turn":1}}
+{"type":"step/start","seq":2,"time":1796000001000,"data":{"turn":1,"step":1}}
+{"type":"tool/call","seq":3,"time":1796000002000,"data":{"turn":1,"step":1,"callId":"o1","name":"read","arguments":"{\"file_path\":\"{{workspace}}/runs/case-other/state.json\"}"}}
+{"type":"tool/result","seq":4,"time":1796000003000,"data":{"turn":1,"step":1,"message":{"source":{"callId":"o1"},"isError":false,"content":[{"type":"text","text":"{}"}]}}}
+{"type":"tool/call","seq":5,"time":1796000004000,"data":{"turn":1,"step":1,"callId":"o2","name":"bash","arguments":"{\"command\":\"cat {{workspace}}/runs/case-other/basis/BASIS.md\"}"}}
+{"type":"tool/result","seq":6,"time":1796000005000,"data":{"turn":1,"step":1,"message":{"source":{"callId":"o2"},"isError":false,"content":[{"type":"text","text":"basis"}]}}}
+{"type":"tool/call","seq":7,"time":1796000006000,"data":{"turn":1,"step":1,"callId":"o3","name":"bash","arguments":"{\"command\":\"cat /etc/hosts\"}"}}
+{"type":"tool/result","seq":8,"time":1796000007000,"data":{"turn":1,"step":1,"message":{"source":{"callId":"o3"},"isError":false,"content":[{"type":"text","text":"hosts"}]}}}
+{"type":"tool/call","seq":9,"time":1796000008000,"data":{"turn":1,"step":1,"callId":"o4","name":"read","arguments":"{\"file_path\":\"/repo/node_modules/dsh-bizsim-pack/src/lib/gates/basis.ts\"}"}}
+{"type":"tool/result","seq":10,"time":1796000009000,"data":{"turn":1,"step":1,"message":{"source":{"callId":"o4"},"isError":false,"content":[{"type":"text","text":"code"}]}}}
+{"type":"tool/call","seq":11,"time":1796000010000,"data":{"turn":1,"step":1,"callId":"o5","name":"bash","arguments":"{\"command\":\"find {{homeRoot}}/Documents -name '*.pdf'\"}"}}
+{"type":"tool/result","seq":12,"time":1796000011000,"data":{"turn":1,"step":1,"message":{"source":{"callId":"o5"},"isError":false,"content":[{"type":"text","text":""}]}}}
+{"type":"step/end","seq":13,"time":1796000012000,"data":{"turn":1,"step":1}}
+{"type":"turn/end","seq":14,"time":1796000013000,"data":{"turn":1,"reason":{"kind":"completed"}}}

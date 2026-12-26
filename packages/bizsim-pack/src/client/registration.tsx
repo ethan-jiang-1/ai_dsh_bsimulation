@@ -157,6 +157,7 @@ export function apply(ctx: ClientPluginContext): void {
         openResource={openResource}
         onUseDefaultWorkspace={switchToDefaultWorkspace}
         onResumePendingCase={resumePendingInChat}
+        onOpenCases={openCasesHub}
         BriefComponent={Brief}
         ProcessComponent={ProcessTab}
         SettingsComponent={SettingsTab}

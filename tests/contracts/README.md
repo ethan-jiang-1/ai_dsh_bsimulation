@@ -68,6 +68,7 @@ policy suites stay under `tests/checks/`.
 | `dsh-whole-client-intake-expert.vitest.ts` | whole-client BizSim intake & expert panel (`pnpm test:client:whole`): `QuickstartDock`, `HeroOptionsEntry`, `ExpertPanel` / `ExpertToolCard`, workspace file preview |
 | `dsh-whole-client-settings-locale.vitest.ts` | whole-client BizSim settings & 8-locale sync (`pnpm test:client:whole`): `SettingsEntry` unpersisted drafts/rollback, `/pace` pre-hydration, cold-cache single-field writes, `SHIPPED_LOCALE_IDS` coverage |
 | `dsh-whole-client-decision.vitest.ts` | whole-client BizSim decision studio, `/bizsim` commands & real-seam flows (`pnpm test:client:whole`): `WhatIfLab` switch, `openCockpitTab`, `ExpertToolCard`, readonly composer lock, `fast-check` state fuzzing |
+| `dsh-whole-client-reconnect.vitest.ts` | whole-client Brief reconnect binding state machine (`pnpm test:client:whole`): `idle` blank sessions, 3× failure `failed` recovery banner, `wsConnected` `false -> true` auto-rebind, manual re-link & Cases shortcut, `restricted`/`blocked` recovery truth |
 | `engine-range-authority.spec.ts` | the distribution spec and the shipped manifest name the same engine range |
 | `executive-language.spec.ts` | the five presets carry the case-language rule |
 | `extension-catalog.spec.ts` | `what-if` formulas/labels share one source, generated catalog matches live sources with zero drift, and customization SOPs are reachable in 2 hops |

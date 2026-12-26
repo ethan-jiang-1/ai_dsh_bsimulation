@@ -36,8 +36,13 @@ test('a refused bind resets and remains retryable', () => {
     return /response\.ok/.test(tail) && /bindRef\.current = null/.test(tail)
   })
   assert.ok(retryable, 'a non-2xx bind must be recognized and clear bindRef.current')
-  assert.match(source, /\[\s*props\.sessionId,\s*cwd,\s*noCase,\s*bindRetry,?\s*\]/, 'the bind effect must retry refused binds via bindRetry without repolling /bizsim/cases on every 2s projection tick')
-  assert.match(source, /scheduleBindRetry\(\)/, 'refused or failed binds must schedule a bounded retry')
+  assert.match(
+    source,
+    /\[\s*props\.sessionId,\s*cwd,\s*noCase,\s*bindRetry,\s*wsConnected,\s*hasTargetHint,?\s*\]/,
+    'the bind effect must retry refused binds via bindRetry and wsConnected reconnect without repolling /bizsim/cases on every 2s projection tick',
+  )
+  assert.match(source, /handleFailure\(\)/, 'refused or failed binds must schedule a bounded retry')
+  assert.match(source, /attemptsRef\.current\.count\s*>=\s*MAX_BIND_ATTEMPTS/, 'bind retries must stay bounded by MAX_BIND_ATTEMPTS')
 })
 
 test('a no-run response clears the previous projection data', () => {

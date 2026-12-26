@@ -656,4 +656,9 @@ export const ZH: Record<string, string> = {
   'docActions.copyRawAudit': '复制原始审计稿',
   'docActions.copyRawAuditTitle': '复制原始 FINAL.md 审计稿',
   // --- /decision-trust-proof-and-clean-export ---
+  // --- brief-reconnect-state-machine ---
+  'brief.bindFailed.title': '暂时无法关联当前案件',
+  'brief.bindFailed.body': '连续尝试未果，网络恢复后会自动重连；也可以立即重试或打开案件列表。',
+  'brief.bindFailed.relink': '重新关联当前案件',
+  'brief.bindFailed.openCases': '案件',
 }
