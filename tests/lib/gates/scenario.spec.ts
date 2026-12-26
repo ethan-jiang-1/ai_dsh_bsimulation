@@ -28,8 +28,8 @@ const FILLED = `# Scenarios
 
 | scenario | purpose | key_drivers | outputs | sensitivity | trigger | human_owner | no_alternative_reason |
 |---|---|---|---|---|---|---|---|
-| base | plan as written | D1 | 100 | none | cash < 0 | founder |  |
-| upside | expansion | D1 | 120 | seats | 12 seats measured | founder |  |
+| base | plan as written | D1 | M1=1 months | none | cash < 0 | founder |  |
+| upside | expansion | D1 | qualitative expansion upside | seats | 12 seats measured | founder |  |
 
 ## Notes
 `
@@ -45,7 +45,10 @@ function freshRun(_options: { type?: string } = {}) {
 const MODEL = {
   schema_version: 1,
   drivers: [],
-  scenarios: [],
+  scenarios: [
+    { id: 'base', outputs: { M1: 1 }, deltas: { M1: 0 } },
+    { id: 'upside', uncomputed_reason: 'Qualitative seat expansion upside outside closed runway formula' },
+  ],
   derived: [{
     metric_id: 'M1',
     formula_ref: 'calc.runway.v1',
@@ -107,18 +110,18 @@ test('scenario without a human owner fails', () => {
 
 test('scenario matrix needs a base, or a base-only reason', () => {
   const runDir = freshRun()
-  write(runDir, FILLED.replace('| base | plan as written | D1 | 100 | none | cash < 0 | founder |  |\n', ''))
+  write(runDir, FILLED.replace('| base | plan as written | D1 | M1=1 months | none | cash < 0 | founder |  |\n', ''))
   const noBase = runGate(runDir, 'scenario')
   assert.equal(noBase.ok, false)
   assert.match(noBase.errors.join('; '), /base/)
 
-  const baseOnly = FILLED.replace('| upside | expansion | D1 | 120 | seats | 12 seats measured | founder |  |\n', '')
-  write(runDir, baseOnly)
+  const baseOnly = FILLED.replace('| upside | expansion | D1 | qualitative expansion upside | seats | 12 seats measured | founder |  |\n', '')
+  write(runDir, baseOnly, { ...MODEL, scenarios: [{ id: 'base', outputs: { M1: 1 }, deltas: { M1: 0 } }] })
   const noReason = runGate(runDir, 'scenario')
   assert.equal(noReason.ok, false)
   assert.match(noReason.errors.join('; '), /no_alternative_reason/)
 
-  write(runDir, baseOnly.replace('| founder |  |', '| founder | no decision-relevant alternative |'))
+  write(runDir, baseOnly.replace('| founder |  |', '| founder | no decision-relevant alternative |'), { ...MODEL, scenarios: [{ id: 'base', outputs: { M1: 1 }, deltas: { M1: 0 } }] })
   const withReason = runGate(runDir, 'scenario')
   assert.equal(withReason.ok, true, withReason.errors.join('; '))
 })
@@ -324,8 +327,8 @@ test('scenario gate checks model formula_ref and unit, rejects not-prefixed colu
 
   // BUG-422 #3a: duplicate base rows without any alternative scenario must fail
   const dupBase = FILLED.replace(
-    '| upside | expansion | D1 | 120 | seats | 12 seats measured | founder |  |',
-    '| base | duplicate base | D1 | 100 | none | cash < 0 | founder |  |',
+    '| upside | expansion | D1 | qualitative expansion upside | seats | 12 seats measured | founder |  |',
+    '| base | duplicate base | D1 | M1=1 months | none | cash < 0 | founder |  |',
   )
   write(runDir, dupBase)
   const dupRes = runGate(runDir, 'scenario')
@@ -333,7 +336,7 @@ test('scenario gate checks model formula_ref and unit, rejects not-prefixed colu
   assert.match(dupRes.errors.join('; '), /duplicate|no_alternative_reason/i)
 
   // BUG-422 #3b: base-only Scenario Matrix with placeholder no_alternative_reason must fail
-  const baseOnly = FILLED.replace('| upside | expansion | D1 | 120 | seats | 12 seats measured | founder |  |\n', '')
+  const baseOnly = FILLED.replace('| upside | expansion | D1 | qualitative expansion upside | seats | 12 seats measured | founder |  |\n', '')
   for (const badReason of ['TBD', 'TBD.', '-', '待定', '待定。']) {
     write(runDir, baseOnly.replace('| founder |  |', `| founder | ${badReason} |`))
     const res = runGate(runDir, 'scenario')
@@ -342,8 +345,8 @@ test('scenario gate checks model formula_ref and unit, rejects not-prefixed colu
 
   // BUG-422 #3c: empty scenario-name row must fail and cannot supply base's no_alternative_reason
   const blankRowBeforeBase = FILLED.replace(
-    '| base | plan as written | D1 | 100 | none | cash < 0 | founder |  |\n| upside | expansion | D1 | 120 | seats | 12 seats measured | founder |  |',
-    '|  | filler | D1 | 100 | none | cash < 0 | founder | real reason on wrong row |\n| base | plan as written | D1 | 100 | none | cash < 0 | founder |  |',
+    '| base | plan as written | D1 | M1=1 months | none | cash < 0 | founder |  |\n| upside | expansion | D1 | qualitative expansion upside | seats | 12 seats measured | founder |  |',
+    '|  | filler | D1 | M1=1 months | none | cash < 0 | founder | real reason on wrong row |\n| base | plan as written | D1 | M1=1 months | none | cash < 0 | founder |  |',
   )
   write(runDir, blankRowBeforeBase)
   const blankRes = runGate(runDir, 'scenario')

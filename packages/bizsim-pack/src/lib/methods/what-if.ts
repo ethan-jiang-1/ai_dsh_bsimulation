@@ -5,11 +5,14 @@
 import path from 'node:path'
 import {
   DRIVER_DOMAIN_RULES,
-  SHARED_FORMULAS,
-  SHARED_METRIC_LABELS,
+  evaluateWhatIfScenarios,
   isStepGridAligned,
   mergeDriverDomain,
+  SHARED_FORMULAS,
+  SHARED_METRIC_LABELS,
   type MergedDriverDomain,
+  type WhatIfDerivedInputSpec,
+  type WhatIfScenarioComputed,
 } from '../../shared/what-if.ts'
 import { DEFAULT_SIMULATION_METHOD, DEFAULT_SIMULATION_METHOD_VERSION } from '../../shared/methods/types.ts'
 import {
@@ -39,6 +42,7 @@ import {
 import type {
   MethodCalcMetricOutput,
   MethodCalcResult,
+  MethodCalcScenarioOutput,
   NodeSimulationMethod,
   StudioDerivedMetric,
   StudioDriverSpec,
@@ -270,6 +274,196 @@ function checkDerivedV6(runDir: string, text: string, errors: string[], v13: boo
   const seen = new Set<string>()
   for (const row of rows) checkDerivedRow(row, columns, entries, basisData, seen, errors, v13)
   for (const id of entries.keys()) if (!seen.has(id)) errors.push(`scenarios/model.json derived ${id} has no Markdown row`)
+  if (model) checkWhatIfScenariosSection(model, text, basisData, entries, errors, v13)
+}
+
+function sameMetricMap(raw: unknown, expected: Readonly<Record<string, number | null>> | undefined): boolean {
+  if (!expected) return raw === undefined
+  if (!isRecord(raw)) return false
+  const keys = Object.keys(expected)
+  if (Object.keys(raw).length !== keys.length) return false
+  return keys.every(key => Object.hasOwn(raw, key) && (raw[key] === expected[key]))
+}
+
+function scenarioMatrixOutputsByName(text: string): { hasOutputsCol: boolean; byName: Map<string, string> } {
+  const byName = new Map<string, string>()
+  const matrix = sectionTable(text, 'Scenario Matrix')
+  if (!matrix) return { hasOutputsCol: false, byName }
+  const scenarioCol = exactColumn(matrix.headers, 'scenario')
+  const outputsCol = exactColumn(matrix.headers, 'outputs')
+  if (scenarioCol < 0 || outputsCol < 0) return { hasOutputsCol: outputsCol >= 0, byName }
+  for (const row of matrix.data) {
+    if (!row.some(cell => cell !== '')) continue
+    const name = (row[scenarioCol] ?? '').replace(/\*/g, '').trim().toLowerCase()
+    if (name) byName.set(name, (row[outputsCol] ?? '').trim())
+  }
+  return { hasOutputsCol: true, byName }
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function extractNumericTokens(cell: string): number[] {
+  const cleaned = cell
+    .replace(/\b(?:calc|cf)\.[a-z_]+\.v\d+\b/gi, ' ')
+    .replace(/\b(?:B|S)-\d+\b/gi, ' ')
+    .replace(/\b(?:m|d)-[a-z0-9_-]+\b/gi, ' ')
+    .replace(/\b[MD]\d+\b/gi, ' ')
+  const out: number[] = []
+  for (const match of cleaned.matchAll(/(?<![A-Za-z0-9_])[+-]?\d{1,3}(?:,\d{3})*(?:\.\d+)?|(?<![A-Za-z0-9_])[+-]?\d+(?:\.\d+)?/g)) {
+    const num = parseStrictNumeric(match[0])
+    if (num !== null) out.push(num)
+  }
+  return out
+}
+
+function checkMatrixCellForMetric(
+  scenarioId: string,
+  cell: string,
+  metricId: string,
+  expectedOut: number | null,
+  expectedDelta: number | null,
+  isBase: boolean,
+  singleMetric: boolean,
+  tokens: readonly number[],
+  errors: string[],
+): void {
+  const assignedRe = new RegExp(`(?<![A-Za-z0-9_-])${escapeRegExp(metricId)}\\s*[:=]\\s*([+-]?[\\d,]+(?:\\.\\d+)?)`, 'i')
+  const assigned = assignedRe.exec(cell)
+  if (expectedOut === null) {
+    if (assigned) {
+      errors.push(`Scenario Matrix ${scenarioId} assigns numeric ${assigned[1]} to unrecoverable metric ${metricId}`)
+    } else if (!/unrecoverable|no\s+payback|n\/a|无法回本|不回本|不可回本/i.test(cell)) {
+      errors.push(`Scenario Matrix ${scenarioId} metric ${metricId} is unrecoverable and must state so`)
+    }
+    return
+  }
+  if (assigned) {
+    const actual = parseStrictNumeric(assigned[1])
+    if (actual === null || Math.abs(actual - expectedOut) > 1e-6) {
+      errors.push(`Scenario Matrix ${scenarioId} ${metricId} output ${assigned[1]} != computed ${expectedOut}`)
+    }
+  } else if (!tokens.some(token => Math.abs(token - expectedOut) <= 1e-6)) {
+    errors.push(`Scenario Matrix ${scenarioId} outputs cell does not include computed ${metricId}=${expectedOut}`)
+  }
+  if (!isBase && expectedDelta !== null) {
+    const segment = cell.split(/[;；\n]|,\s*(?=[A-Za-z])/).find(part => part.toLowerCase().includes(metricId.toLowerCase()))
+      ?? (singleMetric ? cell : '')
+    const deltaMatch = /(?:delta|Δ|差额|变化)\s*[:=]?\s*([+-]?[\d,]+(?:\.\d+)?)/i.exec(segment)
+    if (deltaMatch) {
+      const actualDelta = parseStrictNumeric(deltaMatch[1])
+      if (actualDelta === null || Math.abs(actualDelta - expectedDelta) > 1e-6) {
+        errors.push(`Scenario Matrix ${scenarioId} ${metricId} delta ${deltaMatch[1]} != computed ${expectedDelta}`)
+      }
+    }
+  }
+}
+
+function buildDerivedInputSpecs(entries: ReadonlyMap<string, Record<string, unknown>>): {
+  specs: WhatIfDerivedInputSpec[]
+  baseOutputs: Map<string, number>
+} {
+  const specs: WhatIfDerivedInputSpec[] = []
+  const baseOutputs = new Map<string, number>()
+  for (const [metricId, entry] of entries) {
+    const formulaRef = typeof entry.formula_ref === 'string' ? entry.formula_ref.trim() : ''
+    if (!formulaRef || !isRecord(entry.inputs)) continue
+    const inputs: Record<string, string> = {}
+    for (const [param, rawRef] of Object.entries(entry.inputs)) {
+      if (typeof rawRef === 'string') inputs[param] = rawRef.trim()
+    }
+    specs.push({ metric_id: metricId, formula_ref: formulaRef, inputs })
+    const out = parseStrictNumeric(entry.output)
+    if (out !== null) baseOutputs.set(metricId, out)
+  }
+  return { specs, baseOutputs }
+}
+
+function checkWhatIfScenariosSection(
+  model: ScenarioModelData,
+  text: string,
+  basisData: BasisInputsData,
+  entries: ReadonlyMap<string, Record<string, unknown>>,
+  errors: string[],
+  v13: boolean,
+): void {
+  const rawScenarios = model.scenarios
+  if (rawScenarios !== undefined && !Array.isArray(rawScenarios)) {
+    errors.push('scenarios/model.json scenarios must be an array')
+    return
+  }
+  const list = Array.isArray(rawScenarios) ? rawScenarios : []
+  if (list.length === 0) {
+    if (v13 && entries.size > 0) errors.push('v13 scenarios/model.json needs a non-empty scenarios array matching ## Scenario Matrix')
+    return
+  }
+  const { specs, baseOutputs } = buildDerivedInputSpecs(entries)
+  const evalRes = evaluateWhatIfScenarios({
+    derived: specs,
+    scenarios: list,
+    basisValues: basisData.values,
+    basisUnits: basisData.units,
+    conditionalIds: basisData.conditionalIds,
+    rejectedBasis: basisData.rejected,
+    baseOutputs,
+  })
+  if (!evalRes.ok) {
+    errors.push(...evalRes.errors)
+    return
+  }
+  const storedById = new Map<string, Record<string, unknown>>()
+  for (const item of list) {
+    if (isRecord(item) && typeof item.id === 'string') storedById.set(item.id.trim().toLowerCase(), item)
+  }
+  const matrix = scenarioMatrixOutputsByName(text)
+  if (!matrix.hasOutputsCol) errors.push('Scenario Matrix needs an outputs column to reconcile scenarios[]')
+  for (const expected of evalRes.scenarios) {
+    const key = expected.id.toLowerCase()
+    const stored = storedById.get(key)
+    if (stored) {
+      if (!sameMetricMap(stored.outputs, expected.outputs)) {
+        errors.push(`scenarios/model.json scenario ${expected.id} outputs do not match computed values`)
+      }
+      if (!sameMetricMap(stored.deltas, expected.deltas)) {
+        errors.push(`scenarios/model.json scenario ${expected.id} deltas do not match computed values`)
+      }
+      if (!sameSortedRefs(stored.conditional_refs, expected.conditional_refs ?? [])) {
+        errors.push(`scenarios/model.json scenario ${expected.id} conditional_refs do not match computed values`)
+      }
+    }
+    if (!matrix.byName.has(key)) {
+      errors.push(`scenarios/model.json scenario ${expected.id} has no matching ## Scenario Matrix row`)
+      continue
+    }
+    const cell = matrix.byName.get(key) ?? ''
+    if (!cell || isPlaceholderReason(cell)) {
+      errors.push(`Scenario Matrix ${expected.id} has an empty or placeholder outputs cell`)
+      continue
+    }
+    if (!expected.outputs) continue
+    const tokens = extractNumericTokens(cell)
+    const metricEntries = Object.entries(expected.outputs)
+    for (const [metricId, expectedOut] of metricEntries) {
+      checkMatrixCellForMetric(
+        expected.id,
+        cell,
+        metricId,
+        expectedOut,
+        expected.deltas?.[metricId] ?? null,
+        key === 'base',
+        metricEntries.length === 1,
+        tokens,
+        errors,
+      )
+    }
+  }
+  const computedIds = new Set(evalRes.scenarios.map(s => s.id.toLowerCase()))
+  for (const matrixName of matrix.byName.keys()) {
+    if (!computedIds.has(matrixName)) {
+      errors.push(`Scenario Matrix row ${matrixName} has no matching scenarios/model.json scenarios[] entry`)
+    }
+  }
 }
 
 function checkDerivedLegacy(text: string, errors: string[]): void {
@@ -363,6 +557,8 @@ export function runWhatIfCalc(
   const admitted = eligibleBasisForCalc(basis.items)
   const { values, units, conditionalIds, rejected } = admitted
   const outputs: MethodCalcMetricOutput[] = []
+  const derivedSpecs: WhatIfDerivedInputSpec[] = []
+  const baseOutputs = new Map<string, number>()
   const allCondRefs = new Set<string>()
   for (const entry of model.derived) {
     if (!isRecord(entry)) throw new Error('scenarios/model.json derived entry must be an object')
@@ -370,6 +566,7 @@ export function runWhatIfCalc(
     const rawInputs = isRecord(entry.inputs) ? entry.inputs : {}
     const args: Record<string, number> = {}
     const inputUnits: Record<string, string> = {}
+    const specInputs: Record<string, string> = {}
     const condRefs: string[] = []
     for (const [param, rawBasisId] of Object.entries(rawInputs)) {
       const basisId = typeof rawBasisId === 'string' ? rawBasisId.trim() : ''
@@ -387,6 +584,7 @@ export function runWhatIfCalc(
         allCondRefs.add(basisId)
       }
       args[param] = value
+      specInputs[param] = basisId
       const unit = units.get(basisId)
       if (unit !== undefined) inputUnits[param] = unit
     }
@@ -397,6 +595,8 @@ export function runWhatIfCalc(
     entry.unit = result.unit
     if (condRefs.length > 0) entry.conditional_refs = condRefs
     else delete entry.conditional_refs
+    derivedSpecs.push({ metric_id: metricId, formula_ref: formulaRef, inputs: specInputs })
+    baseOutputs.set(metricId, result.value)
     outputs.push({
       metric_id: metricId,
       formula_ref: formulaRef,
@@ -405,6 +605,7 @@ export function runWhatIfCalc(
       ...(condRefs.length > 0 ? { conditional_refs: condRefs } : {}),
     })
   }
+  const scenarioOutputs = evaluateAndApplyScenarios(model, derivedSpecs, admitted, baseOutputs)
   if (write) {
     writeAtomic(runDir, 'scenarios/model.json', `${JSON.stringify(model, null, 2)}\n`)
   }
@@ -412,9 +613,55 @@ export function runWhatIfCalc(
   return {
     method: DEFAULT_SIMULATION_METHOD,
     outputs,
+    ...(scenarioOutputs.length > 0 ? { scenarios: scenarioOutputs } : {}),
     modelPath: 'scenarios/model.json',
     ...(sortedAllCond.length > 0 ? { conditional_refs: sortedAllCond } : {}),
   }
+}
+
+function evaluateAndApplyScenarios(
+  model: Record<string, unknown>,
+  derivedSpecs: readonly WhatIfDerivedInputSpec[],
+  admitted: ReturnType<typeof eligibleBasisForCalc>,
+  baseOutputs: ReadonlyMap<string, number>,
+): MethodCalcScenarioOutput[] {
+  if (model.scenarios === undefined) return []
+  if (!Array.isArray(model.scenarios)) throw new Error('scenarios/model.json scenarios must be an array')
+  if (model.scenarios.length === 0) return []
+  const evalRes = evaluateWhatIfScenarios({
+    derived: derivedSpecs,
+    scenarios: model.scenarios,
+    basisValues: admitted.values,
+    basisUnits: admitted.units,
+    conditionalIds: admitted.conditionalIds,
+    rejectedBasis: admitted.rejected,
+    baseOutputs,
+  })
+  if (!evalRes.ok) throw new Error(evalRes.errors.join('; '))
+  const out: MethodCalcScenarioOutput[] = []
+  const rawScenarios: readonly unknown[] = Array.isArray(model.scenarios) ? model.scenarios : []
+  evalRes.scenarios.forEach((computed: WhatIfScenarioComputed, index: number) => {
+    const target = rawScenarios[index]
+    if (isRecord(target)) {
+      if (computed.outputs) target.outputs = computed.outputs
+      else delete target.outputs
+      if (computed.deltas) target.deltas = computed.deltas
+      else delete target.deltas
+      if (computed.conditional_refs && computed.conditional_refs.length > 0) {
+        target.conditional_refs = [...computed.conditional_refs]
+      } else {
+        delete target.conditional_refs
+      }
+    }
+    out.push({
+      id: computed.id,
+      ...(computed.outputs ? { outputs: computed.outputs } : {}),
+      ...(computed.deltas ? { deltas: computed.deltas } : {}),
+      ...(computed.uncomputed_reason ? { uncomputed_reason: computed.uncomputed_reason } : {}),
+      ...(computed.conditional_refs && computed.conditional_refs.length > 0 ? { conditional_refs: computed.conditional_refs } : {}),
+    })
+  })
+  return out
 }
 
 /** Validate `scenarios/SCENARIOS.md` driver tree, derived formulas, and scenario matrix for `what-if`. */

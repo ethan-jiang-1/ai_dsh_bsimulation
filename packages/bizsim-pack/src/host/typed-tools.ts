@@ -399,6 +399,21 @@ const CALC_TOOL_OUTPUT_SCHEMA: Record<string, unknown> = {
       },
     },
     conditional_refs: { type: 'array', items: { type: 'string' } },
+    scenarios: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id'],
+        properties: {
+          id: { type: 'string' },
+          outputs: { type: 'object', additionalProperties: true },
+          deltas: { type: 'object', additionalProperties: true },
+          uncomputed_reason: { type: 'string' },
+          conditional_refs: { type: 'array', items: { type: 'string' } },
+        },
+      },
+    },
   },
 }
 
@@ -576,6 +591,17 @@ function buildCalcTool(
           unit: item.unit,
           ...(item.conditional_refs && item.conditional_refs.length > 0 ? { conditional_refs: [...item.conditional_refs] } : {}),
         })),
+        ...(calc.scenarios && calc.scenarios.length > 0
+          ? {
+            scenarios: calc.scenarios.map(s => ({
+              id: s.id,
+              ...(s.outputs ? { outputs: { ...s.outputs } } : {}),
+              ...(s.deltas ? { deltas: { ...s.deltas } } : {}),
+              ...(s.uncomputed_reason ? { uncomputed_reason: s.uncomputed_reason } : {}),
+              ...(s.conditional_refs && s.conditional_refs.length > 0 ? { conditional_refs: [...s.conditional_refs] } : {}),
+            })),
+          }
+          : {}),
         ...(calc.conditional_refs && calc.conditional_refs.length > 0 ? { conditional_refs: [...calc.conditional_refs] } : {}),
       }
     }),

@@ -69,8 +69,8 @@ export const SCENARIOS = `# Scenarios
 
 | scenario | purpose | key_drivers | outputs | sensitivity | trigger | human_owner | no_alternative_reason |
 |---|---|---|---|---|---|---|---|
-| base | plan as written | D1 | 100 | none | cash < 0 | founder |  |
-| upside | expansion | D1 | 120 | seats | 12 seats measured | founder |  |
+| base | plan as written | D1 | M1=1 months | none | cash < 0 | founder |  |
+| upside | expansion | D1 | qualitative expansion upside | seats | 12 seats measured | founder |  |
 
 ## Notes
 `
@@ -88,7 +88,10 @@ export function writeScenarios(runDir: string): void {
     `${JSON.stringify({
       schema_version: 1,
       drivers: [],
-      scenarios: [],
+      scenarios: [
+        { id: 'base', outputs: { M1: 1 }, deltas: { M1: 0 } },
+        { id: 'upside', uncomputed_reason: 'Qualitative seat expansion upside outside closed runway formula' },
+      ],
       derived: [{
         metric_id: 'M1',
         formula_ref: 'calc.runway.v1',

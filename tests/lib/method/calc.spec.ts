@@ -560,15 +560,18 @@ test('runWhatIfCalc and scenario gate validate unit-payback formulas end-to-end'
     '',
     '| scenario | purpose | key_drivers | outputs | sensitivity | trigger | human_owner | no_alternative_reason |',
     '|---|---|---|---|---|---|---|---|',
-    '| base | single store baseline | D1 | 18.97 months | volume | < 151 cups | founder | |',
-    '| pilot | 3-store pilot | D1 | 13.98 months | volume | >= 272 cups | founder | |',
+    '| base | single store baseline | D1 | M-NET=44808 CNY/month; M-PAYBACK=18.97 months; M-BE=151 units/day; M-TGT=272 units/day | volume | < 151 cups | founder | |',
+    '| pilot | 3-store pilot | D1 | M-NET=60782.4 CNY/month; M-PAYBACK=13.98 months; M-BE=151 units/day; M-TGT=272 units/day | volume | >= 272 cups | founder | |',
     '',
   ].join('\n'), 'utf8')
   const modelPath = path.join(runDir, 'scenarios/model.json')
   fs.writeFileSync(modelPath, `${JSON.stringify({
     schema_version: 1,
     drivers: [],
-    scenarios: [],
+    scenarios: [
+      { id: 'base' },
+      { id: 'pilot', overrides: { 'B-02': 272 } },
+    ],
     derived: [
       { metric_id: 'M-NET', formula_ref: 'calc.unit_contribution_after_fixed.v1', inputs: { daily_units: 'B-02', unit_price: 'B-03', operating_days: 'B-07', gross_margin: 'B-04', monthly_fixed_cost: 'B-08' }, output: 44808, unit: 'CNY/month', time_scope: 'monthly' },
       { metric_id: 'M-PAYBACK', formula_ref: 'calc.static_payback_months.v1', inputs: { capex: 'B-01', daily_units: 'B-02', unit_price: 'B-03', operating_days: 'B-07', gross_margin: 'B-04', monthly_fixed_cost: 'B-08' }, output: 18.97, unit: 'months', time_scope: 'per store' },

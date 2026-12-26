@@ -541,3 +541,251 @@ export function formulaUnitError(formulaRef: string, inputUnits: Readonly<Record
   }
   return null
 }
+
+/** Round a finite numeric value to `decimals` places, normalizing `-0` to `0`. */
+export function roundFormulaValue(value: number, decimals: number): number {
+  const rounded = Number(value.toFixed(decimals))
+  return Object.is(rounded, -0) ? 0 : rounded
+}
+
+/** Derived metric input specification consumed by `evaluateWhatIfScenarios`. */
+export interface WhatIfDerivedInputSpec {
+  readonly metric_id: string
+  readonly formula_ref: string
+  readonly inputs: Readonly<Record<string, string>>
+}
+
+/** Raw scenario entry from `scenarios/model.json.scenarios[]`. */
+export interface WhatIfScenarioInput {
+  readonly id: string
+  readonly label?: string | undefined
+  readonly overrides?: Readonly<Record<string, number>> | undefined
+  readonly uncomputed_reason?: string | undefined
+}
+
+/** Evaluated scenario entry written back to `scenarios/model.json.scenarios[]`. */
+export interface WhatIfScenarioComputed {
+  readonly id: string
+  readonly label?: string | undefined
+  readonly overrides?: Readonly<Record<string, number>> | undefined
+  readonly uncomputed_reason?: string | undefined
+  readonly outputs?: Readonly<Record<string, number | null>> | undefined
+  readonly deltas?: Readonly<Record<string, number | null>> | undefined
+  readonly conditional_refs?: readonly string[] | undefined
+}
+
+export interface EvaluateWhatIfScenariosArgs {
+  readonly derived: readonly WhatIfDerivedInputSpec[]
+  readonly scenarios: readonly unknown[]
+  readonly basisValues: ReadonlyMap<string, number>
+  readonly basisUnits: ReadonlyMap<string, string>
+  readonly conditionalIds: ReadonlySet<string>
+  readonly rejectedBasis: ReadonlyMap<string, string>
+  readonly baseOutputs: ReadonlyMap<string, number>
+}
+
+export type EvaluateWhatIfScenariosResult =
+  | { readonly ok: true; readonly scenarios: WhatIfScenarioComputed[] }
+  | { readonly ok: false; readonly errors: string[] }
+
+function isPlaceholderScenarioReason(raw: unknown): boolean {
+  if (typeof raw !== 'string') return true
+  const trimmed = raw.trim()
+  if (!trimmed) return true
+  if (/^(?:\.\.\.|<[^>]*>|tbd|todo|n\/a|na|none|null|pending:?.*|无|暂无|待定|未定)[.!。！]*$/i.test(trimmed)) return true
+  return /\b(?:tbd|todo)\b/i.test(trimmed)
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function collectParamBindings(derived: readonly WhatIfDerivedInputSpec[]): Map<string, Array<{ formulaRef: string; param: string }>> {
+  const byBasis = new Map<string, Array<{ formulaRef: string; param: string }>>()
+  for (const metric of derived) {
+    for (const [param, rawBasisId] of Object.entries(metric.inputs)) {
+      const basisId = rawBasisId.trim()
+      if (!basisId) continue
+      const list = byBasis.get(basisId) ?? []
+      list.push({ formulaRef: metric.formula_ref, param })
+      byBasis.set(basisId, list)
+    }
+  }
+  return byBasis
+}
+
+function validateScenarioOverrides(
+  id: string,
+  rawOverrides: unknown,
+  paramBindings: ReadonlyMap<string, readonly { formulaRef: string; param: string }[]>,
+  args: EvaluateWhatIfScenariosArgs,
+  errors: string[],
+): Record<string, number> | null {
+  if (!isPlainObject(rawOverrides)) {
+    errors.push(`scenario ${id} overrides must be an object mapping B-* ids to finite numbers`)
+    return null
+  }
+  const overrides: Record<string, number> = {}
+  for (const [rawKey, rawVal] of Object.entries(rawOverrides)) {
+    const key = rawKey.trim()
+    if (!/^B-\d+$/.test(key)) {
+      errors.push(`scenario ${id} override key "${rawKey}" is not a B-* id`)
+      continue
+    }
+    const rejectReason = args.rejectedBasis.get(key)
+    if (rejectReason !== undefined) {
+      errors.push(`scenario ${id} override ${key} is ineligible for calculation (${rejectReason})`)
+      continue
+    }
+    if (!args.basisValues.has(key)) {
+      errors.push(`scenario ${id} override ${key} is missing or non-numeric in basis.json`)
+      continue
+    }
+    if (typeof rawVal !== 'number' || !Number.isFinite(rawVal)) {
+      errors.push(`scenario ${id} override ${key} must be a finite number`)
+      continue
+    }
+    const bindings = paramBindings.get(key) ?? []
+    let domainFailed = false
+    for (const binding of bindings) {
+      const rule = DRIVER_DOMAIN_RULES[`${binding.formulaRef}:${binding.param}`]
+      if (!rule) continue
+      if (rule.min !== undefined && (rule.strictPositive ? rawVal <= rule.min : rawVal < rule.min)) {
+        errors.push(`scenario ${id} override ${key} (${rawVal}) violates ${binding.formulaRef}:${binding.param} domain min ${rule.strictPositive ? '>' : '>='} ${rule.min}`)
+        domainFailed = true
+      }
+      if (rule.max !== undefined && rawVal > rule.max) {
+        errors.push(`scenario ${id} override ${key} (${rawVal}) violates ${binding.formulaRef}:${binding.param} domain max <= ${rule.max}`)
+        domainFailed = true
+      }
+    }
+    if (!domainFailed) overrides[key] = Object.is(rawVal, -0) ? 0 : rawVal
+  }
+  return overrides
+}
+
+function evaluateOneComputedScenario(
+  id: string,
+  label: string | undefined,
+  overrides: Record<string, number>,
+  isBase: boolean,
+  args: EvaluateWhatIfScenariosArgs,
+  errors: string[],
+): WhatIfScenarioComputed | null {
+  const effectiveValues = new Map(args.basisValues)
+  for (const [key, val] of Object.entries(overrides)) effectiveValues.set(key, val)
+  const outputs: Record<string, number | null> = {}
+  const deltas: Record<string, number | null> = {}
+  const condRefs = new Set<string>()
+  for (const key of Object.keys(overrides)) {
+    if (args.conditionalIds.has(key)) condRefs.add(key)
+  }
+  let failed = false
+  for (const metric of args.derived) {
+    const def = Object.hasOwn(SHARED_FORMULAS, metric.formula_ref) ? SHARED_FORMULAS[metric.formula_ref] : undefined
+    if (!def) {
+      errors.push(`scenario ${id} metric ${metric.metric_id} uses unknown formula_ref ${metric.formula_ref}`)
+      failed = true
+      continue
+    }
+    const callArgs: Record<string, number> = {}
+    const inputUnits: Record<string, string> = {}
+    let inputMissing = false
+    for (const [param, rawBasisId] of Object.entries(metric.inputs)) {
+      const basisId = rawBasisId.trim()
+      const val = effectiveValues.get(basisId)
+      if (val === undefined) {
+        errors.push(`scenario ${id} metric ${metric.metric_id} input ${basisId} is missing or non-numeric`)
+        inputMissing = true
+        continue
+      }
+      if (args.conditionalIds.has(basisId)) condRefs.add(basisId)
+      callArgs[param] = val
+      const unit = args.basisUnits.get(basisId)
+      if (unit !== undefined) inputUnits[param] = unit
+    }
+    if (inputMissing) { failed = true; continue }
+    const unitErr = formulaUnitError(metric.formula_ref, inputUnits)
+    if (unitErr) { errors.push(`scenario ${id} metric ${metric.metric_id}: ${unitErr}`); failed = true; continue }
+    const domainCheck = SHARED_DOMAIN_CHECKS[metric.formula_ref]
+    const domainErr = domainCheck ? domainCheck(callArgs) : null
+    if (domainErr) { errors.push(`scenario ${id} metric ${metric.metric_id}: ${domainErr}`); failed = true; continue }
+    const raw = def.compute(callArgs)
+    if (!Number.isFinite(raw)) {
+      if (!isBase && metric.formula_ref === 'calc.static_payback_months.v1') {
+        outputs[metric.metric_id] = null
+        deltas[metric.metric_id] = null
+        continue
+      }
+      errors.push(`scenario ${id} metric ${metric.metric_id}: formula ${metric.formula_ref} did not produce a finite value`)
+      failed = true
+      continue
+    }
+    const rounded = roundFormulaValue(raw, def.decimals)
+    outputs[metric.metric_id] = rounded
+    const baseVal = args.baseOutputs.get(metric.metric_id)
+    if (isBase) deltas[metric.metric_id] = 0
+    else deltas[metric.metric_id] = baseVal !== undefined ? roundFormulaValue(rounded - baseVal, def.decimals) : null
+  }
+  if (failed) return null
+  const sortedCond = [...condRefs].sort()
+  return {
+    id,
+    ...(label !== undefined ? { label } : {}),
+    ...(Object.keys(overrides).length > 0 ? { overrides } : {}),
+    outputs,
+    deltas,
+    ...(sortedCond.length > 0 ? { conditional_refs: sortedCond } : {}),
+  }
+}
+
+/** Validate and deterministically evaluate all `what-if` entries in `scenarios/model.json.scenarios[]`. */
+export function evaluateWhatIfScenarios(args: EvaluateWhatIfScenariosArgs): EvaluateWhatIfScenariosResult {
+  const errors: string[] = []
+  const seen = new Set<string>()
+  const paramBindings = collectParamBindings(args.derived)
+  const computed: WhatIfScenarioComputed[] = []
+  for (const [index, entry] of args.scenarios.entries()) {
+    if (!isPlainObject(entry)) {
+      errors.push(`scenarios[${index}] must be an object`)
+      continue
+    }
+    const id = typeof entry.id === 'string' ? entry.id.trim() : ''
+    if (!id) { errors.push(`scenarios[${index}] has no id`); continue }
+    const key = id.toLowerCase()
+    if (seen.has(key)) { errors.push(`scenario ${id} is duplicated`); continue }
+    seen.add(key)
+    const label = typeof entry.label === 'string' ? entry.label : undefined
+    const isBase = key === 'base'
+    const hasReasonProp = entry.uncomputed_reason !== undefined && entry.uncomputed_reason !== null
+    const hasOverridesProp = entry.overrides !== undefined && entry.overrides !== null
+    const overrideCount = isPlainObject(entry.overrides) ? Object.keys(entry.overrides).length : (hasOverridesProp ? -1 : 0)
+    if (isBase) {
+      if (overrideCount !== 0) { errors.push('base scenario must not declare overrides'); continue }
+      if (hasReasonProp && args.derived.length > 0) { errors.push('base scenario must not set uncomputed_reason when derived metrics exist'); continue }
+      const row = evaluateOneComputedScenario(id, label, {}, true, args, errors)
+      if (row) computed.push(row)
+      continue
+    }
+    if (hasReasonProp) {
+      if (overrideCount !== 0) { errors.push(`scenario ${id} cannot specify both overrides and uncomputed_reason`); continue }
+      if (isPlaceholderScenarioReason(entry.uncomputed_reason)) {
+        errors.push(`scenario ${id} uncomputed_reason is empty or a placeholder`)
+        continue
+      }
+      computed.push({ id, ...(label !== undefined ? { label } : {}), uncomputed_reason: String(entry.uncomputed_reason).trim() })
+      continue
+    }
+    if (args.derived.length > 0 && overrideCount <= 0) {
+      errors.push(`scenario ${id} needs non-empty overrides or a non-placeholder uncomputed_reason`)
+      continue
+    }
+    const overrides = hasOverridesProp
+      ? validateScenarioOverrides(id, entry.overrides, paramBindings, args, errors)
+      : {}
+    if (!overrides) continue
+    const row = evaluateOneComputedScenario(id, label, overrides, false, args, errors)
+    if (row) computed.push(row)
+  }
+  return errors.length > 0 ? { ok: false, errors } : { ok: true, scenarios: computed }
+}

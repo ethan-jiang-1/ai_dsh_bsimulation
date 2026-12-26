@@ -44,7 +44,7 @@ function writeWhatIfModel(runDir: string, condRefs?: readonly string[]): void {
   if (condRefs) entry.conditional_refs = [...condRefs]
   fs.writeFileSync(
     path.join(runDir, 'scenarios/model.json'),
-    `${JSON.stringify({ schema_version: 1, drivers: [], scenarios: [], derived: [entry] }, null, 2)}\n`,
+    `${JSON.stringify({ schema_version: 1, drivers: [], scenarios: [{ id: 'base' }], derived: [entry] }, null, 2)}\n`,
     'utf8',
   )
 }
@@ -101,6 +101,7 @@ test('conditional basis inputs compute with sorted conditional_refs, verify on v
   assert.deepEqual(calc.outputs[0]?.conditional_refs, ['B-01', 'B-02'])
   const model = JSON.parse(fs.readFileSync(path.join(runDir, 'scenarios/model.json'), 'utf8')) as {
     derived: Array<{ conditional_refs?: string[] }>
+    scenarios?: Array<{ id: string; conditional_refs?: string[] }>
   }
   assert.deepEqual(model.derived[0]?.conditional_refs, ['B-01', 'B-02'])
 
@@ -120,7 +121,12 @@ test('conditional basis inputs compute with sorted conditional_refs, verify on v
   assert.match(tampered.errors.join('; '), /conditional_refs/)
 
   mutateState(runDir, (s) => { s.run_schema_version = 12 })
+  const savedScenarios = model.scenarios
+  model.scenarios = []
+  fs.writeFileSync(path.join(runDir, 'scenarios/model.json'), `${JSON.stringify(model, null, 2)}\n`, 'utf8')
   assert.equal(checkWhatIfScenario(runDir, readState(runDir)).ok, true, 'v12 must stay exempt from conditional_refs gate check')
+  if (savedScenarios !== undefined) model.scenarios = savedScenarios
+  fs.writeFileSync(path.join(runDir, 'scenarios/model.json'), `${JSON.stringify(model, null, 2)}\n`, 'utf8')
   mutateState(runDir, (s) => { s.run_schema_version = 13 })
 
   // Upgrading B-01 & B-02 to usable and recalculating clears stale conditional_refs.

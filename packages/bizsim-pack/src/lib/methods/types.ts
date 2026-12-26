@@ -18,12 +18,23 @@ export interface MethodCalcMetricOutput {
   readonly conditional_refs?: readonly string[] | undefined
 }
 
+/** One evaluated scenario row returned by `NodeSimulationMethod.runCalc`. */
+export interface MethodCalcScenarioOutput {
+  readonly id: string
+  readonly outputs?: Readonly<Record<string, number | null>> | undefined
+  readonly deltas?: Readonly<Record<string, number | null>> | undefined
+  readonly uncomputed_reason?: string | undefined
+  readonly conditional_refs?: readonly string[] | undefined
+}
+
 /** Deterministic calculation summary produced by `NodeSimulationMethod.runCalc`. */
 export interface MethodCalcResult {
   /** Method ID that performed the calculation. */
   readonly method: string
   /** Computed metric rows (empty when `notApplicableReason` applies). */
   readonly outputs: readonly MethodCalcMetricOutput[]
+  /** Evaluated multi-scenario summaries when `scenarios[]` is declared (e.g. `what-if`). */
+  readonly scenarios?: readonly MethodCalcScenarioOutput[] | undefined
   /** Explicit non-applicable disclosure reason when a method produces no derived rows. */
   readonly notApplicableReason?: string | undefined
   /** Case-relative JSON artifact path written or read (e.g. `scenarios/model.json`). */
