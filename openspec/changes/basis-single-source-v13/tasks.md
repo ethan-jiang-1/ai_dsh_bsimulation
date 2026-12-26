@@ -11,7 +11,7 @@
 
 - [x] 2.1 Run `pnpm build:pack`, `pnpm test:spec`, `pnpm test:e2e`, `pnpm test:checks`, `pnpm probe:eval -- --self-check`, and `pnpm verify --strict-warnings` (32/32 PASS, 0 warnings).
 - [x] 2.2 Falsifier: skipping v13 `value` comparison, allowing `conditional + base`, letting `conflicting` enter `eligibleBasisForCalc`, or dropping `basis_digest === null` guard turns the new tests red.
-- [ ] 2.3 Run independent read-only `research` subagent audit on the committed change (`VERDICT: APPROVED`) before partial-archiving (Issue `02` `--close` waits for Checkpoint 2 `review: user`).
+- [x] 2.3 Run independent read-only `research` subagent audit on the committed change (`VERDICT: APPROVED`, `subagent:94717d86-0c0f-4be1-8308-a45ce7a295d8` on `67fcfc8d` resolving B1–B3) before partial-archiving (Issue `02` `--close` waits for Checkpoint 2 `review: user`).
 
 ## Delivery Record
 
