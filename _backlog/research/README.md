@@ -89,7 +89,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-26-shape-data-and-evals-borrowing/](2026-12-26-shape-data-and-evals-borrowing/README.md) | 对照 05-shape-data-and-evals（左头 Data/Schema × 中间脚本底座与去 How 派活 × 右头行为契约与防胡说 Eval），在全仓源码核查后，本仓哪些已更强、哪些触碰禁区不借、哪些是高杠杆真缺口，以及应如何分波立卡落地？ | 用户委托（2026-12-26） | 3 份 |
 | [2026-12-26-case-format-version-and-example-upgrade/](2026-12-26-case-format-version-and-example-upgrade/README.md) | 如何治理存量运行例子与随包样本的版本脱节，并制定今后输出格式、版本演进与防漂移计划？ | — | [现状与议题](2026-12-26-case-format-version-and-example-upgrade/case-format-version-and-example-upgrade.md) |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。

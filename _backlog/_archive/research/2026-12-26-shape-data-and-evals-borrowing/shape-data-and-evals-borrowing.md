@@ -12,7 +12,7 @@ intent: 全仓对标 pstack 05-shape-data-and-evals（左头 Data/Schema、中�
 
 ## 0. 一句话总判断与边界
 
-**评估基线**：`ai_dsh_bsimulation` `HEAD`（`feeb4c28`，`dsh-bizsim-pack@0.7.3`，191 个源码文件 / 68,487 LOC、5 预设 / 12 技能、29 条 L3.5 Eval 切片、391 套测试、32 道门禁、80/80 变异体）。本研究承接并去重已归档的 [2026-12-23-recurring-bug-prevention](../../_archive/research/2026-12-23-recurring-bug-prevention/README.md)（已吸收 pstack 04 的稳定缺陷类与熔断、强制器列与减法义务、Eval transcript 留存与 Fisher `INCONCLUSIVE`）及 [2026-12-26-live-run-reliability-and-trust-ux](../../_archive/research/2026-12-26-live-run-reliability-and-trust-ux/README.md)（已落 18 项运行态可靠性与信任界面变更）。
+**评估基线**：`ai_dsh_bsimulation` `HEAD`（`feeb4c28`，`dsh-bizsim-pack@0.7.3`，191 个源码文件 / 68,487 LOC、5 预设 / 12 技能、29 条 L3.5 Eval 切片、391 套测试、32 道门禁、80/80 变异体）。本研究承接并去重已归档的 [2026-12-23-recurring-bug-prevention](../2026-12-23-recurring-bug-prevention/README.md)（已吸收 pstack 04 的稳定缺陷类与熔断、强制器列与减法义务、Eval transcript 留存与 Fisher `INCONCLUSIVE`）及 [2026-12-26-live-run-reliability-and-trust-ux](../2026-12-26-live-run-reliability-and-trust-ux/README.md)（已落 18 项运行态可靠性与信任界面变更）。
 
 **核心结论**：
 
@@ -26,7 +26,7 @@ intent: 全仓对标 pstack 05-shape-data-and-evals（左头 Data/Schema、中�
 
 `05` 的核心公理是：**把 80% 精力迁离脆弱易折旧的中间 `How`，全部押在左头（Data & Schema 边界）、中间确定性底座（脚本杠杆 + 去 `How` 派活 + 命名原则审计 + 放手前 4 条信任前置）与右头（双编辑行为契约 + `explain-the-number` + 零泄题盲测 Eval + 只追加执行态）**，并且同时覆盖传统确定性软件与概率型智能体系统。
 
-相对 [2026-12-23-recurring-bug-prevention](../../_archive/research/2026-12-23-recurring-bug-prevention/README.md) 已解决的 3 条（① 波次无关 `family` 键与二次熔断；② `CHARTER.md` 强制器列与减法义务；③ `probes/eval` transcript 留存与 Fisher 精确检验 `INCONCLUSIVE` 带），**本研究不再重复已落机制，只聚焦 `05` 带来的 5 块增量视角**：
+相对 [2026-12-23-recurring-bug-prevention](../2026-12-23-recurring-bug-prevention/README.md) 已解决的 3 条（① 波次无关 `family` 键与二次熔断；② `CHARTER.md` 强制器列与减法义务；③ `probes/eval` transcript 留存与 Fisher 精确检验 `INCONCLUSIVE` 带），**本研究不再重复已落机制，只聚焦 `05` 带来的 5 块增量视角**：
 
 1. **左头传统软件侧**：边界一次性解析进强类型纯核心（Parse-don't-validate）、消灭平行接口 + 手写守卫三头漂移、构造式类型消除布尔/可选大杂烩、一波删旧内部 API。
 2. **左头 + 中间智能体侧**：智能体四道核心 Schema 缝隙（派活与结构化回执 / Tool 解析与报错恢复 / 上下文指针与内容绑定 / 只追加执行态）、`build-the-lever` 把剩余确定性抄写抽进 `bsim` 脚本、去掉过程式 `How` 与矛盾指令、子代理反官僚与 Stop-the-Line。
@@ -49,13 +49,13 @@ intent: 全仓对标 pstack 05-shape-data-and-evals（左头 Data/Schema、中�
 
 | `05` 原始建议 | 本仓禁区 / 宪章依据 | 处置结论 |
 |---|---|---|
-| 引入 Zod / Valibot / Pydantic 统一权威 Schema | [R-003](../../../openspec/rejected/platform.md#r-003)（零第三方运行时依赖） | **不引外部库**：采用零依赖内部组合校验器 / Standard Schema v1 对象 + `src/shared/contracts.ts` 单源派生类型，覆盖 Host↔Client DTO 与 `DECISION.json` 解析 |
-| 新建 `decisions.tsv` 长期追加决策日志 | [R-047](../../../openspec/rejected/repo.md#r-047)、[CHARTER §7](../../../CHARTER.md)（`openspec/` 是唯一四象限权威，禁建并行决策账本或 `notes/`） | **不另开账本**：研发侧把结构化 `Attention`/`Dropped` 放进既有 `review-packet` 与卡片 `review_note`；运行态把 `journal.md` 收口到 `bsim journal` + 写保护 |
-| 为新检查不断新增门禁与流程模板字段 | `GATE_LIST <= 32` 冻结、[R-061](../../../openspec/rejected/repo.md#r-061)（不堆流程字段/不手抄可派生字段） | **不加第 33 道门禁**：所有新静态检测（`catch` 盲点、`surface-audit` 红线、`work/` 最小检查、评审哈希校验）只收紧既有门禁谓词（`document-only.ts`、`surface-source.ts`、`openspec.ts`、产品 `runGates`） |
-| 异厂商 LLM-as-a-Judge 与 Eval 阻塞合入 | [R-054](../../../openspec/rejected/repo.md#r-054)（禁同族自评与未校准 judge 当 ship gate；禁另建非 DSH eval 框架；L4 人类拥有 `T-023`） | **保持 `show` 探针地位**：先做人类成对盲审 A/B 导出包；二期跨厂商双序校准 Judge 也只作为带 `TPR`/`TNR` 校准与 `INCONCLUSIVE` 的非阻塞 `probe:eval` 能力 |
-| “一波删光全部旧 API 与历史版本分支” | [R-028](../../../openspec/rejected/run.md#r-028)（保留 `v7..v14` 外部旧案兼容，不静默迁移/改写旧案） | **内外有别**：保留外部 run bundle `v7..v14` 兼容窗；只删**零调用者的内部死 API** 与 `< SUPPORTED_SCHEMA_MIN`（`v1..v6`）不可达死分支 |
-| 纯依赖静态类型删除内部校验 | [R-030](../../../openspec/rejected/repo.md#r-030)（静态 TS 绝不替代磁盘/CLI/HTTP 运行时校验） | **双轨保持**：边界一次性运行时校验 + 核心纯类型信任；禁止跳过磁盘 JSON/Markdown 边界解析 |
-| 独立根级 `prototype/` / `arena/` scratch 目录 | [CHARTER §16](../../../CHARTER.md)（顶层闭集）、[R-057](../../../openspec/rejected/repo.md#r-057)（研究子目录闭集） | **复用既有容器**：探索原型放 `_backlog/research/<thread>/candidates/` 或 gitignored `runtime/tmp/`，不新增顶层目录 |
+| 引入 Zod / Valibot / Pydantic 统一权威 Schema | [R-003](../../../../openspec/rejected/platform.md#r-003)（零第三方运行时依赖） | **不引外部库**：采用零依赖内部组合校验器 / Standard Schema v1 对象 + `src/shared/contracts.ts` 单源派生类型，覆盖 Host↔Client DTO 与 `DECISION.json` 解析 |
+| 新建 `decisions.tsv` 长期追加决策日志 | [R-047](../../../../openspec/rejected/repo.md#r-047)、[CHARTER §7](../../../../CHARTER.md)（`openspec/` 是唯一四象限权威，禁建并行决策账本或 `notes/`） | **不另开账本**：研发侧把结构化 `Attention`/`Dropped` 放进既有 `review-packet` 与卡片 `review_note`；运行态把 `journal.md` 收口到 `bsim journal` + 写保护 |
+| 为新检查不断新增门禁与流程模板字段 | `GATE_LIST <= 32` 冻结、[R-061](../../../../openspec/rejected/repo.md#r-061)（不堆流程字段/不手抄可派生字段） | **不加第 33 道门禁**：所有新静态检测（`catch` 盲点、`surface-audit` 红线、`work/` 最小检查、评审哈希校验）只收紧既有门禁谓词（`document-only.ts`、`surface-source.ts`、`openspec.ts`、产品 `runGates`） |
+| 异厂商 LLM-as-a-Judge 与 Eval 阻塞合入 | [R-054](../../../../openspec/rejected/repo.md#r-054)（禁同族自评与未校准 judge 当 ship gate；禁另建非 DSH eval 框架；L4 人类拥有 `T-023`） | **保持 `show` 探针地位**：先做人类成对盲审 A/B 导出包；二期跨厂商双序校准 Judge 也只作为带 `TPR`/`TNR` 校准与 `INCONCLUSIVE` 的非阻塞 `probe:eval` 能力 |
+| “一波删光全部旧 API 与历史版本分支” | [R-028](../../../../openspec/rejected/run.md#r-028)（保留 `v7..v14` 外部旧案兼容，不静默迁移/改写旧案） | **内外有别**：保留外部 run bundle `v7..v14` 兼容窗；只删**零调用者的内部死 API** 与 `< SUPPORTED_SCHEMA_MIN`（`v1..v6`）不可达死分支 |
+| 纯依赖静态类型删除内部校验 | [R-030](../../../../openspec/rejected/repo.md#r-030)（静态 TS 绝不替代磁盘/CLI/HTTP 运行时校验） | **双轨保持**：边界一次性运行时校验 + 核心纯类型信任；禁止跳过磁盘 JSON/Markdown 边界解析 |
+| 独立根级 `prototype/` / `arena/` scratch 目录 | [CHARTER §16](../../../../CHARTER.md)（顶层闭集）、[R-057](../../../../openspec/rejected/repo.md#r-057)（研究子目录闭集） | **复用既有容器**：探索原型放 `_backlog/research/<thread>/candidates/` 或 gitignored `runtime/tmp/`，不新增顶层目录 |
 
 ## 4. 全仓核查直接揪出的 9 个“立即止血”真缺陷与假绿漏洞
 
@@ -101,7 +101,7 @@ intent: 全仓对标 pstack 05-shape-data-and-evals（左头 Data/Schema、中�
 1. **防作弊与卫生扫描补全**：修复 D1–D3（`--compare` 强制校验 `(modelSnapshotId, provider, evalSetSha, cacheEnabled: false)`；`negative_control` 失败或 `mb > 0`/步数膨胀进入阻断或 `INCONCLUSIVE`；`checkEvalHygiene()` 扫描物化 `mat.initialSnapshot`、补全 `experiment|rubric|compare|arena` 与中文考场词并在 `runLiveEval()` 执行；清理 `sample.md`/`frame.ts`/`basis.ts`/`panel.ts` 夹具污染字样；把 `human/ANSWERS.json` 移出候选可读目录或在 `role-guard.ts`+`oracle.ts` 拦读；将 `diagnoseRun()` 的 `outside-case-read`/`source-tree-fishing`/`host-home-fishing` 接入 Minefield）。
 2. **消除喂题与天花板效应**：新建**自然提问轨道（organic-prompt）**（保留旧轨道作契约回归对照，或分批迁移），去掉 prompt 中直白复述的内部字段名、枚举值与“不要改文件”禁令，改为真实经营者自然表达与不剧透的真负向控制，使 Eval 真正测出技能/预设增量价值。
 3. **补齐 6 步实验与 `explain-the-number`**：给 `probes/eval/run.ts` 增加 `--pack-dir` / `--variant` / `--ablate` / `--pilot`（探测基线天花板/地板效应）；给 `runLiveSliceTrial()` 外包 `try/catch` 实现单 trial 崩溃隔离与 **ITT vs per-protocol** 双口径报告；在 `summarizeSliceTrials()` 中汇总跨 trial `wallMs`/token/工具调用/步数的中位数与 IQR、`always-pass`/`flaky`/`always-fail` 稳定性分桶与 `limiter` 失败类归因；在 live trial 中持久化并核实 `inspectReplaySurface()` 与目标 `SKILL.md` 读取记录（确认实验组真读了变体且对照组未偷窥）。
-4. **语义防胡说层（分两期、严守 [R-054](../../../openspec/rejected/repo.md#r-054)）**：
+4. **语义防胡说层（分两期、严守 [R-054](../../../../openspec/rejected/repo.md#r-054)）**：
    - 一期：产出**人类成对盲审导出包**（随机打乱 A/B 顺序、隐去变体名、附带隐藏答案键供主控/人盲读）。
    - 二期（按需）：实现 `stats.ts:validateEvalManifest()` 已立契约的**跨厂商双序校准 LLM Judge**（隐藏 rubric 放候选不可见路径，输出 `TPR`/`TNR`/`Youden J`，始终作为 `show` 探针非阻塞运行）。
 5. **E2E 真表面收口**：`probes/eval/run.ts` 切到 `detached: true` + 进程组 `-pid` 清理并修复 `--self-check` watchdog 直接 `process.exit(1)` 漏清理；`dsh-page.ts`/`session.ts`/`cockpit-shot.ts` 改用原子端口分配与跨平台 Chrome 探测；`session.ts` 收紧空 `workspaceChip` 阻断；在 `probes/e2e/README.md` 补轻量 Feature-to-Probe 覆盖图（不建新台账）。
@@ -123,7 +123,7 @@ intent: 全仓对标 pstack 05-shape-data-and-evals（左头 Data/Schema、中�
 1. **内容哈希绑定取代易变 SHA / 纯文本 substring**：将 `closeout --review-packet` 已算出的 `codeDigest`（或 `git patch-id`）绑定进归档校验（评审后再改代码自动判失效）；同时让 `checks/release/page-evidence.ts` 绑定 pack/UI 内容哈希，避免纯文档/归档提交无谓击穿页面证据；让 `closeoutLaneEvidenceErrors` 消费真实 receipt 而非匹配 `tasks.md` 散文子串。
 2. **评审包结构化 `Attention` + `Dropped`（零新台账）**：调整 `renderReviewPacket`（`tools/openspec/closeout.ts:327-331`）从“只准报 blocker”改为“blocker 决定 verdict，同时显式附 `Attention`（非阻断风险/验证局限）与 `Dropped`（排除的候选发现及理由）”，并由卡片 `review_note` 承接，保持同一次读完可复盘。
 3. **补高 ROI 运维小脚本（`build-the-lever`）**：把手动重复的 `_backlog/research/` 归档工序（`git mv` + 填 `> 归档：` + 更新双索引 + 修相对链接）做成 `pnpm research:archive <slug>`。
-4. **探索原型轻通道约定**：明确在 `_backlog/research/<thread>/candidates/` 放一次性可丢弃代码/界面/Prompt 变体（零单测、不入产品目录），定型后扔掉草稿再开单张 OpenSpec 变更；与 [R-057](../../../openspec/rejected/repo.md#r-057) 完全兼容。
+4. **探索原型轻通道约定**：明确在 `_backlog/research/<thread>/candidates/` 放一次性可丢弃代码/界面/Prompt 变体（零单测、不入产品目录），定型后扔掉草稿再开单张 OpenSpec 变更；与 [R-057](../../../../openspec/rejected/repo.md#r-057) 完全兼容。
 
 ## 6. 推荐分波落地路线图（候选 Issue 蓝图，未立卡）
 
@@ -132,7 +132,7 @@ intent: 全仓对标 pstack 05-shape-data-and-evals（左头 Data/Schema、中�
 | 波次 | 优先级 | 目标与包含项 | 预计载体形状 | 风险与前置 |
 |---|---|---|---|---|
 | **Wave 0 · 立即止血** | **P0** | D1–D6 + D8（`mutateStateWithAudit` 顺序）+ D9（4 处技能/契约矛盾 + `journal.md` 文本对齐）。全是确定性小修、零新机制、立竿见影消假绿 | 1–2 个 bug cluster（Eval 卫生与比较族 + 工具/契约错位族） | 低风险；无需新增依赖；不改 `vendor/dsh/` |
-| **Wave 1 · 左头数据契约收口** | **P1** | Track A 全部：Host↔Client DTO 统一进 `src/shared/contracts.ts`、14 处 `.json()` 窄化、`_run-settings` 单源+锁、`DECISION.json` Parse-don't-validate、消 `ArtifactSink` 与布尔大杂烩/哨兵、删死 API 与 `< v7` 死分支、补 `assertNever` 与 `getHostService()` | 2 张 issue（① HTTP DTO + `_run-settings` + `DECISION.json`；② 构造式建模 + 死 API + 并发尾项） | 中等风险；注意保持 `v7..v14` 外部旧案读兼容（[R-028](../../../openspec/rejected/run.md#r-028)） |
+| **Wave 1 · 左头数据契约收口** | **P1** | Track A 全部：Host↔Client DTO 统一进 `src/shared/contracts.ts`、14 处 `.json()` 窄化、`_run-settings` 单源+锁、`DECISION.json` Parse-don't-validate、消 `ArtifactSink` 与布尔大杂烩/哨兵、删死 API 与 `< v7` 死分支、补 `assertNever` 与 `getHostService()` | 2 张 issue（① HTTP DTO + `_run-settings` + `DECISION.json`；② 构造式建模 + 死 API + 并发尾项） | 中等风险；注意保持 `v7..v14` 外部旧案读兼容（[R-028](../../../../openspec/rejected/run.md#r-028)） |
 | **Wave 2 · L3.5 Eval 真防线与盲审** | **P1** | Track C：自然提问轨道、真负向控制、`--pack-dir`/`--ablate`/`--pilot`、`explain-the-number` spread/limiter/ITT、live transcript 技能读取核真、人类成对盲审导出包 + `probes/e2e` 进程/端口收口（跨厂商双序校准 Judge 作为可选二期） | 1–2 张 issue | 需少量有密钥跑批才能实测自然轨道基线；无密钥时仍走 `--self-check` |
 | **Wave 3 · 智能体运行态脚本杠杆与四道 Schema** | **P1** | Track B：子代理结构化回执 + `work/` 最小门禁、`./bin/bsim check --json` + `hints[]` 对称、`bsim journal` + 写保护、5 项 `bsim` 投影/scaffold 脚本、`surface-audit` 红线并入 `surface-source`、拆 `COMMUNICATION.md`/`OPERATIONS.md`、退役 `EXECUTE.md` 仪式与 `panelist` 注水定额、放开 H0 主动 `Stop` | 2 张 issue（① 脚本杠杆 + CLI 提示对称 + 文档瘦身；② 协议保护面：回执/`work/` 门禁/`journal` 写保护/H1 冻结/`EXECUTE.md` 退役） | ② 涉及 `seam: protocol|gate` 与受保护面，须按 `class: protected` 经人批准并独立复核 |
 | **Wave 4 · 测试减债、变异体补盲与评审哈希绑定** | **P2** | Track D + E：清拆遗留假 React/提示词正则套件（分批、按改动热度）、4 个 0-mutant 盲区、`document-only.ts` 吞错棘轮、`closeout` `codeDigest`/`patch-id` 评审绑定、`page-evidence` 内容哈希、`Attention`/`Dropped` 评审模板、`research:archive` 脚本 | 2 张 issue | 减债宜增量推进，禁止一次性大爆炸重构破坏审查粒度 |
@@ -151,7 +151,7 @@ intent: 全仓对标 pstack 05-shape-data-and-evals（左头 Data/Schema、中�
 - **Q1（Wave 0）**：立即按契约族拆成 5 个串行 bug-fix change 全量止血（Eval 比较/卫生/偷窥 oracle 4 卡聚类、`prove-red` `dom-replay` worktree 重建、`routes.ts` JSON 数组 400、`mutateStateWithAudit` 顺序、以及 `gate-hints` 错文件名 + 技能/脚手架矛盾 2 卡聚类）；Waves 1–4 暂不立卡，先补专项设计、迁移与测试计划后再决定升格。
 - **Q2（Wave 3 受保护协议）**：取消 `panelist` 硬性 `(3)/(3)/(3)/(2)` 注水定额直接可行；`pev/*/EXECUTE.md` 退役与 H1 冻结 `assessment/DECISIONS.md`/`DECISION.json` 须先完成 `v7..v14` 兼容性与迁移影响调研，再开 `class: protected` 变更。
 - **Q3（Eval 自然提问轨道）**：并行新建 `organic` 轨道（保留现有 29 条保 `evalSetSha` 连续性），待有密钥校准后再评估旧切片淘汰。
-- **Q4（语义评判深度）**：一期只做人类成对盲审 A/B 导出包；跨厂商双序校准 Judge 等攒够人类盲审真值语料（`TPR`/`TNR`/`Youden J`）后再开二期，严守 [R-054](../../../openspec/rejected/repo.md#r-054)。
+- **Q4（语义评判深度）**：一期只做人类成对盲审 A/B 导出包；跨厂商双序校准 Judge 等攒够人类盲审真值语料（`TPR`/`TNR`/`Youden J`）后再开二期，严守 [R-054](../../../../openspec/rejected/repo.md#r-054)。
 - **Q5（`document-only.ts` 吞错棘轮）**：对存量 62 空 `catch {}` / 6 `catch { continue }` / 7 字符串哨兵做只降不升冻结基线，对新增 `.catch(() => ...)` 与 `response.json()` 零新增债。
-- **Q6（评审绑定）**：同意将 `codeDigest` / `git patch-id` 绑进 `closeout` 归档校验，并在 `review-packet`/`review_note` 增结构化 `Attention`/`Dropped`；非 guarded seam 保持轻量复核档位以守 [R-061](../../../openspec/rejected/repo.md#r-061)。
-- **状态保持**：本研究题继续保持 `调研中`（`> 归档：—`），仅把 Wave 0 止血修复链接进 `> 产出的卡：`，Waves 1–4 动筋骨事项待补齐测试/流程计划后再定性升格。
+- **Q6（评审绑定）**：同意将 `codeDigest` / `git patch-id` 绑进 `closeout` 归档校验，并在 `review-packet`/`review_note` 增结构化 `Attention`/`Dropped`；非 guarded seam 保持轻量复核档位以守 [R-061](../../../../openspec/rejected/repo.md#r-061)。
+- **结题归档（2026-12-26）**：Wave 0 9 张 bug 卡（`BUG-1203`–`BUG-1211`）已全修归档；Waves 1–4 已拆立 6 张 `推敲中` Issue（`Wave 1A/1B`、`Wave 2`、`Wave 3A/3B`、`Wave 4`）承接后续专项设计、`v7..v14` 兼容性评估与测试计划；本研究题置为 `已定性` 并归档至 `_backlog/_archive/research/2026-12-26-shape-data-and-evals-borrowing/`。
