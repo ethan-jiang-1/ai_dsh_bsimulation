@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-26
 type: Task
+review: user
+reviewed: 2026-12-26
+reviewer: human:bowhead
+review_note: User approved 5-domain 20-capability controlled rebaseline. AC1: openspec/specs/ (20 caps, 164 reqs <= 13/25, cockpit/ui removed, 274/274 scenarios intact); AC2: openspec/CAPABILITIES.md, docs/reference/spec-trace.md, CHARTER.md, openspec/changes/archive/STATUS.md, 6待落地 cards; AC3: runtime/reports/verify/2026-12-26T07-43-49-708Z.json (32/32 PASS, 0 warnings), openspec validate --specs --strict (20/20), test:spec 187/187, test:checks 119/119, zero packages/bizsim-pack or vendor/dsh diffs; AC4: auditor subagent:1f547601-d7fe-4c50-be1c-14fec0491806 VERDICT APPROVED on c9c60b74.
 ---
 
 # Issue: OpenSpec 规格体系长线 Controlled Rebaseline（5 域 / 20 Capability）
@@ -64,4 +68,4 @@ type: Task
 
 ## 落地关联
 
-- change: `openspec-specs-20cap-rebaseline` (proposed)
+- change: `openspec-specs-20cap-rebaseline` (archived 2026-12-26)

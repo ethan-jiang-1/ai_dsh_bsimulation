@@ -57,6 +57,7 @@
 | [2026-12-26-brand-bilingual-and-anti-magic-hero](2026-12-26-brand-bilingual-and-anti-magic-hero/proposal.md) | 2026-12-26 | cockpit/ui | 0 | 3 | 0 | The [approved IA-1 card](../../../_backlog/issues/2026-12-26-ux-v9-first-run-trust-and-brand.md) keeps the familiar desk. Today an owner trying to in… | — |
 | [2026-12-26-ingest-coverage-contract](2026-12-26-ingest-coverage-contract/proposal.md) | 2026-12-26 | artifacts/basis, run/lifecycle | 0 | 2 | 0 | Current folder/file ingestion (`bsim ingest`) extracts plain text only and silently loses critical readability signals: - Mixed PDFs containing selec… | — |
 | [2026-12-26-native-readonly-specimen-case](2026-12-26-native-readonly-specimen-case/proposal.md) | 2026-12-26 | cockpit/projection, cockpit/ui | 0 | 4 | 0 | Change 1 (`brand-bilingual-and-anti-magic-hero`) shipped the bilingual brand, footer guide entry, and static 4-step walkthrough. Change 2 (`unit-payb… | — |
+| [2026-12-26-openspec-specs-20cap-rebaseline](2026-12-26-openspec-specs-20cap-rebaseline/proposal.md) | 2026-12-26 | — | 0 | 0 | 0 | Since the 2026-11-30 controlled rebaseline (`04611805`, 5 domains / 17 capabilities / 138 requirements), `openspec/specs/` has grown to 17 capabiliti… | — |
 | [2026-12-26-unit-payback-closed-formulas](2026-12-26-unit-payback-closed-formulas/proposal.md) | 2026-12-26 | artifacts/scenarios | 0 | 2 | 0 | The [approved IA-1 card](../../../_backlog/issues/2026-12-26-ux-v9-first-run-trust-and-brand.md) requires native deterministic math (AC5) for the caf… | — |
 
 ## Sealed epochs
