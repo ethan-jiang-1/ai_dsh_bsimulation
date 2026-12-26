@@ -75,4 +75,4 @@ type: Feature
 ## 落地关联
 
 - change: `human-ask-receipts-v14` (archived 2026-12-26)
-- change: `independent-review-tamper-audit` (proposed)
+- change: `independent-review-tamper-audit` (archived 2026-12-26)
