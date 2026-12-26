@@ -53,7 +53,7 @@ The host plugin SHALL expose `bizsim_enter_case` to a Lead session on a project 
 
 ### Requirement: The host half enforces egress, role isolation, and ParseGap fences monotonically via ctx.tools.guard()
 
-`bizsim-host` SHALL register ask-timeout, protected-file, shell/web egress (fencing `restricted`/`secret` runs to single case-CLI invocations), and five-role boundaries synchronously via `ctx.tools.guard()` inside `ctx.inject(['tools'], ...)`. It SHALL dispose cleanly, skip non-BizSim workspaces, fail closed with `BIZSIM_EGRESS_FAIL_CLOSED`, and close Bash ParseGap and opaque dynamic metasyntax escapes.
+`bizsim-host` SHALL register ask-timeout, protected-file, shell/web egress (`restricted`/`secret` shell fencing plus `evidence: bp_only` and fail-closed unreadable posture denial), and five-role boundaries synchronously via `ctx.tools.guard()`. It SHALL dispose cleanly, skip non-BizSim workspaces, fail closed with `BIZSIM_EGRESS_FAIL_CLOSED`, and close Bash ParseGap and opaque dynamic metasyntax escapes.
 
 #### Scenario: Peer prepend hooks cannot bypass monotonic guard and Bash ParseGap stays closed
 
@@ -71,6 +71,11 @@ The host plugin SHALL expose `bizsim_enter_case` to a Lead session on a project 
 
 - **WHEN** a restricted run invokes `curl` or `./bin/bsim status .; curl ...` versus `./bin/bsim status .`
 - **THEN** arbitrary commands and chained invocations are denied naming the restricted source, while bare case CLI commands and public-run commands are allowed
+
+#### Scenario: bp_only posture denies web fetch and unreadable GOAL.md fails closed
+
+- **WHEN** a `v2+` case declares `evidence: bp_only` (even with an approved plan) or has a corrupt/symlinked/invalid `frame/GOAL.md` posture, versus `evidence: public_research` with an approved plan
+- **THEN** `webEgressDecision` denies with `BIZSIM_WEB_BP_ONLY` or `BIZSIM_WEB_POSTURE_UNREADABLE`, while `public_research` with an approved plan passes
 
 ### Requirement: Lead sessions receive a bounded DSH-native case anchor across turns and compaction
 
