@@ -74,4 +74,4 @@ agent-facing 的「杠杆」和「护栏」没有一套硬契约：
 
 ## 落地关联
 
-- change: `agent-projection-levers` (proposed)
+- change: `agent-projection-levers` (archived 2026-12-27)

@@ -25,6 +25,7 @@ block instead of scanning the whole table.
 | agent/orchestration | Checkpoint asks stay on the preset's bounded timed budget | `tests/contracts/presets.spec.ts` :: the Lead ask tool stays on a finite timed budget and the prompts never pass a per-call timeout |
 | agent/orchestration | The Lead opens every simulation with a kickoff briefing before the first decision card | `tests/contracts/kickoff-briefing.spec.ts` :: the start skill opens with a human sentence and a kickoff briefing before the H0 card |
 | agent/orchestration | Lead simulation inner-loop typed tools complement shell gates without crossing role isolation | `tests/lib/host/host-typed-tools.spec.ts` :: multi-period-cashflow case executes in real AgentLoop turn via Lead typed tools without touching state.json |
+| agent/orchestration | Deterministic bsim projection and scaffold levers automate copy-bound artifacts | `tests/cli/projection-levers.e2e.ts` :: lever 1: bsim basis --seed-sources seeds SRC-1 and manifest blind spots idempotently while preserving prose |
 | artifacts/assessment | D-ID rows declare settlement | `tests/lib/gates/did-settlement.e2e.ts` :: a settled D-ID needs evidence_ready and a real reviewer |
 | artifacts/assessment | Only settled D-IDs support a conclusion | `tests/lib/gates/did-settlement.e2e.ts` :: a draft D-ID in the core conclusion fails |
 | artifacts/basis | Every run owns one Basis ledger | `tests/lib/run/run.spec.ts` :: init creates a structurally valid run |

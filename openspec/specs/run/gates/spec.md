@@ -26,12 +26,7 @@ Own the product-side `bsim check` and phase-advance gate contracts: PEV verdict/
 
 ### Requirement: bsim check evaluates one named gate and audits failures
 
-`bsim check` SHALL require `--gate` (`all`/`full` evaluate every gate; missing
-`--gate` exits non-zero) and print `PASS` only when all evaluated gates pass. A
-failing standalone check SHALL acquire the run lock before appending one
-`check:<gate> | FAIL` row to `logs/checks.md` without altering `state.json` or
-`CURRENT.md`; a passing check stays lock-free and silent. A gate SHALL fail on
-the shape its requirement forbids, and every failure SHALL be data.
+`bsim check` SHALL require `--gate` (`all`/`full` run every gate) and print `PASS` only when all pass. With `--json`, it SHALL emit `gate`, `ok`, `code` (`null` or `BIZSIM_ERROR_CODES.GATE_FAILED`), `errors`, `note`, `digest`, `parts`, and `hints` via `deriveGateHints()` (shared with `bizsim_check`); human output stays intact otherwise. Failing checks SHALL log `check:<gate> | FAIL` under lock without changing state; passing checks stay silent; failures SHALL be data.
 
 #### Scenario: Failing standalone check appends audit row while passing check stays silent
 
@@ -52,6 +47,11 @@ the shape its requirement forbids, and every failure SHALL be data.
   verdict surfaces no H1 option; or an artifact is a directory
 - **THEN** the owning gate fails naming the section/row/field/option/artifact,
   and the message carries no kernel errno or `gate crashed:` prefix
+
+#### Scenario: bsim check --json shares deriveGateHints parity and error code with bizsim_check
+
+- **WHEN** `bsim check <run> --gate basis --json` and composite `--gate basis/sources --json` fail versus `--gate structure --json` passing or a legacy-skipped gate running
+- **THEN** failures emit `code: "BIZSIM_GATE_FAILED"`, per-part results, and `hints[]` identical to `bizsim_check` (`deriveGateHints()`) while still appending the FAIL audit row; passes emit `ok: true`, `code: null`, and omit `hints`; and human-readable output stays intact without `--json`
 
 ### Requirement: Trace gate requires provable turn provenance and goal completion
 
