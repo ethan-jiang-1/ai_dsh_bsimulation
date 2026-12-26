@@ -74,7 +74,7 @@
 | [2026-12-04-adr-thickness-and-guardrails/](2026-12-04-adr-thickness-and-guardrails/README.md) · ADR 厚实化与负向约束护栏：收归 `openspec/rejected/` 四格单权威、退役 `decisions.md`、事前防错 | 如何在不破坏单次阅读上限、也不制造双源维护的前提下，让架构负向约束与淘汰路线具备可读厚度，承接历史 153 条决策与归档 `design.md`，并让 `_backlog` 与 `openspec` 事前暴露并约束禁区？ | 4 份 | [openspec-rejected-and-retire-decisions](../issues/2026-12-04-openspec-rejected-and-retire-decisions.md)（已结） | 2026-12-04 |
 | [2026-11-30-openspec-specs-truth-and-governance/](2026-11-30-openspec-specs-truth-and-governance/README.md) · OpenSpec 规格真相、DSH 智能体双面同步与存量重基线 | 如何结合 DSH 插件双面架构与 OpenSpec 2.1.1 原生机制，先建防线管住今后增量（代码+提示词同步、去 bugfix 污染、防噪声），再对存量 327 条 openspec/specs 做受控重基线？ | 2 份 | [control-plane-and-catalog](../issues/2026-11-30-openspec-control-plane-and-catalog.md)、[anti-drift-and-conformance-gates](../issues/2026-11-30-openspec-anti-drift-and-conformance-gates.md)、[controlled-rebaseline](../issues/2026-11-30-openspec-specs-controlled-rebaseline.md)、[agent-surface-dual-track-sync](../issues/2026-11-30-agent-surface-spec-and-dual-track-sync.md)（均已结） | 2026-11-30 |
 
-## 测试证据系统与完成标准（16）
+## 测试证据系统与完成标准（14）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
@@ -90,8 +90,6 @@
 | [2026-12-02-prevention-odds/](2026-12-02-prevention-odds/README.md) · 预防的赔率：三条前置投入线，哪一笔能在下一波之前挡住家族复发 | PROB（探针）、测试资产、劳动纪律三条线上，哪些前置投入能用最小成本阻止缺陷家族复发；为什么前四轮五份预防研究之后，12-02 仍一次漏出 20 个？ | 3 份 | [defect-family-loop](../issues/2026-12-02-defect-family-loop.md)（已结） | 2026-12-03 |
 | [2026-11-29-test-strategy-harness-and-agent-eval/](2026-11-29-test-strategy-harness-and-agent-eval/README.md) · 测试策略、Harness 抗熵与 DSH 原生 BizSim Agent 评测体系研究 | 对照 RE-01/RE-02/RE-04 与 vendor/dsh 原生能力，在首轮测试治理之后，本仓测试资产、防线闭环与 BizSim 多智能体本体评测还缺什么，如何以最薄的 DSH-native 方案分期落地？ | 2 份 | [escape-ledger-and-baseline-guard](../issues/2026-11-29-test-asset-portfolio-escape-ledger-and-baseline-guard.md)、[dsh-native-agent-eval-mvp](../issues/2026-11-29-dsh-native-bizsim-agent-eval-mvp.md)、[rule-metabolism-and-backpressure](../issues/2026-11-29-harness-rule-metabolism-and-output-backpressure.md)（均已结） | 2026-11-29 |
 | [2026-11-29-test-asset-rationality-and-dsh-native/](2026-11-29-test-asset-rationality-and-dsh-native/README.md) · 测试资产合理性实证审计与 DSH 原生测试基础设施接入 | 逐项质疑并实证试探本仓现有测试资产的合理性：哪些看似慢/重的测试其实不可替代、哪些真正该降级或重构，以及 vendor/dsh 全部 7 件原生测试工具箱中哪些值得直接复用、如何低成本接入？ | 3 份 | [test-coverage-single-pass-and-timer-hygiene](../issues/2026-11-29-test-coverage-single-pass-and-timer-hygiene.md)、[dsh-agent-loop-host-harness-and-mutant-blindspots](../issues/2026-11-29-dsh-agent-loop-host-harness-and-mutant-blindspots.md)、[dsh-whole-client-test-harness](../issues/2026-11-29-dsh-whole-client-test-harness.md)、[e2e-demotion-and-fixture-cloning](../issues/2026-11-29-e2e-demotion-and-fixture-cloning.md)（均已结） | 2026-11-29 |
-| [2026-11-21-e2e-quality/](2026-11-21-e2e-quality/README.md) · 端到端质量评估 — 四轮 E2E 观察：旅程、命令面与发现矩阵 | 预防性单一拥有者改造之后，端到端用户旅程能否比探索测试更有效地暴露近期改动引入的回归？ | 8 份 | [preventive-single-owners](../issues/2026-11-21-preventive-single-owners.md)（已结）；产出 BUG-184..225（均已修归档） | 2026-11-25 |
-| [2026-11-23-preventive-coding-and-detection/](2026-11-23-preventive-coding-and-detection/README.md) · 后单一拥有者时代的源头预防编程与非 E2E 找 Bug 手段 | 单一拥有者落地后仍连续暴露 42 个缺陷（BUG-184..225）：代码实践还能怎样源头预防，E2E 之外还有哪些可自动化的找 Bug 手段？ | 5 份 | [domain-linter-and-chaos-matrix](../issues/2026-11-23-domain-linter-and-chaos-matrix.md)（已结）、[result-types-strict-null-and-reachability](../issues/2026-11-23-result-types-strict-null-and-reachability.md)（已结） | 2026-11-25 |
 | [2026-12-09-kickoff-roadmap-ux/](2026-12-09-kickoff-roadmap-ux/README.md) · 丢进 BP 后不知所措：先交底再动手 | 用户把 BP 丢进去后为什么不知所措？能否不大改现有 UI，只靠「先交底、再动手」的对话脚本加最小的路标/文案对齐，把推演全程变得可预期？ | 3 份 | [kickoff-briefing-and-stage-spine](../issues/2026-12-09-kickoff-briefing-and-stage-spine.md)（已结）、`BUG-710`（已修冷归档） | 2026-12-09 |
 | [2026-12-15-decision-desk-middle-states-ux/](2026-12-15-decision-desk-middle-states-ux/README.md) · UX v9 决策台：全周期状态诚实、DSH 原生协同与可恢复架构 | 构建对齐 DSH 原生骨架的 UX v9 全周期状态诚实、可恢复决策台与底层边界守卫，并双向同步晋升至两张 Issue。 | 4 份 | [2026-12-15-case-pack-recovery-and-hitl-boundary-guards](../issues/2026-12-15-case-pack-recovery-and-hitl-boundary-guards.md)；[2026-12-15-ux-v9-decision-desk-and-resilient-cockpit](../issues/2026-12-15-ux-v9-decision-desk-and-resilient-cockpit.md)（均已结） | 2026-12-15 |
 
@@ -101,6 +99,8 @@
 
 | 题名 | 归档 | 结论摘要 | 锚点 |
 |---|---|---|---|
+| `2026-11-21-e2e-quality` | 2026-11-25 | 四轮共登记 30 个真实缺陷（P1 × 12、P2 × 18，按归档卡当前级别），全部已修归档；第一轮 7 个中 6 个由 J1–J14 走查捕获（BUG-189 来自边跑 GUI 边跑全量），第三轮 8 个集中在 destinati... | `f440c22` |
+| `2026-11-23-preventive-coding-and-detection` | 2026-11-25 | 后单一拥有者 42 张缺陷（15 P1 + 27 P2）76.2% 源于三类深层缺口（案例 I/O 可绕过 16 张、兄弟操作不对称与遗留现场 9 张、宽 catch 错误坍缩 7 张）；经 HEAD 2199c714 只读定标（41... | `f440c22` |
 | `2026-11-21-preventive-quality` | 2026-11-21 | 后棘轮 100 张探索缺陷集中在 7 条事实副本与每入口手工义务复发链（CLI `args`、Cockpit 绕开 `document.mjs`/`paths.mjs`/`ledger.mjs`、客户端手写异步竞态、`shippedF... | `81fb103` |
 | `2026-11-14-governance-ratchet` | 2026-11-16 | artifact-grammar 的 6 处缩水穿透暴露了三层制度错位（字面正则替代模块权限边界、零件单测冒充公开入口证明、越权 skip_specs 加无对账自审结卡）；必须先锁死宪章/归档对账/入口证明棘轮，再收口默认 Fail-... | `81fb103` |
 | `2026-11-15-subdir-vocabulary` | 2026-11-16 | 源码侧不建目录，把已有的“只查提到过”的地图守卫收紧成“每个平铺模块恰好一行”；测试侧改用同一 6 个组名、把 17 个错放套件送回、解散 `core/`；给源码建目录留一个显式触发条件。 | `81fb103` |
