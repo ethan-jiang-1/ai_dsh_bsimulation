@@ -406,3 +406,65 @@ test('mutateState, mutateStateWithAudit, and withGuardedCaseLock refuse pack mis
     fs.rmSync(base, { recursive: true, force: true })
   }
 })
+
+test('mutateStateWithAudit checks options.expect before running mutate or validateState', () => {
+  const base = tempDir()
+  const runDir = path.join(base, 'ws', 'runs', 'case-expect-order')
+  initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'Expect order?' })
+  try {
+    const stateFile = path.join(runDir, 'state.json')
+    const before = fs.readFileSync(stateFile, 'utf8')
+
+    let auditCalls = 0
+    assert.throws(
+      () => {
+        mutateStateWithAudit(
+          runDir,
+          (draft) => {
+            auditCalls += 1
+            // Corrupt draft so validateState would fail if invoked before expect.
+            Reflect.set(draft, 'phase', 'nonexistent-phase')
+          },
+          { expect: () => false, staleMessage: 'stale-audit-marker' },
+        )
+      },
+      /stale-audit-marker/,
+    )
+    assert.equal(auditCalls, 0, 'mutateStateWithAudit must not invoke mutate when expect returns false')
+
+    let defaultMsgCalls = 0
+    assert.throws(
+      () => {
+        mutateStateWithAudit(
+          runDir,
+          (draft) => {
+            defaultMsgCalls += 1
+            Reflect.set(draft, 'phase', 'nonexistent-phase')
+          },
+          { expect: () => false },
+        )
+      },
+      /run state changed since it was read \(revision \d+\); reread and retry/,
+    )
+    assert.equal(defaultMsgCalls, 0, 'mutateStateWithAudit default stale message must match mutateState')
+
+    let plainCalls = 0
+    assert.throws(
+      () => {
+        mutateState(
+          runDir,
+          (draft) => {
+            plainCalls += 1
+            Reflect.set(draft, 'phase', 'nonexistent-phase')
+          },
+          { expect: () => false, staleMessage: 'stale-plain-marker' },
+        )
+      },
+      /stale-plain-marker/,
+    )
+    assert.equal(plainCalls, 0, 'mutateState must share the same expect-before-mutate ordering')
+    assert.equal(fs.readFileSync(stateFile, 'utf8'), before, 'refused stale writes must leave state.json unchanged')
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true })
+  }
+})

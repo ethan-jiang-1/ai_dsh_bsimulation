@@ -758,14 +758,16 @@ export function mutateStateWithAudit(
   return withLock(runDir, () => {
     const state = readState(runDir)
     assertAgentPackCompat(runDir, state, options)
+    // A writer that decided on an earlier snapshot can refuse instead of
+    // mutating or validating stale state after another writer committed.
+    if (typeof options.expect === 'function' && !options.expect(state)) {
+      throw new Error(options.staleMessage ?? `run state changed since it was read (revision ${state.revision}); reread and retry`)
+    }
     const next = { ...state }
     mutate(next)
     next.updated_at = nowIso()
     next.revision = state.revision + 1
     validateState(next)
-    if (options.expect && !options.expect(state)) {
-      throw new Error(options.staleMessage ?? 'run moved while the write was parked')
-    }
     const compass = deriveCompass(runDir, next, options.pending ?? null)
     const entries: TransactionEntry[] = [
       { file: 'state.json', text: `${JSON.stringify(next, null, 2)}\n` },
@@ -789,26 +791,7 @@ export function mutateStateWithAudit(
 }
 
 export function mutateState(runDir: string, mutate: (draft: RunState) => void, options: MutateStateOptions = {}): RunState {
-  return withLock(runDir, () => {
-    const state = readState(runDir)
-    assertAgentPackCompat(runDir, state, options)
-    // A writer that decided on an earlier snapshot can refuse instead of
-    // overwriting a fact another writer committed while it was parked.
-    if (typeof options.expect === 'function' && !options.expect(state)) {
-      throw new Error(options.staleMessage ?? `run state changed since it was read (revision ${state.revision}); reread and retry`)
-    }
-    const next: RunState = { ...state }
-    mutate(next)
-    next.updated_at = nowIso()
-    next.revision = state.revision + 1
-    validateState(next)
-    const compass = deriveCompass(runDir, next)
-    writeTransaction(runDir, [
-      { file: 'state.json', text: `${JSON.stringify(next, null, 2)}\n` },
-      { file: 'CURRENT.md', text: compass },
-    ])
-    return next
-  })
+  return mutateStateWithAudit(runDir, mutate, options)
 }
 
 const NEXT_ACTION: Readonly<Record<string, string>> = {
