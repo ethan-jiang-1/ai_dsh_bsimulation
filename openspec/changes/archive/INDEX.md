@@ -106,6 +106,7 @@
 | [2026-12-25-round8-state-gates-truth](2026-12-25-round8-state-gates-truth/proposal.md) | 2026-12-25 | — | 0 | 0 | 0 | Round 8 hunting (`BUG-1177..1184`) found eight verified state/gate/CLI defects: appending to a ledger without a trailing newline merges the row; `che… | — |
 | [2026-12-25-round9-harness-audit-truth](2026-12-25-round9-harness-audit-truth/proposal.md) | 2026-12-25 | — | 0 | 0 | 0 | The round-9 read-only audit found four gate-truth holes that let a short-sighted Agent either bypass a fence or misread a green result: an unmodelled… | — |
 | [2026-12-26-brand-bilingual-and-anti-magic-hero](2026-12-26-brand-bilingual-and-anti-magic-hero/proposal.md) | 2026-12-26 | cockpit/ui | 0 | 3 | 0 | The [approved IA-1 card](../../../_backlog/issues/2026-12-26-ux-v9-first-run-trust-and-brand.md) keeps the familiar desk. Today an owner trying to in… | — |
+| [2026-12-26-unit-payback-closed-formulas](2026-12-26-unit-payback-closed-formulas/proposal.md) | 2026-12-26 | artifacts/scenarios | 0 | 2 | 0 | The [approved IA-1 card](../../../_backlog/issues/2026-12-26-ux-v9-first-run-trust-and-brand.md) requires native deterministic math (AC5) for the caf… | — |
 
 ## Sealed epochs
 

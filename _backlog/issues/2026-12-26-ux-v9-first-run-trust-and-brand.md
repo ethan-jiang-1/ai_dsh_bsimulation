@@ -57,4 +57,4 @@ type: Feature
 ## 落地关联
 
 - change: `brand-bilingual-and-anti-magic-hero` (archived 2026-12-26)
-- change: `unit-payback-closed-formulas` (proposed)
+- change: `unit-payback-closed-formulas` (archived 2026-12-26)
