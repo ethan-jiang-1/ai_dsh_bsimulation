@@ -11,6 +11,7 @@ import {
   proveRed,
   proveRedBatch,
   selectRunner,
+  touchesClientBundle,
   vitestCounts,
 } from '../../../tools/backlog/prove-red.ts'
 import { redGreenEvidence } from '../../../tools/backlog/card.ts'
@@ -20,7 +21,7 @@ import { ROOT, write } from '../../helpers/paths.ts'
 interface ProveRedResult {
   ok: boolean
   test: { file: string }
-  red: { first: string }
+  red: { status: number | null; first: string }
   green: { status: number | null }
 }
 
@@ -510,4 +511,113 @@ test('rejects unrelated ENOENT and passing named tests in matchesFailure', async
     }, 'my-regression-title'),
     true,
   )
+})
+
+test('prove-red rebuilds lib/client.js in the worktree when a dom-replay reverse patch touches src/client', () => {
+  const root = fs.mkdtempSync(path.join(realTmp(), 'bsim-prove-red-client-'))
+  try {
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: root })
+    execFileSync('git', ['config', 'user.name', 'test'], { cwd: root })
+    write(root, '.gitignore', 'node_modules/\npackages/bizsim-pack/lib/\n')
+    write(root, 'packages/bizsim-pack/src/client/index.ts', "export const label = 'fixed';\n")
+    write(root, 'tools/build/client.ts', [
+      "import fs from 'node:fs'",
+      "import path from 'node:path'",
+      "const idx = process.argv.indexOf('--root')",
+      'const targetRoot = idx >= 0 ? path.resolve(process.argv[idx + 1]!) : process.cwd()',
+      "const src = fs.readFileSync(path.join(targetRoot, 'packages/bizsim-pack/src/client/index.ts'), 'utf8')",
+      "const outDir = path.join(targetRoot, 'packages/bizsim-pack/lib')",
+      'fs.mkdirSync(outDir, { recursive: true })',
+      "fs.writeFileSync(path.join(outDir, 'client.js'), src, 'utf8')",
+      '',
+    ].join('\n'))
+    write(root, 'probes/e2e/dom-replay.ts', [
+      "import fs from 'node:fs'",
+      "import path from 'node:path'",
+      "const idx = process.argv.indexOf('--only')",
+      "const title = idx >= 0 ? process.argv[idx + 1] : ''",
+      "const libDir = path.join(process.cwd(), 'packages/bizsim-pack/lib')",
+      "if (!fs.existsSync(path.join(libDir, 'index.js'))) {",
+      '  console.log(`FAIL ${title}: missing sibling lib/index.js`)',
+      '  process.exit(1)',
+      '}',
+      "const bundle = fs.readFileSync(path.join(libDir, 'client.js'), 'utf8')",
+      "if (!bundle.includes(\"'fixed'\")) {",
+      '  console.log(`FAIL ${title}: stale client bundle ${bundle.trim()}`)',
+      '  process.exit(1)',
+      '}',
+      'console.log(`PASS ${title}`)',
+      '',
+    ].join('\n'))
+    // Prebuilt gitignored lib/ containing the HEAD client bundle and sibling server bundle.
+    write(root, 'packages/bizsim-pack/lib/client.js', "export const label = 'fixed';\n")
+    write(root, 'packages/bizsim-pack/lib/index.js', 'export const server = true;\n')
+    fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir')
+    execFileSync('git', ['add', '-A'], { cwd: root })
+    execFileSync('git', ['commit', '-qm', 'client fix'], { cwd: root })
+
+    const reversePatch = [
+      '--- a/packages/bizsim-pack/src/client/index.ts',
+      '+++ b/packages/bizsim-pack/src/client/index.ts',
+      '@@ -1 +1 @@',
+      "-export const label = 'fixed';",
+      "+export const label = 'broken';",
+    ].join('\n')
+    write(root, '_backlog/bugs/bug-dom-client.md', `---
+status: 已落修
+opened: 2026-12-26
+severity: P1
+fix: direct
+---
+
+# Bug: client
+
+## 症状
+
+s
+
+## 根因
+
+r
+
+## 复现
+
+p
+
+## 修好判据
+
+- 永久回归: probes/e2e/dom-replay.ts :: client-label-view
+
+## 红绿证据
+
+- 先红: stub -> FAIL
+- 后绿: stub -> PASS
+- 变异: \`pnpm backlog:prove-red bug-dom-client\`
+
+\`\`\`diff
+${reversePatch}
+\`\`\`
+
+## 修复关联
+
+\`packages/bizsim-pack/src/client/index.ts\`
+`)
+
+    assert.equal(touchesClientBundle(['packages/bizsim-pack/src/client/index.ts']), true)
+    assert.equal(touchesClientBundle(['tools/build/client.ts']), true)
+    assert.equal(touchesClientBundle(['probes/e2e/dom-replay.ts']), false)
+
+    const result = runProveRed(root, 'bug-dom-client')
+    assert.equal(result.ok, true)
+    assert.notEqual(result.red.status, 0)
+    assert.equal(result.green.status, 0)
+    assert.equal(
+      fs.readFileSync(path.join(root, 'packages/bizsim-pack/lib/client.js'), 'utf8'),
+      "export const label = 'fixed';\n",
+      'prove-red must never overwrite the main checkout lib/client.js',
+    )
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
 })
