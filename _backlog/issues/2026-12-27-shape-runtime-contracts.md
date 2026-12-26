@@ -81,4 +81,4 @@ type: Task
 ## 落地关联
 
 - change: `cockpit-contract-truth` (archived 2026-12-27)
-- change: `state-truthful-types` (proposed)
+- change: `state-truthful-types` (archived 2026-12-27)

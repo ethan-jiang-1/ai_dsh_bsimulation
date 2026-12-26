@@ -82,6 +82,7 @@
 | [2026-12-26-whatif-multi-scenario-calc](2026-12-26-whatif-multi-scenario-calc/proposal.md) | 2026-12-26 | artifacts/basis, artifacts/scenarios | 0 | 3 | 0 | In `what-if` runs, `bsim calc` currently recomputes only the `base` snapshot in `scenarios/model.json.derived[]`; alternative scenarios (`upside`/`do… | — |
 | [2026-12-27-closeout-review-binding](2026-12-27-closeout-review-binding/proposal.md) | 2026-12-27 | — | 0 | 0 | 0 | closeout 不验证评审看过的代码是否仍是当前树：评审后改一个 code 文件仍可直接 `--apply`。`--review-packet` 只有自由文本，缺机器可比的 `codeDigest` 与结构化 `Attention`/`Dropped`；`page-evidence` 绑 `so… | — |
 | [2026-12-27-cockpit-contract-truth](2026-12-27-cockpit-contract-truth/proposal.md) | 2026-12-27 | artifacts/decision-brief, cockpit/projection | 1 | 3 | 0 | The cockpit read model keeps two parallel shapes for the same runtime facts. The host `RunProjection`/`ProcessDetail`/`StudioDetail` and the client c… | — |
+| [2026-12-27-state-truthful-types](2026-12-27-state-truthful-types/proposal.md) | 2026-12-27 | — | 0 | 0 | 0 | The runtime-state types still hide their real shape: `cockpit/projection.ts` hangs a `gate` partner list on a `string[]` expando, the rerun invalidat… | — |
 
 ## Sealed epochs
 
