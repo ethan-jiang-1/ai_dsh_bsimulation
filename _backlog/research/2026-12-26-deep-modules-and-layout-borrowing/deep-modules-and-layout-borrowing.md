@@ -112,4 +112,4 @@ intent: 对照 pstack 02-deep-modules-and-layout 六份正文，回答本仓能�
 - 只做静态只读核查 + 一次 fresh-context walk；**没有跑 `pnpm test`**。写完研究文件后跑过 `pnpm openspec:check` 与 `pnpm verify:fast`：30 gates PASS，skip `pack-artifact` / `pack-install`。未跑 live 模型。
 - hotspot 的 churn 窗口选 `since 2026-12-01`（1397 commits，含 TS 迁移的 rename 噪声）；同文件的另一个窗口（最近 250 个 commit）在 ledger §3 附了排名，二者一致。
 - 「40/2/2」「37/2/2」这类 count 都可由 `candidates/import-graph-scan.mjs` 原样复跑，数字已由主控复核；subagent 的个别数与主控计数有差时就地修正（egress-only 由 15 更正为 17）。
-- 02 原文在 `/Users/bowhead/mattpocock-skills/_for_coding_agents/02-deep-modules-and-layout/`，是**外部读物**，不进仓。引它的时候用文件名+节名；本仓内不需要维护它。
+- 02 原文在 `~/mattpocock-skills/_for_coding_agents/02-deep-modules-and-layout/`，是**外部读物**，不进仓。引它的时候用文件名+节名；本仓内不需要维护它。
