@@ -80,4 +80,4 @@ type: Task
 
 ## 落地关联
 
-- change: `cockpit-contract-truth` (proposed)
+- change: `cockpit-contract-truth` (archived 2026-12-27)
