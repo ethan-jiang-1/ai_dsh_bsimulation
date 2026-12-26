@@ -25,6 +25,6 @@ export function BizSimMark(props: BizSimMarkProps): ReactElement {
   )
 }
 
-export function BizSimName(): ReactElement {
-  return <span style={{ fontWeight: 600, letterSpacing: '0.01em' }}>BizSim</span>
+export function BizSimName({ name }: { name: string }): ReactElement {
+  return <span style={{ fontWeight: 600, letterSpacing: '0.01em', whiteSpace: 'nowrap' }}>{name}</span>
 }

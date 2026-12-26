@@ -121,7 +121,7 @@ test('both dictionaries name the five stages, the need tags and the roadmap line
   const en: Record<string, string> = { ...EN, ...EN_INTAKE }
   assert.deepEqual(STAGE_IDS.map(id => zh[`step.stage.${id}`]), ['确认问题', '整理依据', '推演测算', '专家会审', '定案交付'])
   assert.deepEqual(STAGE_IDS.map(id => en[`step.stage.${id}`]), ['Frame', 'Basis', 'Simulate', 'Review', 'Decide'])
-  for (const key of ['ambient.needNone', 'ambient.needYou', 'ambient.needYouAny', 'ambient.needStopped', 'hero.roadmap']) {
+  for (const key of ['ambient.needNone', 'ambient.needYou', 'ambient.needYouAny', 'ambient.needStopped', 'hero.subtitle']) {
     assert.ok(zh[key] && en[key], `${key} must exist in both languages`)
   }
   assert.match(zh['ambient.needNone'] ?? '', /暂不需要你/u)

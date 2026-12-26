@@ -89,7 +89,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-26-first-run-trust-and-brand-ux/](2026-12-26-first-run-trust-and-brand-ux/README.md) | 面向首次打开 BizSim 的中国中小企业主（小老板），如何在不改 vendor/dsh 且遵守 R-NNN 护栏的前提下，把左上角品牌升级为中英双语锁标，并用低噪高说服力的 UX 手段消除首屏黑盒魔术感、在 60 秒内建立对推演原理与结论靠谱度的真实信任？ | [2026-12-26-ux-v9-first-run-trust-and-brand](../issues/2026-12-26-ux-v9-first-run-trust-and-brand.md) | 1 份活文档 + `ux/` 交互对照原型 |
+| [2026-12-26-first-run-trust-and-brand-ux/](2026-12-26-first-run-trust-and-brand-ux/README.md) | 怎样让经营者一眼认出商业推演，并在提交材料前自行核对一笔账？ | [2026-12-26-ux-v9-first-run-trust-and-brand](../issues/2026-12-26-ux-v9-first-run-trust-and-brand.md) | 1 份活文档 + `ux/` 交互原型 |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 

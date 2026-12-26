@@ -91,6 +91,7 @@
 | `slot` | `main` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `sidebar.brand.mark` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `sidebar.brand.name` | `packages/bizsim-pack/src/client/registration.tsx` |
+| `slot` | `sidebar.footer.action` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `sidebar.panellist` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `sidebar.right.pane.tab` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `sidebar.right.pane.tab.title` | `packages/bizsim-pack/src/client/registration.tsx` |

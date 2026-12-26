@@ -3,6 +3,7 @@ import type { TestClient } from '../../vendor/dsh/packages/test-support/client-r
 import { ok, openStream } from '../../vendor/dsh/packages/test-support/remote-mock/lib/types/index.js'
 import * as settingsGeneralLocales from '../../vendor/dsh/packages/client/ui-settings-general/lib/types/client/locales.js'
 import { SHIPPED_LOCALE_IDS } from '../../vendor/dsh/scripts/shipped-locales.ts'
+import { WELCOME_NOTICE_VERSION } from '../../vendor/dsh/packages/client/ui-settings-models/src/onboarding-copy.ts'
 import { CASES_ID, KIND } from '../../packages/bizsim-pack/src/client/contract/constants.ts'
 import { openCockpitTab } from '../../packages/bizsim-pack/src/client/contract/format.ts'
 import { resetIntakeState } from '../../packages/bizsim-pack/src/client/contract/intake-actions.tsx'
@@ -337,7 +338,7 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
     }
   })
 
-  it('SURFACE_CSS allows Hero workspace row to wrap HeroOptionsEntry cleanly without clipping on narrow 390px viewports', async () => {
+  function blankLeadFixture() {
     resetQuickstartState()
     resetIntakeState()
     const prevFetch = globalThis.fetch
@@ -357,6 +358,19 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
     const { mock } = makeWholeClientMock()
     mock.load({
       unary: {
+        'settings/describe': ok({
+          writable: true,
+          hasDocument: true,
+          namespaces: [{
+            ns: 'ui-settings-general',
+            schema: {},
+            value: { welcomeNoticeVersion: WELCOME_NOTICE_VERSION },
+            autoGenerate: true,
+            applies: 'live' as const,
+            secrets: [],
+            revision: 1,
+          }],
+        }),
         'agentPresets/list': ok({ presets: [{ id: 'lead', name: 'BizSim', isDefault: true }] }),
         'session/list': ok({
           items: [
@@ -408,6 +422,148 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
         ]),
       },
     })
+
+    return { mock, prevFetch }
+  }
+
+  it('IA-1 returns to the same Lead draft, attachment and keyboard trigger without a live submission', async () => {
+    const { mock, prevFetch } = blankLeadFixture()
+    let client: TestClient | undefined
+    try {
+      client = await startWholeClient({ mock })
+      const ctx = readWholeClientCtx(client)
+      const sid = 'sess-alpha-1'
+      const footer = '[data-slot="sidebar.footer.action"] button[aria-label="推演原理与示例"]'
+      const cards = () => document.querySelectorAll<HTMLButtonElement>('.bsim-v7-card')
+      const page = () => document.querySelector<HTMLElement>('.bsim-guide')
+      ctx.locale.setLocale('zh')
+      await waitForCondition(() => cards().length === 3 && !!document.querySelector(footer), 4000, 'Chinese footer and three intake cards')
+      expect(document.querySelector('[data-slot="sidebar.brand.name"]')?.textContent).toBe('商业推演 · BizSim')
+      expect(document.querySelectorAll('.bsim-hero-brand-subtitle')).toHaveLength(1)
+      const before = mock.log.calls('session/create').length
+      const preview = cards()[2]
+      preview?.focus()
+      preview?.click()
+      await waitForCondition(() => !!page()?.querySelector('h1')?.textContent?.includes('19 个月'), 4000, 'direct read-only result')
+      page()?.querySelector('button')?.click()
+      await waitForCondition(() => cards().length === 3, 4000, 'desk after sample')
+      const binding = ctx.sessions?.binding?.(sid)
+      expect(binding).toBeDefined()
+      const conv = ctx.conversation
+      const input = conv?.input?.for?.(binding?.ctx)
+      if (!input || !conv) throw new Error('Missing native conversation input')
+      const draft = '开第二家店，先核对租金。'
+      input.actions.setDraft(draft)
+      const file = new File([Uint8Array.of(137, 80, 78, 71)], 'rent.png', { type: 'image/png' })
+      const ids = conv.createDrafts(sid, [file], false).map(item => item.id)
+      expect(ids).toHaveLength(1)
+      expect(input.actions.addAttachments(ids)).toBe(true)
+      const launch = document.querySelector<HTMLButtonElement>(footer)
+      launch?.focus()
+      launch?.click()
+      await waitForCondition(() => !!page()?.textContent?.includes('44,808'), 4000, 'guide starts with calculation')
+      const steps = page()?.querySelectorAll<HTMLButtonElement>('[aria-pressed]')
+      expect(steps).toHaveLength(4)
+      expect(steps?.[1]?.getAttribute('aria-pressed')).toBe('true')
+      for (const [i, text] of ['60 天', '44,808', '采购量', '试点'].entries()) {
+        steps?.[i]?.click()
+        await waitForCondition(() => !!page()?.textContent?.includes(text), 1500, text)
+      }
+      steps?.[0]?.focus()
+      steps?.[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+      await waitForCondition(() => steps?.[1]?.getAttribute('aria-pressed') === 'true', 1500, 'ArrowRight switches step')
+      steps?.[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+      await waitForCondition(() => steps?.[0]?.getAttribute('aria-pressed') === 'true', 1500, 'ArrowLeft switches step')
+      expect(page()?.querySelectorAll('.bsim-guide-method-card')).toHaveLength(4)
+      expect(page()?.querySelectorAll('.bsim-guide-boundary')).toHaveLength(3)
+      // Escape is ignored while IME composing or when an overlay dialog is open
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing: true }))
+      const dummyDialog = document.createElement('div')
+      dummyDialog.setAttribute('role', 'dialog')
+      dummyDialog.setAttribute('aria-modal', 'true')
+      document.body.appendChild(dummyDialog)
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      dummyDialog.remove()
+      expect(page()).toBeTruthy()
+      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await waitForCondition(() => !page() && !!document.querySelector('.bsim-hero-options'), 4000, 'Escape to original session')
+      expect(ctx.sessions?.binding?.(sid)).toBe(binding)
+      const restored = conv.input?.for?.(binding?.ctx).state.getSnapshot()
+      expect(restored?.draft).toBe(draft)
+      expect(restored?.attachmentIds).toEqual(ids)
+      expect(conv.resolveDraftAttachments(ids)[0]?.file).toBe(file)
+      expect(mock.log.calls('session/create')).toHaveLength(before)
+      expect(mock.log.calls('session/prompt')).toHaveLength(0)
+      mock.assertNoUnmatched()
+      await waitForCondition(() => document.activeElement === document.querySelector(footer), 1500, 'focus back to guide button')
+    } finally {
+      await client?.unload('@deepseek-ai/dsh-client-ui-conversation')
+      await client?.dispose()
+      globalThis.fetch = prevFetch
+    }
+  })
+
+  it('IA-1 cold start without sessions keeps footer and hero text guide entries without creating a session', async () => {
+    resetQuickstartState()
+    resetIntakeState()
+    const prevFetch = globalThis.fetch
+    const fetchedUrls: string[] = []
+    globalThis.fetch = makeBizSimFetchStub(fetchedUrls)
+    const { mock } = makeWholeClientMock({ workspaces: [] })
+    mock.load({
+      unary: {
+        'settings/describe': ok({
+          writable: true,
+          hasDocument: true,
+          namespaces: [{
+            ns: 'ui-settings-general',
+            schema: {},
+            value: { welcomeNoticeVersion: WELCOME_NOTICE_VERSION },
+            autoGenerate: true,
+            applies: 'live' as const,
+            secrets: [],
+            revision: 1,
+          }],
+        }),
+        'session/list': ok({ items: [] }),
+      },
+      stream: {
+        'workspace/follow': openStream([
+          {
+            type: 'baseline',
+            value: { items: [], archivedSessionIds: [], pinnedSessionIds: [] },
+          },
+        ]),
+      },
+    })
+    let client: TestClient | undefined
+    try {
+      client = await startWholeClient({ mock })
+      const ctx = readWholeClientCtx(client)
+      ctx.locale.setLocale('zh')
+      const footer = '[data-slot="sidebar.footer.action"] button[aria-label="推演原理与示例"]'
+      const coldLink = '.bsim-guide-start button'
+      const page = () => document.querySelector<HTMLElement>('.bsim-guide')
+      await waitForCondition(() => !!document.querySelector(footer) && !!document.querySelector(coldLink), 4000, 'cold-start guide links')
+      expect(document.querySelector('.bsim-hero-options')).toBeNull()
+      expect(document.querySelector('.bsim-guide-dot')).toBeNull()
+      const createsBefore = mock.log.calls('session/create').length
+      document.querySelector<HTMLButtonElement>(coldLink)?.click()
+      await waitForCondition(() => !!page()?.textContent?.includes('44,808'), 4000, 'guide opens from cold-start link')
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await waitForCondition(() => !page() && !!document.querySelector(coldLink), 4000, 'Escape returns to cold start')
+      expect(mock.log.calls('session/create')).toHaveLength(createsBefore)
+      expect(mock.log.calls('session/prompt')).toHaveLength(0)
+      mock.assertNoUnmatched()
+    } finally {
+      await client?.unload('@deepseek-ai/dsh-client-ui-conversation')
+      await client?.dispose()
+      globalThis.fetch = prevFetch
+    }
+  })
+
+  it('SURFACE_CSS allows Hero workspace row to wrap HeroOptionsEntry cleanly without clipping on narrow 390px viewports', async () => {
+    const { mock, prevFetch } = blankLeadFixture()
 
     const plainHostRow = document.createElement('div')
     plainHostRow.innerHTML = [

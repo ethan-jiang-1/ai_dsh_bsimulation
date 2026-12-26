@@ -308,6 +308,7 @@ export interface EnhancementsOptions {
   localeSubscribe?: LocaleSubscriber | undefined
   resolveRemote?: (() => RemoteAgentPresetsLike | undefined) | undefined
   openCasesHub?: (() => void) | undefined
+  openGuide?: (() => boolean) | undefined
 }
 
 export function mountEnhancements(ctx: ClientPluginContext, t: Translator, opts?: EnhancementsOptions): void {
@@ -325,6 +326,7 @@ export function mountEnhancements(ctx: ClientPluginContext, t: Translator, opts?
           localeSubscribe={o.localeSubscribe}
           resolveRemote={o.resolveRemote}
           onOpenCases={o.openCasesHub}
+          onOpenGuide={o.openGuide}
           onOpenSettings={() => { openCockpitTab(ctx.sidebarRight, 'settings') }}
         />
       ),

@@ -15,25 +15,6 @@
     </span>
 
     <div class="lab-group">
-      <span class="lab-label">对照</span>
-      <div class="lab-seg">
-        <button type="button" class="lab-btn" data-set-ia="v8">现状 (v8)</button>
-        <button type="button" class="lab-btn is-active" data-set-ia="IA1">IA-1 精修 · 左下角+独立页</button>
-        <button type="button" class="lab-btn" data-set-ia="IA2">IA-2 · 左上独立 Tab</button>
-      </div>
-    </div>
-
-    <div class="lab-group">
-      <span class="lab-label">左上角 Logo</span>
-      <select id="select-logo" class="lab-select" aria-label="左上角品牌锁标精修对比">
-        <option value="zh-dot">商业推演 · BizSim（圆点）</option>
-        <option value="zh-bar">商业推演 | BizSim（细竖线）</option>
-        <option value="en-zh">BizSim 商业推演</option>
-        <option value="en">BizSim（现状）</option>
-      </select>
-    </div>
-
-    <div class="lab-group">
       <div class="lab-seg">
         <button type="button" class="lab-btn is-active" data-set-user="first">首次未读 (0 案)</button>
         <button type="button" class="lab-btn" data-set-user="visited">首次已读</button>
@@ -66,7 +47,7 @@
   </header>
 
   <!-- Architecture Summary Strip -->
-  <div id="ia-callout" class="ia-callout"></div>
+  <div id="ia-callout" class="ia-callout"><span><strong>IA-1</strong> · 极净主台 ＋ 左下角「推演原理与示例」→ 独立页</span><span class="ia-callout-tag">交互原型 · 不上传、不发送</span></div>
 
   <!-- Main Stage -->
   <div id="stage-wrap" class="stage-wrap">
@@ -99,11 +80,6 @@
           <button type="button" class="dsh-nav-btn" id="nav-cases-btn" data-action="go-cases" title="案件">
             <span class="dsh-nav-icon">◫</span><span id="nav-cases-text" class="dsh-nav-text">案件</span>
           </button>
-          <button type="button" class="dsh-nav-btn" id="nav-guide-top-btn" data-action="go-guide" title="推演原理与示例" style="display:none">
-            <span class="dsh-nav-icon">◎</span>
-            <span id="nav-guide-top-text" class="dsh-nav-text">推演原理</span>
-            <span id="nav-guide-top-dot" class="pulse-dot" style="display:none"></span>
-          </button>
         </nav>
 
         <div id="nav-recent-title" class="dsh-sidebar-section-title">最近推演</div>
@@ -112,7 +88,7 @@
         <!-- Bottom Foot Area: sidebar.footer.action + sidebar.settings -->
         <div class="dsh-sidebar-foot">
           <div id="footer-action-slot" class="dsh-footer-actions" data-dsh-slot="sidebar.footer.action">
-            <button type="button" class="dsh-nav-btn dsh-footer-guide-btn" id="nav-guide-footer-btn" data-action="go-guide" title="推演原理与示例" style="display:none">
+            <button type="button" class="dsh-nav-btn dsh-footer-guide-btn" id="nav-guide-footer-btn" data-action="go-guide" title="推演原理与示例">
               <span class="dsh-nav-icon">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="12" cy="12" r="9"/>

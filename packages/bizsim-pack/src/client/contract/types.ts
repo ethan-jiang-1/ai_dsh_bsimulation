@@ -560,7 +560,10 @@ export interface ClientPluginContext {
   sidebarRight: SidebarRightService
   sessions?: SessionsService | undefined
   workspaces?: WorkspacesService | undefined
-  layout?: { selectPanel?: ((id: string) => void) | undefined } | undefined
+  layout?: {
+    selectPanel?: ((id: string | null) => void) | undefined
+    panelInfo?: { getSnapshot: () => { activePanelId: string | null } }
+  } | undefined
   uiWorkspace?: {
     openSession?: ((id: string) => void) | undefined
     openWorkspace?: (
@@ -602,6 +605,7 @@ export interface HeroOptionsSlotProps {
   useSessions?: (<R>(selector: (state: SessionsSnapshot) => R) => R) | undefined
   useProjection?: ((key: string) => unknown) | undefined
   onOpenCases?: (() => void) | undefined
+  onOpenGuide?: (() => boolean) | undefined
   onOpenSettings?: (() => void) | undefined
 }
 

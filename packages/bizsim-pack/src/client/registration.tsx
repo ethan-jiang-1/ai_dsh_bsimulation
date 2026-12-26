@@ -33,11 +33,13 @@ import { renderFullDossier } from './decision/dossier-sections.tsx'
 import { CaseDocActions } from './doc-actions/doc-actions.tsx'
 import { registerExpertToolViews, registerTypedToolViews } from './expert/tool-views.tsx'
 import { HeroOptionsEntry, QuickstartDock, resetQuickstartState } from './intake/quickstart.tsx'
+import { createGuide, GuideFooter, GuidePage, GUIDE_ID } from './intake/guide.tsx'
 import { ProcessTab } from './process/process.tsx'
 import { SettingsEntry, SettingsTab } from './settings/settings.tsx'
 
 export function apply(ctx: ClientPluginContext): void {
   const t = ctx.locale.bind(NS)
+  const guide = createGuide(() => (typeof ctx.get === 'function' ? ctx.get('layout') : ctx.layout) as ClientPluginContext['layout'])
   const workspaces = ctx.workspaces ?? (typeof ctx.get === 'function' ? (ctx.get('workspaces') as ClientPluginContext['workspaces']) : undefined)
   const openSelected = (workspaceId: string, runPath: string, options?: Record<string, unknown>): Promise<unknown> => (
     openCase(ctx, workspaceId, runPath, options)
@@ -109,7 +111,7 @@ export function apply(ctx: ClientPluginContext): void {
   )), 'bizsim: brand mark')
 
   ctx.effect(() => ctx.slots.inject('sidebar.brand.name', () => (
-    ctx.slots.register({ name: 'sidebar.brand.name', priority: -1 }, BizSimName)
+    ctx.slots.register({ name: 'sidebar.brand.name', priority: -1 }, () => <BizSimName name={t('brand.sidebar')} />)
   )), 'bizsim: brand name')
 
   ctx.effect(() => ctx.slots.inject('conversation.hero.brand.mark', () => (
@@ -118,6 +120,7 @@ export function apply(ctx: ClientPluginContext): void {
         {...props}
         t={t}
         trackPreset
+        onOpenGuide={guide.open}
         sessions={ctx.sessions ?? (typeof ctx.get === 'function' ? (ctx.get('sessions') as ClientPluginContext['sessions']) : undefined)}
       />
     ))
@@ -242,6 +245,15 @@ export function apply(ctx: ClientPluginContext): void {
     ))
   )), 'bizsim-cases: main panel')
 
+  ctx.effect(() => ctx.slots.inject('sidebar.footer.action', () => (
+    ctx.slots.register({ name: 'sidebar.footer.action', id: GUIDE_ID, order: 10, locale: NS }, ({ wide }: { wide?: boolean }) => (
+      <GuideFooter t={t} guide={guide} wide={wide === true} workspaces={workspaces} />
+    ))
+  )), 'bizsim: guide footer')
+  ctx.effect(() => ctx.slots.inject('main', () => (
+    ctx.slots.register({ name: 'main', key: GUIDE_ID, locale: NS }, () => <GuidePage t={t} guide={guide} />)
+  )), 'bizsim: guide panel')
+
   ctx.effect(() => ctx.slots.inject('conversation.input.left', () => (
     ctx.slots.register({
       name: 'conversation.input.left',
@@ -351,6 +363,7 @@ export function apply(ctx: ClientPluginContext): void {
         resolveDraftAttachments={resolveDraftAttachments}
         onImportFolder={(opts) => { void triggerImportFolder(opts) }}
         onOpenCases={openCasesHub}
+        onPreview={guide.preview}
         onUseDefaultWorkspace={switchToDefaultWorkspace}
       />
     ))
@@ -411,6 +424,7 @@ export function apply(ctx: ClientPluginContext): void {
   mountEnhancements(ctx, t, {
     HeroOptionsEntry,
     openCasesHub,
+    openGuide: guide.open,
     localeId,
     localeSubscribe,
     workspaces,

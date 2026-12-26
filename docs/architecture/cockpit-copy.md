@@ -26,7 +26,9 @@ stay in English. This page is the one owner of that boundary.
    one-sided key, a `tr` reference with no key, or a CJK literal outside the zh
    dictionary (the self-described language names are the exception).
 6. **The product name does not translate.** `BizSim` is the same in `zh` and
-   `en`; the brand row and the product's own tab label use it. A page label
+   `en`; the expanded sidebar adds a purpose label in Chinese (`商业推演 · BizSim`)
+   and reads `BizSim` in English. The Lead subtitle previews the route once,
+   without a second roadmap row. A page label
    that is prose still translates: the cases page is `案件` in `zh`, `Cases` in
    `en`.
 7. **Time is relative and localized.** A timestamp renders as locale-aware

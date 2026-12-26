@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import { BizSimMark } from '../contract/brand.tsx'
-import { reportClientWarn } from '../contract/diagnostics.ts'
 import { DshButton, dshIcon } from '../contract/dsh-primitives.tsx'
 import { useDefaultWorkspaceName } from '../contract/format.ts'
 import {
@@ -211,6 +210,7 @@ export function QuickstartDock(props: {
   resolveDraftAttachments?: ((ids: readonly string[]) => readonly DraftAttachment[]) | undefined
   onImportFolder?: ((opts: ImportFolderOptions) => void) | undefined
   onOpenCases?: (() => void) | undefined
+  onPreview?: (() => boolean) | undefined
   onUseDefaultWorkspace?: (() => Promise<unknown> | void) | undefined
   useSessions?: (<R>(selector: (state: SessionsSnapshot) => R) => R) | undefined
   useInput?: (<R>(selector: (state: InputSnapshot) => R) => R) | undefined
@@ -219,6 +219,7 @@ export function QuickstartDock(props: {
 }): ReactElement | null {
   const t: Translator = props.t ?? (k => k)
   const [, setTick] = useState(0)
+  const [previewFailed, setPreviewFailed] = useState(false)
   usePresetViewSubscriptions()
   const { sid, hookSession, hookPreset, hookWorkingDir, cwd, view } = useSessionBlankMeta(props)
 
@@ -314,19 +315,6 @@ export function QuickstartDock(props: {
 
   const isPicking = intake?.status === 'picking'
   const importBusy = isPicking || intake?.status === 'importing'
-  const warnSubmit = (err: unknown): void => {
-    reportClientWarn('quickstart sample submit failed', err)
-  }
-  const runSampleDemo = (): void => {
-    props.inputActions?.setDraft?.(tr(t, 'intake.draft.sample'))
-    if (!composerBlock && typeof props.inputActions?.submit === 'function') {
-      try {
-        void Promise.resolve(props.inputActions.submit()).catch(warnSubmit)
-      } catch (err: unknown) {
-        warnSubmit(err)
-      }
-    }
-  }
 
   return (
     <section
@@ -385,13 +373,14 @@ export function QuickstartDock(props: {
               <span className="bsim-v7-card-title">{tr(t, 'intake.v7.ideaTitle')}</span>
               <span className="bsim-v7-card-desc">{tr(t, 'intake.v7.ideaDesc')}</span>
             </button>
-            <button type="button" className="bsim-v7-card" onClick={runSampleDemo}>
+            <button type="button" className="bsim-v7-card" onClick={() => { setPreviewFailed(!props.onPreview?.()) }}>
               <span className="bsim-v7-card-title">{tr(t, 'intake.v7.demoTitle')}</span>
               <span className="bsim-v7-card-desc">{tr(t, 'intake.v7.demoDesc')}</span>
             </button>
           </div>
         )
         : null}
+      {showEmptyGuide && previewFailed ? <div role="alert">{tr(t, 'guide.unavailable')}</div> : null}
       {showEmptyGuide ? <div className="bsim-intake-formats">{tr(t, 'intake.singleHint')}</div> : null}
     </section>
   )
@@ -402,6 +391,7 @@ export function HeroOptionsEntry(props: HeroOptionsSlotProps): ReactElement | nu
   usePresetViewSubscriptions()
   const { sid, hookSession, hookPreset, hookWorkingDir, cwd, view } = useSessionBlankMeta(props)
   const casesView = useCases(props.workspaces)
+  const [failed, setFailed] = useState(false)
   const locale = useLocaleValue(props.locale, props.localeSubscribe)
   const runView = useRunSettings(cwd, locale)
 
@@ -433,6 +423,8 @@ export function HeroOptionsEntry(props: HeroOptionsSlotProps): ReactElement | nu
           </DshButton>
         )
         : null}
+      {props.onOpenGuide && <DshButton variant="ghost" size="sm" onClick={() => { setFailed(!props.onOpenGuide?.()) }}>{tr(t, 'guide.link')}</DshButton>}
+      {failed && <span role="alert">{tr(t, 'guide.unavailable')}</span>}
       {typeof props.onOpenSettings === 'function'
         ? <DshButton variant="ghost" size="sm" onClick={props.onOpenSettings}>{paceText}</DshButton>
         : null}

@@ -24,6 +24,8 @@ import { apply, inject } from '../../packages/bizsim-pack/src/client/index.ts'
 import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx'
 import { askOptions, askWithRecorded } from '../../packages/bizsim-pack/src/client/contract/format.ts'
 import { briefDocument } from '../../packages/bizsim-pack/src/client/decision/brief.tsx'
+import { BizSimHeroMark } from '../../packages/bizsim-pack/src/client/contract/helpers.tsx'
+import { GUIDE_ID, GuideFooter, GuidePage, createGuide } from '../../packages/bizsim-pack/src/client/intake/guide.tsx'
 import { DECISION_OPTIONS } from '../../packages/bizsim-pack/src/lib/decisions.ts'
 import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts'
 import { EN } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts'
@@ -190,6 +192,8 @@ test('the client registers one unified BizSim tab, left-sidebar Cases hub, and c
     'sidebar.right.pane.tab.title',
     'sidebar.panellist',
     'main',
+    'sidebar.footer.action',
+    'main',
     'conversation.input.left',
     'conversation.input.left',
     'conversation.view',
@@ -292,6 +296,208 @@ test('the client registers one Decision view and its session-local injection', (
   assert.doesNotMatch(b.source, /Open full case|uiConversation|activate\(/, 'the sidebar must not promise a view selection it cannot perform')
 })
 
+test('guide is a labelled footer action with a separate worked example and no simulated controls', () => {
+  const dailyContrib = 26 * 30 * 0.64
+  const monthlyMargin = 240 * dailyContrib - 75000
+  const breakEvenCups = Math.ceil(75000 / dailyContrib)
+  const targetCups = Math.ceil((850000 / 14 + 75000) / dailyContrib)
+  const gapCups = targetCups - 240
+  const paybackMonths = Math.round(850000 / monthlyMargin)
+  assert.equal(monthlyMargin, 44808)
+  assert.equal(breakEvenCups, 151)
+  assert.equal(targetCups, 272)
+  assert.equal(gapCups, 32)
+  assert.equal(paybackMonths, 19)
+
+  for (const lang of ['zh', 'en']) {
+    const b = boot(lang)
+    const footer = b.registration('sidebar.footer.action')
+    const guide = b.registrations.find(r => r.name === 'main' && r.key === GUIDE_ID)
+    assert.ok(footer && guide)
+    const label = lang === 'zh' ? '推演原理与示例' : 'How it works & example'
+    assert.equal(textOf(expand(footer.component({ wide: true }))), label)
+    const icon = expand(footer.component({ wide: false }))
+    assert.ok(findNode(icon, n => n.props['aria-label'] === label))
+    const page = expand(guide.component())
+    const body = textOf(page)
+    for (const number of ['44,808', '151', '272', '32', '14', '19']) assert.ok(body.includes(number), number)
+    assert.match(body, lang === 'zh' ? /不等于净现金流/ : /not net cash flow/)
+    assert.match(body, lang === 'zh' ? /4 条硬约束/ : /4 guardrails/)
+    assert.match(body, lang === 'zh' ? /无需上传材料/ : /No upload required/)
+    assert.equal(findNode(page, n => n.type === 'input'), null)
+  }
+})
+
+test('guide footer dot matrix, idempotent open, storage fallback, layout failure, and cold-start hero link', async () => {
+  const runtime = hooksRuntime()
+  const prevFetch = globalThis.fetch
+  const prevStorage = window.localStorage
+  const t: Translator = (key) => {
+    const dict: Record<string, string> = {
+      'guide.title': '推演原理与示例',
+      'guide.link': '怎么推演的？ ↗',
+      'guide.unavailable': '暂时无法打开示例，请稍后重试。草稿未发送。',
+      'guide.back': '← 返回',
+      'guide.disclosure': '示意数据',
+      'guide.question': '问题',
+      'guide.subtitle': '说明',
+      'guide.result': '结果',
+      'guide.summary': '摘要',
+      'guide.input': '输入',
+      'guide.check': '推演',
+      'guide.output': '输出',
+      'guide.limit': '不等于净现金流',
+      'guide.methodsTitle': '4 条硬约束',
+      'intake.v7.demoTitle': '先看推演成品示例',
+    }
+    return dict[key] ?? key
+  }
+  const renderTree = (node: unknown): TestNode | null => {
+    if (node === null || node === undefined || typeof node !== 'object') return null
+    const raw = node as { type?: unknown; props?: TestProps; kids?: unknown[]; children?: unknown }
+    if (typeof raw.type === 'function') {
+      return renderTree(runtime.render(raw.type as (props: TestProps) => unknown, raw.props ?? {}))
+    }
+    const kidsSource = Array.isArray(raw.kids)
+      ? raw.kids
+      : (Array.isArray(raw.children) ? raw.children : (raw.children !== undefined ? [raw.children] : []))
+    const kids = kidsSource.flatMap((child) => {
+      if (Array.isArray(child)) return child.map(renderTree).filter((item): item is TestNode => item !== null)
+      const expanded = renderTree(child)
+      return expanded ? [expanded] : []
+    })
+    return { ...(raw as TestNode), kids }
+  }
+  const hasDot = (node: TestNode | null): boolean => Boolean(findNode(node, n => n.props.className === 'bsim-guide-dot'))
+  const hasAlert = (node: TestNode | null): boolean => Boolean(findNode(node, n => n.props.role === 'alert'))
+  const clickFirstButton = (node: TestNode | null): void => {
+    const btn = findNode(node, n => typeof n.props.onClick === 'function')
+    assert.ok(btn && typeof btn.props.onClick === 'function', 'expected clickable button')
+    btn.props.onClick()
+  }
+  const makeWs = (paths: string[]) => ({
+    list: {
+      getSnapshot: () => ({ items: paths.map((p, i) => ({ workspaceId: `w${i}`, path: p, title: p })), phase: 'ready' }),
+      subscribe: () => () => {},
+    },
+  })
+  const settleAsync = async (): Promise<void> => {
+    for (let i = 0; i < 6; i += 1) await new Promise(resolve => setImmediate(resolve))
+  }
+
+  try {
+    setDshPrimitives(null)
+    window.localStorage.clear()
+    resetStore()
+
+    // 1. Missing or throwing layout.selectPanel reports alert and never marks viewed
+    const missingGuide = createGuide(() => undefined)
+    assert.equal(missingGuide.open(), false)
+    assert.equal(missingGuide.snapshot().viewed, false)
+    assert.equal(window.localStorage.getItem('bizsim.guide.viewed'), null)
+
+    const throwingGuide = createGuide(() => ({
+      panelInfo: { getSnapshot: () => ({ activePanelId: null }) },
+      selectPanel: () => { throw new Error('boom') },
+    }))
+    const footTree = renderTree(runtime.render(GuideFooter, { guide: throwingGuide, t, wide: true, workspaces: makeWs([]) }))
+    assert.equal(hasAlert(footTree), false)
+    clickFirstButton(footTree)
+    assert.equal(throwingGuide.snapshot().viewed, false)
+    const alertTree = renderTree(runtime.render(GuideFooter, { guide: throwingGuide, t, wide: true, workspaces: makeWs([]) }))
+    assert.equal(hasAlert(alertTree), true)
+
+    // 2. Loading, empty paths, error fetch, and existing cases all suppress the dot
+    globalThis.fetch = async () => new Response(JSON.stringify({ cases: [{ path: '/ws', runs: [{ slug: 'c1' }] }] }), { status: 200 })
+    const selectCalls: Array<string | null> = []
+    let activePanel: string | null = null
+    const okGuide = createGuide(() => ({
+      panelInfo: { getSnapshot: () => ({ activePanelId: activePanel }) },
+      selectPanel: (id) => { selectCalls.push(id); activePanel = id },
+    }))
+    assert.equal(hasDot(renderTree(runtime.render(GuideFooter, { guide: okGuide, t, wide: true, workspaces: makeWs([]) }))), false)
+    const populatedWs = makeWs(['/ws'])
+    const loadingFoot = renderTree(runtime.render(GuideFooter, { guide: okGuide, t, wide: true, workspaces: populatedWs }))
+    assert.equal(hasDot(loadingFoot), false)
+    await settleAsync()
+    assert.equal(hasDot(renderTree(runtime.render(GuideFooter, { guide: okGuide, t, wide: true, workspaces: populatedWs }))), false)
+
+    resetStore()
+    globalThis.fetch = async () => new Response('fail', { status: 500 })
+    const errWs = makeWs(['/ws-err'])
+    renderTree(runtime.render(GuideFooter, { guide: okGuide, t, wide: true, workspaces: errWs }))
+    await settleAsync()
+    assert.equal(hasDot(renderTree(runtime.render(GuideFooter, { guide: okGuide, t, wide: true, workspaces: errWs }))), false)
+
+    // 3. Confirmed zero cases + unread shows dot; open clears dot and dedupes repeated calls
+    resetStore()
+    globalThis.fetch = async () => new Response(JSON.stringify({ cases: [{ path: '/ws-empty', runs: [] }] }), { status: 200 })
+    const emptyWs = makeWs(['/ws-empty'])
+    renderTree(runtime.render(GuideFooter, { guide: okGuide, t, wide: true, workspaces: emptyWs }))
+    await settleAsync()
+    assert.equal(hasDot(renderTree(runtime.render(GuideFooter, { guide: okGuide, t, wide: true, workspaces: emptyWs }))), true)
+    assert.equal(okGuide.open(), true)
+    assert.equal(okGuide.open(), true)
+    assert.deepEqual(selectCalls, [GUIDE_ID], 'duplicate open must not issue redundant selectPanel calls')
+    assert.equal(window.localStorage.getItem('bizsim.guide.viewed'), '1')
+    assert.equal(hasDot(renderTree(runtime.render(GuideFooter, { guide: okGuide, t, wide: true, workspaces: emptyWs }))), false)
+
+    // Result mode has zero <input> controls too
+    assert.equal(okGuide.preview(), true)
+    assert.equal(okGuide.snapshot().result, true)
+    const resultPage = runtime.render(GuidePage, { guide: okGuide, t })
+    assert.equal(findNode(resultPage, n => n.type === 'input'), null)
+
+    // 4. Off-panel back() is a no-op and failed open() leaves origin/trigger intact
+    assert.equal(okGuide.back(), true)
+    assert.equal(okGuide.back(), false, 'back() while off-panel must return false')
+    let shouldThrow = true
+    let activeFail: string | null = 'origin-panel'
+    const guardedGuide = createGuide(() => ({
+      panelInfo: { getSnapshot: () => ({ activePanelId: activeFail }) },
+      selectPanel: (id) => {
+        if (shouldThrow) throw new Error('blocked')
+        activeFail = id
+      },
+    }))
+    assert.equal(guardedGuide.open(), false)
+    assert.equal(activeFail, 'origin-panel')
+    shouldThrow = false
+    assert.equal(guardedGuide.open(), true)
+    assert.equal(guardedGuide.back(), true)
+    assert.equal(activeFail, 'origin-panel')
+
+    // 5. Storage failure falls back cleanly to in-memory viewed flag when previewing
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: () => { throw new Error('denied') },
+        setItem: () => { throw new Error('denied') },
+      },
+    })
+    const privateGuide = createGuide(() => ({
+      panelInfo: { getSnapshot: () => ({ activePanelId: null }) },
+      selectPanel: () => {},
+    }))
+    assert.equal(privateGuide.snapshot().viewed, false)
+    assert.equal(privateGuide.preview(), true)
+    assert.equal(privateGuide.snapshot().viewed, true)
+
+    // 5. Cold-start hero mark exposes text guide link when no sessionId is present
+    let coldOpens = 0
+    const heroNode = runtime.render(BizSimHeroMark, { t, trackPreset: true, onOpenGuide: () => { coldOpens += 1; return true } })
+    const startSpan = findNode(heroNode, n => n.props.className === 'bsim-guide-start')
+    assert.ok(startSpan, 'cold-start hero must render fallback guide link')
+    clickFirstButton(startSpan)
+    assert.equal(coldOpens, 1)
+  } finally {
+    Object.defineProperty(window, 'localStorage', { configurable: true, value: prevStorage })
+    globalThis.fetch = prevFetch
+    runtime.dispose()
+    resetStore()
+  }
+})
+
 test('the client identifies the pack in the sidebar without owning the document title', () => {
   const b = boot()
   const brands = b.registrations.filter(entry =>
@@ -301,7 +507,8 @@ test('the client identifies the pack in the sidebar without owning the document 
   const brandName = b.registration('sidebar.brand.name')
   const heroBrandMark = b.registration('conversation.hero.brand.mark')
   assert.ok(brandName && heroBrandMark)
-  assert.equal(textOf(brandName.component()), 'BizSim')
+  assert.equal(textOf(expand(brandName.component())), '商业推演 · BizSim')
+  assert.equal(textOf(expand(boot('en').registration('sidebar.brand.name')?.component())), 'BizSim')
   const heroMark = expand(heroBrandMark.component({ size: 34, className: 'host-fish' }))
   assert.equal(heroMark.props['data-bizsim-hero-mark'], '')
   const heroSvg = findNode(heroMark, node => node.type === 'svg')

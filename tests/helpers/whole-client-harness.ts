@@ -343,6 +343,12 @@ export function installWholeClientTestHooks(): void {
     if (typeof Element !== 'undefined' && typeof Element.prototype.scrollIntoView !== 'function') {
       Element.prototype.scrollIntoView = () => {}
     }
+    if (typeof Range !== 'undefined' && typeof Range.prototype.getBoundingClientRect !== 'function') {
+      Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
+        configurable: true,
+        value: () => ({ x: 0, y: 0, left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, toJSON: () => ({}) }),
+      })
+    }
   })
   beforeEach(() => {
     resetAllClientSingletons()
@@ -473,6 +479,8 @@ export interface WholeClientSidebarRightService {
 }
 
 export interface WholeClientConversationService {
+  createDrafts: (sid: string, files: readonly File[], uploadImages: boolean) => readonly { id: string }[]
+  resolveDraftAttachments: (ids: readonly string[]) => readonly { file: File }[]
   blocks?: {
     get?: (sessionId: string) => { reason?: string } | undefined
     getSnapshot?: () => Record<string, { reason?: string } | undefined>
@@ -480,7 +488,10 @@ export interface WholeClientConversationService {
   }
   input?: {
     getSnapshot?: () => { draft?: string }
-    for?: (actx: unknown) => { state?: { getSnapshot?: () => { draft?: string } } }
+    for?: (actx: unknown) => {
+      state: { getSnapshot: () => { draft: string; attachmentIds: readonly string[] } }
+      actions: { setDraft: (text: string) => void; addAttachments: (ids: readonly string[]) => boolean }
+    }
   }
 }
 
@@ -556,7 +567,7 @@ export function readWholeClientCtx(client: TestClient): WholeClientCtx {
     workspaces: reader.get('workspaces'),
     sidebarRight: reader.get('sidebarRight') as WholeClientSidebarRightService | undefined,
     sidebarRightTabs: reader.get('sidebarRightTabs'),
-    conversation: reader.get('conversation'),
+    conversation: reader.get('conversation') as WholeClientConversationService | undefined,
     commandUi: reader.get('commandUi'),
     slots: reader.get('slots'),
     settings: reader.get('settings'),

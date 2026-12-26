@@ -129,8 +129,10 @@ export function BizSimHeroMark(props: {
   showSubtitle?: boolean | undefined
   preset?: string | undefined
   trackPreset?: boolean | undefined
+  onOpenGuide?: () => boolean
 }): ReactElement {
   const t = props.t
+  const [failed, setFailed] = useState(false)
   const size = props.size ?? 34
   const trackedLead = useHeroLeadActive()
   useViewHeroSync({ useState, useEffect }, props.sessions, subscribeViewSessions)
@@ -159,9 +161,10 @@ export function BizSimHeroMark(props: {
         {showSubtitle
           ? <span className="bsim-hero-brand-subtitle">{tr(t, 'hero.subtitle')}</span>
           : null}
-        {showSubtitle
-          ? <span className="bsim-hero-brand-subtitle">{tr(t, 'hero.roadmap')}</span>
-          : null}
+        {props.onOpenGuide && !props.sessionId && !trackedLead && <span className="bsim-guide-start">
+          <button type="button" onClick={() => { setFailed(!props.onOpenGuide?.()) }}>{tr(t, 'guide.link')}</button>
+          {failed && <span role="alert">{tr(t, 'guide.unavailable')}</span>}
+        </span>}
       </span>
     </span>
   )

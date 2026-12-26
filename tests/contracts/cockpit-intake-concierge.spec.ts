@@ -175,7 +175,7 @@ test('BizSimHeroMark renders calm bilingual manager subtitle without internal ja
   createClient(runtime.React, null)
   try {
     const pairs: ReadonlyArray<readonly [Record<string, string>, RegExp]> = [
-      [ZH, /商业计划|资料文件夹/],
+      [ZH, /计划书或想法/],
       [EN, /business plan|folder/i],
     ]
     for (const [dict, expectRe] of pairs) {
@@ -183,7 +183,8 @@ test('BizSimHeroMark renders calm bilingual manager subtitle without internal ja
       const tree = renderFull(runtime.render(BizSimHeroMark, { t, size: 34 }))
       const txt = textOf(tree)
       assert.match(txt, expectRe)
-      assert.ok(txt.includes(dict['hero.roadmap'] ?? '<missing>'), 'the first screen previews the route under the subtitle')
+      assert.equal(findAll(tree, node => node.props?.className === 'bsim-hero-brand-subtitle').length, 1, 'one route subtitle, not two rows')
+      assert.match(txt, dict === ZH ? /依据.*算清账.*风险.*拍板/ : /evidence.*numbers.*risks.*decide/i)
       assert.doesNotMatch(txt, /\b(H0|SRC-1|Lead)\b/)
     }
   } finally {
@@ -370,7 +371,7 @@ test('QuickstartDock shows reactive cues for Excel warning, idea-only draft, def
     assert.equal(sampleBriefBtn, undefined, '0-case blank Hero must not render dead-link sampleBrief button')
     assert.match(emptyText, /提交计划书/)
     assert.match(emptyText, /只有一个商业想法/)
-    assert.match(emptyText, /1 分钟看完整示例/)
+    assert.match(emptyText, /先看推演成品示例/)
     assert.doesNotMatch(emptyText, /\b(H0|SRC-1|Lead)\b/)
 
     // 5. Doc-only attached with empty draft -> docReady cue
@@ -1015,15 +1016,15 @@ test('BizSimHeroMark hides Lead subtitle on non-Lead blank hero while Quickstart
     const trackedHeroOnDefault = renderFull(runtime.render(BizSimHeroMark, { t, size: 34, trackPreset: true }))
     const defaultHeroTxt = textOf(trackedHeroOnDefault)
     assert.match(defaultHeroTxt, /商业推演工作台/)
-    assert.doesNotMatch(defaultHeroTxt, /把商业计划或资料文件夹交给我/, 'non-Lead blank hero must hide Lead-only hero.subtitle')
+    assert.doesNotMatch(defaultHeroTxt, /把计划书或想法交给我/, 'non-Lead blank hero must hide Lead-only hero.subtitle')
 
     // Explicit non-lead preset prop must also suppress Lead subtitle
     const explicitDefaultHero = renderFull(runtime.render(BizSimHeroMark, { t, size: 34, preset: 'default' }))
-    assert.doesNotMatch(textOf(explicitDefaultHero), /把商业计划或资料文件夹交给我/)
+    assert.doesNotMatch(textOf(explicitDefaultHero), /把计划书或想法交给我/)
 
     // Boundary: blank Lead session keeps hero.subtitle AND full QuickstartDock
     const leadHero = renderFull(runtime.render(BizSimHeroMark, { t, size: 34, preset: 'lead' }))
-    assert.match(textOf(leadHero), /把商业计划或资料文件夹交给我/)
+    assert.match(textOf(leadHero), /把计划书或想法交给我/)
   } finally {
     runtime.dispose()
     resetIntakeState()
@@ -1357,7 +1358,7 @@ test('BUG-594: explicit picker timeout is a retryable timeout, not "unsupported 
   }
 })
 
-test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, 1-min demo calls setDraft+submit safely under composerBlock, and HeroOptionsEntry handles 0 vs >=1 cases', async () => {
+test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, sample preview never edits or submits even under composerBlock, and HeroOptionsEntry handles 0 vs >=1 cases', async () => {
   resetIntakeState()
   resetQuickstartState()
   resetStore()
@@ -1367,6 +1368,7 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, 1-min d
     createClient(runtime.React, { Button: mockButton })
     const t = zhT
     const drafts: string[] = []
+    let previews = 0
     let submits = 0
     const baseSession = { id: 's-v7', blank: true, cwd: '/ws/v7', projectionValues: { agentPreset: 'lead' } }
 
@@ -1380,6 +1382,7 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, 1-min d
         setDraft: (v) => { drafts.push(v) },
         submit: () => { submits += 1 },
       },
+      onPreview: () => { previews += 1; return true },
       onImportFolder: () => {},
     }))
     const mutedBtn = renderFull(runtime.render(ImportFolderEntry, {
@@ -1390,15 +1393,14 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, 1-min d
     }))
     assert.equal(mutedBtn, null, 'ImportFolderEntry must hide while QuickstartDock empty guide is active')
 
-    // 2. 1-min demo card calls setDraft + submit() cleanly when unblocked
-    const demoBtn = findAll(dockTree, n => n.type === 'button').find(b => /1 分钟看完整示例/.test(textOf(b)))
-    assert.ok(demoBtn, 'QuickstartDock must expose 1-min demo v7 card')
+    // 2. The example opens separately from the composer
+    const demoBtn = findAll(dockTree, n => n.type === 'button').find(b => /先看推演成品示例/.test(textOf(b)))
+    assert.ok(demoBtn, 'QuickstartDock must expose a read-only preview card')
     demoBtn.props?.onClick?.()
-    assert.equal(drafts.length, 1)
-    assert.equal(drafts[0], ZH['intake.draft.sample'])
-    assert.equal(submits, 1, '1-min demo must invoke submit() once')
+    assert.equal(submits, 0, 'preview must not submit a live turn')
+    assert.equal(drafts.length, 0, 'preview must never replace a draft')
 
-    // 3. Under composerBlock or throwing submit(), 1-min demo only sets draft cleanly without throwing
+    // 3. A model lock must not prevent reading a worked example
     const blockedDock = renderFull(runtime.render(QuickstartDock, {
       t,
       sessionId: 's-v7-blocked',
@@ -1409,71 +1411,16 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, 1-min d
         setDraft: (v) => { drafts.push(v) },
         submit: () => { throw new Error('blocked submit must not run') },
       },
+      onPreview: () => { previews += 1; return true },
       onImportFolder: () => {},
     }))
-    const blockedDemoBtn = findAll(blockedDock, n => n.type === 'button').find(b => /1 分钟看完整示例/.test(textOf(b)))
+    const blockedDemoBtn = findAll(blockedDock, n => n.type === 'button').find(b => /先看推演成品示例/.test(textOf(b)))
     assert.ok(blockedDemoBtn)
     assert.doesNotThrow(() => blockedDemoBtn.props?.onClick?.())
 
-    // 4. Async rejection or sync throw from submit() logs an observable warning rather than silently swallowing
-    const warns: unknown[][] = []
-    const errDrafts: string[] = []
-    const origWarn = console.warn
-    console.warn = (...args: unknown[]) => { warns.push(args) }
-    try {
-      const rejectDock = renderFull(runtime.render(QuickstartDock, {
-        t,
-        sessionId: 's-v7-reject',
-        session: { ...baseSession, id: 's-v7-reject' },
-        input: { draft: '' },
-        inputActions: {
-          setDraft: (v) => { errDrafts.push(v) },
-          submit: () => Promise.reject(new Error('submit rejected')),
-        },
-        onImportFolder: () => {},
-      }))
-      const rejectBtn = findAll(rejectDock, n => n.type === 'button').find(b => /1 分钟看完整示例/.test(textOf(b)))
-      assert.ok(rejectBtn)
-      rejectBtn.props?.onClick?.()
-      const throwDock = renderFull(runtime.render(QuickstartDock, {
-        t,
-        sessionId: 's-v7-throw',
-        session: { ...baseSession, id: 's-v7-throw' },
-        input: { draft: '' },
-        inputActions: {
-          setDraft: (v) => { errDrafts.push(v) },
-          submit: () => { throw new Error('submit threw') },
-        },
-        onImportFolder: () => {},
-      }))
-      const throwBtn = findAll(throwDock, n => n.type === 'button').find(b => /1 分钟看完整示例/.test(textOf(b)))
-      assert.ok(throwBtn)
-      assert.doesNotThrow(() => throwBtn.props?.onClick?.())
-      await new Promise(r => setImmediate(r))
-      assert.equal(errDrafts.length, 2)
-      assert.equal(warns.length, 2, 'both sync throw and async rejection must warn')
-      assert.match(String(warns[0]?.[0]), /quickstart sample submit failed/)
-      assert.match(String(warns[1]?.[0]), /quickstart sample submit failed/)
-    } finally {
-      console.warn = origWarn
-    }
-    assert.equal(drafts.length, 2)
-
-    // Throwing submit() when composerBlock absent also caught cleanly
-    const throwingDock = renderFull(runtime.render(QuickstartDock, {
-      t,
-      sessionId: 's-v7-throw',
-      session: { ...baseSession, id: 's-v7-throw' },
-      input: { draft: '' },
-      inputActions: {
-        setDraft: (v) => { drafts.push(v) },
-        submit: () => Promise.reject(new Error('network down')),
-      },
-      onImportFolder: () => {},
-    }))
-    const throwDemoBtn = findAll(throwingDock, n => n.type === 'button').find(b => /1 分钟看完整示例/.test(textOf(b)))
-    assert.ok(throwDemoBtn)
-    assert.doesNotThrow(() => throwDemoBtn.props?.onClick?.())
+    assert.equal(previews, 2)
+    assert.equal(drafts.length, 0)
+    assert.equal(submits, 0)
 
     // 4. Dismissing QuickstartDock restores ImportFolderEntry
     const dismissBtn = findAll(dockTree, n => n.type === 'button' && n.props?.['aria-label'] === ZH['quickstart.dismiss'])[0]
