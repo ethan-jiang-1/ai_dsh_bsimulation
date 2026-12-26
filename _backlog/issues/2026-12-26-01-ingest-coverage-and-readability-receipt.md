@@ -77,4 +77,4 @@ type: Feature
 
 ## 落地关联
 
-- change: `ingest-coverage-contract` (proposed)
+- change: `ingest-coverage-contract` (archived 2026-12-26)
