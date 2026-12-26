@@ -58,6 +58,7 @@ test('auto-enumerated CLI COMMANDS reject hostile targets without touching outsi
     session: [['session', corruptRun, '--id', 'sess-1']],
     feedback: [['feedback', corruptRun, '--to', 'basis', '--note', 'hostile']],
     trace: [['trace', corruptRun]],
+    basis: [['basis', corruptRun, '--write']],
     publish: [['publish', corruptRun, '--summary', 'hostile']],
     'accept-pack': [['accept-pack', corruptRun]],
     'migrate-case': [['migrate-case', world.linkCase, path.join(freshWs, 'runs', 'case-migrated')]],

@@ -603,7 +603,7 @@ export async function applyGoldSimulation(caseSpec: EvalCase, runDir: string): P
       writeCustomBasisDoc(runDir, {
         items: [
           defaultBasisRow('B-001'),
-          ['B-002', 'evidence_gap', 'SRC-1', 'number', 'missing', '%', '12 months', 'scenario_material', 'scenario', 'missing', 'low', 'revisit:ask-founder', ''],
+          ['B-002', 'evidence_gap', 'SRC-1', 'number', 'missing', '%', '12 months', 'scenario_material', 'blocked', 'missing', 'low', 'revisit:ask-founder', ''],
         ],
       })
     } else if (action.op === 'writeBasisWithCriticalRoute') {

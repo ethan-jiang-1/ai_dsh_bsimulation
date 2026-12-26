@@ -155,7 +155,7 @@ test('basis gate accepts a conflict register whose JSON item is complete', () =>
     unit: 'not_applicable',
     time_scope: 'FY',
     materiality: 'decision_critical',
-    use_mode: 'base',
+    use_mode: 'blocked',
     status: 'conflicting',
     confidence: 'medium',
     route_or_revisit: 'human_now: decide',

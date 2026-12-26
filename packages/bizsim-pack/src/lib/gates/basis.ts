@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { caseFiles, describeReadFailure, readJsonObject } from '../read.ts'
 import { hasSection, hasSectionContent, sectionBody, sectionTable } from '../md.ts'
+import { INELIGIBLE_BASIS_STATUSES, parseStrictNumeric } from '../calc.ts'
 import { stateSchemaVersion } from '../compat.ts'
 import { isPlaceholderBlock, parseDocument, registerRows, type DocumentTable } from '../document.ts'
 import { asText, isRecord } from '../value.ts'
@@ -24,6 +25,8 @@ export const BASIS_SECTIONS = ['Readiness Summary', 'Basis Items'] as const
 
 const FRAME_ROLES = ['constraint', 'decision_preference']
 const STATUSES = ['usable', 'conditional', 'missing', 'conflicting', 'stale', 'excluded']
+const INELIGIBLE_STATUS_SET = new Set<string>(INELIGIBLE_BASIS_STATUSES)
+const V13_REQUIRED_COLUMNS = ['value', 'unit', 'time_scope'] as const
 
 interface FrameIds {
   readonly FC: Set<string>
@@ -123,28 +126,51 @@ function checkRoute(errors: string[], id: string, status: unknown, materiality: 
   }
 }
 
+/** v13+ status/use_mode compatibility rule shared across Markdown and JSON views. */
+function checkStatusUseMode(errors: string[], id: string, status: unknown, useMode: unknown): void {
+  const statusName = asText(status).trim()
+  const useModeName = asText(useMode).trim()
+  if (statusName === 'conditional' && useModeName === 'base') {
+    errors.push(`${id} has status "conditional" and cannot use use_mode "base" (use scenario or sensitivity)`)
+  }
+  if (INELIGIBLE_STATUS_SET.has(statusName) && useModeName !== 'blocked') {
+    errors.push(`${id} has status "${statusName}" and must use use_mode "blocked" (got "${useModeName}")`)
+  }
+}
+
 /**
- * One ledger, two views: an id in both must declare the same values. `value`
- * and `unit` are excluded on purpose — the Markdown view may carry a unit text
- * where the JSON carries the bare number.
+ * One ledger, two views: an id in both must declare the same values. On v13+,
+ * `value` (numerically normalized when both sides parse as strict decimals),
+ * `unit`, and `time_scope` are also enforced (`R-028` keeps v7–v12 exempt).
  */
 function checkViewAgreement(
   errors: string[],
   table: DocumentTable | null,
   markdownRows: ReadonlyMap<string, readonly string[]>,
   jsonItems: ReadonlyMap<string, Record<string, unknown>>,
+  v13: boolean,
 ): void {
-  const DECLARED = ['role', 'source_ref', 'value_kind', 'materiality', 'use_mode', 'status', 'route_or_revisit', 'frame_ref']
+  const DECLARED = v13
+    ? ['role', 'source_ref', 'value_kind', 'value', 'unit', 'time_scope', 'materiality', 'use_mode', 'status', 'route_or_revisit', 'frame_ref']
+    : ['role', 'source_ref', 'value_kind', 'materiality', 'use_mode', 'status', 'route_or_revisit', 'frame_ref']
   for (const [id, item] of jsonItems) {
     const row = markdownRows.get(id)
     if (!row || !table) continue
     for (const field of DECLARED) {
       const column = table.headers.indexOf(field)
       if (column < 0) continue
-      // Authored cells may wrap a value in backticks or pad it; compare the value.
+      // Authored cells may wrap a value in backticks, escape pipes (`\|`), or pad it; compare the value.
       const cellValue = (raw: unknown): string => asText(raw).replace(/`/g, '').replace(/\s+/g, ' ').trim()
       const left = cellValue(item[field])
-      const right = cellValue(row[column])
+      const right = cellValue(row[column]).replace(/\\\|/g, '|')
+      if (field === 'value' && v13) {
+        const leftNum = parseStrictNumeric(left)
+        const rightNum = parseStrictNumeric(right)
+        if (leftNum !== null && rightNum !== null) {
+          if (leftNum !== rightNum) errors.push(`${id} basis.json value "${left}" != Basis Items "${right}"`)
+          continue
+        }
+      }
       if (left !== right) errors.push(`${id} basis.json ${field} "${left}" != Basis Items "${right}"`)
     }
   }
@@ -156,6 +182,7 @@ function checkJsonView(
   errors: string[],
   frame: FrameIds | null,
   requireFrame: boolean,
+  v13: boolean,
 ): { jsonIds: Set<string>; jsonItems: Map<string, Record<string, unknown>> } {
   const jsonIds = new Set<string>()
   const jsonItems = new Map<string, Record<string, unknown>>()
@@ -194,15 +221,40 @@ function checkJsonView(
       else checkFrameRef(errors, label, item.role, item.frame_ref, frame)
     }
     checkRoute(errors, label, item.status, item.materiality, item.route_or_revisit)
+    if (v13) checkStatusUseMode(errors, label, item.status, item.use_mode)
   }
   return { jsonIds, jsonItems }
+}
+
+function checkRequiredBasisColumns(
+  table: DocumentTable,
+  errors: string[],
+  requireFrame: boolean,
+  v13: boolean,
+): { columns: Record<string, number>; frameColumn: number } {
+  const columns: Record<string, number> = {}
+  for (const name of REQUIRED_COLUMNS) {
+    const col = exactColumn(table.headers, name)
+    columns[name] = col
+    if (col < 0) errors.push(`Basis Items needs a ${name} column`)
+  }
+  const frameColumn = requireFrame ? exactColumn(table.headers, 'frame_ref') : -1
+  if (requireFrame && frameColumn < 0) errors.push('Basis Items needs a frame_ref column')
+  if (v13) {
+    for (const name of V13_REQUIRED_COLUMNS) {
+      if (exactColumn(table.headers, name) < 0) errors.push(`Basis Items needs a ${name} column`)
+    }
+  }
+  return { columns, frameColumn }
 }
 
 /** Validate `basis/BASIS.md` and `basis/basis.json` ledger completeness and parity. */
 function checkBasisInner(runDir: string): GateCheckResult {
   const files = caseFiles(runDir)
   const errors: string[] = []
-  const requireFrame = runVersion(runDir, errors) >= 3
+  const version = runVersion(runDir, errors)
+  const requireFrame = version >= 3
+  const v13 = version >= 13
   const frame = requireFrame ? frameIds(runDir) : null
   if (frame && !frame.found) errors.push('missing frame/GOAL.md')
 
@@ -221,14 +273,7 @@ function checkBasisInner(runDir: string): GateCheckResult {
   if (!table) {
     errors.push('missing ## Basis Items table')
   } else {
-    const columns: Record<string, number> = {}
-    for (const name of REQUIRED_COLUMNS) {
-      const col = exactColumn(table.headers, name)
-      columns[name] = col
-      if (col < 0) errors.push(`Basis Items needs a ${name} column`)
-    }
-    const frameColumn = requireFrame ? exactColumn(table.headers, 'frame_ref') : -1
-    if (requireFrame && frameColumn < 0) errors.push('Basis Items needs a frame_ref column')
+    const { columns, frameColumn } = checkRequiredBasisColumns(table, errors, requireFrame, v13)
     const rows = table.data.filter(row => row.some(cell => cell !== ''))
     if (rows.length === 0) errors.push('no B-* row')
     const colOf = (row: readonly string[], name: string): string => {
@@ -251,6 +296,7 @@ function checkBasisInner(runDir: string): GateCheckResult {
         checkFrameRef(errors, id, colOf(row, 'role'), frameColumn >= 0 ? (row[frameColumn] ?? '') : '', frame)
       }
       checkRoute(errors, id, colOf(row, 'status'), colOf(row, 'materiality'), colOf(row, 'route_or_revisit'))
+      if (v13) checkStatusUseMode(errors, id, colOf(row, 'status'), colOf(row, 'use_mode'))
     }
   }
 
@@ -262,13 +308,13 @@ function checkBasisInner(runDir: string): GateCheckResult {
     if (cells[0]) allMarkdownIds.add(cells[0])
   }
 
-  const { jsonIds, jsonItems } = checkJsonView(runDir, errors, frame, requireFrame)
+  const { jsonIds, jsonItems } = checkJsonView(runDir, errors, frame, requireFrame, v13)
 
   if ((allMarkdownIds.size > 0 || table) && jsonIds.size > 0) {
     for (const id of allMarkdownIds) if (!jsonIds.has(id)) errors.push(`${id} is missing from basis.json`)
     for (const id of jsonIds) if (!allMarkdownIds.has(id)) errors.push(`${id} is missing from the Markdown tables`)
   }
-  checkViewAgreement(errors, table, markdownRows, jsonItems)
+  checkViewAgreement(errors, table, markdownRows, jsonItems, v13)
   return { ok: errors.length === 0, errors }
 }
 

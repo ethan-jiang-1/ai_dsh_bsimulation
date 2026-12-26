@@ -4,6 +4,7 @@ import { asText } from '../../src/lib/value.ts'
 import { readJson } from './env.ts'
 import { assertNoLegacyCasesEnv } from './workspace.ts'
 import { assertPositionalLimit, parseCommand, type CliCommand, type CliFlagSpec } from './args.ts'
+import { basis } from './commands/basis.ts'
 import { brief } from './commands/brief.ts'
 import { calc } from './commands/calc.ts'
 import { check } from './commands/check.ts'
@@ -39,6 +40,7 @@ export const COMMANDS: Readonly<Record<string, CliCommand>> = {
   list,
   index,
   calc,
+  basis,
   check,
   brief,
   pack,

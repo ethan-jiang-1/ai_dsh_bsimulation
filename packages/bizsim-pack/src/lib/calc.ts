@@ -3,7 +3,7 @@
  * parameters, a unit, and a decimal precision; the model never evaluates an
  * arbitrary expression.
  */
-import { isRecord } from './value.ts'
+import { asText, isRecord } from './value.ts'
 import {
   SHARED_DOMAIN_CHECKS,
   SHARED_FORMULAS,
@@ -55,6 +55,61 @@ export function validateMetricUnits(formulaRef: string, inputUnits: unknown): vo
   if (!isRecord(inputUnits)) return
   const problem = formulaUnitError(formulaRef, inputUnits)
   if (problem) throw new Error(problem)
+}
+
+/** Basis statuses that are unconditionally barred from entering deterministic calculation. */
+export const INELIGIBLE_BASIS_STATUSES = ['missing', 'conflicting', 'stale', 'excluded'] as const
+
+const INELIGIBLE_STATUS_SET = new Set<string>(INELIGIBLE_BASIS_STATUSES)
+
+/** Admission breakdown returned by `eligibleBasisForCalc`. */
+export interface EligibleBasisResult {
+  readonly values: Map<string, number>
+  readonly units: Map<string, string>
+  readonly conditionalIds: Set<string>
+  readonly rejected: Map<string, string>
+}
+
+/**
+ * Filter `basis.json` items through the single 5-state calculation admission
+ * policy: `missing`, `conflicting`, `stale`, `excluded`, and `use_mode: blocked`
+ * (plus any unknown status) are rejected with reasons; `conditional` numeric
+ * items remain usable for scenario/sensitivity calculations and are flagged in
+ * `conditionalIds` so callers emit `conditional_refs`.
+ */
+export function eligibleBasisForCalc(items: unknown): EligibleBasisResult {
+  const values = new Map<string, number>()
+  const units = new Map<string, string>()
+  const conditionalIds = new Set<string>()
+  const rejected = new Map<string, string>()
+  if (!Array.isArray(items)) return { values, units, conditionalIds, rejected }
+  for (const item of items) {
+    if (!isRecord(item) || typeof item.basis_id !== 'string') continue
+    const id = item.basis_id.trim()
+    if (!id) continue
+    const status = asText(item.status).trim()
+    const useMode = asText(item.use_mode).trim()
+    if (INELIGIBLE_STATUS_SET.has(status)) {
+      rejected.set(id, `status=${status}`)
+      continue
+    }
+    if (useMode === 'blocked') {
+      rejected.set(id, 'use_mode=blocked')
+      continue
+    }
+    if (status !== '' && status !== 'usable' && status !== 'conditional') {
+      rejected.set(id, `status=${status}`)
+      continue
+    }
+    const value = parseStrictNumeric(item.value)
+    if (value === null) continue
+    values.set(id, value)
+    if (typeof item.unit === 'string' && item.unit.trim() !== '') {
+      units.set(id, item.unit.trim())
+    }
+    if (status === 'conditional') conditionalIds.add(id)
+  }
+  return { values, units, conditionalIds, rejected }
 }
 
 /** Numeric Basis values only; rules, statements, gaps, and invalid/ambiguous types are skipped. */

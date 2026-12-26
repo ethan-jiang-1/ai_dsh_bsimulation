@@ -5,7 +5,7 @@
 
 | basis_id | role | source_ref | value_kind | value | unit | time_scope | materiality | use_mode | status | confidence | route_or_revisit | frame_ref |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| B-001 | bp_number | SRC-1 | number | 120 | EUR/seat/year | month 1-12 | decision_critical | base | usable | medium | none |  |
+| B-001 | bp_number | SRC-1 | number | 120 | EUR | month 1-12 | decision_critical | base | usable | medium | none |  |
 
 ## Readiness Summary
 

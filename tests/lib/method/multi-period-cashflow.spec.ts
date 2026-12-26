@@ -779,10 +779,10 @@ test('validateState rejects v12 state.json missing simulation while keeping v7..
     assert.equal(advance.run({ positional: ['advance', runDir], flags: { to: 'simulated' } }), 0)
 
     const statePath = path.join(runDir, 'state.json')
-    const validV12 = JSON.parse(fs.readFileSync(statePath, 'utf8')) as Record<string, unknown>
-    assert.equal(validV12.run_schema_version, 12)
+    const validV13 = JSON.parse(fs.readFileSync(statePath, 'utf8')) as Record<string, unknown>
+    assert.equal(validV13.run_schema_version, 13)
 
-    const missingSimV12 = { ...validV12 }
+    const missingSimV12: Record<string, unknown> = { ...validV13, run_schema_version: 12 }
     delete missingSimV12.simulation
     assert.throws(() => validateState(missingSimV12), /simulation/)
 
@@ -799,7 +799,7 @@ test('validateState rejects v12 state.json missing simulation while keeping v7..
     assert.doesNotMatch(scenarioRes.errors.join('; '), /Driver Tree|Derived Metrics|model\.json/)
 
     // Boundary: v7..v11 legacy state without `simulation` keeps read-only `what-if` v1 compatibility.
-    const legacyV11: Record<string, unknown> = { ...validV12, run_schema_version: 11 }
+    const legacyV11: Record<string, unknown> = { ...validV13, run_schema_version: 11 }
     delete legacyV11.simulation
     assert.equal(validateState(legacyV11), true)
     assert.deepEqual(simulationMethodOf(legacyV11 as never), { method: 'what-if', method_version: 1 })

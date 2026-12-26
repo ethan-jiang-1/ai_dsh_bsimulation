@@ -13,10 +13,9 @@ import {
 } from '../../shared/what-if.ts'
 import { DEFAULT_SIMULATION_METHOD, DEFAULT_SIMULATION_METHOD_VERSION } from '../../shared/methods/types.ts'
 import {
-  basisUnits,
   computeMetric,
+  eligibleBasisForCalc,
   FORMULAS,
-  numericBasisValues,
   parseStrictNumeric,
   validateMetricUnits,
   type ComputeMetricResult,
@@ -52,6 +51,8 @@ const STUDIO_DERIVED_CAP = 24
 interface BasisInputsData {
   readonly values: Map<string, number>
   readonly units: Map<string, string>
+  readonly conditionalIds: Set<string>
+  readonly rejected: Map<string, string>
 }
 
 interface ScenarioModelData extends Record<string, unknown> {
@@ -74,20 +75,32 @@ function basisInputs(runDir: string, errors: string[]): BasisInputsData {
   const res = caseFiles(runDir)
   const values = new Map<string, number>()
   const units = new Map<string, string>()
+  const conditionalIds = new Set<string>()
+  const rejected = new Map<string, string>()
   const basisFile = path.join(runDir, 'basis/basis.json')
   if (!res.exists(basisFile)) {
     errors.push('missing basis/basis.json for the calculator')
-    return { values, units }
+    return { values, units, conditionalIds, rejected }
   }
   try {
     const parsed: unknown = JSON.parse(res.read(basisFile))
     const items = isRecord(parsed) ? parsed.items : undefined
-    for (const [basisId, value] of numericBasisValues(items)) values.set(basisId, value)
-    for (const [basisId, unit] of basisUnits(items)) units.set(basisId, unit)
+    const admitted = eligibleBasisForCalc(items)
+    for (const [basisId, value] of admitted.values) values.set(basisId, value)
+    for (const [basisId, unit] of admitted.units) units.set(basisId, unit)
+    for (const basisId of admitted.conditionalIds) conditionalIds.add(basisId)
+    for (const [basisId, reason] of admitted.rejected) rejected.set(basisId, reason)
   } catch (error) {
     errors.push(`basis.json: ${errorMessageOf(error)}`)
   }
-  return { values, units }
+  return { values, units, conditionalIds, rejected }
+}
+
+function sameSortedRefs(raw: unknown, expected: readonly string[]): boolean {
+  if (raw === undefined) return expected.length === 0
+  if (!Array.isArray(raw)) return false
+  if (raw.length !== expected.length) return false
+  return raw.every((val, idx) => typeof val === 'string' && val.trim() === expected[idx])
 }
 
 function checkDerivedRow(
@@ -97,6 +110,7 @@ function checkDerivedRow(
   basisData: BasisInputsData,
   seen: Set<string>,
   errors: string[],
+  v13: boolean,
 ): void {
   const id = colOf(row, columns, 'metric_id') || '(no metric_id)'
   if (seen.has(id)) errors.push(`derived metric ${id} is duplicated`)
@@ -118,10 +132,11 @@ function checkDerivedRow(
     errors.push(`derived metric ${id} has no inputs object`)
     return
   }
-  const { values, units } = basisData
+  const { values, units, conditionalIds, rejected } = basisData
   const args: Record<string, number | undefined> = {}
   const inputUnits: Record<string, string> = {}
   const refs: string[] = []
+  const condRefs: string[] = []
   for (const [param, basisIdRaw] of Object.entries(inputs)) {
     const basisId = typeof basisIdRaw === 'string' ? basisIdRaw.trim() : ''
     if (!basisId || !/^B-\d+$/.test(basisId)) {
@@ -129,14 +144,21 @@ function checkDerivedRow(
       continue
     }
     refs.push(basisId)
+    const rejectReason = rejected.get(basisId)
+    if (rejectReason !== undefined) {
+      errors.push(`derived metric ${id} input ${basisId} is ineligible for calculation (${rejectReason})`)
+      continue
+    }
     if (!values.has(basisId)) {
       errors.push(`derived metric ${id} input ${basisId} is missing or non-numeric in basis.json`)
       continue
     }
+    if (conditionalIds.has(basisId) && !condRefs.includes(basisId)) condRefs.push(basisId)
     args[param] = values.get(basisId)
     const unitVal = units.get(basisId)
     if (unitVal !== undefined) inputUnits[param] = unitVal
   }
+  condRefs.sort()
   const markdownRefs = new Set(colOf(row, columns, 'input_basis_refs').match(/B-\d+/g) ?? [])
   for (const basisId of refs) {
     if (!markdownRefs.has(basisId)) errors.push(`derived metric ${id} input_basis_refs does not name ${basisId}`)
@@ -159,6 +181,11 @@ function checkDerivedRow(
   if (jsonOutput === null) errors.push(`derived metric ${id} model.json output is not numeric`)
   else if (jsonOutput !== computed.value) {
     errors.push(`derived metric ${id} model.json output ${jsonOutput} != computed ${computed.value}`)
+  }
+  if (v13 && !sameSortedRefs(entry.conditional_refs, condRefs)) {
+    errors.push(
+      `derived metric ${id} model.json conditional_refs ${JSON.stringify(entry.conditional_refs ?? [])} != computed ${JSON.stringify(condRefs)}`,
+    )
   }
 }
 
@@ -204,7 +231,7 @@ function allowNotApplicableDerived(model: ScenarioModelData | null, text: string
   if (!disclosure) errors.push('Derived Metrics has no row and ## Derived Metrics lacks a non-applicable explanation')
 }
 
-function checkDerivedV6(runDir: string, text: string, errors: string[]): void {
+function checkDerivedV6(runDir: string, text: string, errors: string[], v13: boolean): void {
   const table = sectionTable(text, 'Derived Metrics')
   if (!table) {
     errors.push('missing ## Derived Metrics table')
@@ -241,7 +268,7 @@ function checkDerivedV6(runDir: string, text: string, errors: string[]): void {
   }
   const basisData = basisInputs(runDir, errors)
   const seen = new Set<string>()
-  for (const row of rows) checkDerivedRow(row, columns, entries, basisData, seen, errors)
+  for (const row of rows) checkDerivedRow(row, columns, entries, basisData, seen, errors, v13)
   for (const id of entries.keys()) if (!seen.has(id)) errors.push(`scenarios/model.json derived ${id} has no Markdown row`)
 }
 
@@ -333,36 +360,61 @@ export function runWhatIfCalc(
   if (model.derived.length === 0 && naReason) {
     return { method: DEFAULT_SIMULATION_METHOD, outputs: [], notApplicableReason: naReason, modelPath: 'scenarios/model.json' }
   }
-  const values = numericBasisValues(basis.items)
-  const units = basisUnits(basis.items)
+  const admitted = eligibleBasisForCalc(basis.items)
+  const { values, units, conditionalIds, rejected } = admitted
   const outputs: MethodCalcMetricOutput[] = []
+  const allCondRefs = new Set<string>()
   for (const entry of model.derived) {
     if (!isRecord(entry)) throw new Error('scenarios/model.json derived entry must be an object')
     const metricId = asText(entry.metric_id, 'undefined')
     const rawInputs = isRecord(entry.inputs) ? entry.inputs : {}
     const args: Record<string, number> = {}
     const inputUnits: Record<string, string> = {}
+    const condRefs: string[] = []
     for (const [param, rawBasisId] of Object.entries(rawInputs)) {
       const basisId = typeof rawBasisId === 'string' ? rawBasisId.trim() : ''
       if (!basisId || !/^B-\d+$/.test(basisId)) {
         throw new Error(`${metricId} input ${param} is not a B-* id`)
       }
+      const rejectReason = rejected.get(basisId)
+      if (rejectReason !== undefined) {
+        throw new Error(`${metricId} input ${basisId} is ineligible for calculation (${rejectReason})`)
+      }
       const value = values.get(basisId)
       if (value === undefined) throw new Error(`${metricId} input ${basisId} is missing or non-numeric`)
+      if (conditionalIds.has(basisId) && !condRefs.includes(basisId)) {
+        condRefs.push(basisId)
+        allCondRefs.add(basisId)
+      }
       args[param] = value
       const unit = units.get(basisId)
       if (unit !== undefined) inputUnits[param] = unit
     }
+    condRefs.sort()
     const formulaRef = typeof entry.formula_ref === 'string' ? entry.formula_ref : asText(entry.formula_ref, 'undefined')
     const result = computeMetric(formulaRef, args, { inputUnits })
     entry.output = result.value
     entry.unit = result.unit
-    outputs.push({ metric_id: metricId, formula_ref: formulaRef, value: result.value, unit: result.unit })
+    if (condRefs.length > 0) entry.conditional_refs = condRefs
+    else delete entry.conditional_refs
+    outputs.push({
+      metric_id: metricId,
+      formula_ref: formulaRef,
+      value: result.value,
+      unit: result.unit,
+      ...(condRefs.length > 0 ? { conditional_refs: condRefs } : {}),
+    })
   }
   if (write) {
     writeAtomic(runDir, 'scenarios/model.json', `${JSON.stringify(model, null, 2)}\n`)
   }
-  return { method: DEFAULT_SIMULATION_METHOD, outputs, modelPath: 'scenarios/model.json' }
+  const sortedAllCond = [...allCondRefs].sort()
+  return {
+    method: DEFAULT_SIMULATION_METHOD,
+    outputs,
+    modelPath: 'scenarios/model.json',
+    ...(sortedAllCond.length > 0 ? { conditional_refs: sortedAllCond } : {}),
+  }
 }
 
 /** Validate `scenarios/SCENARIOS.md` driver tree, derived formulas, and scenario matrix for `what-if`. */
@@ -372,7 +424,9 @@ export function checkWhatIfScenario(runDir: string, state: RunState | null): Gat
   const file = path.join(runDir, 'scenarios/SCENARIOS.md')
   if (!files.exists(file)) return { ok: false, errors: ['missing scenarios/SCENARIOS.md'] }
   const text = files.read(file)
-  const v6 = stateSchemaVersion(state) >= 6
+  const version = stateSchemaVersion(state)
+  const v6 = version >= 6
+  const v13 = version >= 13
 
   let knownBasis: ReadonlySet<string> | null = null
   try {
@@ -383,7 +437,7 @@ export function checkWhatIfScenario(runDir: string, state: RunState | null): Gat
     knownBasis = null
   }
   checkDriverTree(text, errors, knownBasis)
-  if (v6) checkDerivedV6(runDir, text, errors)
+  if (v6) checkDerivedV6(runDir, text, errors, v13)
   else checkDerivedLegacy(text, errors)
   checkScenarioMatrix(text, errors)
   return { ok: errors.length === 0, errors }

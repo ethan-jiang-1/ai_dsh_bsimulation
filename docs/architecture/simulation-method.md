@@ -32,8 +32,16 @@ materiality | use_mode | status | confidence | route_or_revisit | frame_ref
 - `status`: `usable`, `conditional`, `missing`, `conflicting`, `stale`,
   `excluded`.
 
-Only `usable` can enter base. `conditional` needs a scenario/sensitivity and a
-revisit route. `missing`/`conflicting` cannot support a settled conclusion.
+Only `usable` can enter `base`. `conditional` cannot use `use_mode: base`;
+it needs `scenario`/`sensitivity` plus a revisit route, and deterministic
+calculations emit sorted `conditional_refs` whenever they read it. `missing`,
+`conflicting`, `stale`, and `excluded` must use `use_mode: blocked` on v13+
+runs and all five ineligible states (`missing`, `conflicting`, `stale`,
+`excluded`, `blocked`) are rejected by `bsim calc` and omitted from Studio
+`numericBasis`. Author `basis/basis.json` as the single structured input
+source, advance to `basis`, then project `## Basis Items` before freeze via
+`bsim basis <run> --write` (v13+ checks normalized `value`, `unit`, and
+`time_scope` agreement across both views; `v7–v12` stay exempt).
 
 ### Sources (SRC-*)
 

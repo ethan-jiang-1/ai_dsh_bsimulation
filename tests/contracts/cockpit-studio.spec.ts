@@ -95,7 +95,7 @@ function seedStudioCase() {
       { basis_id: 'B-001', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'base', status: 'usable', route_or_revisit: 'none', value: '600000', unit: 'EUR' },
       { basis_id: 'B-002', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'base', status: 'usable', route_or_revisit: 'none', value: '45000', unit: 'EUR' },
       { basis_id: 'B-003', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', materiality: 'scenario_material', use_mode: 'scenario', status: 'conditional', route_or_revisit: 'human_now', value: '120', unit: 'studios' },
-      { basis_id: 'B-004', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'sensitivity', status: 'missing', route_or_revisit: 'human_now', value: '232', unit: 'EUR' },
+      { basis_id: 'B-004', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'sensitivity', status: 'conditional', route_or_revisit: 'human_now', value: '232', unit: 'EUR' },
     ],
   }), 'utf8')
   fs.writeFileSync(path.join(runDir, 'basis/BASIS.md'), [
@@ -112,7 +112,7 @@ function seedStudioCase() {
     '| B-001 | Opening cash | bp_number | SRC-1 | number | 600000 | EUR | decision_critical | base | usable | none |',
     '| B-002 | Monthly burn | bp_number | SRC-1 | number | 45000 | EUR | decision_critical | base | usable | none |',
     '| B-003 | Target customers | bp_number | SRC-1 | number | 120 | studios | scenario_material | scenario | conditional | human_now |',
-    '| B-004 | Monthly ARPU | bp_number | SRC-1 | number | 232 | EUR | decision_critical | sensitivity | missing | human_now |',
+    '| B-004 | Monthly ARPU | bp_number | SRC-1 | number | 232 | EUR | decision_critical | sensitivity | conditional | human_now |',
   ].join('\n'), 'utf8')
   fs.writeFileSync(path.join(runDir, 'scenarios/model.json'), JSON.stringify({
     derived: [

@@ -75,3 +75,7 @@ type: Feature
 - why_this_many: 按能力域与 `protected` 审批边界拆为 3 片：① `basis-single-source-v13`（`protected`，升 v13，`artifacts/basis` + `run/gates`）；② `whatif-multi-scenario-calc`（`standard`，`artifacts/scenarios` + `artifacts/basis`）；③ `brief-four-way-crosscheck`（`protected`，`artifacts/decision-brief` + `run/gates`），严守 `R-049` 上限。
 - not_split_because: 三片构成 `basis.json → model.json → DECISION.json` 连续的 v13 数字真源脊柱，顺序落地后共同闭环。
 - landing_order: basis-single-source-v13 → whatif-multi-scenario-calc → brief-four-way-crosscheck
+
+## 落地关联
+
+- change: `basis-single-source-v13` (proposed)

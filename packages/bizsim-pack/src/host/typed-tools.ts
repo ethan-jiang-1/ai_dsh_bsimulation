@@ -394,9 +394,11 @@ const CALC_TOOL_OUTPUT_SCHEMA: Record<string, unknown> = {
           formula_ref: { type: 'string' },
           value: { type: 'number' },
           unit: { type: 'string' },
+          conditional_refs: { type: 'array', items: { type: 'string' } },
         },
       },
     },
+    conditional_refs: { type: 'array', items: { type: 'string' } },
   },
 }
 
@@ -572,7 +574,9 @@ function buildCalcTool(
           formula_ref: item.formula_ref,
           value: sanitizeFiniteNumber(item.value, `outputs.${item.metric_id}.value`),
           unit: item.unit,
+          ...(item.conditional_refs && item.conditional_refs.length > 0 ? { conditional_refs: [...item.conditional_refs] } : {}),
         })),
+        ...(calc.conditional_refs && calc.conditional_refs.length > 0 ? { conditional_refs: [...calc.conditional_refs] } : {}),
       }
     }),
   }

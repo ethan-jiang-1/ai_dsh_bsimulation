@@ -22,7 +22,7 @@ import {
   type StudioCashflowData,
   type StudioCashflowStrategy,
 } from '../../shared/methods/multi-period-cashflow.ts'
-import { basisUnits, numericBasisValues } from '../calc.ts'
+import { eligibleBasisForCalc } from '../calc.ts'
 import type { GateCheckResult } from '../gates/read-state.ts'
 import { caseFiles, describeArtifactProblem, readJsonObject } from '../read.ts'
 import type { RunState } from '../state.ts'
@@ -152,14 +152,21 @@ function resolveAnchorsFromMaps(
   input: CashflowTimeseriesInput,
   basisValues: Readonly<Record<string, number>>,
   basisUnitMap: Readonly<Record<string, string>>,
+  rejected: ReadonlyMap<string, string> = new Map(),
 ): CashflowResolvedAnchors {
+  const checkEligible = (ref: string, label: string): void => {
+    const reason = rejected.get(ref)
+    if (reason !== undefined) throw new Error(`${label} ${ref} is ineligible for calculation (${reason})`)
+  }
   const openingRef = input.opening_cash_basis_ref
+  checkEligible(openingRef, 'opening_cash_basis_ref')
   if (!Object.hasOwn(basisValues, openingRef)) {
     throw new Error(`opening_cash_basis_ref ${openingRef} is missing or non-numeric in basis/basis.json`)
   }
   const openingCash = basisValues[openingRef] ?? Number.NaN
   let safetyBuffer = 0
   if (input.safety_buffer_basis_ref) {
+    checkEligible(input.safety_buffer_basis_ref, 'safety_buffer_basis_ref')
     if (!Object.hasOwn(basisValues, input.safety_buffer_basis_ref)) {
       throw new Error(
         `safety_buffer_basis_ref ${input.safety_buffer_basis_ref} is missing or non-numeric in basis/basis.json`,
@@ -172,6 +179,7 @@ function resolveAnchorsFromMaps(
 
   const allRefs = collectCashflowBasisRefs(input)
   for (const ref of allRefs) {
+    checkEligible(ref, 'referenced basis_ref')
     if (!Object.hasOwn(basisValues, ref)) {
       throw new Error(`referenced basis_ref ${ref} is missing or non-numeric in basis/basis.json`)
     }
@@ -190,6 +198,8 @@ function resolveAnchorsFromMaps(
 function loadBasisMaps(runDir: string): {
   readonly values: Record<string, number>
   readonly units: Record<string, string>
+  readonly conditionalIds: Set<string>
+  readonly rejected: Map<string, string>
 } {
   const basisRes = readJsonObject(runDir, 'basis/basis.json')
   if (!basisRes.ok) {
@@ -199,9 +209,12 @@ function loadBasisMaps(runDir: string): {
         : describeArtifactProblem('basis/basis.json', basisRes),
     )
   }
+  const admitted = eligibleBasisForCalc(basisRes.value.items)
   return {
-    values: Object.fromEntries(numericBasisValues(basisRes.value.items)),
-    units: Object.fromEntries(basisUnits(basisRes.value.items)),
+    values: Object.fromEntries(admitted.values),
+    units: Object.fromEntries(admitted.units),
+    conditionalIds: admitted.conditionalIds,
+    rejected: admitted.rejected,
   }
 }
 
@@ -249,9 +262,13 @@ export function runCashflowCalc(
     )
   }
   const input = parseTimeseriesDocument(tsRes.value)
-  const { values, units } = loadBasisMaps(runDir)
-  const anchors = resolveAnchorsFromMaps(input, values, units)
+  const { values, units, conditionalIds, rejected } = loadBasisMaps(runDir)
+  const anchors = resolveAnchorsFromMaps(input, values, units, rejected)
   const evaluated = evaluateCashflowModel(input, anchors)
+  const conditionalRefs = collectCashflowBasisRefs(input)
+    .filter(ref => conditionalIds.has(ref))
+    .filter((ref, idx, arr) => arr.indexOf(ref) === idx)
+    .sort()
 
   if (write) {
     const rawStrategies = Array.isArray(tsRes.value.strategies) ? tsRes.value.strategies : []
@@ -274,6 +291,7 @@ export function runCashflowCalc(
     method: MULTI_PERIOD_CASHFLOW_METHOD_ID,
     outputs: buildCalcOutputs(evaluated.strategies, evaluated.currency, evaluated.period_unit),
     modelPath: CASHFLOW_FILE,
+    ...(conditionalRefs.length > 0 ? { conditional_refs: conditionalRefs } : {}),
   }
 }
 
@@ -378,8 +396,8 @@ export function checkCashflowScenario(runDir: string, _state: RunState | null): 
 
   try {
     const input = parseTimeseriesDocument(tsRes.value)
-    const { values, units } = loadBasisMaps(runDir)
-    const anchors = resolveAnchorsFromMaps(input, values, units)
+    const { values, units, rejected } = loadBasisMaps(runDir)
+    const anchors = resolveAnchorsFromMaps(input, values, units, rejected)
     const evaluated = evaluateCashflowModel(input, anchors)
 
     if (input.opening_cash !== undefined && Math.abs(input.opening_cash - evaluated.opening_cash) > EPSILON) {

@@ -14,6 +14,8 @@ export interface MethodCalcMetricOutput {
   readonly value: number
   /** Unit string associated with the computed value. */
   readonly unit: string
+  /** Sorted `B-*` IDs with `status: conditional` referenced by this metric (omitted when none). */
+  readonly conditional_refs?: readonly string[] | undefined
 }
 
 /** Deterministic calculation summary produced by `NodeSimulationMethod.runCalc`. */
@@ -26,6 +28,8 @@ export interface MethodCalcResult {
   readonly notApplicableReason?: string | undefined
   /** Case-relative JSON artifact path written or read (e.g. `scenarios/model.json`). */
   readonly modelPath: string
+  /** Sorted unique `B-*` IDs with `status: conditional` used by this calculation (omitted when none). */
+  readonly conditional_refs?: readonly string[] | undefined
 }
 
 /** Studio representation of one validated formula-derived metric. */

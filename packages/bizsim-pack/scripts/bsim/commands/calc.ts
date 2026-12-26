@@ -15,7 +15,10 @@ export const calc = {
       return 0
     }
     for (const row of result.outputs) {
-      process.stdout.write(`${row.metric_id} ${row.formula_ref} = ${row.value} ${row.unit}\n`)
+      const condSuffix = row.conditional_refs && row.conditional_refs.length > 0
+        ? ` [conditional: ${row.conditional_refs.join(', ')}]`
+        : ''
+      process.stdout.write(`${row.metric_id} ${row.formula_ref} = ${row.value} ${row.unit}${condSuffix}\n`)
     }
     return 0
   },

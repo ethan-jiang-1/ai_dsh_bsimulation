@@ -82,7 +82,7 @@ test('nextGate and phaseGates owners use the state schema version for every run 
     candidates: 'validated',
     validated: 'closed',
   }
-  const versions: ReadonlyArray<number | undefined> = [undefined, 7, 8, 9, 10, 11, 12]
+  const versions: ReadonlyArray<number | undefined> = [undefined, 7, 8, 9, 10, 11, 12, 13]
 
   for (const runType of RUN_TYPES) {
     for (const phase of RUN_PHASES) {

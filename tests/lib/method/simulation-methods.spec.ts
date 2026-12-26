@@ -84,16 +84,16 @@ test('shared and node simulation method registries register what-if, reject dupl
     /version mismatch for custom-method: node v2 != shared v1/,
   )
 
-  // 3. state.json v12 records simulation: { method: 'what-if', method_version: 1 }.
-  assert.equal(RUN_SCHEMA_VERSION, 12)
+  // 3. state.json v13 records simulation: { method: 'what-if', method_version: 1 }.
+  assert.equal(RUN_SCHEMA_VERSION, 13)
   const freshState = newState({ runId: 'case-fresh', runType: 'quick_review', bpSha256: 'a'.repeat(64) })
-  assert.equal(freshState.run_schema_version, 12)
+  assert.equal(freshState.run_schema_version, 13)
   assert.deepEqual(freshState.simulation, { method: 'what-if', method_version: 1 })
   assert.equal(validateState(freshState), true)
 
   const initDir = path.join(tempDir('bsim-method-init-'), 'ws', 'runs', 'case-method')
   const created = initRun({ runDir: initDir, bpPath: BP, runType: 'quick_review', simulationMethod: 'what-if' })
-  assert.equal(created.run_schema_version, 12)
+  assert.equal(created.run_schema_version, 13)
   assert.deepEqual(created.simulation, { method: 'what-if', method_version: 1 })
 
   // 4. Reject unknown method before creating runs/ on bsim init --method <unknown>.

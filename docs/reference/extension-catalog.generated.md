@@ -48,6 +48,7 @@
 | `adopt` | — | 1 |
 | `advance` | — | 1 |
 | `archive` | — | 1 |
+| `basis` | — | 1 |
 | `block` | — | 1 |
 | `brief` | — | 1 |
 | `calc` | — | 1 |

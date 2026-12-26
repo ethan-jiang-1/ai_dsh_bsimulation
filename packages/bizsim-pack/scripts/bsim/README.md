@@ -15,6 +15,7 @@ always named after the verb**. This table is that mapping.
 | `runs.ts` | digest, index, list |
 | `export.ts` | export, import |
 | `adopt.ts` | adopt |
+| `basis.ts` | basis |
 | `brief.ts` | brief |
 | `calc.ts` | calc |
 | `check.ts` | check |

@@ -14,7 +14,9 @@ import type { StudioCashflowData } from '../shared/methods/multi-period-cashflow
 import type { StudioDriverSpec, StudioDerivedMetric } from '../lib/methods/types.ts'
 import { columnIndex } from '../lib/md.ts'
 import { caseFiles, isArtifactReadError, readJsonObject } from '../lib/read.ts'
-import { parseStrictNumeric } from '../lib/calc.ts'
+import { INELIGIBLE_BASIS_STATUSES, parseStrictNumeric } from '../lib/calc.ts'
+
+const INELIGIBLE_STATUS_SET = new Set<string>(INELIGIBLE_BASIS_STATUSES)
 import { readState, simulationMethodOf, type RunState } from '../lib/state.ts'
 import { asText, errorMessageOf, isRecord } from '../lib/value.ts'
 import { basisCounts, type BasisStatusCounts } from './basis-counts.ts'
@@ -223,7 +225,10 @@ function readBasis(runDir: string, errors: string[], referencedIds: ReadonlySet<
       : (md.unit ?? '')
     const valStr = clip(effectiveVal, 64)
     const num = parseStrictNumeric(effectiveVal)
-    if (num !== null) numericBasis[id] = num
+    const rawStatus = asText(raw.status).trim()
+    const rawUseMode = asText(raw.use_mode).trim()
+    const isIneligible = INELIGIBLE_STATUS_SET.has(rawStatus) || rawUseMode === 'blocked'
+    if (num !== null && !isIneligible) numericBasis[id] = num
     const unitVal = clip(effectiveUnit, 32)
     unitMap[id] = unitVal
     if (items.length < CAPS.basis || referencedIds.has(id)) {

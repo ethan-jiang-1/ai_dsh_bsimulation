@@ -2,7 +2,7 @@
   "run_id": "case-auth-test",
   "run_type": "quick_review",
   "language": "zh",
-  "run_schema_version": 12,
+  "run_schema_version": 13,
   "simulation": {
     "method": "what-if",
     "method_version": 1

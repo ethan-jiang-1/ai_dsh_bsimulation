@@ -15,7 +15,7 @@
 - language: zh
 - simulation: what-if
 - iteration: 0
-- schema: 12
+- schema: 13
 - active_decision: none
 - active_candidate: none
 
