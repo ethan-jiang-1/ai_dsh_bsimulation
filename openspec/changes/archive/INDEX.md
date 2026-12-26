@@ -88,6 +88,7 @@
 | [2026-12-27-eval-organic-and-explain](2026-12-27-eval-organic-and-explain/proposal.md) | 2026-12-27 | — | 0 | 0 | 0 | 现有 29 条 L3.5 Eval 切片存在提示词喂题（直白点出内部文件名、枚举字段与禁令），且缺乏自然经营者提问的 `organic` 轨与 `explain-the-number` 确定性核对；`probes/eval/run.ts` 缺少 `--pack-dir`、`--variant`、`… | — |
 | [2026-12-27-repo-test-debt-and-mutants](2026-12-27-repo-test-debt-and-mutants/proposal.md) | 2026-12-27 | — | 0 | 0 | 0 | Repo-side evidence tooling for `2026-12-27-shape-evidence-harness` still has three concrete blind spots: 1. `checks/gates/document-only.ts` does not … | — |
 | [2026-12-27-state-truthful-types](2026-12-27-state-truthful-types/proposal.md) | 2026-12-27 | — | 0 | 0 | 0 | The runtime-state types still hide their real shape: `cockpit/projection.ts` hangs a `gate` partner list on a `string[]` expando, the rerun invalidat… | — |
+| [2026-12-27-write-path-atomicity](2026-12-27-write-path-atomicity/proposal.md) | 2026-12-27 | run/lifecycle, run/protocol | 3 | 1 | 0 | After `cockpit-contract-truth` locked `_run-settings.json` and `state-truthful-types` tightened runtime state types, four concurrent/atomicity write-… | — |
 
 ## Sealed epochs
 

@@ -109,7 +109,7 @@ Case-domain commands, lifecycle moves, and identity transfers SHALL read and wri
 
 ### Requirement: Intake ingest copies and converts closed-format documents or directories into a workspace inbox
 
-`bsim ingest <source> --workspace <dir>` SHALL read an external file or directory read-only and stage converted Markdown, raw copies, `BP.md`, and a relative-path `manifest.json` under `<workspace>/runs/_inbox-<id>/`. Standalone inputs SHALL accept only `.docx`, `.pdf`, `.pptx`, `.md`, `.markdown`, and `.txt`, refusing unsafe targets and budget overflows without residue. Extracted files SHALL carry shared `signals` and `notices` (`ingest-contract.ts`).
+`bsim ingest <source> --workspace <dir>` SHALL read external sources read-only, write `raw/*`, `extracted/*`, `BP.md`, and relative-path `manifest.json` atomically in a staging dir, and rename it into `<workspace>/runs/_inbox-<id>/`. Standalone inputs SHALL accept only `.docx`, `.pdf`, `.pptx`, `.md`, `.markdown`, and `.txt` with zero residue on failure. `assertContainedInbox()` SHALL run `validateIngestManifestShape()` (`invalid_inbox`). Extracted files carry `signals`/`notices`.
 
 #### Scenario: Single DOCX, PPTX, PDF, and Markdown files convert deterministically into a workspace inbox
 
@@ -126,6 +126,11 @@ Case-domain commands, lifecycle moves, and identity transfers SHALL read and wri
 - **WHEN** `bsim ingest` runs on an external directory containing mixed narrative documents alongside spreadsheets (`.xlsx`/`.xlsm`/`.csv`/`.tsv` or binary `.xls`/`.xlsb`), mixed text-and-image PDFs (including `/Subtype /Form` XObjects), unsupported asset files, scanned PDFs, or total converted content exceeding `maxAssembledChars`
 - **THEN** readable narrative documents and `.xlsx`/`.xlsm`/`.csv`/`.tsv` spreadsheets are copied and converted into `extracted/` (hidden/veryHidden XLSX sheets skipped with `signals.hiddenSheetCount`; uncached formula cells lacking `<v>` counted in `signals.uncachedFormulaCount`; truncation notes avoid misleading `preserved in raw/` claims), binary `.xls`/`.xlsb` files are preserved raw in `raw/` with an unparsed placeholder and recorded with `status: 'raw_only'` (`rawOnly: true`) counted in `summary.rawOnly` rather than `summary.converted` or `summary.skipped`, mixed PDFs walk `/Root -> /Pages -> /Kids` (falling back with `signals.pageOrderApprox: true` when broken on multi-page PDFs) and expand `/Subtype /Form` XObjects before recording true 1-based `signals.imageOnlyPages`, `manifest.json` records `bpTruncated` and `omittedFromBp` when `BP.md` assembly truncates, skipped/unsupported assets and scanned PDFs are itemized without counting non-document assets toward `maxFiles`, and internal symlinks are skipped without escaping the folder
 
+#### Scenario: Atomic staging faults clean up without residue and malformed inbox manifests fail closed
+
+- **WHEN** an atomic rename fails mid-ingest or `assertContainedInbox()` receives a `manifest.json` with invalid `files`, `signals`, `notices`, `omittedFromBp`, or `bpTruncated` structure
+- **THEN** ingest throws without leaving `_inbox-*`, staging, `.tmp`, or newly created empty `runs/` residue, and `assertContainedInbox()` fails closed with error code `invalid_inbox`
+
 ### Requirement: Case init guards binary BPs and atomically freezes a staged inbox into input materials
 
 `bsim init` SHALL refuse binary or NUL-bearing payloads passed to `--bp` before creating a case, and SHALL accept `--inbox <dir>` (mutually exclusive with `--bp`) for a contained `<workspace>/runs/_inbox-*` directory, atomically freezing `input/BP.md`, `input/BP.source.json`, and `input/materials/` (`manifest.json` plus `extracted/*.md`) into `<workspace>/runs/case-<slug>/` and removing the staged inbox only after the case commits.
@@ -139,3 +144,12 @@ Case-domain commands, lifecycle moves, and identity transfers SHALL read and wri
 
 - **WHEN** `bsim init --workspace <ws> --inbox <ws>/runs/_inbox-<id> --type quick_review` succeeds
 - **THEN** the new case passes `structure` checks with `input/BP.md` matching `bp_sha256`, preserves `input/materials/manifest.json` and `input/materials/extracted/*.md` with relative-only paths, and removes `<ws>/runs/_inbox-<id>`
+
+### Requirement: Setup registry and host session marks persist atomically under locks
+
+Setup registry writes, removals, and `bsim uninstall` rollbacks SHALL serialize under the shared `withFileLock` primitive (`<home>/bizsim/.setup.lock`), refuse symlinked dirs or non-regular leaves, and replace `setup.json` atomically via temp file + rename. Host `view-sessions` and `reset-sessions` marks SHALL likewise commit atomically, preserving prior files and leaving no `.tmp` residue on failure.
+
+#### Scenario: Concurrent setup writers preserve all profiles and failed renames preserve prior files
+
+- **WHEN** two processes call `writeSetup` concurrently on the same DSH home, or `renameSync` fails during `writeSetup`, `markHostViewSession`, or `markHostResetSession`
+- **THEN** concurrent setup writes serialize under `.setup.lock` without losing either profile, and rename failures leave the prior `setup.json`, `view-sessions`, and `reset-sessions` files byte-identical with zero leftover `.tmp` files

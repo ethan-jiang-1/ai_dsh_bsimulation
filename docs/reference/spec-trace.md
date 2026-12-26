@@ -168,6 +168,7 @@ block instead of scanning the whole table.
 | run/lifecycle | CLI commands report missing, unreadable, malformed, or non-object artifacts by name | `tests/cli/adversarial-matrix.e2e.ts` :: calc, research, and import fail with explicit object-JSON errors on null JSON instead of TypeError |
 | run/lifecycle | Intake ingest copies and converts closed-format documents or directories into a workspace inbox | `tests/lib/run/ingest.spec.ts` :: ingestToInbox handles multi-file directories safely: converts docs, skips Excel/symlinks, flags scanned PDFs, and enforces caps & sensitive roots |
 | run/lifecycle | Case init guards binary BPs and atomically freezes a staged inbox into input materials | `tests/cli/ingest-init.spec.ts` :: bsim ingest stages a DOCX and bsim init --inbox freezes input/materials and cleans up _inbox-* |
+| run/lifecycle | Setup registry and host session marks persist atomically under locks | `tests/lib/run/write-path-atomicity.e2e.ts` :: writeSetup serializes concurrent cross-process writers under the setup lock without losing profiles |
 | run/protocol | Phases advance only through bsim | `tests/cli/surface.e2e.ts` :: advance refuses a phase jump and leaves state unchanged |
 | run/protocol | state.json has one atomic writer with bounded lock wait | `tests/lib/run/state.e2e.ts` :: mutateState does not commit state.json when deriving CURRENT.md fails |
 | run/protocol | BP and Basis are frozen with source provenance and digest fail-closed | `tests/cli/adversarial-matrix.e2e.ts` :: bsim digest refuses corrupt state.json and non-object sources.json |
@@ -180,6 +181,8 @@ block instead of scanning the whole table.
 | run/protocol | Case compass, entry skill, and bounded entry are derived from state | `tests/lib/run/navigation.e2e.ts` :: the compass is derived, route-aware, and byte-identical |
 | run/protocol | A case records its delivery language | `tests/cli/case-creation.e2e.ts` :: init resolves the interface locale, records its provenance, and warns on the default |
 | run/protocol | A run declares a closed-enum run posture | `tests/lib/gates/frame-binding.spec.ts` :: a v11 frame without a posture table fails |
+| run/protocol | Receipt appends serialize under the case lock against rerun invalidation | `tests/lib/run/write-path-atomicity.e2e.ts` :: present and ask receipt appends serialize under the case lock against concurrent rerun invalidation |
+| run/protocol | Retry circuit breaker fingerprints case state by content rather than mtime | `tests/lib/run/write-path-atomicity.e2e.ts` :: retry-breaker fingerprints state.json by content hash rather than mtimeMs |
 
 The sole-writer row proves a **detectable inconsistent edit**, not authorship: a
 coherent edit that also repairs `CURRENT.md` and the digests is not
