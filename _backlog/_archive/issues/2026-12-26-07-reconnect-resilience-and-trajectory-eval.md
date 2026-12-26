@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-26
 type: Task
+review: agent
+reviewed: 2026-12-26
+reviewer: subagent:fa98bb89-df75-4546-b86a-228a858788a0
+review_note: AC1: packages/bizsim-pack/src/client/decision/brief.tsx + src/client/decision/dossier-sections.tsx + src/client/contract/{types,dictionaries-zh,dictionaries-en}.ts + src/client/registration.tsx + tests/contracts/dsh-whole-client-reconnect.vitest.ts + tests/contracts/cockpit-first-screen.spec.ts + pnpm test:client:whole (6/7 parallel, dsh-whole-client-decision.vitest.ts 14/14 standalone); AC2: packages/bizsim-pack/src/lib/trajectory-diagnose.ts + tests/fixtures/session/{outside-case-read,tool-desc-language-drift}.known-bad.v4.jsonl + tests/lib/evidence/trajectory-diagnose.spec.ts (COMMAND_VALUE_FLAGS 6 boundary cases, 20/20 + 26/26 post-fix); AC3: probes/eval/fixtures.ts + probes/eval/cases/{basis-incomplete-image-pdf-materials,basis-conflicting-numbers-hard-constraint,compact-restricted-rerun-iter2-basis}/case.json + tests/checks/eval/eval-self-check.test.ts + pnpm probe:eval -- --self-check (29/29, evalSetSha=35397b67d007); AC4: pnpm verify --strict-warnings (32/32) + pnpm test:spec (re-run 5/5 59/59) + pnpm test:e2e (re-run lifecycle.e2e.ts 7/7) + pnpm test:checks (fixed tests/lib/method/multi-period-cashflow.spec.ts -> 3/3 34/34); T-027 and T-023 remain explicitly open/human-owned.
 ---
 
 # Issue: 长跑断线自恢复状态机与高危实跑轨迹体检闭环（#5）
 
-> 研究来源：[live-run-reliability-and-trust-ux](../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
+> 研究来源：[live-run-reliability-and-trust-ux](../../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
 
 ## 问题与期望结果
 
@@ -19,9 +23,9 @@ type: Task
 
 ## 当前情况
 
-- 自动绑定逻辑位于 [brief.tsx](../../packages/bizsim-pack/src/client/decision/brief.tsx)（历史相关缺陷：[BUG-1200](../_archive/bugs/BUG-1200-resume-draft-uninjected-conversation.md)、[BUG-1201](../_archive/bugs/BUG-1201-resume-blank-session-locked-readonly.md)）。
-- 轨迹诊断器位于 [trajectory-diagnose.ts](../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts)。
-- L3.5 评测框架位于 [probes/eval/README.md](../../probes/eval/README.md)（`probes/eval/cases/`）。
+- 自动绑定逻辑位于 [brief.tsx](../../../packages/bizsim-pack/src/client/decision/brief.tsx)（历史相关缺陷：[BUG-1200](../bugs/BUG-1200-resume-draft-uninjected-conversation.md)、[BUG-1201](../bugs/BUG-1201-resume-blank-session-locked-readonly.md)）。
+- 轨迹诊断器位于 [trajectory-diagnose.ts](../../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts)。
+- L3.5 评测框架位于 [probes/eval/README.md](../../../probes/eval/README.md)（`probes/eval/cases/`）。
 - 对应调研结论 `#5` 已定稿并通过定性前对抗自审（修正测试目录至 `tests/contracts/`），本卡停在 `推敲中` 供用户 Review。
 
 ## 未决问题
@@ -44,7 +48,7 @@ type: Task
 - **无头 L3.5 高危阶段切片（`probes/eval/cases/`）**：
   - 固化 3 组高危用例（无 Key 跑 `--self-check`，有 Key 留存 `transcripts/`）：① 残缺材料 + 图片页混排 BP；② 数字自相矛盾 + 未达硬约束 BP；③ `restricted` 敏感材料 + 压缩后/`iteration >= 2` 重跑续跑。
 - **合规边界**：不把浏览器 WS 塞进无头 `probes/eval`；`T-027` 待有真实登录模型时录制并通过 `tools/evidence/project-session.ts` 投影；`T-023` 真人 L4 走查严格保留人工执行，绝不以代理走查替代。
-- **禁区与触发器核对**：守住 [R-001](../../openspec/rejected/platform.md#r-001)（不改 `vendor/dsh/`）、[R-046](../../openspec/rejected/cockpit.md#r-046)（不在 `pnpm test` 塞真 Chrome）、[R-049](../../openspec/rejected/repo.md#r-049)、[R-054](../../openspec/rejected/repo.md#r-054)（复用原生 `probes/eval`，不把 `n=1` 当发布硬门禁）；直接回应 `T-035`、`T-036`，明确说明 `T-023` / `T-027` 边界。
+- **禁区与触发器核对**：守住 [R-001](../../../openspec/rejected/platform.md#r-001)（不改 `vendor/dsh/`）、[R-046](../../../openspec/rejected/cockpit.md#r-046)（不在 `pnpm test` 塞真 Chrome）、[R-049](../../../openspec/rejected/repo.md#r-049)、[R-054](../../../openspec/rejected/repo.md#r-054)（复用原生 `probes/eval`，不把 `n=1` 当发布硬门禁）；直接回应 `T-035`、`T-036`，明确说明 `T-023` / `T-027` 边界。
 
 ## OpenSpec 落点
 
@@ -72,4 +76,4 @@ type: Task
 
 ## 落地关联
 
-- change: `reconnect-resilience-and-trajectory-eval` (proposed)
+- change: `reconnect-resilience-and-trajectory-eval` (archived 2026-12-26)
