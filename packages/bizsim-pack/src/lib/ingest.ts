@@ -415,7 +415,7 @@ function buildDirectoryBpMarkdown(
   includedFiles: readonly ConvertedItem[],
   warnings: readonly string[],
   maxChars: number,
-): { markdown: string; bpTruncated: boolean; omittedFromBp: string[] } {
+): { markdown: string; bpTruncated: boolean; omittedFromBp: string[]; truncatedInBp: string[] } {
   const lines = [
     '# Business Plan & Project Materials (Ingested)',
     '',
@@ -436,6 +436,7 @@ function buildDirectoryBpMarkdown(
   let body = `${lines.join('\n')}\n`
   let bpTruncated = false
   const omittedFromBp: string[] = []
+  const truncatedInBp: string[] = []
   for (let i = 0; i < includedFiles.length; i += 1) {
     const file = includedFiles[i]
     if (!file) continue
@@ -453,10 +454,11 @@ function buildDirectoryBpMarkdown(
     // `content.trim()` drops the note's trailing blank and the piece appends two
     // newlines, so reserve that exact suffix before slicing (BUG-1167 review).
     const contentBudget = Math.max(0, remaining - 2)
-    const content = file.markdown.length > contentBudget
+    const fileTruncated = file.markdown.length > contentBudget
+    const content = fileTruncated
       ? `${file.markdown.slice(0, Math.max(0, contentBudget - truncatedNote.length))}${truncatedNote}`
       : file.markdown
-    if (file.markdown.length > contentBudget) bpTruncated = true
+    if (fileTruncated) bpTruncated = true
     const piece = `${header}${content.trim()}\n\n`
     if (body.length + piece.length > maxChars) {
       bpTruncated = true
@@ -465,6 +467,7 @@ function buildDirectoryBpMarkdown(
       if (body.length + note.length <= maxChars) body += note
       break
     }
+    if (fileTruncated) truncatedInBp.push(file.relPath)
     body += piece
   }
   const out = `${body.trim()}\n`
@@ -472,6 +475,7 @@ function buildDirectoryBpMarkdown(
     markdown: out.length <= maxChars ? out : out.slice(0, maxChars),
     bpTruncated,
     omittedFromBp,
+    truncatedInBp,
   }
 }
 
@@ -655,8 +659,21 @@ function processDirectory(source: SafeSourceRoot, inboxDir: string, limits: Inge
     }
     if (converted.status !== 'converted' && converted.status !== 'raw_only') {
       skippedCount += 1
-      files.push({ relPath: item.rel, format: converted.format, status: 'skipped', reason: converted.status })
+      const skippedSignals = compactIngestSignals(converted.meta.signals)
+      const skippedBase: IngestFileRecord = {
+        relPath: item.rel,
+        format: converted.format,
+        status: 'skipped',
+        reason: converted.status,
+        ...(skippedSignals ? { signals: skippedSignals } : {}),
+      }
+      const skippedNotices = deriveIngestFileNotices(skippedBase)
+      const skippedRecord: IngestFileRecord = skippedNotices.length > 0
+        ? { ...skippedBase, notices: skippedNotices }
+        : skippedBase
+      files.push(skippedRecord)
       warnings.push(`Skipped ${item.rel} (${converted.status})`)
+      warnings.push(...formatFileNoticeWarnings(item.rel, skippedRecord))
       continue
     }
     if (converted.status === 'raw_only') rawOnlyCount += 1
@@ -698,6 +715,17 @@ function processDirectory(source: SafeSourceRoot, inboxDir: string, limits: Inge
   }
 
   const assembled = buildDirectoryBpMarkdown(includedItems, warnings, limits.maxAssembledChars)
+  if (assembled.truncatedInBp.length > 0) {
+    const truncatedSet = new Set(assembled.truncatedInBp)
+    for (let i = 0; i < files.length; i += 1) {
+      const rec = files[i]
+      if (!rec || !truncatedSet.has(rec.relPath)) continue
+      const nextNotices = [...(rec.notices ?? [])]
+      if (!nextNotices.includes('bp_assembled_truncated')) nextNotices.push('bp_assembled_truncated')
+      files[i] = { ...rec, notices: nextNotices }
+    }
+    warnings.push(`BP.md summary budget reached; partially truncated files: ${assembled.truncatedInBp.join(', ')}`)
+  }
   if (assembled.bpTruncated && assembled.omittedFromBp.length > 0) {
     warnings.push(`BP.md summary budget reached; omitted files: ${assembled.omittedFromBp.join(', ')}`)
   }

@@ -1,5 +1,9 @@
 import path from 'node:path'
-import { coverageItemMatchesFile, summarizeManifestCoverageGaps } from '../../shared/ingest-contract.ts'
+import {
+  coverageItemMatchesFile,
+  summarizeManifestCoverageGaps,
+  validateIngestManifestShape,
+} from '../../shared/ingest-contract.ts'
 import { gateData } from './gate-data.ts'
 import { caseFiles, readJsonObject } from '../read.ts'
 import { hasSectionContent, sectionTable } from '../md.ts'
@@ -274,12 +278,17 @@ function checkIngestManifestCoverage(
   errors: string[],
 ): void {
   const rel = 'input/materials/manifest.json'
-  const res = readJsonObject(runDir, rel)
+  const res = readJsonObject(runDir, rel, { rejectSymlinks: true })
   if (!res.ok) {
     if (res.status === 'absent') return
     let detail: string = res.error.message || res.status
     if (detail.startsWith(rel)) detail = detail.slice(rel.length).replace(/^\s*[:：]?\s*/, '')
     errors.push(`${rel}: ${detail === '' ? res.status : detail}`)
+    return
+  }
+  const shapeErrors = validateIngestManifestShape(res.value)
+  if (shapeErrors.length > 0) {
+    for (const err of shapeErrors) errors.push(`${rel}: ${err}`)
     return
   }
   const gaps = summarizeManifestCoverageGaps(res.value)

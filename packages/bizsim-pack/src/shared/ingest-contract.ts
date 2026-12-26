@@ -30,6 +30,7 @@ export const GATING_INGEST_NOTICES: readonly IngestNoticeCode[] = [
   'spreadsheet_truncated',
   'raw_only_spreadsheet',
   'scanned_pdf',
+  'bp_assembled_truncated',
 ]
 
 const GATING_NOTICE_SET = new Set<string>(GATING_INGEST_NOTICES)
@@ -218,6 +219,86 @@ function asStringList(raw: unknown): string[] {
   return Array.isArray(raw) ? raw.filter((v): v is string => typeof v === 'string' && v.trim() !== '') : []
 }
 
+const SIGNAL_COUNT_KEYS = [
+  'chartCount',
+  'imageCount',
+  'hiddenSlideCount',
+  'uncachedFormulaCount',
+  'hiddenSheetCount',
+] as const
+
+const SIGNAL_PAGE_LIST_KEYS = ['imageOnlyPages', 'imageSlides'] as const
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function validateSignalShape(raw: unknown, prefix: string, errors: string[]): void {
+  if (!isPlainRecord(raw)) {
+    errors.push(`${prefix} must be an object`)
+    return
+  }
+  for (const key of SIGNAL_PAGE_LIST_KEYS) {
+    const val = raw[key]
+    if (val === undefined) continue
+    if (!Array.isArray(val) || val.some(n => typeof n !== 'number' || !Number.isInteger(n) || n <= 0)) {
+      errors.push(`${prefix}.${key} must be an array of positive integers`)
+    }
+  }
+  for (const key of SIGNAL_COUNT_KEYS) {
+    const val = raw[key]
+    if (val === undefined) continue
+    if (typeof val !== 'number' || !Number.isFinite(val) || val < 0) {
+      errors.push(`${prefix}.${key} must be a non-negative number`)
+    }
+  }
+  if (raw.pageOrderApprox !== undefined && typeof raw.pageOrderApprox !== 'boolean') {
+    errors.push(`${prefix}.pageOrderApprox must be a boolean`)
+  }
+}
+
+/**
+ * Validate optional structural subfields on a parsed `input/materials/manifest.json`
+ * object so malformed `files`, `signals`, `notices`, `omittedFromBp`, or `bpTruncated`
+ * values fail closed instead of being silently treated as empty.
+ * @param manifest - Parsed JSON object from `input/materials/manifest.json`.
+ * @returns List of human-readable schema errors (empty when valid).
+ */
+export function validateIngestManifestShape(manifest: Readonly<Record<string, unknown>>): string[] {
+  const errors: string[] = []
+  if (manifest.files !== undefined) {
+    if (!Array.isArray(manifest.files)) {
+      errors.push('files must be an array')
+    } else {
+      for (const [idx, entry] of manifest.files.entries()) {
+        const prefix = `files[${idx}]`
+        if (!isPlainRecord(entry)) {
+          errors.push(`${prefix} must be an object`)
+          continue
+        }
+        if (typeof entry.relPath !== 'string' || entry.relPath.trim() === '') {
+          errors.push(`${prefix}.relPath must be a non-empty string`)
+        }
+        if (entry.notices !== undefined && (!Array.isArray(entry.notices) || entry.notices.some(v => typeof v !== 'string'))) {
+          errors.push(`${prefix}.notices must be an array of strings`)
+        }
+        if (entry.signals !== undefined) {
+          validateSignalShape(entry.signals, `${prefix}.signals`, errors)
+        }
+      }
+    }
+  }
+  if (manifest.omittedFromBp !== undefined) {
+    if (!Array.isArray(manifest.omittedFromBp) || manifest.omittedFromBp.some(v => typeof v !== 'string' || v.trim() === '')) {
+      errors.push('omittedFromBp must be an array of non-empty strings')
+    }
+  }
+  if (manifest.bpTruncated !== undefined && typeof manifest.bpTruncated !== 'boolean') {
+    errors.push('bpTruncated must be a boolean')
+  }
+  return errors
+}
+
 /**
  * Collect every file in a parsed `manifest.json` object that requires honest
  * `BASIS.md ## Coverage` disclosure (`partial` or `missing`).
@@ -239,18 +320,17 @@ export function summarizeManifestCoverageGaps(manifest: Readonly<Record<string, 
 
   const files = Array.isArray(manifest.files) ? manifest.files : []
   for (const entry of files) {
-    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
-    const obj = entry as Record<string, unknown>
-    const relPath = typeof obj.relPath === 'string' ? obj.relPath : ''
+    if (!isPlainRecord(entry)) continue
+    const relPath = typeof entry.relPath === 'string' ? entry.relPath : ''
     if (!relPath) continue
     const record: IngestFileRecord = {
       relPath,
-      format: typeof obj.format === 'string' ? obj.format : undefined,
-      status: typeof obj.status === 'string' ? obj.status : '',
-      truncated: obj.truncated === true ? true : undefined,
-      rawOnly: obj.rawOnly === true ? true : undefined,
-      signals: asSignalRecord(obj.signals),
-      notices: asStringList(obj.notices) as IngestNoticeCode[],
+      format: typeof entry.format === 'string' ? entry.format : undefined,
+      status: typeof entry.status === 'string' ? entry.status : '',
+      truncated: entry.truncated === true ? true : undefined,
+      rawOnly: entry.rawOnly === true ? true : undefined,
+      signals: asSignalRecord(entry.signals),
+      notices: asStringList(entry.notices) as IngestNoticeCode[],
     }
     for (const code of [...(record.notices ?? []), ...deriveIngestFileNotices(record)]) {
       if (isGatingIngestNotice(code)) add(relPath, code)
@@ -259,6 +339,11 @@ export function summarizeManifestCoverageGaps(manifest: Readonly<Record<string, 
 
   for (const omitted of asStringList(manifest.omittedFromBp)) {
     add(omitted, 'bp_assembled_truncated')
+  }
+
+  if (manifest.bpTruncated === true) {
+    const hasBpTruncatedGap = [...byFile.values()].some(set => set.has('bp_assembled_truncated'))
+    if (!hasBpTruncatedGap) add('BP.md', 'bp_assembled_truncated')
   }
 
   return [...byFile.entries()].map(([relPath, notices]) => ({

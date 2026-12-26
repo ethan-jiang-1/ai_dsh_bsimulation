@@ -526,4 +526,100 @@ test('checkSources enforces BASIS.md ## Coverage disclosure for manifest readabi
   assert.equal(symRes.ok, false)
   assert.match(symRes.errors.join('; '), /manifest\.json|symlink/i)
   fs.rmSync(outside, { force: true })
+
+  // Non-object JSON (`null`, `[]`) and directory swap fail closed.
+  for (const payload of ['null\n', '[]\n']) {
+    const nonObjRun = freshRun({ type: 'quick_review' })
+    writeBasis(nonObjRun)
+    write(nonObjRun, 'input/materials/manifest.json', payload)
+    const nonObj = runGate(nonObjRun, 'sources')
+    assert.equal(nonObj.ok, false)
+    assert.match(nonObj.errors.join('; '), /input\/materials\/manifest\.json/)
+  }
+
+  const dirRun = freshRun({ type: 'quick_review' })
+  writeBasis(dirRun)
+  fs.mkdirSync(path.join(dirRun, 'input/materials/manifest.json'), { recursive: true })
+  const dirRes = runGate(dirRun, 'sources')
+  assert.equal(dirRes.ok, false)
+  assert.match(dirRes.errors.join('; '), /input\/materials\/manifest\.json/)
+
+  // Internal symlink (`-> ../../state.json`) and dangling internal symlink fail closed.
+  const internalSymRun = freshRun({ type: 'quick_review' })
+  writeBasis(internalSymRun)
+  const internalMatDir = path.join(internalSymRun, 'input/materials')
+  fs.mkdirSync(internalMatDir, { recursive: true })
+  fs.symlinkSync('../../state.json', path.join(internalMatDir, 'manifest.json'))
+  const internalSym = runGate(internalSymRun, 'sources')
+  assert.equal(internalSym.ok, false)
+  assert.match(internalSym.errors.join('; '), /manifest\.json|symlink/i)
+
+  const danglingSymRun = freshRun({ type: 'quick_review' })
+  writeBasis(danglingSymRun)
+  const danglingMatDir = path.join(danglingSymRun, 'input/materials')
+  fs.mkdirSync(danglingMatDir, { recursive: true })
+  fs.symlinkSync('./does-not-exist.json', path.join(danglingMatDir, 'manifest.json'))
+  const danglingSym = runGate(danglingSymRun, 'sources')
+  assert.equal(danglingSym.ok, false)
+  assert.match(danglingSym.errors.join('; '), /manifest\.json|symlink/i)
+
+  // Malformed subfields fail closed instead of silently reading as empty.
+  for (const manifest of [
+    { schema: 1, files: 'bad' },
+    { schema: 1, files: [], omittedFromBp: 'x' },
+    { schema: 1, files: [{ relPath: 'a.pdf', status: 'converted', signals: { imageOnlyPages: ['2'] } }] },
+    { schema: 1, files: [], bpTruncated: 'yes' },
+  ]) {
+    const badShapeRun = freshRun({ type: 'quick_review' })
+    writeBasis(badShapeRun)
+    write(badShapeRun, 'input/materials/manifest.json', `${JSON.stringify(manifest)}\n`)
+    const badShape = runGate(badShapeRun, 'sources')
+    assert.equal(badShape.ok, false)
+    assert.match(badShape.errors.join('; '), /input\/materials\/manifest\.json/)
+  }
+
+  // `raw_only`, `scanned_pdf`, and `imageOnlyPages` require disclosure even with empty `notices`.
+  const derivedRun = freshRun({ type: 'quick_review' })
+  writeBasis(derivedRun)
+  write(derivedRun, 'input/materials/manifest.json', `${JSON.stringify({
+    schema: 1,
+    files: [
+      { relPath: 'fin/old.xls', status: 'raw_only', notices: [] },
+      { relPath: 'scan/doc.pdf', status: 'scanned_pdf', notices: [] },
+      { relPath: 'deck/mix.pdf', status: 'converted', notices: [], signals: { imageOnlyPages: [2] } },
+    ],
+  }, null, 2)}\n`)
+  const derivedRes = runGate(derivedRun, 'sources')
+  assert.equal(derivedRes.ok, false)
+  const derivedMsg = derivedRes.errors.join('; ')
+  assert.match(derivedMsg, /fin\/old\.xls/)
+  assert.match(derivedMsg, /scan\/doc\.pdf/)
+  assert.match(derivedMsg, /deck\/mix\.pdf/)
+
+  // Partial `BP.md` truncation requires disclosure both via per-file notice and bare `bpTruncated: true`.
+  const partialBpRun = freshRun({ type: 'quick_review' })
+  writeBasis(partialBpRun)
+  write(partialBpRun, 'input/materials/manifest.json', `${JSON.stringify({
+    schema: 1,
+    bpTruncated: true,
+    files: [{ relPath: '01-plan.md', status: 'converted', notices: ['bp_assembled_truncated'] }],
+  }, null, 2)}\n`)
+  const partialBp = runGate(partialBpRun, 'sources')
+  assert.equal(partialBp.ok, false)
+  assert.match(partialBp.errors.join('; '), /01-plan\.md/)
+  assert.match(partialBp.errors.join('; '), /bp_assembled_truncated/)
+  appendCoverageRow(partialBpRun, '| 01-plan.md | required | partial | human_now |')
+  assert.equal(runGate(partialBpRun, 'sources').ok, true)
+
+  const bareTruncRun = freshRun({ type: 'quick_review' })
+  writeBasis(bareTruncRun)
+  write(bareTruncRun, 'input/materials/manifest.json', `${JSON.stringify({
+    schema: 1,
+    bpTruncated: true,
+    files: [{ relPath: '01-plan.md', status: 'converted' }],
+  }, null, 2)}\n`)
+  const bareTrunc = runGate(bareTruncRun, 'sources')
+  assert.equal(bareTrunc.ok, false)
+  assert.match(bareTrunc.errors.join('; '), /BP\.md/)
+  assert.match(bareTrunc.errors.join('; '), /bp_assembled_truncated/)
 })

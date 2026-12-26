@@ -11,5 +11,5 @@ Both `## Sources` Markdown and `basis/sources.json` SHALL validate `kind`, `read
 
 #### Scenario: Ingested readability blind spots require honest Coverage disclosure and fail closed on corrupt manifests
 
-- **WHEN** a case contains `input/materials/manifest.json` (read contained fail-closed) with any gating notice (`pdf_image_pages`, `pptx_embedded_images`, `docx_embedded_images`, `xlsx_uncached_formulas`, `spreadsheet_truncated`, `raw_only_spreadsheet`, `scanned_pdf`) or `omittedFromBp` entry, versus malformed/non-object/unreadable/symlinked JSON, versus a plain `--bp` case with no manifest
+- **WHEN** a case contains `input/materials/manifest.json` (read contained fail-closed) with any gating notice (`pdf_image_pages`, `pptx_embedded_images`, `docx_embedded_images`, `xlsx_uncached_formulas`, `spreadsheet_truncated`, `raw_only_spreadsheet`, `scanned_pdf`, `bp_assembled_truncated`) or `omittedFromBp` entry, versus malformed/non-object/unreadable/symlinked JSON, versus a plain `--bp` case with no manifest
 - **THEN** missing disclosures, `state: available` rows, partial-filename collisions (such as `extra.pdf` for `a.pdf`), and malformed/unreadable/symlinked manifests fail `bsim check --gate sources`, matching exact `relPath` or basename-boundary `partial`/`missing` rows pass, and absent manifests remain allowed

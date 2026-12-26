@@ -377,9 +377,10 @@ function extractChartSeriesName(serXml: string, index: number): string {
 }
 
 function extractChartTitle(chartXml: string): string {
-  const titleRange = collectBalancedTagRanges(chartXml, 'title').ranges[0]
+  const headerScope = removeBalancedTagRanges(chartXml, 'plotArea')
+  const titleRange = collectBalancedTagRanges(headerScope, 'title').ranges[0]
   if (!titleRange) return ''
-  const titleXml = chartXml.slice(titleRange[0], titleRange[1])
+  const titleXml = headerScope.slice(titleRange[0], titleRange[1])
   const textParts: string[] = []
   for (const [start, end] of collectBalancedTagRanges(titleXml, 't').ranges) {
     const text = decodeXmlEntities(unwrapOuterTag(titleXml.slice(start, end))).trim()
@@ -394,8 +395,8 @@ function extractChartMarkdown(rawChartXml: string): string {
   const clean = stripXmlTagPrefixes(stripXmlComments(rawChartXml))
   const seriesBlocks = extractBalancedTags(clean, 'ser')
   if (seriesBlocks.length === 0) return ''
-  const categories: string[] = []
-  const seenCatIdx = new Set<number>()
+  const categoryByIdx = new Map<number, string>()
+  const allIndices = new Set<number>()
   const seriesRows: { name: string; values: Map<number, string> }[] = []
   for (const [index, serXml] of seriesBlocks.entries()) {
     const name = extractChartSeriesName(serXml, index)
@@ -405,31 +406,19 @@ function extractChartMarkdown(rawChartXml: string): string {
       ?? collectBalancedTagRanges(serXml, 'yVal').ranges[0]
     const catPts = catRange ? extractChartPoints(serXml.slice(catRange[0], catRange[1])) : new Map<number, string>()
     const valPts = valRange ? extractChartPoints(serXml.slice(valRange[0], valRange[1])) : new Map<number, string>()
-    for (const [idx, label] of [...catPts.entries()].sort(([a], [b]) => a - b)) {
-      if (seenCatIdx.has(idx)) continue
-      seenCatIdx.add(idx)
-      categories.push(label)
+    for (const [idx, label] of catPts.entries()) {
+      if (!categoryByIdx.has(idx)) categoryByIdx.set(idx, label)
+      allIndices.add(idx)
     }
+    for (const idx of valPts.keys()) allIndices.add(idx)
     seriesRows.push({ name, values: valPts })
   }
-  const indices = [...seenCatIdx].sort((a, b) => a - b)
-  if (indices.length === 0) {
-    for (const s of seriesRows) {
-      for (const idx of s.values.keys()) {
-        if (seenCatIdx.has(idx)) continue
-        seenCatIdx.add(idx)
-        indices.push(idx)
-      }
-    }
-    indices.sort((a, b) => a - b)
-    for (const idx of indices) categories.push(String(idx + 1))
-  }
+  const indices = [...allIndices].sort((a, b) => a - b)
   if (indices.length === 0 || seriesRows.every(s => s.values.size === 0)) return ''
   const header = ['Category', ...seriesRows.map(s => s.name)]
   const rows: string[][] = [header]
-  for (let i = 0; i < indices.length; i += 1) {
-    const idx = indices[i] ?? i
-    rows.push([categories[i] ?? String(idx + 1), ...seriesRows.map(s => s.values.get(idx) ?? '')])
+  for (const idx of indices) {
+    rows.push([categoryByIdx.get(idx) ?? String(idx + 1), ...seriesRows.map(s => s.values.get(idx) ?? '')])
   }
   const title = extractChartTitle(clean)
   const table = renderGfmTable(rows)
@@ -491,7 +480,10 @@ export function extractDocxResult(buf: Buffer): DocxExtractionResult {
     if (item.kind === 'tbl') {
       const rendered = parseDocxTable(item.xml)
       if (rendered) blocks.push(rendered)
+      const charts = extractInlineCharts(item.xml, rels, entries, 'word')
+      chartCount += charts.length
       imageCount += countBlipImages(item.xml)
+      blocks.push(...charts)
       continue
     }
     const charts = extractInlineCharts(item.xml, rels, entries, 'word')
@@ -730,7 +722,9 @@ function parseXlsxCellValue(
   if (v === undefined || v === '') {
     const fRange = collectBalancedTagRanges(body, 'f').ranges[0]
     const f = fRange ? unwrapOuterTag(body.slice(fRange[0], fRange[1])) : undefined
-    return f ? { value: `=${decodeXmlEntities(f)}`, uncachedFormula: true } : { value: '', uncachedFormula: false }
+    if (f) return { value: `=${decodeXmlEntities(f)}`, uncachedFormula: true }
+    if (/<f(?:\s[^>]*)?\/>/.test(body)) return { value: '=(shared formula)', uncachedFormula: true }
+    return { value: '', uncachedFormula: false }
   }
   const decoded = decodeXmlEntities(v)
   if (type === 's') {

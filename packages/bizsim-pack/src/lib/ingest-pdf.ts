@@ -7,6 +7,7 @@ const MAX_PDF_STREAM_BYTES = 16 * 1024 * 1024
 const MAX_PDF_TOTAL_STREAM_BYTES = 64 * 1024 * 1024
 const MAX_PDF_TEXT_CHARS = MAX_PDF_STREAM_BYTES
 const MAX_PDF_PARSE_STEPS = 500_000
+const MAX_PDF_FORM_EXPANSIONS = 4096
 const MAX_TRAILER_DICT_CHARS = 4096
 
 interface PdfObject {
@@ -862,11 +863,17 @@ function resolveOrderedPdfPages(
   latin: string,
   objects: ReadonlyMap<number, PdfObject>,
   fallbackPages: readonly PdfObject[],
+  streamRanges: readonly [number, number][],
 ): { pages: PdfObject[]; pageOrderApprox: boolean } {
+  const merged = mergeStreamRanges(streamRanges)
   let rootObjId: number | null = null
-  const rootMatch = /\/Root\s+(\d+)\s+\d+\s+R/.exec(latin)
-  if (rootMatch?.[1]) rootObjId = Number.parseInt(rootMatch[1], 10)
-  else {
+  const rootRe = /\/Root\s+(\d+)\s+\d+\s+R/g
+  let rootMatch: RegExpExecArray | null
+  while ((rootMatch = rootRe.exec(latin))) {
+    if (insideStreamRange(merged, rootMatch.index)) continue
+    if (rootMatch[1]) rootObjId = Number.parseInt(rootMatch[1], 10)
+  }
+  if (rootObjId === null) {
     for (const obj of objects.values()) {
       if (/\/Type\s*\/Catalog\b/.test(obj.dict)) { rootObjId = obj.id; break }
     }
@@ -1473,8 +1480,10 @@ function extractStreamWithForms(
   budget: ParseBudget,
   seenFormIds: Set<number>,
   activeForms: Set<number>,
+  formExpansions: { count: number },
   depth = 0,
 ): { texts: string[]; sawImage: boolean } {
+  budget.chargeSteps()
   const texts: string[] = []
   let sawImage = hasInlineImageOperator(raw)
   if (/\bBT\b/.test(raw)) {
@@ -1482,9 +1491,12 @@ function extractStreamWithForms(
     if (extracted) texts.push(extracted)
   }
   if (depth >= 8) return { texts, sawImage }
+  const seenTargetsInStream = new Set<number>()
   for (const name of invokedXObjectNames(raw)) {
+    budget.chargeSteps()
     const targetId = xobjects.get(name)
-    if (targetId === undefined) continue
+    if (targetId === undefined || seenTargetsInStream.has(targetId)) continue
+    seenTargetsInStream.add(targetId)
     const target = objects.get(targetId)
     if (!target) continue
     if (/\/Subtype\s*\/Image\b/.test(target.dict)) {
@@ -1492,6 +1504,10 @@ function extractStreamWithForms(
       continue
     }
     if (!/\/Subtype\s*\/Form\b/.test(target.dict) || !target.stream || activeForms.has(targetId)) continue
+    formExpansions.count += 1
+    if (formExpansions.count > MAX_PDF_FORM_EXPANSIONS) {
+      throw Object.assign(new Error('PDF form XObject expansion exceeds limit'), { code: 'corrupt_pdf' })
+    }
     seenFormIds.add(targetId)
     activeForms.add(targetId)
     try {
@@ -1510,6 +1526,7 @@ function extractStreamWithForms(
         budget,
         seenFormIds,
         activeForms,
+        formExpansions,
         depth + 1,
       )
       texts.push(...nested.texts)
@@ -1538,7 +1555,7 @@ export function extractPdfText(buf: Buffer): PdfExtractionResult {
     return { status: 'encrypted_pdf', text: '', pageCount: 0, charCount: 0 }
   }
   const fallbackPageObjs = [...objects.values()].filter(obj => /\/Type\s*\/Page\b(?!s)/.test(obj.dict))
-  const { pages: pageObjs, pageOrderApprox } = resolveOrderedPdfPages(latin, objects, fallbackPageObjs)
+  const { pages: pageObjs, pageOrderApprox } = resolveOrderedPdfPages(latin, objects, fallbackPageObjs, streamRanges)
   const pageCount = Math.max(1, pageObjs.length, fallbackPageObjs.length, (latin.match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length)
   const cmapIndex = buildFontCMapIndex(objects, budget)
   const { byObjId, cmapByStreamId, byFontName } = cmapIndex
@@ -1553,8 +1570,9 @@ export function extractPdfText(buf: Buffer): PdfExtractionResult {
   }
 
   const pieces: string[] = []
-  const visitedStreams = new Set<number>()
+  const visitedGlobalStreams = new Set<number>()
   const seenFormIds = new Set<number>()
+  const formExpansions = { count: 0 }
   const imageOnlyPages: number[] = []
 
   const extractOrphanStream = (obj: PdfObject | undefined): void => {
@@ -1573,10 +1591,12 @@ export function extractPdfText(buf: Buffer): PdfExtractionResult {
     const effectiveCMaps = hasFontResources ? pageMap : byFontName
     const xobjects = resolvePageXObjects(page.dict, objects)
     const pageTexts: string[] = []
+    const pageVisitedStreams = new Set<number>()
     let pageSawImage = false
     for (const cid of contentIds) {
-      if (visitedStreams.has(cid)) continue
-      visitedStreams.add(cid)
+      if (pageVisitedStreams.has(cid)) continue
+      pageVisitedStreams.add(cid)
+      visitedGlobalStreams.add(cid)
       const obj = objects.get(cid)
       if (!obj?.stream) continue
       const streamRes = extractStreamWithForms(
@@ -1588,18 +1608,20 @@ export function extractPdfText(buf: Buffer): PdfExtractionResult {
         budget,
         seenFormIds,
         new Set<number>(),
+        formExpansions,
       )
       pageTexts.push(...streamRes.texts)
       if (streamRes.sawImage) pageSawImage = true
     }
-    if (pageTexts.length > 0) {
+    const cleanedPageText = cleanExtractedText(pageTexts.join('\n'))
+    if (cleanedPageText.replace(/\s+/g, '').length > 0) {
       pieces.push(...pageTexts)
     } else if (pageSawImage) {
       imageOnlyPages.push(pageIdx + 1)
     }
   }
   for (const obj of objects.values()) {
-    if (visitedStreams.has(obj.id) || seenFormIds.has(obj.id)) continue
+    if (visitedGlobalStreams.has(obj.id) || seenFormIds.has(obj.id)) continue
     extractOrphanStream(obj)
   }
   const text = cleanExtractedText(pieces.join('\n\n'))

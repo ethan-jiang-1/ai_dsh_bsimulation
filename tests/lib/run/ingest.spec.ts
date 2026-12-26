@@ -38,6 +38,7 @@ interface IngestManifest {
   mode?: string
   bpTruncated?: boolean
   omittedFromBp?: string[]
+  warnings?: string[]
   summary?: {
     total?: number
     converted?: number
@@ -2094,4 +2095,218 @@ test('ingestToInbox separates raw_only spreadsheets, records notices, and flags 
   assert.ok(manifest.omittedFromBp?.includes('03-appendix.md'), JSON.stringify(manifest.omittedFromBp))
   const bp = fs.readFileSync(path.join(ws, res.bpRel), 'utf8')
   assert.ok(bp.includes('02-legacy.xls'), bp)
+})
+
+test('extractPdfText guards Form XObject DAG blowup, cycles, stream /Root spoofing, control-char pages, and shared image streams', () => {
+  // Exponential Form XObject DAG (8 levels, each calling next form 10 times, no BT) must throw fast.
+  const dagObjs: { id: number; body: string; stream?: Buffer }[] = [
+    { id: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
+    { id: 2, body: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>' },
+    { id: 3, body: '<< /Type /Page /Parent 2 0 R /Resources << /XObject << /F1 10 0 R >> >> /Contents 4 0 R >>' },
+    { id: 4, body: '<< /Length 12 >>', stream: Buffer.from('q /F1 Do Q', 'latin1') },
+  ]
+  for (let i = 0; i < 8; i += 1) {
+    const id = 10 + i
+    const nextId = id + 1
+    const ref = i < 7
+      ? { dict: `<< /Type /XObject /Subtype /Form /Resources << /XObject << /Fa ${nextId} 0 R /Fb ${nextId} 0 R >> >> /Length 0 >>`, body: 'q /Fa Do /Fb Do /Fa Do /Fb Do /Fa Do /Fb Do /Fa Do /Fb Do /Fa Do /Fb Do Q' }
+      : { dict: '<< /Type /XObject /Subtype /Form /Length 0 >>', body: 'q Q' }
+    dagObjs.push({ id, body: ref.dict, stream: Buffer.from(ref.body, 'latin1') })
+  }
+  // Distinct XObject names pointing to distinct forms in a diamond DAG to exercise MAX_PDF_FORM_EXPANSIONS within depth < 8.
+  const width = 4
+  const layers = 8
+  const diamondObjs: { id: number; body: string; stream?: Buffer }[] = [
+    { id: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
+    { id: 2, body: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>' },
+    { id: 3, body: '<< /Type /Page /Parent 2 0 R /Resources << /XObject << /F0 10 0 R /F1 11 0 R /F2 12 0 R /F3 13 0 R >> >> /Contents 4 0 R >>' },
+    { id: 4, body: '<< /Length 0 >>', stream: Buffer.from('q /F0 Do /F1 Do /F2 Do /F3 Do Q', 'latin1') },
+  ]
+  for (let layer = 0; layer < layers; layer += 1) {
+    for (let slot = 0; slot < width; slot += 1) {
+      const id = 10 + layer * width + slot
+      if (layer < layers - 1) {
+        const nextBase = 10 + (layer + 1) * width
+        const entries = Array.from({ length: width }, (_, k) => `/N${k} ${nextBase + k} 0 R`).join(' ')
+        const invokes = Array.from({ length: width }, (_, k) => `/N${k} Do`).join(' ')
+        diamondObjs.push({
+          id,
+          body: `<< /Type /XObject /Subtype /Form /Resources << /XObject << ${entries} >> >> /Length 0 >>`,
+          stream: Buffer.from(`q ${invokes} Q`, 'latin1'),
+        })
+      } else {
+        diamondObjs.push({ id, body: '<< /Type /XObject /Subtype /Form /Length 0 >>', stream: Buffer.from('q Q', 'latin1') })
+      }
+    }
+  }
+  const start = Date.now()
+  assert.equal(extractPdfText(buildRawPdf(dagObjs, '/Root 1 0 R ')).status, 'scanned_pdf')
+  assert.ok(Date.now() - start < 1000, 'repeated same-target Form XObject must deduplicate quickly')
+  const dagStart = Date.now()
+  assert.throws(
+    () => extractPdfText(buildRawPdf(diamondObjs, '/Root 1 0 R ')),
+    (err: unknown) => err instanceof Error && (err as { code?: string }).code === 'corrupt_pdf',
+  )
+  assert.ok(Date.now() - dagStart < 1000, 'diamond Form XObject DAG must trip expansion cap quickly')
+
+  // Cyclic /Pages /Kids and cyclic /Subtype /Form terminate cleanly.
+  const cyclicPdf = buildRawPdf([
+    { id: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
+    { id: 2, body: '<< /Type /Pages /Kids [3 0 R 2 0 R] /Count 1 >>' },
+    { id: 3, body: '<< /Type /Page /Parent 2 0 R /Resources << /XObject << /F1 5 0 R >> >> /Contents 4 0 R >>' },
+    { id: 4, body: '<< /Length 0 >>', stream: Buffer.from('q /F1 Do Q', 'latin1') },
+    { id: 5, body: '<< /Type /XObject /Subtype /Form /Resources << /XObject << /F1 5 0 R >> >> /Length 0 >>', stream: Buffer.from('BT (Loop Safe) Tj ET q /F1 Do Q', 'latin1') },
+  ], '/Root 1 0 R ')
+  const cyclicRes = extractPdfText(cyclicPdf)
+  assert.equal(cyclicRes.status, 'ok')
+  assert.ok(cyclicRes.text.includes('Loop Safe'), cyclicRes.text)
+
+  // Stream containing literal `/Root 99 0 R` before trailer must not hijack page ordering.
+  const spoofRootPdf = buildRawPdf([
+    { id: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
+    { id: 2, body: '<< /Type /Pages /Kids [4 0 R 3 0 R] /Count 2 >>' },
+    { id: 3, body: '<< /Type /Page /Parent 2 0 R /Contents 5 0 R >>' },
+    { id: 4, body: '<< /Type /Page /Parent 2 0 R /Contents 6 0 R >>' },
+    { id: 5, body: '<< /Length 0 >>', stream: Buffer.from('BT (Second Page) Tj ET', 'latin1') },
+    { id: 6, body: '<< /Length 0 >>', stream: Buffer.from('BT (First /Root 99 0 R Page) Tj ET', 'latin1') },
+  ], '/Root 1 0 R ')
+  const spoofRes = extractPdfText(spoofRootPdf)
+  assert.equal(spoofRes.status, 'ok')
+  assert.ok(spoofRes.text.indexOf('First') < spoofRes.text.indexOf('Second Page'), spoofRes.text)
+  assert.equal(spoofRes.signals?.pageOrderApprox, undefined)
+
+  // Control-char-only page (`BT (\x00) ET`) with an image is still reported in imageOnlyPages.
+  const ctrlPdf = buildRawPdf([
+    { id: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
+    { id: 2, body: '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>' },
+    { id: 3, body: '<< /Type /Page /Parent 2 0 R /Contents 5 0 R >>' },
+    { id: 4, body: '<< /Type /Page /Parent 2 0 R /Resources << /XObject << /Im1 7 0 R >> >> /Contents 6 0 R >>' },
+    { id: 5, body: '<< /Length 0 >>', stream: Buffer.from('BT (Readable) Tj ET', 'latin1') },
+    { id: 6, body: '<< /Length 0 >>', stream: Buffer.from('BT (\x00) Tj ET q /Im1 Do Q', 'latin1') },
+    { id: 7, body: '<< /Type /XObject /Subtype /Image /Length 1 >>', stream: Buffer.from([0]) },
+  ], '/Root 1 0 R ')
+  const ctrlRes = extractPdfText(ctrlPdf)
+  assert.equal(ctrlRes.status, 'ok')
+  assert.deepEqual(ctrlRes.signals?.imageOnlyPages, [2])
+
+  // Two pages sharing an image-only /Contents stream report BOTH pages in imageOnlyPages.
+  const sharedImgPdf = buildRawPdf([
+    { id: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
+    { id: 2, body: '<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>' },
+    { id: 3, body: '<< /Type /Page /Parent 2 0 R /Contents 6 0 R >>' },
+    { id: 4, body: '<< /Type /Page /Parent 2 0 R /Resources << /XObject << /Im1 8 0 R >> >> /Contents 7 0 R >>' },
+    { id: 5, body: '<< /Type /Page /Parent 2 0 R /Resources << /XObject << /Im1 8 0 R >> >> /Contents 7 0 R >>' },
+    { id: 6, body: '<< /Length 0 >>', stream: Buffer.from('BT (Cover) Tj ET', 'latin1') },
+    { id: 7, body: '<< /Length 0 >>', stream: Buffer.from('q /Im1 Do Q', 'latin1') },
+    { id: 8, body: '<< /Type /XObject /Subtype /Image /Length 1 >>', stream: Buffer.from([0]) },
+  ], '/Root 1 0 R ')
+  const sharedImgRes = extractPdfText(sharedImgPdf)
+  assert.equal(sharedImgRes.status, 'ok')
+  assert.deepEqual(sharedImgRes.signals?.imageOnlyPages, [2, 3])
+
+  // Single-page PDF without /Root does not flag pageOrderApprox.
+  const singleNoRoot = buildRawPdf([
+    { id: 1, body: '<< /Type /Page /Contents 2 0 R >>' },
+    { id: 2, body: '<< /Length 0 >>', stream: Buffer.from('BT (Solo) Tj ET', 'latin1') },
+  ])
+  const singleRes = extractPdfText(singleNoRoot)
+  assert.equal(singleRes.status, 'ok')
+  assert.equal(singleRes.signals?.pageOrderApprox, undefined)
+})
+
+test('OOXML extractors align disjoint chart categories, ignore axis titles, read DOCX table charts, and handle veryHidden/shared XLSX formulas', () => {
+  const disjointChart = `<c:chartSpace><c:chart><c:plotArea>
+    <c:barChart>
+      <c:ser>
+        <c:tx><c:v>S1</c:v></c:tx>
+        <c:cat><c:strRef><c:strCache><c:pt idx="0"><c:v>Q1</c:v></c:pt><c:pt idx="2"><c:v>Q3</c:v></c:pt></c:strCache></c:strRef></c:cat>
+        <c:val><c:numRef><c:numCache><c:pt idx="0"><c:v>10</c:v></c:pt><c:pt idx="2"><c:v>30</c:v></c:pt></c:numCache></c:numRef></c:val>
+      </c:ser>
+      <c:ser>
+        <c:tx><c:v>S2</c:v></c:tx>
+        <c:cat><c:strRef><c:strCache><c:pt idx="1"><c:v>Q2</c:v></c:pt></c:strCache></c:strRef></c:cat>
+        <c:val><c:numRef><c:numCache><c:pt idx="1"><c:v>20</c:v></c:pt></c:numCache></c:numRef></c:val>
+      </c:ser>
+    </c:barChart>
+    <c:catAx><c:title><c:tx><c:rich><a:p><a:r><a:t>Quarter Axis</c:t></a:r></a:p></c:rich></c:tx></c:title></c:catAx>
+  </c:plotArea></c:chart></c:chartSpace>`
+
+  const docxWithTableChart = buildZip([
+    {
+      name: 'word/document.xml',
+      content: '<w:document><w:body><w:tbl><w:tr><w:tc><w:p><w:drawing><c:chart r:id="rC1"/></w:drawing></w:p></w:tc></w:tr></w:tbl></w:body></w:document>',
+    },
+    {
+      name: 'word/_rels/document.xml.rels',
+      content: '<Relationships><Relationship Id="rC1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="charts/chart1.xml"/></Relationships>',
+    },
+    { name: 'word/charts/chart1.xml', content: disjointChart },
+  ])
+  const docxRes = extractDocxResult(docxWithTableChart)
+  assert.equal(docxRes.signals?.chartCount, 1)
+  assert.ok(docxRes.markdown.includes('### Chart\n'), docxRes.markdown)
+  assert.equal(docxRes.markdown.includes('Quarter Axis'), false)
+  assert.ok(docxRes.markdown.includes('| Q1 | 10 |  |'), docxRes.markdown)
+  assert.ok(docxRes.markdown.includes('| Q2 |  | 20 |'), docxRes.markdown)
+  assert.ok(docxRes.markdown.includes('| Q3 | 30 |  |'), docxRes.markdown)
+
+  const xlsxShared = buildZip([
+    {
+      name: 'xl/workbook.xml',
+      content: '<workbook><sheets>'
+        + '<sheet name="Main" sheetId="1" r:id="rId1"/>'
+        + '<sheet name="UltraHidden" sheetId="2" state="veryHidden" r:id="rId2"/>'
+        + '</sheets></workbook>',
+    },
+    {
+      name: 'xl/_rels/workbook.xml.rels',
+      content: '<Relationships>'
+        + '<Relationship Id="rId1" Target="worksheets/sheet1.xml"/>'
+        + '<Relationship Id="rId2" Target="worksheets/sheet2.xml"/>'
+        + '</Relationships>',
+    },
+    {
+      name: 'xl/worksheets/sheet1.xml',
+      content: '<worksheet><sheetData>'
+        + '<row r="1"><c r="A1"><f t="shared" ref="A1:A2" si="0">B1*2</f></c></row>'
+        + '<row r="2"><c r="A2"><f t="shared" si="0"/></c></row>'
+        + '</sheetData></worksheet>',
+    },
+    { name: 'xl/worksheets/sheet2.xml', content: '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>VH</t></is></c></row></sheetData></worksheet>' },
+  ])
+  const xlsxRes = extractXlsxMarkdown(xlsxShared)
+  assert.deepEqual(xlsxRes.signals, { hiddenSheetCount: 1, uncachedFormulaCount: 2 })
+})
+
+test('ingestToInbox flags partial single-file BP truncation and preserves hiddenSheetCount on skipped all-hidden xlsx', () => {
+  const root = tempDir('bsim-ingest-partial-bp-')
+  const ws = path.join(root, 'ws')
+  const folder = path.join(root, 'deck')
+  fs.mkdirSync(ws, { recursive: true })
+  fs.mkdirSync(folder, { recursive: true })
+
+  fs.writeFileSync(path.join(folder, '01-plan.md'), `# Plan\n${'X'.repeat(1600)}\n`)
+  const allHiddenXlsx = buildZip([
+    {
+      name: 'xl/workbook.xml',
+      content: '<workbook><sheets><sheet name="OnlyHidden" sheetId="1" state="veryHidden" r:id="rId1"/></sheets></workbook>',
+    },
+    {
+      name: 'xl/_rels/workbook.xml.rels',
+      content: '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+    },
+    { name: 'xl/worksheets/sheet1.xml', content: '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>H</t></is></c></row></sheetData></worksheet>' },
+  ])
+  fs.writeFileSync(path.join(folder, '02-hidden.xlsx'), allHiddenXlsx)
+
+  const res = ingestToInbox({ workspace: ws, sourcePath: folder, limits: { maxAssembledChars: 900 } })
+  const manifest = readManifest(path.join(ws, res.manifestRel))
+  assert.equal(manifest.bpTruncated, true)
+  const planRec = manifest.files.find(f => f.relPath === '01-plan.md')
+  assert.ok(planRec?.notices?.includes('bp_assembled_truncated'), JSON.stringify(planRec))
+  assert.ok(manifest.warnings?.some(w => w.includes('partially truncated') && w.includes('01-plan.md')), JSON.stringify(manifest.warnings))
+  const hiddenRec = manifest.files.find(f => f.relPath === '02-hidden.xlsx')
+  assert.equal(hiddenRec?.status, 'skipped')
+  assert.equal(hiddenRec?.signals?.hiddenSheetCount, 1)
+  assert.ok(hiddenRec?.notices?.includes('xlsx_hidden_sheets'), JSON.stringify(hiddenRec))
 })

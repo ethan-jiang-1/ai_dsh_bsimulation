@@ -132,10 +132,16 @@ function assertRegularFileStat(resolved: string, root: string, target: string): 
  * Read one contained case file as a discriminated `ReadResult`:
  * `ok | absent | escaped | unreadable`.
  */
-export function readTextResult(runDir: string, target: string): ReadTextResult {
+export function readTextResult(
+  runDir: string,
+  target: string,
+  opts?: { readonly rejectSymlinks?: boolean | undefined },
+): ReadTextResult {
   let resolved: ContainedPath
   try {
-    resolved = assertContainedPath(path.resolve(runDir), target).target
+    resolved = assertContainedPath(path.resolve(runDir), target, {
+      rejectSymlinks: opts?.rejectSymlinks === true,
+    }).target
   } catch (error) {
     const err = error instanceof Error ? error : new Error(errorMessageOf(error) || 'containment check failed')
     if (errorNameOf(error) === 'GrammarError') {
@@ -169,8 +175,12 @@ export function readTextResult(runDir: string, target: string): ReadTextResult {
  * Read and parse a contained case JSON object as a discriminated `ReadResult`:
  * `ok | absent | escaped | corrupt | unreadable`.
  */
-export function readJsonObject(runDir: string, target: string): ReadJsonResult {
-  const text = readTextResult(runDir, target)
+export function readJsonObject(
+  runDir: string,
+  target: string,
+  opts?: { readonly rejectSymlinks?: boolean | undefined },
+): ReadJsonResult {
+  const text = readTextResult(runDir, target, opts)
   if (!text.ok) return text
   return parseJsonObject(text.value, target)
 }
