@@ -704,6 +704,8 @@ function normalizedBriefView(raw: Record<string, unknown>): ProjectionBrief {
       unit: stringOfBrief(item.unit),
       period: stringOfBrief(item.period),
       source: stringOfBrief(item.source),
+      baseline: numberOrStringOfBrief(item.baseline),
+      refs: stringListOfBrief(item.refs),
       verification_step: stringOfBrief(item.verification_step),
       not_computed: boolOrStringOfBrief(item.not_computed),
       reason: stringOfBrief(item.reason),

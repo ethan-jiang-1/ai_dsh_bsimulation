@@ -35,7 +35,7 @@ This is change 1/4 of issue `2026-12-27-shape-runtime-contracts` (`cockpit-contr
 ## Impact
 
 - Owner files: `packages/bizsim-pack/src/shared/contracts.ts`, `src/cockpit/{projection,process,studio,cases,routes}.ts`, `src/client/contract/{types,store,settings,actions,format,settings-sync,studio-store,intake-actions}.ts(x)`, `src/client/decision/brief.tsx`, `src/lib/{run-settings,brief-core,brief-crosscheck,brief-readiness,brief-render}.ts`, `src/shared/executive-brief-export.ts`, together with their tests.
-- Compatibility: legal request JSON and HTTP statuses stay byte-identical (characterisation snapshot first); legacy briefs keep reading; only an unknown `detail` gains a 400. `_run-settings.json` stays at the same path and JSON shape.
+- Compatibility: legal request JSON stays byte-identical (characterisation snapshot first); legacy briefs keep reading; only an unknown `detail` gains a 400, and corrupt/unreadable `_run-settings.json` now fails closed (`500 settings-unreadable`) instead of silently replacing the file with defaults. `_run-settings.json` stays at the same path and JSON shape.
 - Acceptance: AC1–AC3 of the source issue plus the negative (no wire change for legal requests); target suites are the new wire-contract tests, `tests/contracts/cockpit-surface-parity.spec.ts`, `tests/lib/run/run-settings.spec.ts`, `tests/lib/gates/brief*.e2e.ts`, `tests/contracts/dsh-whole-client-*.vitest.ts`, and `pnpm verify:fast` + `pnpm openspec:check`.
 
 ## Decomposition

@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { parseValidatedBrief, readBrief, validateBrief } from '../../../packages/bizsim-pack/src/lib/brief-core.ts'
+import { renderBriefText } from '../../../packages/bizsim-pack/src/lib/brief-render.ts'
 import { freshRun } from '../../helpers/run.ts'
 import { sampleBrief, writeBriefFile } from '../../helpers/brief.ts'
 
@@ -97,4 +98,21 @@ test('readBrief checks nesting depth before scalar validation (coded, not RangeE
   assert.ok(thrown instanceof Error, 'a deep brief must throw the coded refusal')
   assert.match(thrown.message, /nesting depth exceeds 64/)
   assert.equal((thrown as Error & { code?: string }).code, 'EINVAL')
+})
+
+test('a malformed change[].refs or baseline is normalized, never a renderer TypeError', () => {
+  const runDir = freshRun()
+  const raw = structuredClone(sampleBrief(runDir))
+  const change = raw.change?.[0]
+  assert.ok(change)
+  Reflect.set(change, 'refs', 'B-001')
+  Reflect.set(change, 'baseline', { nope: true })
+  change.source = ''
+  const parsed = parseValidatedBrief(raw)
+  assert.ok(parsed)
+  assert.equal(parsed.value.change?.[0]?.refs, undefined)
+  assert.equal(parsed.value.change?.[0]?.baseline, undefined)
+  const text = renderBriefText(parsed.value, 'digest')
+  assert.match(text, /\| starting cash \|/)
+  assert.match(text, /not stated/)
 })
