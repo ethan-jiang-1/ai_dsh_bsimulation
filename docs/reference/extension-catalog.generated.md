@@ -67,11 +67,13 @@
 | `list` | — | 0 |
 | `migrate-case` | — | 2 |
 | `pack` | — | 1 |
+| `panel` | `brief`, `tally` | 2 |
 | `publish` | — | 1 |
 | `purge` | — | 1 |
 | `rerun` | — | 1 |
 | `research` | `accept`, `approve`, `plan`, `record` | 0 |
 | `restore` | — | 1 |
+| `scaffold` | `assessment`, `candidate`, `final`, `pev` | 2 |
 | `session` | — | 1 |
 | `setup` | — | 0 |
 | `start` | — | 0 |
