@@ -17,7 +17,7 @@ family: none
   2. 代码初查已确认的同源问题：
      - `packages/bizsim-pack/src/client/intake/quickstart.tsx` 第二张卡「只有一个商业想法」点击时调用 `props.inputActions?.setDraft?.(tr(t, 'intake.draft.noDoc'))`，向输入框直接填入真实正文 `'我有一个商业想法，还没有正式商业计划书。我想评估：'`（`packages/bizsim-pack/src/client/contract/dictionaries-zh-intake.ts` / `dictionaries-en-intake.ts`）。
      - BizSim 客户端未注册 `conversation.input.placeholder` 槽位，空输入框的浅色提示仍回落为 DSH 宿主默认工程文案（`描述你想要构建的内容，/ 调用指令，@ 文件或对话`）。
-  3. 待确认点：全仓检索（`packages/`、`tools/`、`probes/`、`checks/`、`tests/`、`docs/`、`openspec/`、`_backlog/`）及磁盘 `runtime/harness-home/storages/session_projcache/sessions/session-97574778-55d1-4fa5-9fe2-0c28022b512f.json`（`turnOutline.draft === ""`）均未搜到「小老板」字面量；需结合用户截图/实际框内文案，排查浏览器 `localStorage` 草稿持久化残留（`vendor/dsh/packages/client/ui-conversation/src/client/draft.ts`）或其它注入路径。
+  3. 待确认点：全仓检索（`packages/`、`tools/`、`probes/`、`checks/`、`tests/`、`docs/`、`openspec/`、`_backlog/`）及磁盘 `runtime/harness-home/storages/session_projcache/sessions/session-<id>.json`（`turnOutline.draft === ""`）均未搜到「小老板」字面量；需结合用户截图/实际框内文案，排查浏览器 `localStorage` 草稿持久化残留（`vendor/dsh/packages/client/ui-conversation/src/client/draft.ts`）或其它注入路径。
 
 ## 根因
 
