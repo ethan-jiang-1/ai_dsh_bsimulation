@@ -49,10 +49,10 @@ type: Task
 ## Change map
 
 - change_count: pending
-- changes: pending
-- why_this_many: pending（按「评审哈希+棘轮+脚本」与「测试减债+变异体补盲」拆批）
-- not_split_because: pending
-- landing_order: pending
+- changes: none
+- why_this_many: 待按改动热度排定测试迁移批次与 `document-only.ts` 基线盘点后再确定变更数量
+- not_split_because: 待定界
+- landing_order: 待定界
 
 ## 验收标准
 

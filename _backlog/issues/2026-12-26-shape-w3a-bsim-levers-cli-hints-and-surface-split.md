@@ -49,10 +49,10 @@ type: Feature
 ## Change map
 
 - change_count: pending
-- changes: pending
-- why_this_many: pending
-- not_split_because: pending
-- landing_order: pending
+- changes: none
+- why_this_many: 待确认 5 项 `bsim` 投影脚本、`surface-source` 红线合入及文档拆分范围后再确定变更数量
+- not_split_because: 待定界
+- landing_order: 待定界
 
 ## 验收标准
 

@@ -51,10 +51,10 @@ type: Task
 ## Change map
 
 - change_count: pending
-- changes: pending
-- why_this_many: pending（待 DTO 与 `ValidatedBrief` 兼容矩阵收口后定界）
-- not_split_because: pending
-- landing_order: pending
+- changes: none
+- why_this_many: 待补齐 Host↔Client DTO diff 清单与 `ValidatedBrief` 对 `v7..v14` 兼容测试矩阵后再确定变更数量
+- not_split_because: 待定界
+- landing_order: 待定界
 
 ## 验收标准
 

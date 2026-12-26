@@ -47,10 +47,10 @@ type: Task
 ## Change map
 
 - change_count: pending
-- changes: pending
-- why_this_many: pending（需按 `state`/`protocol`/`host` 拆分以免单变更过大）
-- not_split_because: pending
-- landing_order: pending
+- changes: none
+- why_this_many: 待核清零调用死 API 与 `v1..v6` 分支的引用并按 `state`/`protocol`/`host` 拆分后再确定变更数量
+- not_split_because: 待定界
+- landing_order: 待定界
 
 ## 验收标准
 
