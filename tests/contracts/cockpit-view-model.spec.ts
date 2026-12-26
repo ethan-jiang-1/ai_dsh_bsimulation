@@ -183,7 +183,7 @@ test('deriveCaseViewModel unifies status precedence, recommendation suppression,
   assert.equal(notReadyVm.pendingAsk?.question, 'Choose scope')
   assert.equal(notReadyVm.shouldAutoOpen, true)
 
-  // Ready_with_gaps + readonly resumable HITL + merged conditions + degraded errors
+  // Ready_with_gaps + readonly resumable HITL + projection conditions + degraded errors
   const readyVm = deriveCaseViewModel({
     projection: {
       readiness: { state: 'ready_with_gaps' },
@@ -195,7 +195,6 @@ test('deriveCaseViewModel unifies status precedence, recommendation suppression,
       final: { exists: false },
     },
     processDetail: {
-      conditions: [{ id: 'C-detail', text: 'detail wins' }],
       errors: ['trace error'],
     },
     studioDetail: { errors: ['calc warn'] },
@@ -208,7 +207,7 @@ test('deriveCaseViewModel unifies status precedence, recommendation suppression,
   assert.equal(readyVm.canShowRecommendation, true)
   assert.equal(readyVm.recommendation, 'conditional_go')
   assert.equal(readyVm.canResumeInChat, true)
-  assert.deepEqual(readyVm.conditions, [{ id: 'C-detail', text: 'detail wins' }])
+  assert.deepEqual(readyVm.conditions, [{ id: 'C-fallback', text: 'fallback' }])
   assert.deepEqual(readyVm.errors, {
     projection: ['DECISION.md warning'],
     read: [],

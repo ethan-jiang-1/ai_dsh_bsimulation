@@ -113,7 +113,7 @@ test('Brief validator and renderer align across recommendations, empty recommend
       assert.equal(projection.readiness.state, 'ready_with_gaps')
       const tree = renderExpanded(
         runtime,
-        withInertHooks(() => exported.briefDocument({ t: EN_T, p: projection as never, cwd: runDir, sessionId: null })),
+        withInertHooks(() => exported.briefDocument({ t: EN_T, p: projection, cwd: runDir, sessionId: null })),
       )
       const rendered = textOf(tree, { separator: ' ', props: true })
       assert.ok(rendered.includes(EN[`recommendation.${recommendation}`] ?? ''), `renders ${recommendation}`)
@@ -132,7 +132,7 @@ test('Brief validator and renderer align across recommendations, empty recommend
       const projection = buildProjection(runDir)
       const tree = renderExpanded(
         runtime,
-        withInertHooks(() => exported.briefDocument({ t: EN_T, p: projection as never, cwd: runDir, sessionId: null })),
+        withInertHooks(() => exported.briefDocument({ t: EN_T, p: projection, cwd: runDir, sessionId: null })),
       )
       const rendered = textOf(tree, { separator: ' ', props: true })
       assert.ok(!rendered.includes((EN['brief.unreadable'] ?? '')), 'empty ask.recommended renders cleanly')
@@ -156,7 +156,7 @@ test('Brief validator and renderer align across recommendations, empty recommend
     const blockedText = textOf(
       renderExpanded(
         runtime,
-        withInertHooks(() => exported.briefDocument({ t: EN_T, p: blockedProj as never, cwd: blockedDir, sessionId: null })),
+        withInertHooks(() => exported.briefDocument({ t: EN_T, p: blockedProj, cwd: blockedDir, sessionId: null })),
       ),
       { separator: ' ', props: true },
     )
@@ -171,7 +171,7 @@ test('Brief validator and renderer align across recommendations, empty recommend
     const badText = textOf(
       renderExpanded(
         runtime,
-        withInertHooks(() => exported.briefNotReady({ t: EN_T, p: badProjection as never, cwd: badDir, sessionId: null })),
+        withInertHooks(() => exported.briefNotReady({ t: EN_T, p: badProjection, cwd: badDir, sessionId: null })),
       ),
       { separator: ' ', props: true },
     )
@@ -245,7 +245,7 @@ test('Process projection scopes, blocked exceptions, and truncation reach Proces
       const rendered = textOf(
         renderExpanded(
           runtime,
-          withInertHooks(() => exported.processDocument({ t: EN_T, p: projection as never, d: detail as never, cwd: runDir })),
+          withInertHooks(() => exported.processDocument({ t: EN_T, p: projection, d: detail, cwd: runDir })),
         ),
         { separator: ' ', props: true },
       )

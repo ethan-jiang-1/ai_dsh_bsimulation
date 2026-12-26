@@ -655,23 +655,35 @@ export function lockWaitMs(): number {
 }
 
 /**
- * Serialize writers of one run bundle. Re-entrant inside one process, so a
- * command can take the lock and still call mutateState; cross-process callers
- * wait for the `.bsim.lock` file to disappear. A lock whose writer is dead is
- * reclaimed instead of blocking the run.
+ * Serialize writers through one explicit lock file. Re-entrant inside one
+ * process (same canonical lock path), so a command can take the lock and still
+ * call a nested writer; cross-process callers wait for the file to disappear.
+ * A lock whose writer is dead is reclaimed instead of blocking forever.
  */
-export function withLock<T>(runDir: string, fn: () => T): T {
-  const dir = canonicalPath(runDir)
-  if (heldLocks.has(dir)) return fn()
-  const lock = path.join(dir, '.bsim.lock')
+export interface FileLockOptions {
+  /** Subject noun used in refusal messages (default `run`). */
+  readonly subject?: string | undefined
+  /** Refusal when the lock directory is missing; defaults to the run message. */
+  readonly missingMessage?: ((dir: string) => string) | undefined
+  /** Refusal for any other acquire error; defaults to `cannot lock the <subject>`. */
+  readonly cannotLockMessage?: ((error: unknown) => string) | undefined
+}
+
+export function withFileLock<T>(lockFile: string, fn: () => T, options: FileLockOptions = {}): T {
+  const lock = path.resolve(lockFile)
+  const dir = path.dirname(lock)
+  const key = canonicalPath(lock)
+  if (heldLocks.has(key)) return fn()
+  const subject = options.subject ?? 'run'
   const claim = `${lock}.reclaim`
   const token = `${process.pid}:${crypto.randomBytes(6).toString('hex')}`
   const deadline = Date.now() + lockWaitMs()
+  const busy = (): Error => new Error(`${subject} is locked by another bsim process: ${lock}`)
   for (;;) {
     if (fs.existsSync(claim)) {
       clearStaleClaim(claim)
       if (Date.now() > deadline) {
-        throw new Error(`run is locked by another bsim process: ${lock}`)
+        throw busy()
       }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25)
       continue
@@ -688,16 +700,16 @@ export function withLock<T>(runDir: string, fn: () => T): T {
         if (archived) throw new Error(archived)
         // The lock is created inside the run directory: a missing directory is
         // "not a run", not an errno on an internal `.bsim.lock.tmp-*` path.
-        throw new Error(`not a run directory: ${dir} (state.json and RUN_RECORD.md required)`)
+        throw new Error(options.missingMessage?.(dir) ?? `not a run directory: ${dir} (state.json and RUN_RECORD.md required)`)
       }
       // The lock is a case write: a refusal names the class, never the internal
       // temp path or the errno (BUG-787).
       if (code !== 'EEXIST') {
-        throw new Error(`cannot lock the run: ${fsFailureClauseOf(error)}`)
+        throw new Error(options.cannotLockMessage?.(error) ?? `cannot lock the ${subject}: ${fsFailureClauseOf(error)}`)
       }
       reclaimStaleLock(lock)
       if (Date.now() > deadline) {
-        throw new Error(`run is locked by another bsim process: ${lock}`)
+        throw busy()
       }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25)
       continue
@@ -707,20 +719,31 @@ export function withLock<T>(runDir: string, fn: () => T): T {
     if (fs.existsSync(claim) || readLockToken(lock) !== token) {
       if (readLockToken(lock) === token) fs.rmSync(lock, { force: true })
       if (Date.now() > deadline) {
-        throw new Error(`run is locked by another bsim process: ${lock}`)
+        throw busy()
       }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25)
       continue
     }
     break
   }
-  heldLocks.add(dir)
+  heldLocks.add(key)
   try {
     return fn()
   } finally {
-    heldLocks.delete(dir)
+    heldLocks.delete(key)
     if (readLockToken(lock) === token) fs.rmSync(lock, { force: true })
   }
+}
+
+/**
+ * Serialize writers of one run bundle. Re-entrant inside one process, so a
+ * command can take the lock and still call mutateState; cross-process callers
+ * wait for the `.bsim.lock` file to disappear. A lock whose writer is dead is
+ * reclaimed instead of blocking the run.
+ */
+export function withLock<T>(runDir: string, fn: () => T): T {
+  const dir = canonicalPath(runDir)
+  return withFileLock(path.join(dir, '.bsim.lock'), fn)
 }
 
 /** Mutate `state.json` under the run lock and refresh `CURRENT.md` transactionally. */

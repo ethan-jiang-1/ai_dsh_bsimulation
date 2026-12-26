@@ -13,7 +13,7 @@ import {
   resolveHostHomeAndProfile,
 } from '../host/default-workspace.ts'
 import { emitHostTrace, hostService, type HostLoggerContext } from '../host/trace-log.ts'
-import { readRetryBreakerSnapshot, type RetryBreakerTracker } from '../host/retry-breaker.ts'
+import type { RetryBreakerTracker } from '../host/retry-breaker.ts'
 import { enterSession, resolveRunForSession, resolveSessionRun } from '../host/workspace.ts'
 import { isLoopingSymlink, lstatOrNull } from '../lib/case-ops.ts'
 import { acceptPackForRun } from '../lib/pack-accept.ts'
@@ -323,6 +323,10 @@ function projectionRoute(
   }
   const url = new URL(req.url ?? '/', 'http://localhost')
   const detail = url.searchParams.get('detail')
+  if (detail !== null && detail !== 'process' && detail !== 'studio') {
+    send(res, 400, { error: 'unsupported detail; expected process or studio', code: 'invalid-detail' })
+    return
+  }
   if (url.searchParams.has('specimen')) {
     const resolved = resolveSpecimenQuery(url, res, specimensRoot)
     if (!resolved) return
@@ -417,12 +421,10 @@ function projectionRoute(
         }
       })
     }
-    const base = buildProjection(run)
     const state = readState(run)
     const sessionParam = url.searchParams.get('session')
     const sessionId = sessionParam && sessionParam.trim() !== '' ? sessionParam.trim() : state.session_id
-    const breaker = readRetryBreakerSnapshot(retryBreaker, sessionId, run)
-    send(res, 200, breaker ? { ...base, breaker } : base)
+    send(res, 200, buildProjection(run, { retryBreaker, sessionId }))
   } catch (error) {
     emitHostTrace(ctx, 'bizsim:cockpit', 'error', { kind: 'cockpit.projection', run, detail: detail ?? 'brief', message: errorMessageOf(error) })
     send(res, 400, { error: 'the projection could not be built; repair the case and refresh', code: 'projection-unreadable' })
@@ -605,11 +607,11 @@ async function casesRoute(
     send(res, 400, { error: errorMessageOf(error) })
     return
   }
-  if (!payload || typeof payload !== 'object' || !('paths' in payload) || !Array.isArray(payload.paths)) {
+  if (!isRecord(payload) || !Array.isArray(payload.paths)) {
     send(res, 400, { error: 'paths must be an array' })
     return
   }
-  const body: Record<string, unknown> = isRecord(payload) ? payload : {}
+  const body = payload
   const paths: unknown[] = payload.paths
   if (paths.length > MAX_CASE_PATHS) {
     send(res, 400, { error: `at most ${MAX_CASE_PATHS} paths` })

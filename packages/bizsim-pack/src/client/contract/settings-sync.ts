@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { LocaleGetter, LocaleSubscriber, RunSettings, SessionsSnapshot } from './types.ts'
+import { decodeWorkspaceResponse } from './wire.ts'
 
 const CROSS_TAB_KEY_PREFIX = 'bizsim:run-settings:'
 
@@ -12,8 +13,10 @@ export interface SettingsSyncEntry {
 }
 
 export function persistedFieldValue(persisted: RunSettings | null | undefined, field: string): { value: string; text: string } {
-  const previous = persisted?.[field] ?? null
-  const previousText = (persisted?.[`${field}_text`] ?? '').trim()
+  const rawPrevious = persisted?.[field]
+  const previous = typeof rawPrevious === 'string' && rawPrevious !== '' ? rawPrevious : null
+  const rawText = persisted?.[`${field}_text`]
+  const previousText = (typeof rawText === 'string' ? rawText : '').trim()
   if (previous && !(previous === 'custom' && previousText === '')) {
     return { value: previous, text: previous === 'custom' ? previousText : '' }
   }
@@ -107,7 +110,7 @@ export function useSessionWorkspace(props?: {
     if (workspace || typeof fetch !== 'function') return undefined
     let alive = true
     void fetch('bizsim/workspace', { cache: 'no-store' })
-      .then(async response => (response.ok ? await response.json() as { workspace?: string; exists?: boolean } : null))
+      .then(async response => (response.ok ? decodeWorkspaceResponse(await response.json()) : null))
       .then((data) => {
         if (alive && data?.workspace && data.exists) setWorkspace(data.workspace)
       })

@@ -15,6 +15,7 @@ import type {
   WorkspacesSnapshot,
 } from './types.ts'
 import { isDecisionViewActive, resetDecisionViews, retainDecisionView, subscribeDecisionView } from './viewer-tabs.ts'
+import { decodeErrorEnvelope, decodeProcessDetail, decodeProjection } from './wire.ts'
 
 export { retainDecisionView }
 
@@ -270,8 +271,8 @@ export function load(key: string): void {
   }
   void fetch(projectionUrl(key), { cache: 'no-store' })
     .then(async (response): Promise<ProjectionData> => {
-      if (response.ok) return await response.json() as ProjectionData
-      const body = await response.json().catch(() => ({})) as { error?: string; code?: string; workspace?: string }
+      if (response.ok) return decodeProjection(await response.json())
+      const body = decodeErrorEnvelope(await response.json().catch(() => ({})))
       const failure: HttpTaggedError = new Error(body.error || 'projection read failed')
       failure.code = body.code || 'error'
       failure.status = response.status
@@ -432,7 +433,7 @@ export function useProcess(cwd?: string | null): ProcessViewState {
       void fetch(projectionUrl(cwd, 'process'), { cache: 'no-store' })
         .then(async (response): Promise<ProcessDetail> => {
           if (!response.ok) throw new Error(`process HTTP ${response.status}`)
-          return await response.json() as ProcessDetail
+          return decodeProcessDetail(await response.json())
         })
         .then((data) => {
           if (!alive || !isCurrent(seq, storeGeneration, token)) return

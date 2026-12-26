@@ -1,7 +1,11 @@
 /**
  * Node host/CLI/gate/studio contract for one registered BizSim simulation method.
  */
-import type { StudioModelScenario } from '../../shared/contracts.ts'
+import type {
+  StudioDerivedEntry,
+  StudioDriverSpec as SharedStudioDriverSpec,
+  StudioModelScenario,
+} from '../../shared/contracts.ts'
 import type { GateCheckResult } from '../gates/read-state.ts'
 import type { RunState } from '../state.ts'
 
@@ -47,7 +51,7 @@ export interface MethodCalcResult {
 }
 
 /** Studio representation of one validated formula-derived metric. */
-export interface StudioDerivedMetric {
+export interface StudioDerivedMetric extends StudioDerivedEntry {
   readonly metric_id: string
   readonly label: string
   readonly formula_ref: string
@@ -59,12 +63,7 @@ export interface StudioDerivedMetric {
 }
 
 /** Validated interactive What-If driver bounds declared in `scenarios/model.json`. */
-export interface StudioDriverSpec {
-  readonly basis_id: string
-  readonly min: number
-  readonly max: number
-  readonly step: number
-}
+export type StudioDriverSpec = SharedStudioDriverSpec
 
 /** Method-scoped projection payload embedded into `StudioDetail.model`. */
 export interface MethodStudioModel {

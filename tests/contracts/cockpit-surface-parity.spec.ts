@@ -7,27 +7,18 @@ import { flushSync } from 'react-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { test, vi } from 'vitest'
 
-import { readCases, type CaseRunRow as ServerCaseRunRow } from '../../packages/bizsim-pack/src/cockpit/cases.ts'
-import { buildProcessDetail, type ProcessDetail as ServerProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.ts'
-import { buildProjection, type RunProjection } from '../../packages/bizsim-pack/src/cockpit/projection.ts'
-import { buildStudioDetail, type StudioDetail as ServerStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.ts'
+import { readCases } from '../../packages/bizsim-pack/src/cockpit/cases.ts'
+import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.ts'
+import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.ts'
+import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.ts'
 import { rowNeedsHuman, sessionLivenessOf } from '../../packages/bizsim-pack/src/client/contract/cases.ts'
 import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts'
 import { EN } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts'
 import type {
-  AskOptionItem,
-  BriefCruxItem,
-  BriefGapItem,
-  CaseRunRow as ClientCaseRunRow,
-  DissentRow,
-  ProcessDetail as ClientProcessDetail,
-  ProjectionBrief,
+  ProcessDetail,
   ProjectionData,
-  RedTeamRow,
-  SensitivityRow,
   StudioData,
   Translator,
-  ValidationCondition,
 } from '../../packages/bizsim-pack/src/client/contract/types.ts'
 import { resetStore } from '../../packages/bizsim-pack/src/client/contract/store.ts'
 import { Brief, briefDocument } from '../../packages/bizsim-pack/src/client/decision/brief.tsx'
@@ -72,285 +63,10 @@ function stripTags(html: string): string {
   return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
-const asStr = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined)
-const asNum = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined)
-const asBool = (v: unknown): boolean | undefined => (typeof v === 'boolean' ? v : undefined)
-const asStrOrNum = (v: unknown): string | number | undefined => (typeof v === 'string' || typeof v === 'number' ? v : undefined)
-const asBoolOrStr = (v: unknown): boolean | string | undefined => (typeof v === 'boolean' || typeof v === 'string' ? v : undefined)
-const asStrList = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : undefined)
-
-function mapRecordList<T>(raw: unknown, mapper: (rec: Record<string, unknown>) => T): T[] | undefined {
-  if (!Array.isArray(raw)) return undefined
-  return raw.filter(isRecord).map(mapper)
-}
-
 function readJsonObject(filePath: string): Record<string, unknown> {
   const parsed: unknown = JSON.parse(fs.readFileSync(filePath, 'utf8'))
   if (!isRecord(parsed)) throw new Error(`Expected JSON object in ${filePath}`)
   return parsed
-}
-
-function toAskOptions(raw: readonly unknown[] | null | undefined): AskOptionItem[] | undefined {
-  return mapRecordList(raw, item => ({
-    label: asStr(item.label),
-    labelKey: asStr(item.labelKey),
-    protocol_option: asStr(item.protocol_option),
-    consequence: asStr(item.consequence),
-    consequenceKey: asStr(item.consequenceKey),
-  }))
-}
-
-function toConditions(raw: readonly unknown[] | null | undefined): ValidationCondition[] | undefined {
-  return mapRecordList(raw, item => ({
-    id: asStr(item.id),
-    severity: asStr(item.severity),
-    status: asStr(item.status),
-    text: asStr(item.text),
-  }))
-}
-
-function toClientCaseRow(row: ServerCaseRunRow): ClientCaseRunRow {
-  const out: ClientCaseRunRow = {
-    path: row.path,
-    isRun: row.isRun,
-    slug: row.slug,
-    question: row.question,
-    phase: row.phase ?? undefined,
-    status: row.status ?? undefined,
-    updatedAt: row.updatedAt ?? undefined,
-    ready: row.ready ?? undefined,
-    recommendation: asStr(row.recommendation),
-    session: row.session,
-    sessionId: row.sessionId ?? undefined,
-    pending: row.pending ?? undefined,
-    error: row.error ?? undefined,
-  }
-  if (row.recommendation === null) Reflect.set(out, 'recommendation', null)
-  return out
-}
-
-function toClientBrief(brief: RunProjection['brief']): ProjectionBrief | null {
-  if (!brief) return null
-  const call = brief.call
-  const against = brief.against
-  const inst = brief.instrument
-  const panel = inst?.panel
-  const validation = inst?.validation
-  const ask = brief.ask
-  const prov = brief.provenance
-  const criteria = brief.criteria
-  return {
-    schema: asStr(brief.schema),
-    call: call
-      ? {
-        recommendation: asStr(call.recommendation),
-        confidence: asStr(call.confidence),
-        confidence_reason: asStr(call.confidence_reason),
-        owner: asStr(call.owner),
-        clock: asStr(call.clock),
-        reversibility: asStr(call.reversibility),
-        review_date: asStr(call.review_date),
-        trigger: asStr(call.trigger),
-      }
-      : undefined,
-    criteria: criteria
-      ? {
-        opposite_branch: asStr(criteria.opposite_branch),
-        used: asStrList(criteria.used),
-        risk_posture: asStr(criteria.risk_posture),
-      }
-      : undefined,
-    crux: mapRecordList(brief.crux, (item): BriefCruxItem => ({
-      id: asStr(item.id),
-      claim: asStr(item.claim),
-      why: asStr(item.why),
-      falsifier: asStr(item.falsifier),
-      status: asStr(item.status),
-      refs: asStrList(item.refs),
-      formula_ref: asStr(item.formula_ref),
-      owner: asStr(item.owner),
-      route: asStr(item.route),
-    })),
-    against: against
-      ? {
-        dissent: mapRecordList(against.dissent, (item): DissentRow => ({
-          lens: asStr(item.lens),
-          claim: asStr(item.claim),
-          what_would_resolve: asStr(item.what_would_resolve),
-          resolved_by: asStr(item.resolved_by),
-        })),
-        red_team: mapRecordList(against.red_team, (item): RedTeamRow => ({
-          failure_mode: asStr(item.failure_mode),
-          kill_criterion: asStr(item.kill_criterion),
-        })),
-      }
-      : undefined,
-    gaps: mapRecordList(brief.gaps, (item): BriefGapItem => ({
-      gap: asStr(item.gap),
-      impact: asStr(item.impact),
-      why: asStr(item.why),
-      route: asStr(item.route),
-      route_kind: asStr(item.route_kind),
-      owner: asStr(item.owner),
-      due: asStr(item.due),
-      critical: asBool(item.critical),
-    })),
-    change: mapRecordList(brief.change, (item): SensitivityRow => ({
-      variable: asStr(item.variable),
-      current: asStrOrNum(item.current),
-      threshold: asStrOrNum(item.threshold),
-      effect: asStrOrNum(item.effect),
-      effect_kind: asStr(item.effect_kind),
-      unit: asStr(item.unit),
-      period: asStr(item.period),
-      source: asStr(item.source),
-      verification_step: asStr(item.verification_step),
-      not_computed: asBoolOrStr(item.not_computed),
-      reason: asStr(item.reason),
-    })),
-    instrument: inst
-      ? {
-        inputs: asStr(inst.inputs),
-        analysis: asStr(inst.analysis),
-        not_done: asStr(inst.not_done),
-        panel: panel
-          ? { nature: asStr(panel.nature), confidence: asNum(panel.confidence), scale: asStr(panel.scale) }
-          : undefined,
-        validation: validation
-          ? {
-            assessment: asStr(validation.assessment),
-            candidate: asStr(validation.candidate),
-            conditions: toConditions(validation.conditions),
-          }
-          : undefined,
-      }
-      : undefined,
-    ask: ask
-      ? { question: asStr(ask.question) ?? null, options: toAskOptions(ask.options), recommended: asStr(ask.recommended) ?? null }
-      : undefined,
-    provenance: prov
-      ? {
-        as_of: asStr(prov.as_of),
-        decisions_recorded: asStrList(prov.decisions_recorded),
-        source_iteration: asNum(prov.source_iteration),
-        source_basis_digest: asStr(prov.source_basis_digest) ?? null,
-      }
-      : undefined,
-  }
-}
-
-function toClientProjection(p: RunProjection): ProjectionData {
-  return {
-    run: p.run,
-    readiness: p.readiness,
-    brief: toClientBrief(p.brief),
-    missing: p.missing,
-    process: { ...p.process, conditions: toConditions(p.process.conditions) },
-    ask: {
-      question: asStr(p.ask.question) ?? null,
-      options: toAskOptions(p.ask.options),
-      recommended: asStr(p.ask.recommended) ?? null,
-      hitl: p.ask.hitl,
-      recorded: p.ask.recorded,
-    },
-    provenance: {
-      source_digest: asStr(p.provenance.source_digest) ?? null,
-      sources: p.provenance.sources,
-      reviewed_by: p.provenance.reviewed_by,
-      as_of: p.provenance.as_of,
-    },
-    reliability: {
-      evidence: p.reliability.evidence,
-      panel: p.reliability.panel.state === 'ok'
-        ? {
-          state: 'ok',
-          seats: p.reliability.panel.seats,
-          distribution: {
-            support: p.reliability.panel.distribution.support,
-            conditional: p.reliability.panel.distribution.conditional,
-            oppose: p.reliability.panel.distribution.oppose,
-            other: p.reliability.panel.distribution.other,
-          },
-        }
-        : p.reliability.panel,
-      validation: p.reliability.validation,
-    },
-    audit: p.audit,
-    final: p.final,
-    session: p.session,
-    legacy: p.legacy,
-    errors: p.errors,
-  }
-}
-
-function toSummaryRecipe(recipe: ServerProcessDetail['phases'][number]['summary']): {
-  key?: string | undefined
-  params?: Readonly<Record<string, string | number>> | undefined
-} | undefined {
-  if (!recipe) return undefined
-  if (!recipe.params) return { key: recipe.key }
-  const params: Record<string, string | number> = {}
-  for (const [k, v] of Object.entries(recipe.params)) {
-    if (typeof v === 'string' || typeof v === 'number') params[k] = v
-  }
-  return { key: recipe.key, params }
-}
-
-function toClientProcess(d: ServerProcessDetail): ClientProcessDetail {
-  return {
-    scope: { kind: d.scope.kind, counts: { operator: d.scope.counts.operator, user: d.scope.counts.user } },
-    phases: d.phases.map(ph => ({
-      id: ph.id,
-      stage: ph.stage,
-      state: ph.state,
-      summary: toSummaryRecipe(ph.summary),
-      exception: toSummaryRecipe(ph.exception),
-      gates: ph.gates.map(g => ({ gate: g.gate, last: g.last ?? '', attempts: g.attempts, fails: g.fails })),
-    })),
-    gates: d.gates.map(g => ({ attempts: g.attempts, fails: g.fails })),
-    checks: d.checks,
-    truncated: d.truncated,
-    verdicts: d.verdicts.map(v => ({
-      lens: v.lens,
-      verdict: asStr(v.verdict),
-      confidence: asNum(v.confidence),
-      dissent: v.dissent,
-    })),
-    pev: {
-      iteration: d.pev.iteration ?? undefined,
-      verdict: d.pev.verdict ?? undefined,
-      findings: d.pev.findings,
-      items: d.pev.items,
-    },
-    hitl: d.hitl,
-    subagents: d.subagents,
-    errors: d.errors,
-  }
-}
-
-function toClientStudio(s: ServerStudioDetail): StudioData {
-  return {
-    method: s.method,
-    basis: { counts: s.basis.counts, items: s.basis.items },
-    sources: s.sources,
-    model: {
-      derived: s.model.derived,
-      numericBasis: s.model.numericBasis,
-      ...(s.model.cashflow ? { cashflow: s.model.cashflow } : {}),
-    },
-    scenarios: s.scenarios,
-    verdicts: s.verdicts.map(v => ({
-      lens: v.lens,
-      verdict: v.verdict,
-      bucket: v.bucket,
-      confidence: v.confidence ?? undefined,
-      top_risks: v.top_risks,
-      kill_criteria: v.kill_criteria,
-      dissent_note: v.dissent_note,
-    })),
-    criteria: s.criteria,
-    errors: s.errors,
-  }
 }
 
 function createCanonicalWorkspace() {
@@ -540,14 +256,14 @@ test('real buildProjection() disk matrix enforces cross-surface invariants under
         const runDir = path.join(ws, 'runs', slug)
         const serverRow = rowsBySlug.get(slug)
         assert.ok(serverRow, `missing case row for ${slug}`)
-        const row = toClientCaseRow(serverRow)
-        const p = toClientProjection(buildProjection(runDir))
-        let d: ClientProcessDetail | null = null
+        const row = serverRow
+        const p = buildProjection(runDir)
+        let d: ProcessDetail | null = null
         let studio: StudioData | null = null
         try {
           const st = readState(runDir)
-          d = toClientProcess(buildProcessDetail(runDir, st))
-          studio = toClientStudio(buildStudioDetail(runDir, st))
+          d = buildProcessDetail(runDir, st)
+          studio = buildStudioDetail(runDir, st)
         } catch {
           d = null
           studio = null
@@ -1138,6 +854,7 @@ test('Brief adapts between live pulse and blank historical six-section dossier w
     process: { steps: [{ id: 'basis', state: 'ran' }], conditions: [{ id: 'CND-2', severity: 'critical', status: 'open', text: 'Board sign-off required' }] },
   }
   const studioPayload: StudioData = {
+    basis: { items: [], counts: { total: 0, usable: 0, conditional: 0, missing: 0, conflicting: 0 } },
     scenarios: [{ scenario: 'Berlin Downside', delta: '-15%', trigger: 'Burn > 80k', human_owner: 'ops' }],
   }
   globalThis.fetch = (input: RequestInfo | URL): Promise<Response> => {

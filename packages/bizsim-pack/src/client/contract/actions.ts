@@ -16,6 +16,7 @@ import {
   syncRetiredSessions,
 } from './viewer-lock.ts'
 import { blankWorkspaceMembers, currentTabViewer, setTabActiveViewer } from './viewer-tabs.ts'
+import { decodeAcceptPack, decodeCreatedCase, decodeWorkspaceActivation } from './wire.ts'
 
 export {
   installReadOnlyViewerComposerLock,
@@ -269,7 +270,7 @@ export function acceptCasePack(runPath: string): Promise<Record<string, unknown>
     cache: 'no-store',
   }).then(async (response): Promise<Record<string, unknown>> => {
     if (!response.ok) return readHttpError(response)
-    const body = await response.json() as Record<string, unknown>
+    const body = decodeAcceptPack(await response.json())
     refreshAllProjections()
     return body
   })
@@ -278,7 +279,7 @@ export function acceptCasePack(runPath: string): Promise<Record<string, unknown>
 export function activateDefaultBsimWorkspace(ctx: ClientPluginContext): Promise<{ workspaceId?: string; id?: string }> {
   if (typeof fetch !== 'function') return Promise.reject(new Error('fetch is unavailable'))
   return fetch('bizsim/workspace/default', { method: 'POST', cache: 'no-store' })
-    .then(async response => (response.ok ? await response.json() as { workspaceId?: string; id?: string } : readHttpError(response)))
+    .then(async response => (response.ok ? decodeWorkspaceActivation(await response.json()) : readHttpError(response)))
     .then((result) => {
       const workspaceId = result.workspaceId || result.id
       if (!workspaceId) throw new Error('workspace id is unavailable')
@@ -311,7 +312,7 @@ export function createNewCase(
     cache: 'no-store',
   }).then(async (response): Promise<{ casePath?: string; [key: string]: unknown }> => {
     if (!response.ok) return readHttpError(response)
-    return await response.json() as { casePath?: string; [key: string]: unknown }
+    return decodeCreatedCase(await response.json())
   }).then((created) => {
     const workspaces = ctx.workspaces ?? (typeof ctx.get === 'function' ? (ctx.get('workspaces') as ClientPluginContext['workspaces']) : undefined)
     const sessions = ctx.sessions ?? (typeof ctx.get === 'function' ? (ctx.get('sessions') as SessionsService | undefined) : undefined)

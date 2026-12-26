@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { begin, bump, createGeneration, isCurrent, type CounterRef } from './async-guard.ts'
 import { onStoreData, onStoreReset, projectionFingerprint, projectionUrl } from './store.ts'
 import type { StudioData, StudioVerdictRow } from './types.ts'
+import { decodeStudioData } from './wire.ts'
 
 const studioGeneration = createGeneration()
 let studioVerdictsByKey: Record<string, readonly StudioVerdictRow[]> = {}
@@ -50,7 +51,7 @@ export function useStudio(key?: string | null): StudioViewState {
       void fetch(projectionUrl(key, 'studio'), { cache: 'no-store' })
         .then(async (response): Promise<StudioData> => {
           if (!response.ok) throw new Error(`studio HTTP ${response.status}`)
-          return await response.json() as StudioData
+          return decodeStudioData(await response.json())
         })
         .then((data) => {
           if (!alive || !isCurrent(seq, studioGeneration, token)) return

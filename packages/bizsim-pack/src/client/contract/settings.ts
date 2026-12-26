@@ -14,6 +14,7 @@ import {
 } from './settings-sync.ts'
 import { normalizePath } from './store.ts'
 import type { RunSettings, SettingsViewState } from './types.ts'
+import { decodeErrorEnvelope, decodeSettingsResponse, decodeSettingsWriteResponse } from './wire.ts'
 
 export {
   SETTINGS_FIELDS,
@@ -118,7 +119,7 @@ export function notifySettings(current: SettingsCacheRecord): void {
 }
 
 export async function settingsFailure(response: Response): Promise<never> {
-  const body = await response.json().catch(() => ({})) as { error?: string; code?: string; field?: string | null }
+  const body = decodeErrorEnvelope(await response.json().catch(() => ({})))
   const failure: SettingsHttpError = new Error(body.error || `settings HTTP ${response.status}`)
   failure.status = response.status
   failure.code = body.code || 'settings-error'
@@ -177,7 +178,7 @@ export function loadSettings(workspace?: string | null): Promise<void> {
   return fetch(`bizsim/run-settings?workspace=${encodeURIComponent(current.workspace)}`, { cache: 'no-store' })
     .then(async (response): Promise<{ settings?: RunSettings | null; code?: string }> => {
       if (!response.ok) return settingsFailure(response)
-      return await response.json() as { settings?: RunSettings | null; code?: string }
+      return decodeSettingsResponse(await response.json())
     })
     .then((data) => {
       const stale = seq !== current.loadSeq || writeSeq !== current.writeSeq
@@ -272,7 +273,7 @@ export function saveSettings(
     }
     const parseSettingsPayload = async (response: Response): Promise<{ settings?: RunSettings | null }> => {
       if (!response.ok) return settingsFailure(response)
-      return await response.json() as { settings?: RunSettings | null }
+      return decodeSettingsWriteResponse(await response.json())
     }
     const postSettings = (payload: RunSettings | null): Promise<RunSettings | null> => {
       if (generation !== settingsGeneration.value) return Promise.resolve(null)

@@ -255,3 +255,42 @@ test('intake import answers metadata only and does not persist document bodies i
     assert.ok(!('markdown' in file), 'the manifest must not duplicate the converted document body')
   }
 })
+
+test('projection refuses an unknown detail value with 400 invalid-detail before resolving a run', async () => {
+  const { runDir } = makeProject()
+  const { routes } = makeRouter()
+  for (const detail of ['bogus', '', 'process2', 'STUDIO']) {
+    const res = await callRoute(routes, '/bizsim/projection', {
+      query: `run=${encodeURIComponent(runDir)}&detail=${encodeURIComponent(detail)}`,
+    })
+    assert.equal(res.status, 400, `detail=${JSON.stringify(detail)} must be refused`)
+    assert.equal(res.json?.code, 'invalid-detail')
+  }
+  // The check precedes run resolution: even a missing run names invalid-detail.
+  const missing = await callRoute(routes, '/bizsim/projection', { query: 'detail=bogus' })
+  assert.equal(missing.status, 400)
+  assert.equal(missing.json?.code, 'invalid-detail')
+  for (const detail of ['process', 'studio']) {
+    const res = await callRoute(routes, '/bizsim/projection', {
+      query: `run=${encodeURIComponent(runDir)}&detail=${detail}`,
+    })
+    assert.equal(res.status, 200, `detail=${detail} must keep working`)
+  }
+  const brief = await callRoute(routes, '/bizsim/projection', { query: `run=${encodeURIComponent(runDir)}` })
+  assert.equal(brief.status, 200)
+})
+
+test('cases rejects a non-object body as 400 while an object body still answers', async () => {
+  const { project } = makeProject()
+  const { routes } = makeRouter()
+  const array = await callRoute(routes, '/bizsim/cases', { method: 'POST', body: [] })
+  assert.equal(array.status, 400)
+  const missingPaths = await callRoute(routes, '/bizsim/cases', { method: 'POST', body: {} })
+  assert.equal(missingPaths.status, 400)
+  const ok = await callRoute(routes, '/bizsim/cases', { method: 'POST', body: { paths: [project] } })
+  assert.equal(ok.status, 200)
+  assert.ok(Array.isArray(ok.json?.cases))
+  // BUG-1208: the shared post-body helper still rejects a JSON array for write routes.
+  const writeArray = await callRoute(routes, '/bizsim/cases/new', { method: 'POST', body: [] })
+  assert.equal(writeArray.status, 400)
+})

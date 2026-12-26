@@ -2,9 +2,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { lstatOrNull } from './case-ops.ts'
 import { parseJsonObject } from './read.ts'
-import { DEFAULT_LANGUAGE, assertLanguage, type RunLanguage } from './state.ts'
+import { DEFAULT_LANGUAGE, assertLanguage, withFileLock, type RunLanguage } from './state.ts'
 import { asText, errorCodeOf, errorMessageOf, isRecord } from './value.ts'
-import { EVIDENCE_VALUES, LOCALE_VALUES, OUTPUT_VALUES, PACE_VALUES } from '../shared/contracts.ts'
+import {
+  EVIDENCE_VALUES,
+  LOCALE_VALUES,
+  OUTPUT_VALUES,
+  PACE_VALUES,
+  type RunSettings as SharedRunSettings,
+} from '../shared/contracts.ts'
 import { runSetDir } from './workspace.ts'
 
 export { EVIDENCE_VALUES, LOCALE_VALUES, OUTPUT_VALUES, PACE_VALUES }
@@ -48,7 +54,8 @@ export const POSTURE_MAP: Readonly<Record<SettingsField, Readonly<Record<string,
   },
 }
 
-export interface RunSettings {
+/** Host-side normalized settings; extends the one shared wire declaration. */
+export interface RunSettings extends SharedRunSettings {
   readonly v: number
   pace: string
   pace_text: string
@@ -58,7 +65,6 @@ export interface RunSettings {
   output_text: string
   locale: string | null
   updatedAt: string | null
-  readonly [key: string]: string | number | null | undefined
 }
 
 export interface RunSettingsPosture {
@@ -267,19 +273,13 @@ export function readRunSettings(workspace: string): RunSettings {
   return result.settings
 }
 
-/**
- * Atomic write of the workspace default; the caller has validated the path.
- * An empty custom is refused before the first write, so a bad request cannot
- * create `runs/` or the file. A caller that omits `locale` keeps the recorded
- * locale: the three settings groups must not erase the interface handoff.
- */
-export function writeRunSettings(workspace: string, input: unknown): RunSettings {
-  validateRunSettingsInput(input)
-  const dir = runSetDir(workspace)
-  const file = runSettingsPath(workspace)
-  // Fail closed before mutating disk if _run-settings.json is un-stat-able, a
-  // symlink, or a non-regular file (directory/FIFO). Explicit POST saves still
-  // repair corrupt regular JSON files (2026-11-22-read-failure-attribution).
+/** The workspace/run-set lock path beside `_run-settings.json` (never a run lock). */
+export function runSettingsLockPath(workspace: string): string {
+  return path.join(runSetDir(workspace), '_run-settings.lock')
+}
+
+/** Refuse an un-stat-able, symlinked, or non-regular settings leaf before writing. */
+function assertSettingsLeaf(file: string): void {
   let existing: fs.Stats | null
   try {
     existing = lstatOrNull(file)
@@ -291,52 +291,67 @@ export function writeRunSettings(workspace: string, input: unknown): RunSettings
       code: 'settings-unreadable',
     })
   }
-  // bizsim-lint-allow no-raw-case-fs: ensures workspace runs/ dir exists before atomic settings write
-  fs.mkdirSync(dir, { recursive: true })
-  const recordedResult = readRunSettingsResult(workspace)
-  const recordedSettings = recordedResult.ok ? recordedResult.settings : defaultRunSettings()
-  const recorded = recordedSettings.locale
-  const inputRecord = isRecord(input) ? input : {}
-  const merged = { ...recordedSettings, ...inputRecord }
-  for (const field of SETTINGS_FIELDS) {
-    const textField = `${field}_text`
-    // A partial edit of the prose alone cannot demote a recorded custom mode
-    // merely because the text happens to be empty in this request.
-    if (!(field in inputRecord) && textField in inputRecord
-      && recordedSettings[field] === 'custom'
-      && typeof inputRecord[textField] === 'string' && inputRecord[textField].trim() === '') {
-      merged[textField] = recordedSettings[textField]
-    }
-  }
-  const requested = 'locale' in inputRecord ? inputRecord.locale : undefined
-  const cleaned = typeof requested === 'string' ? requested.trim() : ''
-  // Surrounding whitespace is the same value, not an unknown one that silently
-  // keeps the old locale; an unknown value still preserves the recorded one.
-  const locale = cleaned === 'zh' || cleaned === 'en' ? cleaned : recorded
-  const next = normalizeRunSettings({ ...merged, locale, updatedAt: new Date().toISOString() })
-  const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`
-  let committed = false
-  try {
-    // bizsim-lint-allow no-raw-case-fs: stages workspace .run-settings.json temp file for atomic rename
-    fs.writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 })
-    // bizsim-lint-allow no-raw-case-fs: atomic rename for workspace .run-settings.json
-    fs.renameSync(tmp, file)
-    committed = true
-  } finally {
-    // bizsim-lint-allow no-raw-case-fs: cleans up uncommitted workspace .run-settings.json temp file
-    if (!committed) fs.rmSync(tmp, { force: true })
-  }
-  return next
 }
 
 /**
- * Resolve a new case's delivery language from one place.
+ * Atomic write of the workspace default; the caller has validated the path.
+ * An empty custom is refused before the first write, so a bad request cannot
+ * create `runs/` or the file. A caller that omits `locale` keeps the recorded
+ * locale: the three settings groups must not erase the interface handoff.
  *
- * An explicit value wins; otherwise the interface locale the cockpit recorded
- * in the workspace settings is used; a workspace with no record falls back to
- * `zh`. `source` is the provenance the run writes to `logs/checks.md`, so a
- * fallback is visible instead of being reported as an explicit `zh`.
+ * The whole read -> merge -> normalize -> tmp -> rename sequence runs inside
+ * one workspace-level lock beside the settings file (not the run-level lock).
  */
+export function writeRunSettings(workspace: string, input: unknown): RunSettings {
+  validateRunSettingsInput(input)
+  const dir = runSetDir(workspace)
+  const file = runSettingsPath(workspace)
+  assertSettingsLeaf(file)
+  // The lock lives in the run set; ensure that directory exists before publish.
+  // bizsim-lint-allow no-raw-case-fs: ensures workspace runs/ dir exists before atomic settings write
+  fs.mkdirSync(dir, { recursive: true })
+  return withFileLock(runSettingsLockPath(workspace), () => {
+    assertSettingsLeaf(file)
+    const recordedResult = readRunSettingsResult(workspace)
+    const recordedSettings = recordedResult.ok ? recordedResult.settings : defaultRunSettings()
+    const recorded = recordedSettings.locale
+    const inputRecord = isRecord(input) ? input : {}
+    const merged = { ...recordedSettings, ...inputRecord }
+    for (const field of SETTINGS_FIELDS) {
+      const textField = `${field}_text`
+      // A partial edit of the prose alone cannot demote a recorded custom mode
+      // merely because the text happens to be empty in this request.
+      if (!(field in inputRecord) && textField in inputRecord
+        && recordedSettings[field] === 'custom'
+        && typeof inputRecord[textField] === 'string' && inputRecord[textField].trim() === '') {
+        merged[textField] = recordedSettings[textField]
+      }
+    }
+    const requested = 'locale' in inputRecord ? inputRecord.locale : undefined
+    const cleaned = typeof requested === 'string' ? requested.trim() : ''
+    // Surrounding whitespace is the same value, not an unknown one that silently
+    // keeps the old locale; an unknown value still preserves the recorded one.
+    const locale = cleaned === 'zh' || cleaned === 'en' ? cleaned : recorded
+    const next = normalizeRunSettings({ ...merged, locale, updatedAt: new Date().toISOString() })
+    const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`
+    let committed = false
+    try {
+      // bizsim-lint-allow no-raw-case-fs: stages workspace .run-settings.json temp file for atomic rename
+      fs.writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 })
+      // bizsim-lint-allow no-raw-case-fs: atomic rename for workspace .run-settings.json
+      fs.renameSync(tmp, file)
+      committed = true
+    } finally {
+      // bizsim-lint-allow no-raw-case-fs: cleans up uncommitted workspace .run-settings.json temp file
+      if (!committed) fs.rmSync(tmp, { force: true })
+    }
+    return next
+  }, {
+    subject: 'workspace settings',
+    missingMessage: lockDir => `workspace settings directory is unavailable: ${lockDir}`,
+  })
+}
+
 export function resolveDeliveryLanguage({
   workspace = null,
   explicit = null,

@@ -195,12 +195,12 @@ test('/bizsim/projection?detail=studio degrades cleanly on corrupt basis/model/D
   assert.ok(Array.isArray(studio.json?.errors) && studio.json.errors.length >= 2, 'corrupt basis & sources must surface in errors[]')
   assert.deepEqual(studio.json?.model?.derived, [])
 
-  // Prototype-pollution detail parameter must fall back cleanly to default projection.
+  // A prototype-key detail value is just an unknown detail value: coded 400.
   const proto = await callRoute(routes, '/bizsim/projection', {
     query: `run=${encodeURIComponent(runDir)}&detail=__proto__`,
   })
-  assert.equal(proto.status, 200)
-  assert.ok(proto.json?.run?.id === 'case-alpha')
+  assert.equal(proto.status, 400)
+  assert.equal(proto.json?.code, 'invalid-detail')
 })
 
 test('an unbound session reads a 200 empty projection and writes no warn', async () => {

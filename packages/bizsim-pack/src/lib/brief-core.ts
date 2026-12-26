@@ -6,6 +6,7 @@ import { isPlaceholderText } from './document.ts'
 import { caseFiles, describeReadFailure, readJsonObject } from './read.ts'
 import { PHASES, sha256, type RunState } from './state.ts'
 import { asText, errorMessageOf, isRecord, stableStringify } from './value.ts'
+import type { ProjectionBrief } from '../shared/contracts.ts'
 
 /** The authored brief schema; v9 is the schema that owns it. */
 export const BRIEF_SCHEMA = 'decision-brief/1'
@@ -27,49 +28,12 @@ export interface DecisionBriefGuard {
   readonly text?: unknown
 }
 
-export interface DecisionBrief {
-  readonly schema?: unknown
-  readonly call?: {
-    readonly recommendation?: unknown
-    readonly confidence?: unknown
-    readonly confidence_reason?: unknown
-    readonly owner?: unknown
-    readonly clock?: unknown
-    readonly reversibility?: unknown
-    readonly review_date?: unknown
-    readonly trigger?: unknown
-  } | null | undefined
-  readonly criteria?: Record<string, unknown> | null | undefined
-  readonly crux?: readonly Record<string, unknown>[] | null | undefined
-  readonly change?: readonly Record<string, unknown>[] | null | undefined
-  readonly against?: {
-    readonly dissent?: readonly Record<string, unknown>[] | null | undefined
-    readonly red_team?: readonly Record<string, unknown>[] | null | undefined
-  } | null | undefined
-  readonly gaps?: readonly Record<string, unknown>[] | null | undefined
-  readonly instrument?: {
-    readonly inputs?: unknown
-    readonly analysis?: unknown
-    readonly not_done?: unknown
-    readonly panel?: Record<string, unknown> | null | undefined
-    readonly validation?: {
-      readonly assessment?: unknown
-      readonly candidate?: unknown
-      conditions?: DecisionBriefGuard[] | null | undefined
-    } | null | undefined
-  } | null | undefined
-  readonly ask?: {
-    readonly question?: unknown
-    readonly options?: readonly Record<string, unknown>[] | null | undefined
-    readonly recommended?: unknown
-  } | null | undefined
-  readonly provenance?: {
-    readonly as_of?: unknown
-    readonly decisions_recorded?: unknown
-    readonly source_iteration?: unknown
-    readonly source_basis_digest?: unknown
-    readonly brief_digest?: unknown
-  } | null | undefined
+/**
+ * The parsed brief. It is structurally the shared wire `ProjectionBrief` (now
+ * with typed leaves) plus an open tail for fields the shared reader does not
+ * claim; the parser in this module is the only producer of a trusted value.
+ */
+export interface DecisionBrief extends ProjectionBrief {
   readonly [key: string]: unknown
 }
 
@@ -223,11 +187,12 @@ export function readBrief(runDir: string): { brief: DecisionBrief | null; text: 
   const brief: unknown = JSON.parse(rawText)
   // A parsed non-object (null, array, scalar) is not a brief; it is an invalid
   // shape, not an absent file. The caller's unreadable branch names it.
-  if (!isRecord(brief)) throw new Error('assessment/DECISION.json must contain a JSON object')
+  const parsed = parseValidatedBrief(brief)
+  if (parsed === null) throw new Error('assessment/DECISION.json must contain a JSON object')
   if (exceedsJsonDepth(brief)) {
     throw Object.assign(new Error('assessment/DECISION.json nesting depth exceeds 64'), { code: 'EINVAL', syscall: 'read' })
   }
-  return { brief, text: rawText }
+  return { brief: parsed.raw, text: rawText }
 }
 
 /** Extract trimmed string value or `''` for non-string inputs. */
@@ -549,8 +514,8 @@ function checkScalarLines(value: unknown, where: string, fail: FailFn): void {
   }
 }
 
-/** Validate one brief and return `{errors, missing}`; no prose grading. */
-export function validateBrief(brief: unknown, options: ValidateBriefOptions = {}): BriefValidationResult {
+/** Run the one validation pass over a parsed brief shape; no prose grading. */
+function validateBriefShape(brief: Record<string, unknown>, options: ValidateBriefOptions = {}): BriefValidationResult {
   const { runType = 'quick_review', state = null } = options
   const errors: string[] = []
   const missing: string[] = []
@@ -578,4 +543,233 @@ export function validateBrief(brief: unknown, options: ValidateBriefOptions = {}
   validateProvenance(isRecord(brief.provenance) ? brief.provenance : {}, state, fail)
   validatePlaceholders(brief, fail)
   return { errors, missing }
+}
+
+/** A brief parsed through the one validated-brief path. */
+export interface ValidatedBrief {
+  /** The authored object exactly as parsed; digest and round-trip source. */
+  readonly raw: DecisionBrief
+  /** Strongly typed in-memory view: legacy aliases folded, nothing written back. */
+  readonly value: ProjectionBrief
+  readonly errors: string[]
+  readonly missing: string[]
+  readonly ok: boolean
+}
+
+function recordOfBrief(value: unknown): Record<string, unknown> | null {
+  return isRecord(value) ? value : null
+}
+
+function recordsOfBrief(value: unknown): Record<string, unknown>[] | undefined {
+  return Array.isArray(value) ? value.filter(isRecord) : undefined
+}
+
+function stringOfBrief(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined
+}
+
+function nullableStringOfBrief(value: unknown): string | null {
+  return typeof value === 'string' ? value : null
+}
+
+function stringListOfBrief(value: unknown): string[] | undefined {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : undefined
+}
+
+function numberOrStringOfBrief(value: unknown): string | number | undefined {
+  return typeof value === 'string' || typeof value === 'number' ? value : undefined
+}
+
+function boolOrStringOfBrief(value: unknown): boolean | string | undefined {
+  return typeof value === 'boolean' || typeof value === 'string' ? value : undefined
+}
+
+/**
+ * The one read-only alias normalization: legacy `dissent`/`criterion` spellings
+ * and integer `ask.recommended` become canonical typed fields in a fresh view.
+ * The authored object is never mutated and no caller writes this view to disk.
+ */
+function normalizedBriefView(raw: Record<string, unknown>): ProjectionBrief {
+  const call = recordOfBrief(raw.call)
+  const criteria = recordOfBrief(raw.criteria)
+  const against = recordOfBrief(raw.against)
+  const instrument = recordOfBrief(raw.instrument)
+  const panel = recordOfBrief(instrument?.panel)
+  const validation = recordOfBrief(instrument?.validation)
+  const ask = recordOfBrief(raw.ask)
+  const provenance = recordOfBrief(raw.provenance)
+  const askOptions = recordsOfBrief(ask?.options)?.map(option => ({
+    label: stringOfBrief(option.label),
+    labelKey: stringOfBrief(option.labelKey),
+    protocol_option: stringOfBrief(option.protocol_option),
+    consequence: stringOfBrief(option.consequence),
+    consequenceKey: stringOfBrief(option.consequenceKey),
+  }))
+  const rawRecommended = ask?.recommended
+  let recommended: string | null = null
+  if (typeof rawRecommended === 'string') recommended = rawRecommended
+  else if (typeof rawRecommended === 'number' && Number.isInteger(rawRecommended)) {
+    recommended = askOptions?.[rawRecommended]?.label ?? String(rawRecommended)
+  }
+  const hitl = recordOfBrief(ask?.hitl)
+  const recorded = recordOfBrief(ask?.recorded)
+  return {
+    schema: stringOfBrief(raw.schema),
+    call: call
+      ? {
+        recommendation: stringOfBrief(call.recommendation),
+        confidence: stringOfBrief(call.confidence),
+        confidence_reason: stringOfBrief(call.confidence_reason),
+        owner: stringOfBrief(call.owner),
+        clock: stringOfBrief(call.clock),
+        reversibility: stringOfBrief(call.reversibility),
+        review_date: stringOfBrief(call.review_date),
+        trigger: stringOfBrief(call.trigger),
+      }
+      : undefined,
+    criteria: criteria
+      ? {
+        opposite_branch: stringOfBrief(criteria.opposite_branch),
+        used: stringListOfBrief(criteria.used),
+        risk_posture: stringOfBrief(criteria.risk_posture),
+      }
+      : undefined,
+    crux: recordsOfBrief(raw.crux)?.map(item => ({
+      id: stringOfBrief(item.id),
+      claim: stringOfBrief(item.claim),
+      why: stringOfBrief(item.why),
+      falsifier: stringOfBrief(item.falsifier),
+      status: stringOfBrief(item.status),
+      refs: stringListOfBrief(item.refs),
+      formula_ref: stringOfBrief(item.formula_ref),
+      owner: stringOfBrief(item.owner),
+      route: stringOfBrief(item.route),
+    })),
+    against: against
+      ? {
+        dissent: recordsOfBrief(against.dissent)?.map(item => ({
+          lens: stringOfBrief(item.lens),
+          claim: stringOfBrief(item.claim) ?? stringOfBrief(item.dissent),
+          dissent: stringOfBrief(item.dissent),
+          what_would_resolve: stringOfBrief(item.what_would_resolve),
+          resolved_by: stringOfBrief(item.resolved_by),
+        })),
+        red_team: recordsOfBrief(against.red_team)?.map(item => ({
+          failure_mode: stringOfBrief(item.failure_mode) ?? stringOfBrief(item.criterion),
+          kill_criterion: stringOfBrief(item.kill_criterion) ?? stringOfBrief(item.criterion),
+          criterion: stringOfBrief(item.criterion),
+        })),
+      }
+      : undefined,
+    gaps: recordsOfBrief(raw.gaps)?.map(item => ({
+      gap: stringOfBrief(item.gap),
+      impact: stringOfBrief(item.impact),
+      why: stringOfBrief(item.why),
+      route: stringOfBrief(item.route),
+      route_kind: stringOfBrief(item.route_kind),
+      owner: stringOfBrief(item.owner),
+      due: stringOfBrief(item.due),
+      critical: typeof item.critical === 'boolean' ? item.critical : undefined,
+      basis_ref: stringOfBrief(item.basis_ref),
+    })),
+    change: recordsOfBrief(raw.change)?.map(item => ({
+      variable: stringOfBrief(item.variable),
+      metric_id: stringOfBrief(item.metric_id),
+      scenario_id: stringOfBrief(item.scenario_id),
+      strategy_id: stringOfBrief(item.strategy_id),
+      formula_ref: stringOfBrief(item.formula_ref),
+      current: numberOrStringOfBrief(item.current),
+      threshold: numberOrStringOfBrief(item.threshold),
+      effect: numberOrStringOfBrief(item.effect),
+      effect_kind: stringOfBrief(item.effect_kind),
+      unit: stringOfBrief(item.unit),
+      period: stringOfBrief(item.period),
+      source: stringOfBrief(item.source),
+      verification_step: stringOfBrief(item.verification_step),
+      not_computed: boolOrStringOfBrief(item.not_computed),
+      reason: stringOfBrief(item.reason),
+    })),
+    instrument: instrument
+      ? {
+        inputs: stringOfBrief(instrument.inputs),
+        analysis: stringOfBrief(instrument.analysis),
+        not_done: stringOfBrief(instrument.not_done),
+        panel: panel
+          ? {
+            nature: stringOfBrief(panel.nature),
+            confidence: typeof panel.confidence === 'number' ? panel.confidence : undefined,
+            scale: stringOfBrief(panel.scale),
+          }
+          : undefined,
+        validation: validation
+          ? {
+            assessment: stringOfBrief(validation.assessment),
+            candidate: stringOfBrief(validation.candidate),
+            conditions: recordsOfBrief(validation.conditions)?.map(condition => ({
+              id: stringOfBrief(condition.id),
+              severity: stringOfBrief(condition.severity),
+              status: stringOfBrief(condition.status),
+              text: stringOfBrief(condition.text),
+            })),
+          }
+          : undefined,
+      }
+      : undefined,
+    ask: ask
+      ? {
+        question: nullableStringOfBrief(ask.question),
+        options: askOptions,
+        recommended,
+        hitl: hitl
+          ? {
+            type: stringOfBrief(hitl.type),
+            phase: stringOfBrief(hitl.phase),
+            options: stringOfBrief(hitl.options),
+            reason: stringOfBrief(hitl.reason),
+            question: stringOfBrief(hitl.question),
+          }
+          : undefined,
+        recorded: recorded
+          ? {
+            option: stringOfBrief(recorded.option),
+            owner: stringOfBrief(recorded.owner),
+            note: stringOfBrief(recorded.note),
+          }
+          : undefined,
+      }
+      : undefined,
+    provenance: provenance
+      ? {
+        as_of: stringOfBrief(provenance.as_of),
+        decisions_recorded: stringListOfBrief(provenance.decisions_recorded),
+        source_iteration: typeof provenance.source_iteration === 'number' ? provenance.source_iteration : undefined,
+        source_basis_digest: nullableStringOfBrief(provenance.source_basis_digest),
+        brief_digest: nullableStringOfBrief(provenance.brief_digest),
+      }
+      : undefined,
+  }
+}
+
+/**
+ * The one validated-brief parser. It returns the raw authored object (digest
+ * source) plus the normalized typed view and the existing field errors; callers
+ * never read an untyped leaf.
+ */
+export function parseValidatedBrief(raw: unknown, options: ValidateBriefOptions = {}): ValidatedBrief | null {
+  if (!isRecord(raw)) return null
+  const shape = validateBriefShape(raw, options)
+  return {
+    raw,
+    value: normalizedBriefView(raw),
+    errors: shape.errors,
+    missing: shape.missing,
+    ok: shape.errors.length === 0,
+  }
+}
+
+/** Validate one brief and return `{errors, missing}`; no prose grading. */
+export function validateBrief(brief: unknown, options: ValidateBriefOptions = {}): BriefValidationResult {
+  const parsed = parseValidatedBrief(brief, options)
+  if (parsed === null) return { errors: ['brief: must be a JSON object'], missing: ['brief'] }
+  return { errors: parsed.errors, missing: parsed.missing }
 }

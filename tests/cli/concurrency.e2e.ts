@@ -8,6 +8,7 @@ import { appendCheckLog, pendingBlockRequest } from '../../packages/bizsim-pack/
 import { appendContained, writeAtomic } from '../../packages/bizsim-pack/src/lib/write.ts'
 import { errorMessage } from '../../checks/gates/lib.ts'
 import { CLI, ROOT, bsim, initViaCli } from '../helpers/run.ts'
+import { readRunSettingsResult, writeRunSettings } from '../../packages/bizsim-pack/src/lib/run-settings.ts'
 
 /** One `basis/sources.json` row the concurrency assertions read. */
 interface SourceRow {
@@ -25,6 +26,7 @@ interface ResultsDoc {
 }
 
 const HOLDER = path.join(ROOT, 'tests/fixtures/lock-holder.ts')
+const SETTINGS_HOLDER = path.join(ROOT, 'tests/fixtures/settings-lock-holder.ts')
 const HOLD_MS = 3200
 
 /** Start the holder and resolve once it actually owns the lock. */
@@ -105,6 +107,46 @@ describe.concurrent('bsim concurrency', () => {
     assert.equal(after.session_id, 'session-lock-0001')
     assert.equal(after.revision, before.revision + 1, 'exactly one accepted write')
   })
+
+  test('two concurrent _run-settings writers keep both updates under the workspace lock', async () => {
+    const runDir = initViaCli()
+    const workspace = path.dirname(path.dirname(runDir))
+    writeRunSettings(workspace, { pace: 'auto' })
+    const goFile = path.join(path.dirname(workspace), 'settings-lock-go')
+    const child = spawn(process.execPath, [SETTINGS_HOLDER, workspace, 'evidence', 'bp_only', '600', goFile], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let out = ''
+    const held = new Promise<void>((resolve, reject) => {
+      child.stdout.on('data', (chunk: Buffer | string) => {
+        out += String(chunk)
+        if (out.includes('held')) resolve()
+      })
+      child.on('error', reject)
+    })
+    const exited = new Promise<number>((resolve) => { child.on('close', (code) => { resolve(code ?? 1) }) })
+    const previousWait = process.env.BSIM_LOCK_WAIT_MS
+    process.env.BSIM_LOCK_WAIT_MS = '5000'
+    try {
+      await held
+      // The child holds the workspace-level lock until we signal and it sleeps;
+      // our write must wait for it and then merge on top of its field.
+      fs.writeFileSync(goFile, 'go\n')
+      const merged = writeRunSettings(workspace, { pace: 'fast' })
+      assert.equal(merged.pace, 'fast')
+      assert.equal(merged.evidence, 'bp_only', 'the concurrent writer\'s field must survive')
+    } finally {
+      if (previousWait === undefined) delete process.env.BSIM_LOCK_WAIT_MS
+      else process.env.BSIM_LOCK_WAIT_MS = previousWait
+    }
+    assert.equal(await exited, 0)
+    const final = readRunSettingsResult(workspace)
+    assert.equal(final.ok, true)
+    if (final.ok) {
+      assert.equal(final.settings.pace, 'fast')
+      assert.equal(final.settings.evidence, 'bp_only')
+    }
+  }, 20_000)
 
   test('concurrent bind writers leave exactly one owner', async () => {
     const runDir = initViaCli()

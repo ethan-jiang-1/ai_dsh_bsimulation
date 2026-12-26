@@ -8,6 +8,10 @@ import { readState, type RunState } from '../lib/state.ts'
 import { errorCodeOf, errorMessageOf } from '../lib/value.ts'
 import { hasRunSetMarker, qualifiesAsRunSet, qualifiesAsWorkspace, readRunSetEntries, runSetDir } from '../lib/workspace.ts'
 import { isRunDir, pendingHitl, portableProjectionText } from './projection.ts'
+import type {
+  CaseRunRow as SharedCaseRunRow,
+  WorkspaceCasesRow as SharedWorkspaceCasesRow,
+} from '../shared/contracts.ts'
 
 /** The client-side workspace bound the cases route accepts. */
 export const MAX_CASE_PATHS = 50
@@ -18,8 +22,7 @@ export interface ReadCasesOptions {
 }
 
 /** Summary row describing one BizSim run bundle inside a project workspace. */
-export interface CaseRunRow {
-  readonly path: string
+export interface CaseRunRow extends SharedCaseRunRow {
   readonly isRun: true
   readonly slug: string
   readonly question: string | null
@@ -27,7 +30,7 @@ export interface CaseRunRow {
   readonly status: string | null
   readonly updatedAt: string | null
   readonly ready: string | null
-  readonly recommendation: unknown
+  readonly recommendation: string | null
   readonly session: 'linked' | 'unlinked'
   readonly sessionId: string | null
   readonly pending: string | null
@@ -35,7 +38,7 @@ export interface CaseRunRow {
 }
 
 /** Per-workspace summary row returned by `readCases`. */
-export interface WorkspaceCasesRow {
+export interface WorkspaceCasesRow extends SharedWorkspaceCasesRow {
   readonly path: string | null
   readonly isWorkspace: boolean
   readonly runs: CaseRunRow[]
@@ -51,7 +54,7 @@ export interface WorkspaceCasesRow {
 /** The derived readiness state & optional call recommendation, or nulls when unreadable. */
 function briefMetaOf(runDir: string): {
   readonly ready: string | null
-  readonly recommendation: unknown
+  readonly recommendation: string | null
   readonly error: string | null
 } {
   try {

@@ -79,7 +79,7 @@ export function CaseCard(props: CaseCardProps): ReactElement {
   const abnormalKey = liveness === 'stale' ? 'cases.sessionStale' : (liveness === 'unlinked' ? 'cases.unlinked' : null)
   const situation = deriveCaseSituation({
     projection: {
-      run: { id: row.slug, path: row.path, phase: row.phase, status: row.status },
+      run: { id: row.slug, path: row.path, phase: row.phase ?? undefined, status: row.status ?? undefined },
       ask: row.pending ? { hitl: { type: row.pending } } : null,
     },
   })

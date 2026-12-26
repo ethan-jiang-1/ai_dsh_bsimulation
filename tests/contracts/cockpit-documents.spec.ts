@@ -226,7 +226,7 @@ function toClientProcessDetail(detail: ServerProcessDetail): ProcessDetail {
         fails: g.fails,
       })),
     })),
-    gates: detail.gates.map(g => ({ attempts: g.attempts, fails: g.fails })),
+    gates: detail.gates,
     verdicts: detail.verdicts.map(v => ({
       lens: v.lens,
       verdict: optStr(v.verdict),
@@ -477,7 +477,7 @@ test('the process document keeps gate detail out of the main list', () => {
       exception: undefined,
       gates: [{ gate: 'check:basis', last: 'PASS', attempts: 2, fails: 1 }],
     }, 'artifacts', [])],
-    gates: [withRawProp({ attempts: 2, fails: 1 }, 'gate', 'check:basis')],
+    gates: [withRawProp({ gate: 'check:basis', last: 'PASS', attempts: 2, fails: 1 }, 'gate', 'check:basis')],
   }
   const tree = expandDocTree(b.processDocument({ t: executiveT, p: projection, d }))
   const main = textWithoutDetails(tree)
@@ -518,8 +518,8 @@ test('processDocument renders self-heal summary and breaker notice above details
       ],
     }, 'artifacts', [])],
     gates: [
-      withRawProp({ attempts: 3, fails: 2, last: 'PASS' }, 'gate', 'check:basis'),
-      withRawProp({ attempts: 1, fails: 1, last: 'FAIL' }, 'gate', 'check:panel'),
+      withRawProp({ gate: 'check:basis', attempts: 3, fails: 2, last: 'PASS' }, 'gate', 'check:basis'),
+      withRawProp({ gate: 'check:panel', attempts: 1, fails: 1, last: 'FAIL' }, 'gate', 'check:panel'),
     ],
   }
   const pWithBreaker: ProjectionData = {
@@ -1213,7 +1213,6 @@ test('a major open PEV condition renders in Brief and Process', async () => {
     p: { ...projection, process: { steps: [{ id: 'intake', state: 'done' }], conditions: nullConds } },
     d: {
       ...process,
-      conditions: [],
       pev: withRawProp(
         withRawProp(
           withRawProp({ findings: { total: 0, minor: 0, major: 0, critical: 0 }, items: [] }, 'lane', 'none'),

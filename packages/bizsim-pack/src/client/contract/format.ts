@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { DECISION_OPTIONS } from '../../shared/contracts.ts'
 import { KIND } from './constants.ts'
 import { text, tr, trParams } from './style.ts'
+import { decodeWorkspaceResponse } from './wire.ts'
 import {
   asList,
   type AskOptionItem,
@@ -350,7 +351,7 @@ export function useDefaultWorkspaceName(enabled: boolean): string {
     const gen = defaultWorkspaceNameGen
     if (!defaultWorkspaceNameRequest) {
       defaultWorkspaceNameRequest = fetch('bizsim/workspace', { cache: 'no-store' })
-        .then(async response => (response.ok ? await response.json() as { defaultWorkspaceName?: unknown } : null))
+        .then(async response => (response.ok ? decodeWorkspaceResponse(await response.json()) : null))
         .then((data) => {
           const resolved = data && typeof data.defaultWorkspaceName === 'string' && data.defaultWorkspaceName.trim() !== ''
             ? data.defaultWorkspaceName.trim()

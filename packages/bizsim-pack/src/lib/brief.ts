@@ -16,9 +16,11 @@ export {
   briefPath,
   dispositionSignature,
   finalPath,
+  parseValidatedBrief,
   readBrief,
   validateBrief,
   type DecisionBrief,
+  type ValidatedBrief,
 } from './brief-core.ts'
 export { stableStringify } from './value.ts'
 export { briefStatus, judgmentState, readiness } from './brief-readiness.ts'

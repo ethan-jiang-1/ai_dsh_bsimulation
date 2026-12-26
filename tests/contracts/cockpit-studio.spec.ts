@@ -832,6 +832,7 @@ test('useProcess and useStudio refresh when projection advances without polling 
     if (s.includes('detail=process')) {
       processFetches += 1
       return jsonRes({
+        phases: [],
         phase: projPhase,
         run: { id: 'c1', path: '/ws/runs/c1' },
         checks: { total: processFetches, shown: processFetches, rows: [] },
@@ -891,7 +892,6 @@ test('useProcess and useStudio refresh when projection advances without polling 
     const badDetail: ProcessDetail = {
       phases: [],
       pev: { iteration: 1, verdict: 'pass', items: [] },
-      conditions: [],
     }
     Reflect.set(badDetail, 'checks', null)
     if (badDetail.pev) Reflect.set(badDetail.pev, 'findings', null)
@@ -1226,7 +1226,7 @@ test('useStudio and useProcess refetch when projection transitions from no-run t
     if (!hasRun) return jsonRes({ code: 'no-run', run: null })
     if (target.includes('detail=process')) {
       processFetches += 1
-      return jsonRes({ phase: 'simulated', run: { id: 'case-alpha', path: '/ws/runs/case-alpha' }, checks: { total: 0, shown: 0, rows: [] }, steps: [] })
+      return jsonRes({ phases: [], phase: 'simulated', run: { id: 'case-alpha', path: '/ws/runs/case-alpha' }, checks: { total: 0, shown: 0, rows: [] }, steps: [] })
     }
     if (target.includes('detail=studio')) {
       studioFetches += 1

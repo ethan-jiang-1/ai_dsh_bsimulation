@@ -260,7 +260,7 @@ test('preserves referenced Basis unit and label beyond CAPS.basis = 60 in buildS
     derived: [{ metric_id: 'rw', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-65', monthly_burn: 'B-1' } }],
   }))
   const studio = buildStudioDetail(runDir)
-  const drivers = extractWhatIfDrivers(studio as never)
+  const drivers = extractWhatIfDrivers(studio)
   const d65 = drivers.find(d => d.id === 'B-65')
   assert.equal(studio.basis.truncated, true)
   assert.ok(d65, 'expected B-65 driver')

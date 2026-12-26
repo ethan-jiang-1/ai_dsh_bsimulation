@@ -4,10 +4,19 @@ import type {
   AskSpec,
   BriefCruxItem,
   BriefGapItem,
+  CaseRunRow,
   DissentRow,
   HitlSpec,
   IterationDiffReport,
   MissingFieldItem,
+  ProcessCheckRow,
+  ProcessDetail,
+  ProcessFindingRow,
+  ProcessGateEntry,
+  ProcessHitlRow,
+  ProcessPhaseEntry,
+  ProcessSummaryRecipe,
+  ProcessVerdictRow,
   ProjectionBlocker,
   ProjectionBrief,
   ProjectionCall,
@@ -16,22 +25,55 @@ import type {
   RecordedDecision,
   RedTeamRow,
   ReliabilitySummary,
+  RunSettings,
   SensitivityRow,
+  StudioBasisItem,
+  StudioCriterionItem,
+  StudioData,
+  StudioDerivedEntry,
+  StudioDriverSpec,
   StudioModelScenario,
   StudioPosture,
+  StudioScenarioRow,
+  StudioSourceItem,
+  StudioVerdictRow,
+  SubagentEntry,
   ValidationCondition,
+  WorkspaceCasesRow,
 } from '../../shared/contracts.ts'
 
-import type { IngestNoticeCode, MaterialReadabilityLevel } from '../../shared/ingest-contract.ts'
 import type { StudioCashflowData, StudioCashflowStrategy } from '../../shared/methods/multi-period-cashflow.ts'
 
 export type {
+  CaseRunRow,
   IterationDiffReport,
+  ProcessCheckRow,
+  ProcessDetail,
+  ProcessFindingRow,
+  ProcessGateEntry,
+  ProcessHitlRow,
+  ProcessPhaseEntry,
+  ProcessSummaryRecipe,
+  ProcessVerdictRow,
+  RunSettings,
+  StudioBasisItem,
+  StudioCriterionItem,
   StudioCashflowData,
   StudioCashflowStrategy,
+  StudioData,
+  StudioDerivedEntry,
+  StudioDriverSpec,
   StudioModelScenario,
   StudioPosture,
+  StudioScenarioRow,
+  StudioSourceItem,
+  StudioVerdictRow,
+  SubagentEntry,
+  WorkspaceCasesRow,
 }
+
+/** Client-side name for the shared workspace cases row. */
+export type CaseWorkspaceGroupRow = WorkspaceCasesRow
 
 export type Translator = (key: string, fallback?: string) => string
 
@@ -263,184 +305,6 @@ export interface ProjectionViewState {
   reload?: (() => void) | undefined
 }
 
-export interface ProcessGateEntry {
-  gate: string
-  last: string
-  attempts: number
-  fails: number
-}
-
-export interface ProcessPhaseEntry {
-  id: string
-  stage?: string | undefined
-  state: string
-  summary?: {
-    key?: string | undefined
-    params?: Readonly<Record<string, string | number>> | undefined
-  } | undefined
-  exception?: {
-    key?: string | undefined
-    params?: Readonly<Record<string, string | number>> | undefined
-  } | undefined
-  gates?: readonly ProcessGateEntry[] | undefined
-}
-
-export interface ProcessCheckRow {
-  at: string
-  gate: string
-  result: string
-}
-
-export interface ProcessVerdictRow {
-  lens: string
-  verdict?: string | undefined
-  confidence?: number | undefined
-  dissent?: string | undefined
-}
-
-export interface ProcessHitlRow {
-  id: string
-  type: string
-  option: string
-  owner: string
-  status: string
-}
-
-export interface SubagentEntry {
-  sessionId: string
-  role?: string | undefined
-  mode?: string | undefined
-  available?: boolean | undefined
-}
-
-export interface ProcessDetail {
-  scope?: {
-    kind?: string | undefined
-    counts?: {
-      operator?: number | undefined
-      user?: number | undefined
-    } | undefined
-  } | undefined
-  phases?: readonly ProcessPhaseEntry[] | undefined
-  gates?: readonly {
-    gate?: string | undefined
-    last?: string | null | undefined
-    attempts?: number | undefined
-    fails?: number | undefined
-  }[] | undefined
-  checks?: {
-    total?: number | undefined
-    shown?: number | undefined
-    rows?: readonly ProcessCheckRow[] | undefined
-  } | undefined
-  truncated?: boolean | undefined
-  verdicts?: readonly ProcessVerdictRow[] | undefined
-  pev?: {
-    iteration?: number | string | undefined
-    verdict?: string | undefined
-    findings?: {
-      total?: number | undefined
-      minor?: number | undefined
-      major?: number | undefined
-      critical?: number | undefined
-    } | undefined
-    items?: readonly {
-      id: string
-      severity?: string | undefined
-      summary: string
-    }[] | undefined
-  } | undefined
-  conditions?: readonly ValidationCondition[] | undefined
-  hitl?: readonly ProcessHitlRow[] | undefined
-  subagents?: readonly SubagentEntry[] | undefined
-  errors?: readonly string[] | undefined
-}
-
-export interface StudioBasisItem {
-  id: string
-  label?: string | undefined
-  role?: string | undefined
-  value?: string | number | undefined
-  unit?: string | undefined
-  scope?: string | undefined
-  status?: string | undefined
-  source_ref?: string | undefined
-  materiality?: string | undefined
-}
-
-export interface StudioSourceItem {
-  id: string
-  kind?: string | undefined
-  locator?: string | undefined
-  readiness?: string | undefined
-  sensitivity?: string | undefined
-  readability?: MaterialReadabilityLevel | undefined
-  notices?: readonly IngestNoticeCode[] | undefined
-}
-
-export interface StudioDerivedEntry {
-  metric_id?: string | undefined
-  label?: string | undefined
-  formula_ref: string
-  unit?: string | undefined
-  time_scope?: string | undefined
-  inputs?: Readonly<Record<string, string>> | undefined
-  conditional_refs?: readonly string[] | undefined
-}
-
-export interface StudioScenarioRow {
-  scenario?: string | undefined
-  outputs?: string | undefined
-  delta?: string | undefined
-  trigger?: string | undefined
-  human_owner?: string | undefined
-}
-
-export interface StudioVerdictRow {
-  lens?: string | undefined
-  verdict?: string | undefined
-  bucket?: string | undefined
-  confidence?: number | undefined
-  top_strengths?: readonly string[] | undefined
-  top_risks?: readonly string[] | undefined
-  must_answer?: readonly string[] | undefined
-  kill_criteria?: readonly string[] | undefined
-  basis_refs?: readonly string[] | undefined
-  dissent_note?: string | undefined
-  subagent_session_id?: string | null | undefined
-  subagent_mode?: 'one-shot' | 'continuable' | 'unknown' | undefined
-}
-
-export interface StudioDriverSpec {
-  basis_id: string
-  min: number
-  max: number
-  step: number
-}
-
-export interface StudioData {
-  method?: string | undefined
-  conditional_refs?: readonly string[] | undefined
-  basis?: {
-    items?: readonly StudioBasisItem[] | undefined
-    counts?: ReliabilitySummary['evidence'] | undefined
-  } | undefined
-  sources?: readonly StudioSourceItem[] | undefined
-  model?: {
-    derived?: readonly StudioDerivedEntry[] | undefined
-    numericBasis?: Readonly<Record<string, number>> | undefined
-    drivers?: readonly StudioDriverSpec[] | undefined
-    scenarios?: readonly StudioModelScenario[] | undefined
-    cashflow?: StudioCashflowData | undefined
-  } | undefined
-  verdicts?: readonly StudioVerdictRow[] | undefined
-  scenarios?: readonly StudioScenarioRow[] | undefined
-  criteria?: readonly { id?: string | undefined; label?: string | undefined }[] | undefined
-  iterationDiff?: IterationDiffReport | null | undefined
-  posture?: StudioPosture | undefined
-  errors?: readonly string[] | undefined
-}
-
 /** Shared props passed to every registered Cockpit Studio simulation lab component. */
 export interface StudioLabProps {
   t: Translator
@@ -465,46 +329,9 @@ export interface StudioLabEntry {
   readonly hasData: (studio?: StudioData | null) => boolean
 }
 
-export interface CaseRunRow {
-  slug?: string | undefined
-  path: string
-  phase?: string | undefined
-  status?: string | undefined
-  pending?: string | undefined
-  ready?: boolean | string | undefined
-  question?: string | null | undefined
-  recommendation?: string | undefined
-  updatedAt?: string | undefined
-  session?: string | undefined
-  sessionId?: string | undefined
-  isRun?: boolean | undefined
-  error?: string | undefined
-  legacyRun?: boolean | undefined
-}
-
-export interface CaseWorkspaceGroupRow {
-  path?: string | undefined
-  isWorkspace?: boolean | undefined
-  isDefaultWorkspace?: boolean | undefined
-  error?: string | undefined
-  legacyRun?: boolean | undefined
-  runs?: readonly CaseRunRow[] | undefined
-}
-
 export interface JoinedCaseItem {
   workspace: WorkspaceItem
   row: CaseRunRow
-}
-
-export interface RunSettings {
-  pace?: string | undefined
-  pace_text?: string | undefined
-  evidence?: string | undefined
-  evidence_text?: string | undefined
-  output?: string | undefined
-  output_text?: string | undefined
-  locale?: string | undefined
-  [key: string]: string | undefined
 }
 
 export interface SettingsViewState {

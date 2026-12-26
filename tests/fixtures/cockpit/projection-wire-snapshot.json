@@ -1,0 +1,1312 @@
+{
+  "cases": [
+    {
+      "isWorkspace": true,
+      "path": "<WORKSPACE>",
+      "runs": [
+        {
+          "error": null,
+          "isRun": true,
+          "path": "<WORKSPACE>/runs/case-run",
+          "pending": "review_route",
+          "phase": "reviewed",
+          "question": "Should the plan hold?",
+          "ready": "ready_with_gaps",
+          "recommendation": "no_go",
+          "session": "linked",
+          "sessionId": "session-wire-contract",
+          "slug": "case-run",
+          "status": "human_review_needed",
+          "updatedAt": "<TIMESTAMP>"
+        }
+      ]
+    }
+  ],
+  "noRunProjection": {
+    "code": "no-run",
+    "run": null
+  },
+  "reviewedProcess": {
+    "checks": {
+      "rows": [
+        {
+          "at": "<TIMESTAMP>",
+          "gate": "init",
+          "result": "PASS"
+        },
+        {
+          "at": "<TIMESTAMP>",
+          "gate": "advance:framed",
+          "result": "PASS"
+        },
+        {
+          "at": "<TIMESTAMP>",
+          "gate": "advance:basis",
+          "result": "PASS"
+        },
+        {
+          "at": "<TIMESTAMP>",
+          "gate": "advance:simulated",
+          "result": "PASS"
+        },
+        {
+          "at": "<TIMESTAMP>",
+          "gate": "advance:reviewed",
+          "result": "PASS"
+        }
+      ],
+      "shown": 5,
+      "total": 5
+    },
+    "errors": [],
+    "gates": [
+      {
+        "at": "<TIMESTAMP>",
+        "attempts": 1,
+        "fails": 0,
+        "gate": "init",
+        "last": "PASS"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "attempts": 1,
+        "fails": 0,
+        "gate": "advance:framed",
+        "last": "PASS"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "attempts": 1,
+        "fails": 0,
+        "gate": "advance:basis",
+        "last": "PASS"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "attempts": 1,
+        "fails": 0,
+        "gate": "advance:simulated",
+        "last": "PASS"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "attempts": 1,
+        "fails": 0,
+        "gate": "advance:reviewed",
+        "last": "PASS"
+      }
+    ],
+    "hitl": [
+      {
+        "candidate": "none",
+        "id": "DEC-001",
+        "node": "intake",
+        "option": "confirm",
+        "owner": "operator",
+        "status": "confirmed",
+        "type": "frame_run"
+      },
+      {
+        "candidate": "none",
+        "id": "DEC-002",
+        "node": "basis",
+        "option": "approve",
+        "owner": "operator",
+        "status": "confirmed",
+        "type": "basis_authorize"
+      }
+    ],
+    "pev": {
+      "findings": {
+        "critical": 0,
+        "major": 0,
+        "minor": 0,
+        "total": 0
+      },
+      "items": [],
+      "iteration": "iter-1",
+      "lane": "a",
+      "truncated": false,
+      "verdict": "pass"
+    },
+    "phases": [
+      {
+        "artifacts": [
+          {
+            "id": "frame",
+            "present": true
+          }
+        ],
+        "exception": null,
+        "gates": [
+          {
+            "at": "<TIMESTAMP>",
+            "attempts": 1,
+            "fails": 0,
+            "gate": "init",
+            "last": "PASS"
+          }
+        ],
+        "id": "intake",
+        "stage": "done",
+        "state": "done",
+        "summary": {
+          "key": "intakeConfirmed"
+        }
+      },
+      {
+        "artifacts": [],
+        "exception": null,
+        "gates": [
+          {
+            "at": "<TIMESTAMP>",
+            "attempts": 1,
+            "fails": 0,
+            "gate": "advance:framed",
+            "last": "PASS"
+          }
+        ],
+        "id": "framed",
+        "stage": "done",
+        "state": "done",
+        "summary": {
+          "key": "framedFrozen"
+        }
+      },
+      {
+        "artifacts": [
+          {
+            "id": "basis",
+            "present": true
+          }
+        ],
+        "exception": null,
+        "gates": [
+          {
+            "at": "<TIMESTAMP>",
+            "attempts": 1,
+            "fails": 0,
+            "gate": "advance:basis",
+            "last": "PASS"
+          }
+        ],
+        "id": "basis",
+        "stage": "done",
+        "state": "done",
+        "summary": {
+          "key": "basisStats",
+          "params": {
+            "conditional": 0,
+            "conflicting": 0,
+            "missing": 0,
+            "total": 1,
+            "usable": 1
+          }
+        }
+      },
+      {
+        "artifacts": [
+          {
+            "id": "scenario",
+            "present": true
+          },
+          {
+            "id": "assessment",
+            "present": true
+          }
+        ],
+        "exception": null,
+        "gates": [
+          {
+            "at": "<TIMESTAMP>",
+            "attempts": 1,
+            "fails": 0,
+            "gate": "advance:simulated",
+            "last": "PASS"
+          }
+        ],
+        "id": "simulated",
+        "stage": "done",
+        "state": "done",
+        "summary": {
+          "key": "simulatedDone"
+        }
+      },
+      {
+        "artifacts": [
+          {
+            "id": "panel",
+            "na": false,
+            "present": true
+          },
+          {
+            "id": "pev",
+            "na": false,
+            "present": true
+          }
+        ],
+        "exception": null,
+        "gates": [
+          {
+            "at": "<TIMESTAMP>",
+            "attempts": 1,
+            "fails": 0,
+            "gate": "advance:reviewed",
+            "last": "PASS"
+          }
+        ],
+        "id": "reviewed",
+        "stage": "active",
+        "state": "current",
+        "summary": {
+          "key": "reviewedStats",
+          "params": {
+            "conditional": 3,
+            "oppose": 0,
+            "seats": 3,
+            "support": 0
+          }
+        }
+      },
+      {
+        "artifacts": [],
+        "exception": null,
+        "gates": [],
+        "id": "candidates",
+        "stage": "pending",
+        "state": "pending",
+        "summary": {
+          "key": "candidatesPending"
+        }
+      },
+      {
+        "artifacts": [],
+        "exception": null,
+        "gates": [],
+        "id": "validated",
+        "stage": "pending",
+        "state": "pending",
+        "summary": {
+          "key": "validatedPending"
+        }
+      },
+      {
+        "artifacts": [
+          {
+            "id": "final",
+            "present": false
+          }
+        ],
+        "exception": null,
+        "gates": [],
+        "id": "closed",
+        "stage": "pending",
+        "state": "pending",
+        "summary": {
+          "key": "closedPending"
+        }
+      }
+    ],
+    "schema": "bizsim-process/1",
+    "scope": {
+      "counts": {
+        "operator": 2
+      },
+      "kind": "simulated",
+      "owners": [
+        "operator"
+      ],
+      "status": "human_review_needed"
+    },
+    "subagents": [],
+    "truncated": false,
+    "verdicts": [
+      {
+        "confidence": 3,
+        "dissent": "",
+        "lens": "cfo",
+        "risks": 1,
+        "verdict": "conditional"
+      },
+      {
+        "confidence": 3,
+        "dissent": "",
+        "lens": "cmo",
+        "risks": 1,
+        "verdict": "conditional"
+      },
+      {
+        "confidence": 3,
+        "dissent": "",
+        "lens": "ops",
+        "risks": 1,
+        "verdict": "conditional"
+      }
+    ]
+  },
+  "reviewedProjection": {
+    "ask": {
+      "hitl": {
+        "options": "finalize|candidates|stop",
+        "phase": "reviewed",
+        "type": "review_route"
+      },
+      "options": [
+        {
+          "consequence": "protect cash",
+          "label": "Defer 12 months",
+          "protocol_option": "finalize"
+        },
+        {
+          "consequence": "cap 13.3k",
+          "label": "Capped pilot",
+          "protocol_option": "finalize"
+        }
+      ],
+      "question": "Proceed with DACH?",
+      "recommended": "Defer 12 months",
+      "recorded": null
+    },
+    "audit": {
+      "checks": 5,
+      "decisions": 2,
+      "dids": 1,
+      "sources": 1
+    },
+    "blockers": [],
+    "brief": {
+      "against": {
+        "dissent": [
+          {
+            "claim": "the pilot needs external cash",
+            "lens": "cfo",
+            "resolved_by": "",
+            "what_would_resolve": "committed cash"
+          }
+        ],
+        "red_team": [
+          {
+            "failure_mode": "churn understated",
+            "kill_criterion": "churn > 5%"
+          }
+        ]
+      },
+      "ask": {
+        "options": [
+          {
+            "consequence": "protect cash",
+            "label": "Defer 12 months",
+            "protocol_option": "finalize"
+          },
+          {
+            "consequence": "cap 13.3k",
+            "label": "Capped pilot",
+            "protocol_option": "finalize"
+          }
+        ],
+        "question": "Proceed with DACH?",
+        "recommended": "Defer 12 months"
+      },
+      "call": {
+        "clock": "before signing",
+        "confidence": "medium",
+        "confidence_reason": "the cash math is computed; DACH economics is not verified",
+        "owner": "founder",
+        "recommendation": "no_go",
+        "reversibility": "two_way",
+        "review_date": "2026-11-30",
+        "trigger": "reopen if external cash is committed and churn < 5%"
+      },
+      "change": [
+        {
+          "current": 120,
+          "effect": 1,
+          "effect_kind": "ending_cash",
+          "formula_ref": "calc.runway.v1",
+          "metric_id": "M1",
+          "period": "month 0",
+          "rank": 1,
+          "source": "B-001",
+          "threshold": ">= 500000",
+          "unit": "months",
+          "variable": "starting cash"
+        }
+      ],
+      "criteria": {
+        "opposite_branch": "if cost is fixed, launch now",
+        "risk_posture": "balanced",
+        "used": [
+          "speed over cost"
+        ]
+      },
+      "crux": [
+        {
+          "claim": "Cash is tight before DACH",
+          "falsifier": "external cash arrives",
+          "formula_ref": "calc.runway.v1",
+          "id": "K1",
+          "inputs": [
+            "B-001"
+          ],
+          "owner": "lead",
+          "refs": [
+            "B-001"
+          ],
+          "route": "evidence",
+          "status": "verified",
+          "why": "12-month net burn"
+        }
+      ],
+      "gaps": [
+        {
+          "critical": true,
+          "due": "2026-11-15",
+          "gap": "DACH willingness to pay",
+          "impact": "pricing",
+          "owner": "analyst",
+          "route": "interviews",
+          "route_kind": "evidence"
+        }
+      ],
+      "instrument": {
+        "analysis": "stress test; 3 lenses; one red team",
+        "decisions": [
+          "H0",
+          "H1"
+        ],
+        "inputs": "BP + 24 B-* rows",
+        "not_done": "no primary research, no actuals",
+        "panel": {
+          "confidence": 3,
+          "nature": "model personas",
+          "personas": [
+            "CFO",
+            "CMO",
+            "Ops"
+          ],
+          "scale": "1-5"
+        },
+        "validation": {
+          "assessment": "pass",
+          "candidate": "round 2 pass",
+          "conditions": [
+            {
+              "id": "PEV-C-1",
+              "severity": "major",
+              "status": "open",
+              "text": "cap period unexplained"
+            }
+          ]
+        }
+      },
+      "provenance": {
+        "as_of": "<TIMESTAMP>",
+        "brief_digest": "<HEX>",
+        "decisions_recorded": [
+          "H0",
+          "H1",
+          "DEC-001",
+          "DEC-002"
+        ],
+        "source_basis_digest": "<HEX>",
+        "source_iteration": 0
+      },
+      "schema": "decision-brief/1"
+    },
+    "candidates": {
+      "comparisonSet": [],
+      "items": [
+        {
+          "id": "PEV-C",
+          "inSet": false,
+          "latestVerdict": null,
+          "pevCount": 0,
+          "pevDigest": null,
+          "planDigest": null,
+          "retryExhausted": false
+        }
+      ],
+      "retryExhausted": false,
+      "retryRound": 0
+    },
+    "decisions": [
+      {
+        "call_id": null,
+        "candidate": "none",
+        "id": "DEC-001",
+        "option": "confirm",
+        "owner": "operator",
+        "phase": "intake",
+        "status": "confirmed",
+        "type": "frame_run"
+      },
+      {
+        "call_id": null,
+        "candidate": "none",
+        "id": "DEC-002",
+        "option": "approve",
+        "owner": "operator",
+        "phase": "basis",
+        "status": "confirmed",
+        "type": "basis_authorize"
+      }
+    ],
+    "errors": [],
+    "feedback_notes": {
+      "count": 0,
+      "entries": [],
+      "pendingBlock": null
+    },
+    "final": {
+      "exists": false,
+      "path": "deliverables/FINAL.md"
+    },
+    "has_deterministic_calc": true,
+    "legacy": false,
+    "lineage": {
+      "iteration": 0,
+      "parentRun": null,
+      "rerunCount": 0
+    },
+    "materials": null,
+    "missing": [],
+    "observed_at": "<TIMESTAMP>",
+    "pack_compat": {
+      "acceptedVersion": null,
+      "commands": [],
+      "installedVersion": "0.7.3",
+      "recordedVersion": "0.7.3",
+      "recoverable": true,
+      "status": "matched"
+    },
+    "process": {
+      "conditions": [
+        {
+          "id": "PEV-C-1",
+          "severity": "major",
+          "status": "open",
+          "text": "cap period unexplained"
+        }
+      ],
+      "gates": [
+        "authorize",
+        "structure",
+        "brief",
+        "assessment",
+        "scenario",
+        "panel",
+        "pev"
+      ],
+      "level": "decision",
+      "refusals": [],
+      "steps": [
+        {
+          "id": "basis",
+          "state": "ran"
+        },
+        {
+          "id": "scenario",
+          "state": "ran"
+        },
+        {
+          "id": "assessment",
+          "state": "ran"
+        },
+        {
+          "id": "panel",
+          "state": "ran"
+        },
+        {
+          "id": "pev-a",
+          "state": "ran"
+        }
+      ]
+    },
+    "provenance": {
+      "as_of": "<TIMESTAMP>",
+      "reviewed_by": null,
+      "source_digest": "<HEX>",
+      "sources": [
+        "SRC-1"
+      ]
+    },
+    "publish": {
+      "acceptedWorkingView": false,
+      "closedUnpublished": false,
+      "finalExists": false,
+      "published": false,
+      "receiptCount": 0,
+      "status": "human_review_needed",
+      "verified": false
+    },
+    "readErrors": [],
+    "readiness": {
+      "completeness": "complete",
+      "errors": [],
+      "evidence": "gaps:DACH willingness to pay",
+      "judgments": "settled",
+      "missing": [],
+      "state": "ready_with_gaps"
+    },
+    "reliability": {
+      "evidence": {
+        "conditional": 0,
+        "conflicting": 0,
+        "missing": 0,
+        "state": "ok",
+        "total": 1,
+        "usable": 1
+      },
+      "panel": {
+        "distribution": {
+          "conditional": 3,
+          "oppose": 0,
+          "other": 0,
+          "support": 0
+        },
+        "seats": 3,
+        "state": "ok"
+      },
+      "validation": {
+        "findings_by_severity": {
+          "critical": 0,
+          "major": 0,
+          "minor": 0
+        },
+        "hooks_passed": 1,
+        "hooks_total": 1,
+        "iteration": "iter-1",
+        "lane": "a",
+        "state": "pass",
+        "verdict": "pass"
+      }
+    },
+    "research": {
+      "approved": false,
+      "status": "absent",
+      "urlCount": 0
+    },
+    "run": {
+      "as_of": "<TIMESTAMP>",
+      "id": "case-run",
+      "iteration": 0,
+      "path": "<WORKSPACE>/runs/case-run",
+      "phase": "reviewed",
+      "question": "Should the plan hold?",
+      "revision": 7,
+      "schema": 14,
+      "status": "human_review_needed",
+      "type": "decision_review",
+      "updated_at": "<TIMESTAMP>"
+    },
+    "session": "linked",
+    "simulation": {
+      "method": "what-if",
+      "method_version": 1
+    }
+  },
+  "reviewedProjectionWithBreaker": {
+    "ask": {
+      "hitl": {
+        "options": "finalize|candidates|stop",
+        "phase": "reviewed",
+        "type": "review_route"
+      },
+      "options": [
+        {
+          "consequence": "protect cash",
+          "label": "Defer 12 months",
+          "protocol_option": "finalize"
+        },
+        {
+          "consequence": "cap 13.3k",
+          "label": "Capped pilot",
+          "protocol_option": "finalize"
+        }
+      ],
+      "question": "Proceed with DACH?",
+      "recommended": "Defer 12 months",
+      "recorded": null
+    },
+    "audit": {
+      "checks": 5,
+      "decisions": 2,
+      "dids": 1,
+      "sources": 1
+    },
+    "blockers": [],
+    "breaker": {
+      "active": true,
+      "count": 3,
+      "kind": "tool",
+      "signature": "error:write:BIZSIM_HITL_WRITE_DENIED",
+      "threshold": 3
+    },
+    "brief": {
+      "against": {
+        "dissent": [
+          {
+            "claim": "the pilot needs external cash",
+            "lens": "cfo",
+            "resolved_by": "",
+            "what_would_resolve": "committed cash"
+          }
+        ],
+        "red_team": [
+          {
+            "failure_mode": "churn understated",
+            "kill_criterion": "churn > 5%"
+          }
+        ]
+      },
+      "ask": {
+        "options": [
+          {
+            "consequence": "protect cash",
+            "label": "Defer 12 months",
+            "protocol_option": "finalize"
+          },
+          {
+            "consequence": "cap 13.3k",
+            "label": "Capped pilot",
+            "protocol_option": "finalize"
+          }
+        ],
+        "question": "Proceed with DACH?",
+        "recommended": "Defer 12 months"
+      },
+      "call": {
+        "clock": "before signing",
+        "confidence": "medium",
+        "confidence_reason": "the cash math is computed; DACH economics is not verified",
+        "owner": "founder",
+        "recommendation": "no_go",
+        "reversibility": "two_way",
+        "review_date": "2026-11-30",
+        "trigger": "reopen if external cash is committed and churn < 5%"
+      },
+      "change": [
+        {
+          "current": 120,
+          "effect": 1,
+          "effect_kind": "ending_cash",
+          "formula_ref": "calc.runway.v1",
+          "metric_id": "M1",
+          "period": "month 0",
+          "rank": 1,
+          "source": "B-001",
+          "threshold": ">= 500000",
+          "unit": "months",
+          "variable": "starting cash"
+        }
+      ],
+      "criteria": {
+        "opposite_branch": "if cost is fixed, launch now",
+        "risk_posture": "balanced",
+        "used": [
+          "speed over cost"
+        ]
+      },
+      "crux": [
+        {
+          "claim": "Cash is tight before DACH",
+          "falsifier": "external cash arrives",
+          "formula_ref": "calc.runway.v1",
+          "id": "K1",
+          "inputs": [
+            "B-001"
+          ],
+          "owner": "lead",
+          "refs": [
+            "B-001"
+          ],
+          "route": "evidence",
+          "status": "verified",
+          "why": "12-month net burn"
+        }
+      ],
+      "gaps": [
+        {
+          "critical": true,
+          "due": "2026-11-15",
+          "gap": "DACH willingness to pay",
+          "impact": "pricing",
+          "owner": "analyst",
+          "route": "interviews",
+          "route_kind": "evidence"
+        }
+      ],
+      "instrument": {
+        "analysis": "stress test; 3 lenses; one red team",
+        "decisions": [
+          "H0",
+          "H1"
+        ],
+        "inputs": "BP + 24 B-* rows",
+        "not_done": "no primary research, no actuals",
+        "panel": {
+          "confidence": 3,
+          "nature": "model personas",
+          "personas": [
+            "CFO",
+            "CMO",
+            "Ops"
+          ],
+          "scale": "1-5"
+        },
+        "validation": {
+          "assessment": "pass",
+          "candidate": "round 2 pass",
+          "conditions": [
+            {
+              "id": "PEV-C-1",
+              "severity": "major",
+              "status": "open",
+              "text": "cap period unexplained"
+            }
+          ]
+        }
+      },
+      "provenance": {
+        "as_of": "<TIMESTAMP>",
+        "brief_digest": "<HEX>",
+        "decisions_recorded": [
+          "H0",
+          "H1",
+          "DEC-001",
+          "DEC-002"
+        ],
+        "source_basis_digest": "<HEX>",
+        "source_iteration": 0
+      },
+      "schema": "decision-brief/1"
+    },
+    "candidates": {
+      "comparisonSet": [],
+      "items": [
+        {
+          "id": "PEV-C",
+          "inSet": false,
+          "latestVerdict": null,
+          "pevCount": 0,
+          "pevDigest": null,
+          "planDigest": null,
+          "retryExhausted": false
+        }
+      ],
+      "retryExhausted": false,
+      "retryRound": 0
+    },
+    "decisions": [
+      {
+        "call_id": null,
+        "candidate": "none",
+        "id": "DEC-001",
+        "option": "confirm",
+        "owner": "operator",
+        "phase": "intake",
+        "status": "confirmed",
+        "type": "frame_run"
+      },
+      {
+        "call_id": null,
+        "candidate": "none",
+        "id": "DEC-002",
+        "option": "approve",
+        "owner": "operator",
+        "phase": "basis",
+        "status": "confirmed",
+        "type": "basis_authorize"
+      }
+    ],
+    "errors": [],
+    "feedback_notes": {
+      "count": 0,
+      "entries": [],
+      "pendingBlock": null
+    },
+    "final": {
+      "exists": false,
+      "path": "deliverables/FINAL.md"
+    },
+    "has_deterministic_calc": true,
+    "legacy": false,
+    "lineage": {
+      "iteration": 0,
+      "parentRun": null,
+      "rerunCount": 0
+    },
+    "materials": null,
+    "missing": [],
+    "observed_at": "<TIMESTAMP>",
+    "pack_compat": {
+      "acceptedVersion": null,
+      "commands": [],
+      "installedVersion": "0.7.3",
+      "recordedVersion": "0.7.3",
+      "recoverable": true,
+      "status": "matched"
+    },
+    "process": {
+      "conditions": [
+        {
+          "id": "PEV-C-1",
+          "severity": "major",
+          "status": "open",
+          "text": "cap period unexplained"
+        }
+      ],
+      "gates": [
+        "authorize",
+        "structure",
+        "brief",
+        "assessment",
+        "scenario",
+        "panel",
+        "pev"
+      ],
+      "level": "decision",
+      "refusals": [],
+      "steps": [
+        {
+          "id": "basis",
+          "state": "ran"
+        },
+        {
+          "id": "scenario",
+          "state": "ran"
+        },
+        {
+          "id": "assessment",
+          "state": "ran"
+        },
+        {
+          "id": "panel",
+          "state": "ran"
+        },
+        {
+          "id": "pev-a",
+          "state": "ran"
+        }
+      ]
+    },
+    "provenance": {
+      "as_of": "<TIMESTAMP>",
+      "reviewed_by": null,
+      "source_digest": "<HEX>",
+      "sources": [
+        "SRC-1"
+      ]
+    },
+    "publish": {
+      "acceptedWorkingView": false,
+      "closedUnpublished": false,
+      "finalExists": false,
+      "published": false,
+      "receiptCount": 0,
+      "status": "human_review_needed",
+      "verified": false
+    },
+    "readErrors": [],
+    "readiness": {
+      "completeness": "complete",
+      "errors": [],
+      "evidence": "gaps:DACH willingness to pay",
+      "judgments": "settled",
+      "missing": [],
+      "state": "ready_with_gaps"
+    },
+    "reliability": {
+      "evidence": {
+        "conditional": 0,
+        "conflicting": 0,
+        "missing": 0,
+        "state": "ok",
+        "total": 1,
+        "usable": 1
+      },
+      "panel": {
+        "distribution": {
+          "conditional": 3,
+          "oppose": 0,
+          "other": 0,
+          "support": 0
+        },
+        "seats": 3,
+        "state": "ok"
+      },
+      "validation": {
+        "findings_by_severity": {
+          "critical": 0,
+          "major": 0,
+          "minor": 0
+        },
+        "hooks_passed": 1,
+        "hooks_total": 1,
+        "iteration": "iter-1",
+        "lane": "a",
+        "state": "pass",
+        "verdict": "pass"
+      }
+    },
+    "research": {
+      "approved": false,
+      "status": "absent",
+      "urlCount": 0
+    },
+    "run": {
+      "as_of": "<TIMESTAMP>",
+      "id": "case-run",
+      "iteration": 0,
+      "path": "<WORKSPACE>/runs/case-run",
+      "phase": "reviewed",
+      "question": "Should the plan hold?",
+      "revision": 7,
+      "schema": 14,
+      "status": "human_review_needed",
+      "type": "decision_review",
+      "updated_at": "<TIMESTAMP>"
+    },
+    "session": "linked",
+    "simulation": {
+      "method": "what-if",
+      "method_version": 1
+    }
+  },
+  "reviewedStudio": {
+    "basis": {
+      "counts": {
+        "conditional": 0,
+        "conflicting": 0,
+        "missing": 0,
+        "total": 1,
+        "usable": 1
+      },
+      "items": [
+        {
+          "id": "B-001",
+          "label": "120 EUR",
+          "materiality": "decision_critical",
+          "role": "bp_number",
+          "route": "none",
+          "scope": "month 1-12",
+          "source_ref": "SRC-1",
+          "status": "usable",
+          "unit": "EUR",
+          "value": "120"
+        }
+      ],
+      "truncated": false
+    },
+    "conditional_refs": [],
+    "criteria": [
+      {
+        "id": "FC-1",
+        "kind": "constraint",
+        "label": "budget"
+      },
+      {
+        "id": "DP-1",
+        "kind": "preference",
+        "label": "speed"
+      }
+    ],
+    "errors": [],
+    "iterationDiff": {
+      "available": false,
+      "basis": {
+        "available": false,
+        "changes": [],
+        "note": "no prior iteration"
+      },
+      "decision": {
+        "afterConfidence": null,
+        "afterRecommendation": null,
+        "beforeConfidence": null,
+        "beforeRecommendation": null,
+        "changed": false
+      },
+      "from": null,
+      "metrics": [],
+      "panel": [],
+      "reason": "no prior iteration to compare (iteration is 0)",
+      "to": 0
+    },
+    "method": "what-if",
+    "model": {
+      "derived": [
+        {
+          "formula_ref": "calc.runway.v1",
+          "inputs": {
+            "cash": "B-001",
+            "monthly_burn": "B-001"
+          },
+          "label": "Cash runway",
+          "metric_id": "M1",
+          "output": 1,
+          "time_scope": "month 1-12",
+          "unit": "months"
+        }
+      ],
+      "numericBasis": {
+        "B-001": 120
+      },
+      "scenarios": [
+        {
+          "deltas": {
+            "M1": 0
+          },
+          "id": "base",
+          "outputs": {
+            "M1": 1
+          }
+        },
+        {
+          "id": "upside",
+          "uncomputed_reason": "Qualitative seat expansion upside outside closed runway formula"
+        }
+      ]
+    },
+    "posture": {
+      "conventions": null,
+      "errors": [],
+      "evidence": "bp_only",
+      "family": "underwriting",
+      "output": "brief",
+      "present": true,
+      "rows": [
+        {
+          "field": "family",
+          "note": "unit economics decide this plan",
+          "source": "derived",
+          "value": "underwriting"
+        },
+        {
+          "field": "evidence",
+          "note": "",
+          "source": "declared",
+          "value": "bp_only"
+        },
+        {
+          "field": "output",
+          "note": "",
+          "source": "declared",
+          "value": "brief"
+        }
+      ],
+      "summary": "family=underwriting, evidence=bp_only, output=brief"
+    },
+    "scenarios": [
+      {
+        "delta": "",
+        "human_owner": "founder",
+        "outputs": "M1=1 months",
+        "scenario": "base",
+        "trigger": "cash < 0"
+      },
+      {
+        "delta": "",
+        "human_owner": "founder",
+        "outputs": "qualitative expansion upside",
+        "scenario": "upside",
+        "trigger": "12 seats measured"
+      }
+    ],
+    "schema": "bizsim-studio/1",
+    "sources": [
+      {
+        "id": "SRC-1",
+        "kind": "bp",
+        "locator": "input/BP.md",
+        "readiness": "evidence_ready",
+        "sensitivity": "internal"
+      }
+    ],
+    "verdicts": [
+      {
+        "basis_refs": [
+          "B-001"
+        ],
+        "bucket": "conditional",
+        "confidence": 3,
+        "dissent_note": "",
+        "kill_criteria": [
+          "cfo kill"
+        ],
+        "lens": "cfo",
+        "must_answer": [
+          "cfo question"
+        ],
+        "subagent_session_id": null,
+        "top_risks": [
+          "cfo risk"
+        ],
+        "top_strengths": [
+          "cfo strength"
+        ],
+        "verdict": "conditional"
+      },
+      {
+        "basis_refs": [
+          "B-001"
+        ],
+        "bucket": "conditional",
+        "confidence": 3,
+        "dissent_note": "",
+        "kill_criteria": [
+          "cmo kill"
+        ],
+        "lens": "cmo",
+        "must_answer": [
+          "cmo question"
+        ],
+        "subagent_session_id": null,
+        "top_risks": [
+          "cmo risk"
+        ],
+        "top_strengths": [
+          "cmo strength"
+        ],
+        "verdict": "conditional"
+      },
+      {
+        "basis_refs": [
+          "B-001"
+        ],
+        "bucket": "conditional",
+        "confidence": 3,
+        "dissent_note": "",
+        "kill_criteria": [
+          "ops kill"
+        ],
+        "lens": "ops",
+        "must_answer": [
+          "ops question"
+        ],
+        "subagent_session_id": null,
+        "top_risks": [
+          "ops risk"
+        ],
+        "top_strengths": [
+          "ops strength"
+        ],
+        "verdict": "conditional"
+      }
+    ]
+  },
+  "settings": {
+    "absent": false,
+    "ok": true,
+    "settings": {
+      "evidence": "bp_only",
+      "evidence_text": "",
+      "locale": "zh",
+      "output": "brief",
+      "output_text": "",
+      "pace": "fast",
+      "pace_text": "",
+      "updatedAt": "<TIMESTAMP>",
+      "v": 1
+    }
+  }
+}

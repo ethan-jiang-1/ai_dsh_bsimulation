@@ -77,3 +77,7 @@ type: Task
 - [2026-12-26-shape-w1b-constructive-types-dead-api-and-locks](../_archive/issues/2026-12-26-shape-w1b-constructive-types-dead-api-and-locks.md) — 构造式类型、死 API、并发尾项
 - [2026-12-26-deepen-shell-touch-seam](../_archive/issues/2026-12-26-deepen-shell-touch-seam.md) — shell 触碰判定 seam
 （旧卡原文保留在 archive；本卡覆盖范围与它们相同，但不含两条已撤断言 "<v7 死分支删除" 与 "isSupportedSchemaVersion 漏洞"。）
+
+## 落地关联
+
+- change: `cockpit-contract-truth` (proposed)

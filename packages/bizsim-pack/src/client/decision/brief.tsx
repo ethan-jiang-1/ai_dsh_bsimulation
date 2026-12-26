@@ -34,6 +34,7 @@ import type {
 } from '../contract/types.ts'
 import { deriveCaseViewModel, type CaseViewModel } from '../contract/view-model.ts'
 import { isResumedSession } from '../contract/viewer-lock.ts'
+import { decodeCasesResponse } from '../contract/wire.ts'
 import { EvidenceCoverageBar } from './charts.tsx'
 
 export { briefNotReady }
@@ -527,7 +528,7 @@ function useAutoBindCase(props: {
     })
       .then(async (response) => {
         if (!response.ok) throw new Error(`cases HTTP ${response.status}`)
-        return await response.json() as { cases?: CaseWorkspaceGroupRow[] }
+        return decodeCasesResponse(await response.json())
       })
       .then((data) => {
         if (!alive) return undefined

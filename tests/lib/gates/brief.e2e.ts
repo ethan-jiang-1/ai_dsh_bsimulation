@@ -17,7 +17,7 @@ type MutableDeep<T> = T extends readonly (infer E)[]
   ? Array<MutableDeep<E>>
   : T extends object
     ? { -readonly [K in keyof T]: MutableDeep<T[K]> } & { [key: string]: unknown }
-    : unknown
+    : T
 
 type BriefDraft = MutableDeep<ReturnType<typeof sampleBrief>>
 
@@ -176,7 +176,7 @@ test('validation reports shallow shape errors without throwing', () => {
     ['missing top-level', (brief) => { delete (brief as Record<string, unknown>).call }, /call: is required/],
     ['empty top-level', (brief) => { (brief as Record<string, unknown>).call = null }, /call: is empty/],
     ['call not an object', (brief) => { (brief as Record<string, unknown>).call = 'x' }, /call\.recommendation/],
-    ['clock not a string', (brief) => { brief.call.clock = 42 }, /call\.clock: must be a string/],
+    ['clock not a string', (brief) => { Reflect.set(brief.call, 'clock', 42) }, /call\.clock: must be a string/],
     ['criteria.used not an array', (brief) => { (brief.criteria as Record<string, unknown>).used = 'x' }, /criteria\.used: must be an array/],
     ['crux item not an object', (brief) => { (brief as Record<string, unknown>).crux = [null] }, /crux\[0\]: must be an object/],
     ['duplicate crux claim', (brief) => { brief.crux.push(structuredClone(brief.crux[0]!)) }, /crux\[1\]\.claim: repeats/],
@@ -184,7 +184,7 @@ test('validation reports shallow shape errors without throwing', () => {
     ['duplicate change variable', (brief) => { brief.change.push(structuredClone(brief.change[0]!)) }, /change\[1\]\.variable: repeats/],
     ['not_computed without reason', (brief) => { brief.change[0]!.not_computed = true; brief.change[0]!.reason = '' }, /change\[0\]\.reason: a not_computed/],
     ['gap item not an object', (brief) => { (brief as Record<string, unknown>).gaps = [null] }, /gaps\[0\]: must be an object/],
-    ['gap critical not a boolean', (brief) => { brief.gaps[0]!.critical = 'yes' }, /gaps\[0\]\.critical: must be a boolean/],
+    ['gap critical not a boolean', (brief) => { Reflect.set(brief.gaps[0]!, 'critical', 'yes') }, /gaps\[0\]\.critical: must be a boolean/],
     ['gap route kind invalid', (brief) => { brief.gaps[0]!.route_kind = 'maybe' }, /gaps\[0\]\.route_kind/],
     ['instrument missing', (brief) => { delete (brief as Record<string, unknown>).instrument }, /instrument: must be an object/],
     ['panel missing', (brief) => { (brief.instrument as Record<string, unknown>).panel = null }, /instrument\.panel: must be an object/],
@@ -193,7 +193,7 @@ test('validation reports shallow shape errors without throwing', () => {
     ['option field missing', (brief) => { delete (brief.ask.options[0] as { label?: unknown }).label }, /ask\.options\[0\]\.label: is required/],
     ['provenance date invalid', (brief) => { brief.provenance.as_of = 'yesterday' }, /provenance\.as_of: must be an ISO instant/],
     ['provenance decisions not an array', (brief) => { (brief.provenance as Record<string, unknown>).decisions_recorded = 'H0' }, /provenance\.decisions_recorded: must be an array/],
-    ['source iteration not an integer', (brief) => { brief.provenance.source_iteration = '1' }, /provenance\.source_iteration: must be an integer/],
+    ['source iteration not an integer', (brief) => { Reflect.set(brief.provenance, 'source_iteration', '1') }, /provenance\.source_iteration: must be an integer/],
     ['a value placeholder', (brief) => { brief.ask.question = 'TBD' }, /placeholder value "TBD"/],
   ]
   assert.match(validateBrief(null).errors.join('; '), /must be a JSON object/)
@@ -727,7 +727,7 @@ test('brief validation and renderer preserve numeric threshold including zero an
   // and render as "0" instead of "not computed"
   const runDir = freshRun({ type: 'stress_test' })
   const brief = draft(sampleBrief(runDir))
-  brief.change[0]!.threshold = 0
+  Reflect.set(brief.change[0]!, 'threshold', 0)
   brief.change[0]!.verification_step = ''
   assert.deepEqual(validateBrief(brief, { runType: 'stress_test' }).errors, [],
     'numeric threshold 0 must pass stress_test validation')
@@ -739,16 +739,16 @@ test('brief validation and renderer preserve numeric threshold including zero an
   assert.doesNotMatch(renderedZero, /not computed/, 'numeric threshold 0 must not become "not computed"')
 
   const brief850 = draft(brief)
-  brief850.change[0]!.threshold = 850
+  Reflect.set(brief850.change[0]!, 'threshold', 850)
   assert.deepEqual(validateBrief(brief850, { runType: 'stress_test' }).errors, [],
     'numeric threshold 850 must pass stress_test validation')
   const briefNeg = draft(brief)
-  briefNeg.change[0]!.threshold = -5
+  Reflect.set(briefNeg.change[0]!, 'threshold', -5)
   assert.deepEqual(validateBrief(briefNeg, { runType: 'stress_test' }).errors, [],
     'negative finite numeric threshold -5 must pass validation')
   for (const badThreshold of [Infinity, Number.NaN, '', 'TBD']) {
     const bad = draft(brief)
-    bad.change[0]!.threshold = badThreshold
+    Reflect.set(bad.change[0]!, 'threshold', badThreshold)
     assert.ok(validateBrief(bad, { runType: 'stress_test' }).errors.length > 0,
       `invalid threshold ${String(badThreshold)} must fail validation`)
   }
@@ -756,19 +756,19 @@ test('brief validation and renderer preserve numeric threshold including zero an
   // BUG-416 #3: out-of-bounds integer / non-integer ask.recommended (-1, 99, options.length, 1.5, NaN)
   // must fail validation even if an option label is empty, while valid integer index 0 passes
   const validIdx = draft(brief)
-  validIdx.ask.recommended = 0
+  Reflect.set(validIdx.ask, 'recommended', 0)
   assert.deepEqual(validateBrief(validIdx, { runType: 'stress_test' }).errors, [],
     'in-bounds integer ask.recommended=0 must pass validation')
 
   for (const badIdx of [-1, brief.ask.options.length, 99, 1.5, Number.NaN]) {
     const oob = draft(brief)
-    oob.ask.recommended = badIdx
+    Reflect.set(oob.ask, 'recommended', badIdx)
     assert.match(validateBrief(oob, { runType: 'stress_test' }).errors.join('; '), /ask\.recommended/,
       `invalid ask.recommended=${String(badIdx)} must fail validation`)
   }
   const emptyLabel = draft(brief)
   emptyLabel.ask.options[0]!.label = ''
-  emptyLabel.ask.recommended = -1
+  Reflect.set(emptyLabel.ask, 'recommended', -1)
   assert.match(validateBrief(emptyLabel, { runType: 'stress_test' }).errors.join('; '), /ask\.recommended/,
     'empty option label must not mask invalid non-string ask.recommended')
 })
@@ -813,7 +813,7 @@ test('validateBrief rejects object change effect, empty against rows, and stale 
   const brief = draft(sampleBrief(runDir))
 
   const objEffect = draft(brief)
-  objEffect.change[0]!.effect = {}
+  Reflect.set(objEffect.change[0]!, 'effect', {})
   assert.match(validateBrief(objEffect, { runType: 'decision_review' }).errors.join('; '), /change\[0\]\.effect/,
     'object change.effect must fail validation')
 
@@ -831,5 +831,3 @@ test('validateBrief rejects object change effect, empty against rows, and stale 
   }).errors.join('; ')
   assert.match(staleErrors, /provenance\.source_iteration/)
 })
-
-

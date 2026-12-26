@@ -124,7 +124,7 @@ test('client chooseProject, createNewCase, CaseProgressDock retry, and Deliverab
     globalThis.fetch = (input: string | URL | Request): Promise<Response> => {
       const href = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
       const body = href.includes('bizsim/cases/new')
-        ? { run: '/ws/runs/case-a', slug: 'a' }
+        ? { casePath: '/ws/runs/case-a', run: '/ws/runs/case-a', slug: 'a' }
         : {
           run: { id: 'case-a', path: '/ws/runs/case-a', phase: 'closed' },
           readiness: { state: 'ready' },
@@ -371,7 +371,7 @@ test('client defensive branches: dsh-primitives delegation/fallbacks, popover di
         return Promise.resolve(new Response(JSON.stringify({}), { status: 500, headers: { 'content-type': 'application/json' } }))
       }
       return Promise.resolve(new Response(
-        JSON.stringify({ verdicts: [{ id: 'V1' }] }),
+        JSON.stringify({ basis: { items: [], counts: { total: 0 } }, verdicts: [{ id: 'V1' }] }),
         { status: 200, headers: { 'content-type': 'application/json' } },
       ))
     }

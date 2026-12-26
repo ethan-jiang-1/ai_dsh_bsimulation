@@ -233,9 +233,7 @@ export function deriveCaseViewModel(options?: {
   const hasResumableHitl = hasResumablePendingHitl(proj)
   const ask = askWithRecorded(proj?.brief ?? null, proj)
   const pendingAsk = pendingHitl && pendingHitl.type !== 'blocked' ? askWithRecorded(null, proj) : null
-  const rawConditions = processDetail && isArrayOf(processDetail.conditions) && processDetail.conditions.length
-    ? processDetail.conditions
-    : (proj?.process && isArrayOf(proj.process.conditions) ? proj.process.conditions : [])
+  const rawConditions = proj?.process && isArrayOf(proj.process.conditions) ? proj.process.conditions : []
   const conditions = rawConditions.filter(Boolean)
   const projErrors = normalizeErrors(proj?.errors)
   const readErrors = normalizeErrors(proj?.readErrors).filter(error => projErrors.includes(error))

@@ -46,7 +46,7 @@ export function tr(t: Translator | undefined | null, key: string, fallback?: str
   return value && value !== key ? value : text(fallback, key)
 }
 
-export function fill(template: string, params?: Readonly<Record<string, string | number>> | null): string {
+export function fill(template: string, params?: Readonly<Record<string, unknown>> | null): string {
   let out = template
   for (const [key, val] of Object.entries(params ?? {})) {
     out = out.split(`{${key}}`).join(String(val))
@@ -57,7 +57,7 @@ export function fill(template: string, params?: Readonly<Record<string, string |
 export function trParams(
   t: Translator | undefined | null,
   key: string,
-  params?: Readonly<Record<string, string | number>> | null,
+  params?: Readonly<Record<string, unknown>> | null,
   fallback?: string,
 ): string {
   return fill(tr(t, key, fallback), params)
@@ -94,7 +94,7 @@ export function reliabilityText(t: Translator | undefined | null, reliability?: 
 
 export interface KeyedMessage {
   key?: string | undefined
-  params?: Readonly<Record<string, string | number>> | undefined
+  params?: Readonly<Record<string, unknown>> | undefined
 }
 
 export function summaryText(t: Translator | undefined | null, summary?: KeyedMessage | null): string {

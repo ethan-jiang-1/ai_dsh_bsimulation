@@ -39,7 +39,7 @@ function collectSubagents(d: ProcessDetail): SubagentEntry[] {
 }
 
 function autoFixedCountOf(d: ProcessDetail): number {
-  const byGate = new Map<string, { fails: number; last: string }>()
+  const byGate = new Map<string, { fails: number; last: string | null }>()
   for (const phase of d.phases ?? []) {
     for (const gate of phase.gates ?? []) {
       byGate.set(gate.gate, { fails: gate.fails, last: gate.last })
@@ -162,8 +162,8 @@ export function processDocument(props: {
         : tr(t, 'process.scopeUnknown')
   const scopeTone: TagTone = scope.kind === 'simulated' || scope.kind === 'mixed' ? 'warn' : 'neutral'
   const exceptions = (d.phases ?? []).filter(phase => Boolean(phase.exception))
-  const attempts = (d.gates ?? []).reduce((sum, gate) => sum + (gate.attempts ?? 0), 0)
-  const fails = (d.gates ?? []).reduce((sum, gate) => sum + (gate.fails ?? 0), 0)
+  const attempts = (d.gates ?? []).reduce((sum, gate) => sum + gate.attempts, 0)
+  const fails = (d.gates ?? []).reduce((sum, gate) => sum + gate.fails, 0)
   const autoFixed = autoFixedCountOf(d)
   const breakerNotice = breakerNoticeOf(t, p.breaker)
   const selfHealParts = [

@@ -28,7 +28,7 @@ test('legacy run without run_schema_version keeps a compatible pack projection a
   assert.equal(projection.legacy, true)
   assert.notEqual(projection.pack_compat.status, 'incompatible')
   assert.equal(projection.blockers.some(blocker => blocker.kind === 'pack_compat'), false)
-  const situation = deriveCaseSituation({ projection: projection as never })
+  const situation = deriveCaseSituation({ projection: projection })
   assert.notEqual(situation.fault, 'pack_drift')
 })
 
@@ -55,7 +55,7 @@ test('corrupt basis/sources.json is a readError that derives a corrupt situation
   fs.writeFileSync(path.join(runDir, 'basis/sources.json'), '{bad')
   const projection = buildProjection(runDir)
   assert.ok(projection.readErrors.some(error => error.includes('basis/sources.json')))
-  assert.equal(deriveCaseSituation({ projection: projection as never }).fault, 'corrupt')
+  assert.equal(deriveCaseSituation({ projection: projection }).fault, 'corrupt')
 })
 
 test('readCases error keeps symlink containment paths portable', () => {

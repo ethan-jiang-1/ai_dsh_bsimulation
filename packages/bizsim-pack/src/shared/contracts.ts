@@ -111,7 +111,12 @@ export interface RecordedDecision {
   note?: string | undefined
 }
 
-import type { ProjectionMaterialsReadability } from './ingest-contract.ts'
+import type {
+  IngestNoticeCode,
+  MaterialReadabilityLevel,
+  ProjectionMaterialsReadability,
+} from './ingest-contract.ts'
+import type { StudioCashflowData } from './methods/multi-period-cashflow.ts'
 
 export type { ProjectionMaterialsReadability }
 
@@ -186,6 +191,8 @@ export interface ProjectionStep {
 export interface SensitivityRow {
   variable?: string | undefined
   metric_id?: string | undefined
+  scenario_id?: string | undefined
+  strategy_id?: string | undefined
   formula_ref?: string | undefined
   current?: string | number | undefined
   threshold?: string | number | undefined
@@ -220,11 +227,14 @@ export interface BriefGapItem {
   owner?: string | undefined
   due?: string | undefined
   critical?: boolean | undefined
+  basis_ref?: string | undefined
 }
 
 export interface DissentRow {
   lens?: string | undefined
   claim?: string | undefined
+  /** Legacy v7..v12 spelling of `claim`, read-only normalized by the brief parser. */
+  dissent?: string | undefined
   what_would_resolve?: string | undefined
   resolved_by?: string | undefined
 }
@@ -232,6 +242,8 @@ export interface DissentRow {
 export interface RedTeamRow {
   failure_mode?: string | undefined
   kill_criterion?: string | undefined
+  /** Legacy v7..v12 spelling read as both failure mode and kill criterion. */
+  criterion?: string | undefined
 }
 
 export interface ProjectionCall {
@@ -281,6 +293,7 @@ export interface ProjectionBrief {
     decisions_recorded?: readonly string[] | undefined
     source_iteration?: number | undefined
     source_basis_digest?: string | null | undefined
+    brief_digest?: string | null | undefined
   } | undefined
 }
 
@@ -450,18 +463,6 @@ export interface ProjectionData {
   readErrors?: readonly string[] | undefined
 }
 
-export interface RunSettingsDto {
-  readonly v?: number
-  readonly pace: PaceId
-  readonly pace_text: string
-  readonly evidence: EvidencePrefId
-  readonly evidence_text: string
-  readonly output: OutputFormatId
-  readonly output_text: string
-  readonly locale: LocaleId | null
-  readonly updatedAt?: string | null
-}
-
 /** One validated scenario preset entry projected from `scenarios/model.json.scenarios[]`. */
 export interface StudioModelScenario {
   readonly id: string
@@ -553,6 +554,250 @@ export interface IterationDiffReport {
   readonly metrics: readonly IterationMetricChange[]
   readonly panel: readonly IterationPanelChange[]
   readonly decision: IterationCallChange
+}
+
+/** One gate row returned by the host process projection. */
+export interface ProcessGateEntry {
+  gate: string
+  last: string | null
+  attempts: number
+  fails: number
+  at?: string | null | undefined
+}
+
+/** Localized summary recipe (`key` + interpolation params) for a process phase. */
+export interface ProcessSummaryRecipe {
+  key?: string | undefined
+  params?: Readonly<Record<string, unknown>> | undefined
+}
+
+export interface ProcessPhaseEntry {
+  id: string
+  stage?: string | undefined
+  state: string
+  summary?: ProcessSummaryRecipe | null | undefined
+  exception?: ProcessSummaryRecipe | null | undefined
+  gates?: readonly ProcessGateEntry[] | undefined
+  artifacts?: readonly { readonly id: string; readonly present: boolean; readonly na?: boolean | undefined }[] | undefined
+}
+
+export interface ProcessCheckRow {
+  at: string
+  gate: string
+  result: string
+}
+
+export interface ProcessVerdictRow {
+  lens: string
+  verdict?: string | null | undefined
+  confidence?: number | null | undefined
+  dissent?: string | undefined
+  risks?: number | undefined
+}
+
+export interface ProcessFindingRow {
+  id: string
+  severity?: string | undefined
+  summary: string
+  location?: string | undefined
+}
+
+export interface ProcessHitlRow {
+  id: string
+  type: string
+  option: string
+  owner: string
+  status: string
+  node?: string | undefined
+  candidate?: string | undefined
+}
+
+export interface SubagentEntry {
+  sessionId: string
+  role?: string | undefined
+  mode?: string | undefined
+  available?: boolean | undefined
+}
+
+/** Bounded read-only process document (`detail=process`) and its client view. */
+export interface ProcessDetail {
+  schema?: string | undefined
+  scope?: {
+    kind?: string | undefined
+    owners?: readonly string[] | undefined
+    counts?: Readonly<Record<string, number>> | undefined
+    status?: string | null | undefined
+  } | undefined
+  phases?: readonly ProcessPhaseEntry[] | undefined
+  gates?: readonly ProcessGateEntry[] | undefined
+  checks?: {
+    total?: number | undefined
+    shown?: number | undefined
+    rows?: readonly ProcessCheckRow[] | undefined
+  } | undefined
+  truncated?: boolean | undefined
+  verdicts?: readonly ProcessVerdictRow[] | undefined
+  pev?: {
+    lane?: 'a' | 'c' | null | undefined
+    iteration?: number | string | null | undefined
+    verdict?: string | null | undefined
+    findings?: {
+      total?: number | undefined
+      minor?: number | undefined
+      major?: number | undefined
+      critical?: number | undefined
+    } | undefined
+    items?: readonly ProcessFindingRow[] | undefined
+    truncated?: boolean | undefined
+  } | undefined
+  hitl?: readonly ProcessHitlRow[] | undefined
+  subagents?: readonly SubagentEntry[] | undefined
+  errors?: readonly string[] | undefined
+}
+
+/** Studio representation of one normalized Basis item. */
+export interface StudioBasisItem {
+  id: string
+  label?: string | undefined
+  role?: string | undefined
+  value?: string | number | undefined
+  unit?: string | undefined
+  scope?: string | undefined
+  status?: string | undefined
+  source_ref?: string | undefined
+  materiality?: string | undefined
+  route?: string | undefined
+}
+
+/** Studio representation of one evidence source row. */
+export interface StudioSourceItem {
+  id: string
+  kind?: string | undefined
+  locator?: string | undefined
+  readiness?: string | undefined
+  sensitivity?: string | undefined
+  readability?: MaterialReadabilityLevel | undefined
+  notices?: readonly IngestNoticeCode[] | undefined
+}
+
+/** Studio representation of one derived metric entry. */
+export interface StudioDerivedEntry {
+  metric_id?: string | undefined
+  label?: string | undefined
+  formula_ref: string
+  output?: number | null | undefined
+  unit?: string | undefined
+  time_scope?: string | undefined
+  inputs?: Readonly<Record<string, string>> | undefined
+  conditional_refs?: readonly string[] | undefined
+}
+
+/** Studio representation of one scenario matrix row. */
+export interface StudioScenarioRow {
+  scenario?: string | undefined
+  outputs?: string | undefined
+  delta?: string | undefined
+  trigger?: string | undefined
+  human_owner?: string | undefined
+}
+
+/** Studio representation of one panel seat verdict. */
+export interface StudioVerdictRow {
+  lens?: string | undefined
+  verdict?: string | undefined
+  bucket?: string | undefined
+  confidence?: number | null | undefined
+  top_strengths?: readonly string[] | undefined
+  top_risks?: readonly string[] | undefined
+  must_answer?: readonly string[] | undefined
+  kill_criteria?: readonly string[] | undefined
+  basis_refs?: readonly string[] | undefined
+  dissent_note?: string | undefined
+  subagent_session_id?: string | null | undefined
+  subagent_mode?: 'one-shot' | 'continuable' | 'unknown' | undefined
+}
+
+export interface StudioCriterionItem {
+  id?: string | undefined
+  kind?: string | undefined
+  label?: string | undefined
+}
+
+export interface StudioDriverSpec {
+  basis_id: string
+  min: number
+  max: number
+  step: number
+}
+
+/** Read-only Decision Studio visual payload (`detail=studio`) and its client view. */
+export interface StudioData {
+  schema?: string | undefined
+  method?: string | undefined
+  conditional_refs?: readonly string[] | undefined
+  basis?: {
+    items?: readonly StudioBasisItem[] | undefined
+    counts?: ReliabilitySummary['evidence'] | undefined
+    truncated?: boolean | undefined
+  } | undefined
+  sources?: readonly StudioSourceItem[] | undefined
+  model?: {
+    derived?: readonly StudioDerivedEntry[] | undefined
+    numericBasis?: Readonly<Record<string, number>> | undefined
+    drivers?: readonly StudioDriverSpec[] | undefined
+    scenarios?: readonly StudioModelScenario[] | undefined
+    cashflow?: StudioCashflowData | undefined
+  } | undefined
+  verdicts?: readonly StudioVerdictRow[] | undefined
+  scenarios?: readonly StudioScenarioRow[] | undefined
+  criteria?: readonly StudioCriterionItem[] | undefined
+  iterationDiff?: IterationDiffReport | null | undefined
+  posture?: StudioPosture | undefined
+  errors?: readonly string[] | undefined
+}
+
+/** One run row in the cockpit cases list. */
+export interface CaseRunRow {
+  slug?: string | undefined
+  path: string
+  isRun?: boolean | undefined
+  phase?: string | null | undefined
+  status?: string | null | undefined
+  pending?: string | null | undefined
+  ready?: boolean | string | null | undefined
+  question?: string | null | undefined
+  recommendation?: string | null | undefined
+  updatedAt?: string | null | undefined
+  session?: string | undefined
+  sessionId?: string | null | undefined
+  error?: string | null | undefined
+  legacyRun?: boolean | undefined
+}
+
+/** One workspace group row in the cockpit cases list. */
+export interface WorkspaceCasesRow {
+  path?: string | null | undefined
+  isWorkspace?: boolean | undefined
+  isDefaultWorkspace?: boolean | undefined
+  error?: string | undefined
+  legacyRun?: boolean | undefined
+  runs?: readonly CaseRunRow[] | undefined
+  runSet?: boolean | undefined
+  workspace?: string | undefined
+}
+
+/** Workspace-level run settings (`_run-settings.json`), the one declaration. */
+export interface RunSettings {
+  readonly v?: number | undefined
+  pace?: string | undefined
+  pace_text?: string | undefined
+  evidence?: string | undefined
+  evidence_text?: string | undefined
+  output?: string | undefined
+  output_text?: string | undefined
+  locale?: string | null | undefined
+  updatedAt?: string | null | undefined
+  [key: string]: string | number | null | undefined
 }
 
 /** A deterministic JSON form: object keys sort recursively while array order is kept. */

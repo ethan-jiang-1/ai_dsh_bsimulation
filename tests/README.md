@@ -16,6 +16,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | `helpers/` | shared run builder, fixtures, CLI runner ([helpers/README](helpers/README.md)); `snapshot-replay.ts` boots the real host and replays one committed session fixture keylessly |
 | `fixtures/bp/` | sample BP for keyless runs |
 | `fixtures/brief/` | the v9 brief corpus: valid, hollow, and circular documents ([brief/README](fixtures/brief/README.md)) |
+| `fixtures/cockpit/` | the legal cockpit wire-JSON characterisation snapshot (`projection-wire-snapshot.json`, generated before the producer refactor; regenerate with `BSIM_UPDATE_WIRE_SNAPSHOT=1` on `projection-wire-contract.spec.ts`) |
 | `fixtures/consistency-known-bad/` | portable 3-case workspace fixture (`case-clean`, `case-superseded`, `case-bad`) proving `probes/e2e/consistency.ts` flags bad cases (`failing: 1`, `exit 1`) |
 | `fixtures/page/` | sanitized session log/cache for the real DSH page probe ([page/README](fixtures/page/README.md)) |
 | `fixtures/session/` | synthetic session-log fixtures that exercise the keyless trace **reader** only (`lead-l1.v4.jsonl`), plus the v4 `tool/call` `data.arguments` shape pair: `tool-call.golden.v4.jsonl` (lines copied from the authored `snapshots/session/lead-bsim-init/` snapshot; `data.arguments` is a JSON string) and `tool-call.arguments-object.v4.jsonl` (the pre-BUG-844 object-arguments fake shape); recorded-session replay input lives in `snapshots/session/`, not here ([README](fixtures/session/README.md)) |

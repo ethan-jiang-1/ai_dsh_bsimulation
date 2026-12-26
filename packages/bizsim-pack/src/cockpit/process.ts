@@ -18,6 +18,17 @@ import { PHASES, type RunState } from '../lib/state.ts'
 import { PHASE_LOG_GATES, phaseGates } from '../lib/check.ts'
 import { hasSessionLog, listChildSubagents, type ChildSubagentSummary } from '../lib/session-log.ts'
 import { asText, fsFailureClauseOf, isRecord } from '../lib/value.ts'
+import type {
+  ProcessCheckRow,
+  ProcessDetail as SharedProcessDetail,
+  ProcessFindingRow,
+  ProcessGateEntry,
+  ProcessHitlRow,
+  ProcessPhaseEntry,
+  ProcessSummaryRecipe,
+  ProcessVerdictRow,
+  SubagentEntry,
+} from '../shared/contracts.ts'
 
 /**
  * Read-only process document for the cockpit. It reads only known bundle files,
@@ -32,44 +43,15 @@ const MAX_PEV_DIRS = 50
 const MAX_FILE_BYTES = 1024 * 1024
 const SUMMARY_CHARS = 180
 
-interface CheckRow {
-  readonly at: string
-  readonly gate: string
-  readonly result: string
-}
+type CheckRow = ProcessCheckRow
 
-interface AggregatedGate {
-  readonly gate: string
-  attempts: number
-  fails: number
-  last: string | null
+interface AggregatedGate extends ProcessGateEntry {
   at: string | null
 }
 
-interface HitlProcessRow {
-  readonly id: string
-  readonly type: string
-  readonly node: string
-  readonly option: string
-  readonly candidate: string
-  readonly owner: string
-  readonly status: string
-}
+type PhaseSummaryRecipe = ProcessSummaryRecipe
 
-interface ProcessVerdictRow {
-  readonly lens: string
-  readonly verdict: unknown
-  readonly confidence: unknown
-  readonly dissent: string
-  readonly risks: number
-}
-
-interface ProcessFindingRow {
-  readonly id: string
-  readonly severity: string
-  readonly location: string
-  readonly summary: string
-}
+type HitlProcessRow = ProcessHitlRow
 
 interface ProcessPevSummary {
   readonly lane: 'a' | 'c' | null
@@ -91,19 +73,7 @@ interface PhaseArtifactPresence {
   readonly na?: boolean | undefined
 }
 
-interface PhaseSummaryRecipe {
-  readonly key: string
-  readonly params?: BasisStatusCounts | {
-    readonly seats: number
-    readonly support: number
-    readonly conditional: number
-    readonly oppose: number
-  } | { readonly iteration: string | null } | undefined
-}
-
-interface PhaseEntry {
-  readonly id: string
-  readonly state: string
+interface PhaseEntry extends ProcessPhaseEntry {
   readonly artifacts: readonly PhaseArtifactPresence[]
   readonly gates: readonly AggregatedGate[]
 }
@@ -115,7 +85,7 @@ export interface BuildProcessDetailOptions {
 }
 
 /** Full read-only process document returned by `buildProcessDetail`. */
-export interface ProcessDetail {
+export interface ProcessDetail extends SharedProcessDetail {
   readonly schema: typeof SCHEMA
   readonly phases: Array<PhaseEntry & {
     readonly stage: string
@@ -133,7 +103,7 @@ export interface ProcessDetail {
     readonly counts: Record<string, number>
     readonly status: string | null
   }
-  readonly subagents: Array<{ readonly sessionId: string; readonly mode: string; readonly role: string; readonly available: boolean }>
+  readonly subagents: Array<Required<Pick<SubagentEntry, 'sessionId' | 'mode' | 'role' | 'available'>>>
   readonly truncated: boolean
   readonly errors: string[]
 }
@@ -267,8 +237,8 @@ function readVerdicts(runDir: string, errors: string[]): {
     const data = parsed.value
     allVerdicts.push({
       lens: asText(data.lens ?? name.replace(/\.json$/, '')),
-      verdict: data.verdict ?? null,
-      confidence: data.confidence ?? null,
+      verdict: typeof data.verdict === 'string' ? data.verdict : null,
+      confidence: typeof data.confidence === 'number' && Number.isFinite(data.confidence) ? data.confidence : null,
       dissent: typeof data.dissent_note === 'string' ? data.dissent_note.slice(0, SUMMARY_CHARS) : '',
       risks: Array.isArray(data.top_risks) ? data.top_risks.length : 0,
     })
@@ -507,7 +477,7 @@ function summaryOf(
     case 'framed':
       return phase.state === 'done' ? { key: 'framedFrozen' } : { key: 'framedPending' }
     case 'basis':
-      return context.basis ? { key: 'basisStats', params: context.basis } : { key: 'basisUnknown' }
+      return context.basis ? { key: 'basisStats', params: { ...context.basis } } : { key: 'basisUnknown' }
     case 'simulated':
       return phase.state === 'done' ? { key: 'simulatedDone' } : { key: 'simulatedPending' }
     case 'reviewed': {

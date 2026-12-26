@@ -1373,7 +1373,7 @@ test('ExpertToolCard reactively reveals artifact open button and panelist verdic
   globalThis.fetch = async (url) => {
     const s = urlText(url)
     if (s.includes('detail=studio')) {
-      return jsonRes({ verdicts: [{ lens: 'cfo', verdict: 'strong_support', confidence: 4 }] })
+      return jsonRes({ basis: { items: [], counts: { total: 0 } }, verdicts: [{ lens: 'cfo', verdict: 'strong_support', confidence: 4 }] })
     }
     return jsonRes({ run: { id: 'case-late', path: '/ws/runs/case-late' }, readiness: { state: 'ready' } })
   }

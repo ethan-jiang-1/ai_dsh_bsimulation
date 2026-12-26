@@ -25,6 +25,7 @@ import {
 } from './types.ts'
 import { deriveSessionMode, sessionCapabilities } from './view-model.ts'
 import { isResumedSession, isViewSession, subscribeViewSessions } from './viewer-lock.ts'
+import { decodeIntakeImport, type IntakeImportResult } from './wire.ts'
 
 export {
   classifyIngestFileReadability,
@@ -35,16 +36,7 @@ export {
   type IngestSummary,
 }
 
-export interface IntakeImportResult {
-  sourceName?: string | undefined
-  manifestRel?: string | undefined
-  code?: string | undefined
-  error?: string | undefined
-  summary?: Partial<IngestSummary> | undefined
-  files?: readonly IngestFileRecord[] | undefined
-  bpTruncated?: boolean | undefined
-  omittedFromBp?: readonly string[] | undefined
-}
+export type { IntakeImportResult } from './wire.ts'
 
 export type IntakeState =
   | { status: 'picking' }
@@ -326,7 +318,7 @@ export function importFolderForSession(opts?: ImportFolderOptions | null): Promi
     })
       .then(async (response) => {
         try {
-          const data = await response.json() as IntakeImportResult
+          const data = decodeIntakeImport(await response.json())
           return { ok: response.ok, status: response.status, data }
         } catch {
           return { ok: false, status: response.status, data: { error: `HTTP ${response.status}`, code: 'http-error' } }

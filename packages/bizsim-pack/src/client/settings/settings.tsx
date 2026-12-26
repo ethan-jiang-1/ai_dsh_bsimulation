@@ -38,8 +38,10 @@ export function SettingsGroup(props: {
   save: (customText?: string) => void
 }): ReactElement {
   const { t, field, values } = props
-  const current = props.settings[field] || 'auto'
-  const textVal = props.settings[`${field}_text`] || ''
+  const rawCurrent = props.settings[field]
+  const current = typeof rawCurrent === 'string' && rawCurrent !== '' ? rawCurrent : 'auto'
+  const rawText = props.settings[`${field}_text`]
+  const textVal = typeof rawText === 'string' ? rawText : ''
   const invalid = current === 'custom' && textVal.trim() === ''
   const readEventValue = (event?: { target?: EventTarget | null; currentTarget?: EventTarget | null }): string => {
     const target = event?.target ?? event?.currentTarget

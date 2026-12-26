@@ -27,7 +27,10 @@ import { fsFailureClauseOf, isRecord } from '../lib/value.ts'
 import { collectProjectionEnrichment } from './projection-enrichment.ts'
 import type { ProjectionMaterialsReadability } from '../shared/ingest-contract.ts'
 import type {
+  AskOptionItem,
+  ProjectionData,
   ProjectionBlocker,
+  ProjectionBreakerSnapshot,
   ProjectionCandidatesState,
   ProjectionDecisionRow,
   ProjectionFeedbackNotes,
@@ -36,8 +39,10 @@ import type {
   ProjectionPublishState,
   ProjectionResearchState,
   ProjectionStep,
+  ValidationCondition,
   ValidationFindingsBySeverity,
 } from '../shared/contracts.ts'
+import { readRetryBreakerSnapshot, type RetryBreakerTracker } from '../host/retry-breaker.ts'
 
 /** Minimal run-state shape read by `pendingHitl` and PEV lane inspection. */
 export interface ProjectionRunState extends DecisionRejectionState {
@@ -79,6 +84,7 @@ export interface PanelDistribution {
   conditional: number
   oppose: number
   other: number
+  [key: string]: number
 }
 
 interface PanelStatsSummary {
@@ -92,7 +98,7 @@ interface PanelStatsSummary {
 export type ProcessStepEvidence = ProjectionStep
 
 /** Complete read-only cockpit projection payload (`buildProjection`). */
-export interface RunProjection {
+export interface RunProjection extends ProjectionData {
   readonly run: {
     readonly id: string
     readonly path: string
@@ -116,17 +122,17 @@ export interface RunProjection {
     readonly steps: ProcessStepEvidence[]
     readonly refusals: string[]
     readonly gates: string[]
-    readonly conditions: unknown[]
+    readonly conditions: readonly ValidationCondition[]
   }
   readonly ask: {
-    readonly question: unknown
-    readonly options: readonly unknown[]
-    readonly recommended: unknown
+    readonly question: string | null
+    readonly options: readonly AskOptionItem[]
+    readonly recommended: string | null
     readonly hitl: PendingHitlPrompt | null
     readonly recorded: { readonly option: string; readonly owner: string; readonly note: string } | null
   }
   readonly provenance: {
-    readonly source_digest: unknown
+    readonly source_digest: string | null
     readonly sources: string[]
     readonly reviewed_by: string | null
     readonly as_of: string
@@ -177,7 +183,11 @@ export interface RunProjection {
    * instead of calling every gate complaint a read failure.
    */
   readonly readErrors: string[]
+  readonly breaker?: ProjectionBreakerSnapshot | null | undefined
 }
+
+/** Compile-time proof that the producer payload is the shared wire DTO. */
+export type RunProjectionAssignableToProjectionData = RunProjection extends ProjectionData ? true : never
 
 
 /**
@@ -805,11 +815,17 @@ function refusal(runDir: string, errors: string[], state: { readonly status?: st
 /** The one renderable-run predicate (re-exported from `host/workspace.ts`). */
 export { isRunDir }
 
+/** Optional producer inputs for the read-only projection (never read from disk). */
+export interface BuildProjectionOptions {
+  readonly retryBreaker?: RetryBreakerTracker | null | undefined
+  readonly sessionId?: string | null | undefined
+}
+
 /**
  * Read-only v2 projection: the brief plus the evidence around it. It reads only
  * known bundle files, writes nothing, and never scans a runs root.
  */
-export function buildProjection(runDir: string): RunProjection {
+export function buildProjection(runDir: string, options: BuildProjectionOptions = {}): RunProjection {
   if (!isRunDir(runDir)) throw new Error('not a BizSim run bundle (state.json and RUN_RECORD.md required)')
   const state = readState(runDir)
   const status = briefStatus(runDir)
@@ -931,10 +947,12 @@ export function buildProjection(runDir: string): RunProjection {
       ? { ...blocker, message: portableProjectionText(runDir, blocker.message) }
       : blocker)
     .filter(blocker => blocker.kind !== 'unreadable' || portableReadFailures.includes(blocker.message))
+  const breaker = readRetryBreakerSnapshot(options.retryBreaker, options.sessionId ?? state.session_id, runDir)
   return {
     ...payload,
     blockers: portableBlockers,
     errors: portableErrors,
     readErrors: portableReadFailures,
+    ...(breaker ? { breaker } : {}),
   }
 }

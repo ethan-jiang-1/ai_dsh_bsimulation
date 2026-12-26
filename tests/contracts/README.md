@@ -45,6 +45,7 @@ policy suites stay under `tests/checks/`.
 | `cockpit-state-honesty.spec.ts` | a blocked case shows the block reason and offers no decision options; a legacy case is labelled; a not-ready run says it waits on a human |
 | `cockpit-studio.spec.ts` | `detail=studio` projection, `what-if-calc.ts` formula isomorphism, and Decision Studio components |
 | `cockpit-surface-parity.spec.ts` | cross-surface real-React parity & structural ARIA accessibility (`assertAccessibleMarkup`) oracle over canonical disk cases (`Cases`, `Brief`, `Decision Studio`, `Process`) in `zh` and `en` |
+| `cockpit-wire-narrowing.spec.ts` | the zero-dependency client JSON guards accept their documented wire shapes and make malformed responses land in the existing store error path |
 | `cockpit-surface.spec.ts` | `askOptions` lists every option with recommended and recorded flags |
 | `cockpit-view-model.spec.ts` | closed 4-state `SessionMode` capability matrix, single `deriveCaseViewModel`, and `createLatestAction` latest-wins/timeout/fault paths |
 | `data-card.spec.ts` | every card table carries the ten per-fact columns |

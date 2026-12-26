@@ -7,6 +7,12 @@ import { POSTURE_FIELDS, POSTURE_VALUES, readPosture } from '../lib/posture.ts'
 import { type ChildSubagentSummary } from '../lib/session-log.ts'
 import type {
   IterationDiffReport,
+  StudioBasisItem as SharedStudioBasisItem,
+  StudioCriterionItem as SharedStudioCriterionItem,
+  StudioData,
+  StudioScenarioRow as SharedStudioScenarioRow,
+  StudioSourceItem as SharedStudioSourceItem,
+  StudioVerdictRow as SharedStudioVerdictRow,
   StudioModelScenario,
   StudioPosture,
   StudioPostureRow,
@@ -67,8 +73,7 @@ interface BasisMdMeta {
 }
 
 /** Studio representation of one normalized Basis item. */
-export interface StudioBasisItem {
-  readonly id: string
+export interface StudioBasisItem extends SharedStudioBasisItem {
   readonly label: string
   readonly role: string
   readonly value: string
@@ -81,8 +86,7 @@ export interface StudioBasisItem {
 }
 
 /** Studio representation of one evidence source row. */
-export interface StudioSourceItem {
-  readonly id: string
+export interface StudioSourceItem extends SharedStudioSourceItem {
   readonly kind: string
   readonly locator: string
   readonly readiness: string
@@ -92,8 +96,7 @@ export interface StudioSourceItem {
 }
 
 /** Studio representation of one scenario matrix row. */
-export interface StudioScenarioRow {
-  readonly scenario: string
+export interface StudioScenarioRow extends SharedStudioScenarioRow {
   readonly outputs: string
   readonly delta: string
   readonly trigger: string
@@ -101,8 +104,7 @@ export interface StudioScenarioRow {
 }
 
 /** Studio representation of one panel seat verdict. */
-export interface StudioVerdictItem {
-  readonly lens: string
+export interface StudioVerdictItem extends SharedStudioVerdictRow {
   readonly verdict: string
   readonly bucket: string
   readonly confidence: number | null
@@ -117,14 +119,13 @@ export interface StudioVerdictItem {
 }
 
 /** Studio representation of one goal constraint or preference row. */
-export interface StudioCriterionItem {
-  readonly id: string
+export interface StudioCriterionItem extends SharedStudioCriterionItem {
   readonly kind: 'constraint' | 'preference'
   readonly label: string
 }
 
 /** Read-only Decision Studio projection (`bizsim-studio/1`). */
-export interface StudioDetail {
+export interface StudioDetail extends StudioData {
   readonly schema: 'bizsim-studio/1'
   readonly method?: string | undefined
   readonly conditional_refs: string[]

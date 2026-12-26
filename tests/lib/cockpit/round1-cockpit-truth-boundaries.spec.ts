@@ -276,7 +276,7 @@ test('projection separates gate errors from read errors and counts real rerun hi
   assert.ok(g12.errors.some(line => line.includes('G12')))
   assert.equal(g12.readErrors.length, 0)
   assert.equal(g12.blockers.some(blocker => blocker.kind === 'unreadable'), false)
-  const g12Situation = deriveCaseSituation({ projection: g12 as never })
+  const g12Situation = deriveCaseSituation({ projection: g12 })
   assert.notEqual(g12Situation.fault, 'corrupt')
   assert.equal(g12Situation.canAct, true)
 
@@ -326,7 +326,7 @@ test('projection reports legacy readiness, invalid FINAL, and superseded publish
   writeStateAtomic(superseded, supState)
   const supProjection = buildProjection(superseded)
   assert.equal(supProjection.publish.published, false)
-  assert.notEqual(deriveCaseSituation({ projection: supProjection as never }).stage, 'published')
+  assert.notEqual(deriveCaseSituation({ projection: supProjection }).stage, 'published')
 })
 
 test('projection route exposes the retry breaker found through the session query', async () => {
