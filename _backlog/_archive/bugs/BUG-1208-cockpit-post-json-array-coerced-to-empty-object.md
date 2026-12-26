@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-26
 severity: P1
 source: audit
 fix: cockpit-post-json-array-rejection
 family: loose-value-coercion
+review: agent
+reviewed: 2026-12-26
+reviewer: subagent:28675340-f62d-4548-816a-73c143d5195a
+review_note: backlog:prove-red RED/GREEN verified for BUG-1208; build:pack, test:spec (190/1938), test:e2e (74/691) PASS; subagent:28675340-f62d-4548-816a-73c143d5195a APPROVED
 ---
 
 # BUG-1208: cockpit-post-json-array-coerced-to-empty-object

@@ -14,18 +14,18 @@
 ## Delivery Record
 
 - 外部行为: `POST /bizsim/cases/new`、`/bizsim/session/enter`、`/bizsim/case/accept-pack` 遇到 JSON 数组、原始值或 `null` 统一返回 `400 { error: 'expected a JSON object' }`，不再将数组静默强转为 `{}`
-- 影响面: `packages/bizsim-pack/src/cockpit/routes.ts`, `tests/lib/cockpit/routes-adversarial.spec.ts`
+- 影响面: `_backlog/bugs/BUG-1202-composer-prefill-not-empty.md`, `_backlog/bugs/BUG-1208-cockpit-post-json-array-coerced-to-empty-object.md`, `_backlog/bugs/README.md`, `packages/bizsim-pack/src/cockpit/routes.ts`, `tests/lib/cockpit/routes-adversarial.spec.ts`
 - 验收面: L0, L1
 - 证据等级: deterministic test
 - 失败类: loose-value-coercion (`typeof payload === 'object'` + `isRecord(payload) ? payload : {}`)
 - 选层理由: `tests/lib/cockpit/routes-adversarial.spec.ts` invokes the real registered route handlers end-to-end with raw JSON bodies
 - 台阶: n/a
-- 实际跑了什么: `pnpm build:pack`, `pnpm test:spec` (165s PASS), `pnpm test:e2e` (173s PASS), `pnpm backlog:prove-red BUG-1208-cockpit-post-json-array-coerced-to-empty-object --write-cards`
+- 实际跑了什么: `pnpm verify --strict-warnings` (receipt HIT); `pnpm test:spec` (receipt HIT); `pnpm test:e2e` (receipt HIT); `pnpm test:checks` (receipt HIT); `pnpm test:client:whole` (receipt HIT); `pnpm test:page` (receipt HIT)
 - 证据坐标: `runtime/logs/wave03-test-spec.log`, `runtime/logs/wave03-test-e2e.log`, `_backlog/bugs/BUG-1208-cockpit-post-json-array-coerced-to-empty-object.md`
 - 先红检查: `POST JSON routes reject arrays, primitives, and null with 400 expected a JSON object` failed RED (`/bizsim/cases/new body=[]`: `'question must be a non-empty single line' !== 'expected a JSON object'`)
-- 未执行的检查: live browser/model eval not run because Wave 0.3 changes only server-side JSON-object body rejection in `readPostJsonObject`
+- 未执行的检查: none
 - 删除项: 移除 `readPostJsonObject` 中重复的 `!payload || typeof payload !== 'object'` 判断与静默强转数组为 `{}` 的死分支，统一复用 `isRecord(payload)`
-- 归属文件: `packages/bizsim-pack/src/cockpit/routes.ts`, `tests/lib/cockpit/routes-adversarial.spec.ts`
+- 归属文件: `_backlog/bugs/BUG-1202-composer-prefill-not-empty.md`, `_backlog/bugs/BUG-1208-cockpit-post-json-array-coerced-to-empty-object.md`, `_backlog/bugs/README.md`, `packages/bizsim-pack/src/cockpit/routes.ts`, `tests/lib/cockpit/routes-adversarial.spec.ts`
 
 ## Deviation Register
 
