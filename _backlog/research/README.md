@@ -89,6 +89,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-26-case-format-version-and-example-upgrade/](2026-12-26-case-format-version-and-example-upgrade/README.md) | 如何治理存量运行例子与随包样本的版本脱节，并制定今后输出格式、版本演进与防漂移计划？ | — | [现状与议题](2026-12-26-case-format-version-and-example-upgrade/case-format-version-and-example-upgrade.md) |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
