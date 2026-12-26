@@ -189,12 +189,8 @@ function buildPanelBrief(runDir: string, state: RunState): PanelBriefResult {
   const errors = [...basis.errors, ...scenarios.errors]
   if (errors.length > 0) return { ok: false, errors }
   let question = 'Assess this run independently against its Basis and scenario outputs.'
-  try {
-    const q = readQuestionSafe(runDir)
-    if (q && q.trim() !== '') question = singleLine(q)
-  } catch {
-    // Fall back to neutral placeholder only when RUN.md has no readable question.
-  }
+  const q = readQuestionSafe(runDir)
+  if (q && q.trim() !== '') question = singleLine(q)
   const existing = readTextResult(runDir, 'panel/brief.md', { rejectSymlinks: true })
   if (!existing.ok && existing.status !== 'absent') {
     return { ok: false, errors: [`panel/brief.md: ${describeReadFailure(existing)}`] }
