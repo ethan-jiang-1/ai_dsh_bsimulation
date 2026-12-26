@@ -99,7 +99,7 @@ A simulation run SHALL create one durable run goal once substantive business int
 
 ### Requirement: Start skill binds cwd and creates the case from the read BP at H0
 
-The Lead `start` skill SHALL ingest binary Word/PDF/PPT attachments via `bsim ingest`, read staged workspace `_inbox-*` folders inside `<workspace>`, triage doc-only, idea-only, and doc+question paths via plain-language native `ask_user_question` cards, create the case at H0 (`bsim init --inbox` freezing `input/materials/` for case-relative `SRC-2..N`, or `--bp` for text), and switch the session working directory to the case before binding.
+The Lead `start` skill SHALL ingest binary Word/PDF/PPT attachments via `bsim ingest`, read staged `_inbox-*` folders inside `<workspace>`, triage doc-only, idea-only, and doc+question paths via plain-language `ask_user_question` cards, disclose a plain-language readability receipt (blind spots or clean read) from `manifest.json` before the H0 card, create the case at H0 (`bsim init --inbox` or `--bp`), and switch cwd before binding.
 
 #### Scenario: Start skill orders working-directory switch before case bind
 
@@ -110,6 +110,11 @@ The Lead `start` skill SHALL ingest binary Word/PDF/PPT attachments via `bsim in
 
 - **WHEN** the user supplies a binary `.docx`/`.pdf`/`.pptx` attachment, a workspace `_inbox-*` manifest, only a document without a question, or only an early business idea
 - **THEN** `start` runs `bsim ingest` or reads inside `_inbox-*`, triages via plain-language `ask_user_question` cards (2-3 angles for doc-only, <= 3 questions into a structured summary for idea-only), and freezes staged materials into `input/materials/` via `bsim init --inbox` at H0
+
+#### Scenario: Start skill discloses manifest readability blind spots or clean read before the H0 card
+
+- **WHEN** single-file `bsim ingest` or folder `_inbox-*` intake produces `manifest.json` with readability signals (`rawOnly`, `signals`, `notices`, `warnings`, `bpTruncated`, `omittedFromBp`) or with zero blind spots
+- **THEN** `start` inspects those fields identically for both paths, reads omitted `extracted/*.md` files directly when truncated, forbids claiming a full read on blind-spot/`raw_only`/truncated files, and states a one-line plain-language readability receipt (blind spots or clean-read confirmation) in the kickoff briefing before the H0 card without breaking the 12-line cap or pre-case wording rules
 
 ### Requirement: Subagent collaboration enforces one-way messaging and role write boundaries
 

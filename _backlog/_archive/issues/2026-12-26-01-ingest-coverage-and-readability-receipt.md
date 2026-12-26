@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-26
 type: Feature
+review: agent
+reviewed: 2026-12-26
+reviewer: subagent:6fcdd417-75f3-490a-b4f2-9ee848f4ec78
+review_note: AC1: b9e09a30 (ingest-coverage-contract, reviewer f390042b APPROVED) packages/bizsim-pack/src/lib/ingest.ts + ingest-ooxml.ts + ingest-pdf.ts + tests/lib/run/ingest.spec.ts; AC2: packages/bizsim-pack/src/lib/gates/sources.ts + tests/lib/gates/sources.spec.ts; AC3: 876dbb03 (ingest-receipt-cockpit) + 121f27a5 (ingest-h0-skill-disclosure) QuickstartDock/projection/studio/start SKILL.md (Decision Desk SRC-* badge UI deferred to Issue 06 1/3 cockpit/decision-ui per AC3); AC4: packages/bizsim-pack/src/shared/ingest-contract.ts (zero node:*), runtime/reports/verify/2026-12-26T08-00-35-141Z.json (32/32 PASS), runtime/reports/verify/2026-12-26T08-03-34-034Z.json (32/32 PASS), test-spec-u2 (187/187), test-client-u2 (6/6, 50/50), test-e2e-u2 (69/69), test-checks-u2 (119/119), probe:eval --self-check (26 slices PASS), subagent:6fcdd417-75f3-490a-b4f2-9ee848f4ec78 APPROVED.
 ---
 
 # Issue: 材料入库可读性契约、原生图表提取与三触点读取回执（#10）
 
-> 研究来源：[live-run-reliability-and-trust-ux](../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
+> 研究来源：[live-run-reliability-and-trust-ux](../../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
 
 ## 问题与期望结果
 
@@ -79,4 +83,4 @@ type: Feature
 
 - change: `ingest-coverage-contract` (archived 2026-12-26)
 - change: `ingest-receipt-cockpit` (archived 2026-12-26)
-- change: `ingest-h0-skill-disclosure` (proposed)
+- change: `ingest-h0-skill-disclosure` (archived 2026-12-26)

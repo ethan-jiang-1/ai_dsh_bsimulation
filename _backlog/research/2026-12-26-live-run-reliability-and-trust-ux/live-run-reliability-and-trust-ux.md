@@ -475,7 +475,7 @@ intent: 盘点真实推演运行态的防犯错缺口、双沙盘算法接缝与
 
 | Issue（变更数） | 变更 ID | 覆盖议题与核心交付 | Capabilities (`<=2`) | Class |
 |---|---|---|---|---|
-| **[01-ingest-coverage-and-readability-receipt](../../issues/2026-12-26-01-ingest-coverage-and-readability-receipt.md)** (`3`) | `ingest-coverage-contract` | `#10` 后端：XML 图表抽取、PDF `/Pages /Kids` + Form XObject 探测、`raw_only` 拆桶、`uncachedFormulaCount`、`gates/sources.ts` 确定性 `## Coverage` 留痕 | `run/lifecycle`, `artifacts/basis` | standard |
+| **[01-ingest-coverage-and-readability-receipt](../../_archive/issues/2026-12-26-01-ingest-coverage-and-readability-receipt.md)** (`3`) | `ingest-coverage-contract` | `#10` 后端：XML 图表抽取、PDF `/Pages /Kids` + Form XObject 探测、`raw_only` 拆桶、`uncachedFormulaCount`、`gates/sources.ts` 确定性 `## Coverage` 留痕 | `run/lifecycle`, `artifacts/basis` | standard |
 | | `ingest-receipt-cockpit` | `#10` 驾驶舱：`projection.ts` 透出 `manifest` 读取信号 + `quickstart.tsx` 回执明细 + 决策台 `SRC-*` 读取徽标 | `cockpit/projection`, `cockpit/ui` (MOD) | standard |
 | | `ingest-h0-skill-disclosure` | `#10` H0 交底：`start/SKILL.md` 对单文件与文件夹一视同仁在 H0 开场交底读取盲区或正向背书 | `agent/orchestration` | standard |
 | **[02-numeric-truth-spine-v13](../../issues/2026-12-26-02-numeric-truth-spine-v13.md)** (`3`, `v13`) | `basis-single-source-v13` | `#11` `bsim basis --write`（持锁 + 冻结前守卫 + AST 仅替 `## Basis Items`）、数值/量纲双视图对账、状态/`use_mode` 矩阵；升 `RUN_SCHEMA_VERSION = 13` | `artifacts/basis`, `run/gates` | **protected** |
