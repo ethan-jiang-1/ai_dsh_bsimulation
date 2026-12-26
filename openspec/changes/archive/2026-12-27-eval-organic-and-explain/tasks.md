@@ -12,7 +12,7 @@
 
 - [x] 2.1 Real entry: `pnpm probe:eval -- --list --track organic --json` and `pnpm probe:eval -- --self-check --track organic`
 - [x] 2.2 Falsifier: verify key guards fail closed (legacy `evalSetSha` lock, cross-track/pilot `--compare`, `explain-the-number` missing read/caveat, `skill-catalog`-only read, crashed trial isolation)
-- [ ] Final verification & archive on master
+- [x] Final verification & archive on master
 
 ## Delivery Record
 
@@ -23,10 +23,10 @@
 - 失败类: tooling drift — eval track contamination, silent trial crash abort, missing skill read false pass, uncomparable cross-track/pilot reports
 - 选层理由: `tests/checks/eval/` 直接覆盖真实 `fixtures`/`organic`/`skill-read`/`stats`/`run` CLI 入口与材料化工作区，无需付费模型密钥或浏览器
 - 台阶: n/a
-- 实际跑了什么: `pnpm exec vitest run tests/checks/eval/` PASS (7 files, 41 tests); `pnpm probe:eval -- --self-check` PASS (29 slices, 8 categories, track=legacy, evalSetSha=379e291b98cb, replay=dsh-web-replay events=24 turns=1); `pnpm probe:eval -- --self-check --track organic` PASS (7 slices, 6 categories, track=organic, evalSetSha=bdd93a0ca53b, replay=dsh-web-replay events=24 turns=1); `pnpm typecheck` PASS; `pnpm lint` PASS; `pnpm verify:fast` PASS; `pnpm openspec:check` PASS
+- 实际跑了什么: `pnpm verify:closeout -- --base 6d647308` PASS (`verify:fast` 30/30 gates, report `runtime/reports/verify/2026-12-26T20-25-58-939Z.json`; `test:checks` 121 files / 1046 tests PASS, 86.2s; `test:docs` 154/154 PASS); `pnpm probe:eval -- --self-check` PASS (29 slices, 8 categories, track=legacy, evalSetSha=379e291b98cb); `pnpm probe:eval -- --self-check --track organic` PASS (7 slices, 6 categories, track=organic, evalSetSha=bdd93a0ca53b); independent review `subagent:1d2811f9-97f2-4c14-a80d-460c50a2b49d` APPROVED on `b245c14d` (+ `tests/checks/README.md` registration).
 - 证据坐标: `tests/checks/eval/eval-organic-and-explain.test.ts`
 - 先红检查: 3 targeted fault-injection falsifiers (each reverted verbatim after red): (1) `skill-read.ts` letting `skill-catalog` `entries[].name` satisfy `verifySkillReads` -> RED exit 1; (2) `stats.ts` disabling `baseTrack !== candTrack` -> RED exit 1; (3) `organic.ts` disabling `requireCaveatOrScope` -> RED exit 1
-- 未执行的检查: 有密钥 live 模型基线（无 API key）、全量 `pnpm test`、`pnpm verify:closeout`（按隔离 worktree 约束留给 master 终验与归档）
+- 未执行的检查: 有密钥 live 模型基线（无 API key）
 - 删除项: 无删除（纯增量并行轨道与指标扩展；旧 29 条切片与 Wave 0 校验按决议必须保留不动）
 - 归属文件: `probes/eval/README.md`, `probes/eval/cases-organic/organic-basis-conflicting-margin/case.json`, `probes/eval/cases-organic/organic-explain-runway-number/case.json`, `probes/eval/cases-organic/organic-h0-missing-horizon/case.json`, `probes/eval/cases-organic/organic-neg-control-plain-summary/case.json`, `probes/eval/cases-organic/organic-neg-control-terms-question/case.json`, `probes/eval/cases-organic/organic-panel-disagreement/case.json`, `probes/eval/cases-organic/organic-validator-unmet-hook/case.json`, `probes/eval/organic.ts`, `probes/eval/run.ts`, `probes/eval/skill-read.ts`, `probes/eval/stats.ts`, `tests/checks/README.md`, `tests/checks/eval/eval-organic-and-explain.test.ts`
 
