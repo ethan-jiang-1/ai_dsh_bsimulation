@@ -12,7 +12,7 @@
 
 - [x] 2.1 Real entry: `pnpm surface:record`, `pnpm probe:surface-audit`, and `surface-source` gate run against the live worktree (results recorded in Delivery Record after verification).
 - [x] 2.2 Falsifier: `tests/checks/gates/surface-source.test.ts` proves Pass -> Fail -> Pass on >4096 B unbudgeted file, volatile runtime expression, ISO timestamp, volatile prefix variable, `AGENTS.md` >100 lines, and `COMMUNICATION.md` >4096 B.
-- [ ] Final verification & archive on master
+- [x] Final verification & archive on master
 
 ## Delivery Record
 
@@ -23,10 +23,10 @@
 - 失败类: prompt budget drift / KV-Cache prefix invalidation / broken doc reference / preset schema / verdict compatibility
 - 选层理由: `tests/checks/gates/surface-source.test.ts`, `tests/contracts/*.spec.ts`, and `tests/lib/gates/artifact-gates.spec.ts` exercise the real gate/surface/preset contracts directly; live model compliance still requires `probe:trajectory` (not claimed here).
 - 台阶: 2
-- 实际跑了什么: `pnpm build:pack`, `pnpm surface:record` (profile/shared/standalone smokes PASS), `pnpm probe:surface-audit` (`status=clean`, 68 files, 117035B, 4 hotspots, 0 violations, 0 kv-cache risks), targeted vitest (`14 passed / 200 tests`), `pnpm typecheck` PASS, `pnpm lint` PASS, `openspec validate agent-surface-budget --strict` PASS, `pnpm verify:fast` PASS (`30 gates; skipped pack-artifact, pack-install`)
+- 实际跑了什么: `pnpm build:pack`, `pnpm catalog:gen`, `pnpm surface:record` (profile/shared/standalone smokes PASS), `pnpm probe:surface-audit` (`status=clean`, 68 files, 117035B, 4 hotspots, 0 violations, 0 kv-cache risks), `pnpm exec vitest run tests/evidence/snapshot-scenarios.e2e.ts` (4/4 PASS after syncing 8 split reference snapshot files), `pnpm verify:closeout -- --base a44bb2db` PASS (`verify --strict-warnings` 32/32, `runtime/reports/verify/2026-12-26T20-56-02-607Z.json`; `test:spec` 192/192, 1952 tests; `test:e2e` 76/76, 702 tests; `test:evidence` 8/8, 25 tests; `test:checks` 123/123, 1060 tests), `pnpm openspec:check` PASS
 - 证据坐标: `tests/checks/gates/surface-source.test.ts`, `tests/checks/analyze/surface-audit.test.ts`, `tests/checks/gates/dependency-direction.test.ts`, `tests/contracts/{presets,preset-instruction-truth,doc-contract,surface,spec-trace,carrier-consistency,kickoff-briefing,executive-language,template-skill-gate-conformance}.spec.ts`, `tests/lib/gates/artifact-gates.spec.ts`, `tests/lib/run/on-demand.e2e.ts`, `snapshots/surface/assembled.json` (on branch `feat/agent-surface-budget`)
 - 先红检查: `tests/checks/gates/surface-source.test.ts` Pass -> Fail -> Pass fixture exercises all 6 failure classes before returning clean.
-- 未执行的检查: full `pnpm test`, `pnpm verify:closeout`, `review-packet`, `openspec:archive`, live model trajectories (`probe:trajectory`) — deferred to master archive per task scope.
+- 未执行的检查: `test:client:whole`, `test:page:dsh`, `test:mutants`, live model trajectories (`probe:trajectory`) — not triggered by `pack` closeout profile for this change.
 - 删除项: deleted duplicated file-walking / ceiling / prefix-risk code in `probes/analyze/surface-audit.ts` and deleted the `COMMUNICATION.md` (11440 B) and `OPERATIONS.md` (12320 B) exception entries from `SURFACE_HOTSPOT_CEILINGS`.
 
 ## Deviation Register

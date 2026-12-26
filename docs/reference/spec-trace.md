@@ -151,6 +151,7 @@ block instead of scanning the whole table.
 | run/gates | Case artifact reads stay contained and fail closed on wrong file kinds | `tests/lib/gates/adversarial-matrix.spec.ts` :: checkBasis fails closed when state.json is corrupt or symlink-escaped even with valid BASIS artifacts |
 | run/gates | Manual drift covers every shipped reference file and distinguishes unreadable files | `tests/lib/run/run.spec.ts` :: manualDrift classifies EACCES and EISDIR manual files as unreadable, not missing |
 | run/gates | Derived CURRENT.md compass is singular, complete, and gate-aligned | `tests/lib/run/state.e2e.ts` :: CURRENT.md fails when the Question or posture diverges and when a field repeats |
+| run/gates | Surface-source gate enforces model-surface byte ceilings and KV-Cache prefix hygiene | `tests/checks/gates/surface-source.test.ts` :: surface-source enforces byte ceilings and KV-Cache prefix redlines (Pass -> Fail -> Pass) |
 | run/legacy | Unversioned legacy runs keep filtered gates without migration | `tests/cli/frame-decision.e2e.ts` :: a legacy run without H0 confirm stays pending and cannot advance |
 | run/legacy | v8 runs keep phase-aware structure without brief artifacts | `tests/lib/run/on-demand.e2e.ts` :: a v8 run keeps its structure gate without the brief |
 | run/legacy | v8 runs keep their frame and on-demand artifact boundaries | `tests/lib/run/on-demand.e2e.ts` :: a v8 init has no later-phase real artifacts |

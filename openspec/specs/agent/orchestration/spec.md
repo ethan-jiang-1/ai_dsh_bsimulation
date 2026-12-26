@@ -34,7 +34,7 @@ Every non-terminal phase in `TRANSITIONS` SHALL be reachable from shipped Lead s
 
 ### Requirement: Role presets declare isolated tool faces, ordering, and localized framing
 
-The five `presets/*/preset.patch.yml` manifests SHALL assign `lead` `order: 0` and workers `analyst`/`critic`/`panelist`/`validator` contiguous `order: 91..94`, carry bilingual descriptions without internal jargon, and label workers as internal subagents. Full runs SHALL mount those four fixed subagent role tools on `lead` with zero `agent-team` or `tool-agent-team` rows.
+The five presets SHALL assign `lead` `order: 0` and workers `order: 91..94` with jargon-free bilingual descriptions, and `lead` SHALL mount the four fixed worker tools without `agent-team`. Worker presets SHALL declare `instructionFileCandidates: [AGENTS.md, CURRENT.md]`. `panelist` SHALL request at most 3 decision-impacting items per array without `(3)/(3)/(3)/(2)` padding quotas (`kill_criteria` optional); `checkPanel` stays compatible with legacy `>= 3` verdicts.
 
 #### Scenario: Preset picker renders clean bilingual descriptions and internal worker framing
 
@@ -46,14 +46,24 @@ The five `presets/*/preset.patch.yml` manifests SHALL assign `lead` `order: 0` a
 - **WHEN** the Lead preset patch is composed
 - **THEN** it mounts the four fixed subagent roles (`analyst`, `critic`, `panelist`, `validator`) and zero `agent-team` rows
 
+#### Scenario: Worker presets discover AGENTS.md and CURRENT.md and panelist drops padding quotas
+
+- **WHEN** worker preset patches, `panel-review/SKILL.md`, and `checkPanel` are validated
+- **THEN** all four worker presets declare `instructionFileCandidates: [AGENTS.md, CURRENT.md]`, `panelist` instructions specify at most 3 decision-impacting items without `(3)/(3)/(3)/(2)` quotas, and `checkPanel` accepts both legacy `>= 3` item verdicts and relaxed `1-3` item verdicts (with optional `kill_criteria`) while still rejecting empty required arrays
+
 ### Requirement: Resident prompt and skill catalog surface stays within byte ceilings
 
-The assembled resident model surface measured over shipped `presets/` patches and skill catalogs SHALL stay within hard context budgets: `sizes.presets.lead.patchBytes <= 6200`, `sizes.totals.patchBytes <= 16500`, and `sizes.totals.skillCatalogBytes <= 2200`.
+The assembled resident model surface SHALL stay within `sizes.presets.lead.patchBytes <= 6200`, `sizes.totals.patchBytes <= 16500`, and `sizes.totals.skillCatalogBytes <= 2200`. Shipped `reference/COMMUNICATION.md` and `reference/OPERATIONS.md` SHALL act as 1-hop indexes to split topic files (`COMMUNICATION-{ZH,RULES,EN}.md`, `OPERATIONS-{HITL,STATE,COMMANDS}.md`), each below `4096 B`.
 
 #### Scenario: Assembled resident prompt and skill surface stays under ceiling
 
 - **WHEN** the resident model surface of shipped `presets/` patches and skill catalogs is measured
 - **THEN** Lead patch bytes are at most `6200`, total patch bytes are at most `16500`, and skill catalog bytes are at most `2200`
+
+#### Scenario: Split communication and operations reference files stay under 4096 B behind 1-hop indexes
+
+- **WHEN** `surface-audit` and `surface-source` inspect `packages/bizsim-pack/scaffold/templates/run/reference/`
+- **THEN** `COMMUNICATION.md`, `OPERATIONS.md`, and all split topic files are each under `4096 B` and reachable in one hop from their respective index file
 
 ### Requirement: User-facing run output follows the case delivery language
 
@@ -99,7 +109,7 @@ A simulation run SHALL create one durable run goal once substantive business int
 
 ### Requirement: Start skill binds cwd and creates the case from the read BP at H0
 
-The Lead `start` skill SHALL ingest binary attachments via `bsim ingest`, read staged `_inbox-*` folders, triage intake paths via `ask_user_question`, disclose a readability receipt from `manifest.json` before H0, select `what-if` vs `--method multi-period-cashflow` using explicit dual-sandbox criteria, create the case at H0, and switch cwd before binding.
+The Lead `start` skill SHALL ingest binary attachments, read `_inbox-*` folders, triage via `ask_user_question`, disclose a `manifest.json` readability receipt before H0, choose `what-if` vs `multi-period-cashflow`, allow `Stop / 补充材料` `(Recommended)` on unusable material without changing gate allow/deny, state a concise slug naming rule (decision object, not filename/date), create the case at H0, and switch cwd before binding.
 
 #### Scenario: Start skill orders working-directory switch before case bind
 
@@ -120,6 +130,11 @@ The Lead `start` skill SHALL ingest binary attachments via `bsim ingest`, read s
 
 - **WHEN** `presets/lead/skills/start/SKILL.md` is inspected for H0 method selection
 - **THEN** it names explicit criteria distinguishing `what-if` from `--method multi-period-cashflow` without exceeding resident byte ceilings or introducing shell chaining
+
+#### Scenario: Start skill supports Stop / 补充材料 Recommended on unusable material and states slug naming rule
+
+- **WHEN** `presets/lead/skills/start/SKILL.md` and `COMMUNICATION-ZH.md`/`COMMUNICATION-EN.md` H0 card rules are inspected
+- **THEN** normal framed cases keep `Confirm option (recommended first)`, fatally unusable material permits leading with `Stop / 补充材料` `(Recommended)`, and one concise naming principle instructs naming the slug after the decision object rather than filename/date
 
 ### Requirement: Subagent collaboration enforces one-way messaging and role write boundaries
 
