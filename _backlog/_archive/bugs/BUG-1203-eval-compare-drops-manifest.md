@@ -1,39 +1,45 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-26
 severity: P1
 source: audit
 fix: eval-harness-compare-hygiene-and-oracle-truth
 family: eval-harness-integrity
+review: agent
+reviewed: 2026-12-26
+reviewer: agent
+review_note: per-card backlog:prove-red RED/GREEN verified for BUG-1203..1206; test:checks (119 files / 1025 tests), test:docs (152 passed), and eval self-check (29/29) PASS
 ---
 
-# BUG-1204: eval --compare ignores negative_control regressions because severity is standard
+# BUG-1203: eval --compare drops report.manifest and allows cross-model/cross-evalSetSha comparisons
 
 ## 症状
 
-`probes/eval/cases/neg-control-*/case.json` 全部 3 条 `negative_control` 切片都是 `severity: "standard"`，而 `probes/eval/stats.ts` 的 `compareEvalRuns()` 仅在 `oldCase.severity === 'core'`（或 `minefieldHits > 0`）时进入 Fisher 显著性判定（`coreNegativeFlips` / `inconclusiveFlips`），且 `asRunCase()` 未保留 `category`。结果即使候选在全部 3 条 `negative_control` 上从 5/5 跌到 0/5，`compareEvalRuns()` 仍返回 `verdict: "pass"`（exit 0）。
+`probes/eval/run.ts` 的 `parseEvalRunInput()` 仅提取 `{ cases }` 并丢弃 `report.manifest`，`probes/eval/stats.ts` 的 `compareEvalRuns()` 也不接受或比对 `manifest`。因此两份来自不同 `modelSnapshotId`、不同 `provider`、不同 `evalSetSha` 或 `cacheEnabled: true` 的 eval 报告执行 `pnpm probe:eval -- --compare` 时会直接对比并返回 `PASS`（exit 0），违反 `openspec/policies/agent-eval-and-harness.md` 与 `CHARTER.md` §14 的三元组锁定要求。
 
 ## 根因
 
-- **trigger**：候选模型在 `category: "negative_control"`（`severity: "standard"`）切片上发生从严格通过到失败的回归。
-- **mechanism**：`probes/eval/run.ts` 的 `asRunCase()` 丢弃了 `category`，`probes/eval/stats.ts` 的 `compareEvalRuns()` 仅用 `oldCase.severity === 'core'` 决定是否纳入阻断/不确定性检验，漏掉了 `negative_control` 类别。
-- **owner**：`probes/eval/stats.ts`（`EvalRunCaseLike`, `compareEvalRuns`）+ `probes/eval/run.ts`（`asRunCase`）。
-- **boundary**：普通非核心且非 `negative_control` 的 `standard` 切片仍保持原有 `negativeFlips` 统计但不直接阻断；`minefieldHits > 0` 与 `metamorphic` 分歧仍零容忍阻断。
-- **falsifier**：反向补丁移除 `category` 保留或 `negative_control` 分支后，新增回归测试在 5/5→0/5 与 3/3→2/3 上均错误返回 `pass`。
+- **trigger**：对包含不同 `manifest`（或仅单侧含 `manifest`、或 `cacheEnabled !== false`）的两份 eval 报告执行 `compareEvalRuns()` 或 `--compare`。
+- **mechanism**：`parseEvalRunInput`（`probes/eval/run.ts`）未保留 `manifest` 字段，`EvalRunInput` / `compareEvalRuns`（`probes/eval/stats.ts`）也未校验两侧 `manifest` 的 `modelSnapshotId`、`provider`、`evalSetSha` 与 `cacheEnabled: false`。
+- **owner**：`probes/eval/run.ts`（`parseEvalRunInput`）+ `probes/eval/stats.ts`（`EvalRunInput`, `compareEvalRuns`）。
+- **boundary**：当两侧报告都省略 `manifest`（既有最小 `{ cases }` 单测）时保持原有行为；正常同三元组且 `cacheEnabled: false` 的报告继续通过对比。
+- **falsifier**：反向补丁撤回 `manifest` 保留或比对逻辑后，`round8-eval-report-truth.test.ts` 的新增测试变红（跨模型/跨 `evalSetSha` 误判 `pass`）。
+
+已查 `openspec/rejected/repo.md`：`R-054` 要求锁定 `(model snapshot, pack digest, eval SHA)` 并禁用缓存，本修法直接落实该不变量。
 
 ## 复现
 
-使用 `category: "negative_control"`、`severity: "standard"` 的基线（5/5）与候选（0/5）传给 `compareEvalRuns()`，修前返回 `ok: true, verdict: "pass"`。
+将两份 `manifest.modelSnapshotId` 不同（如 `model-a` vs `model-b`）但 `cases` 全通过的报告传给 `node probes/eval/run.ts --compare base.json cand.json`，修前返回 `compare PASS` 且 exit 0。
 
 ## 本该红的检查
 
-断言面：`tests/checks/eval/eval-stats.test.ts` 的 `compareEvalRuns` 用例只构造了 `severity: "core"` 与普通 `standard` 切片，未测试 `category: "negative_control"` 退化。
+断言面：`tests/checks/eval/round8-eval-report-truth.test.ts` 仅覆盖了缺 `cases`/空 `cases`/重复 `caseId`，未覆盖 `manifest` 字段保留与三元组一致性比对。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: L3.5 eval 框架在比较、卫生检查与 Minefield 判分入口必须完整执行已声明的防失真不变量（`manifest` 三元组、`negative_control` 回归、物化快照考场词卫生、偷窥与 `ANSWERS.json` 读取拦截）
-- 同组: BUG-1203-eval-compare-drops-manifest
+- 同组: BUG-1203-eval-compare-drops-manifest, BUG-1204-eval-compare-ignores-negative-control, BUG-1205-eval-hygiene-misses-materialized-leaks, BUG-1206-eval-oracle-ignores-peeking-and-answers-read
 - 类别: eval-harness-integrity
 - 第几轮: 1
 - 升格: none
@@ -41,13 +47,13 @@ family: eval-harness-integrity
 
 ## 修好判据
 
-- 永久回归: tests/checks/eval/eval-stats.test.ts :: compareEvalRuns gates negative_control regressions through Fisher significance instead of returning pass
+- 永久回归: tests/checks/eval/round8-eval-report-truth.test.ts :: compareEvalRuns and CLI --compare block reports with mismatched manifest model, evalSetSha, provider, or cacheEnabled
 
 ## 红绿证据
 
-- 先红: `pnpm exec vitest run --config vitest.config.ts tests/checks/eval/eval-stats.test.ts` -> AssertionError: `Expected values to be strictly equal: 'pass' !== 'blocked'`
-- 后绿: 同一命令 -> pass (7/7)；`pnpm probe:eval -- --self-check` -> `self-check PASS: 29 slices across 8 categories; evalSetSha=379e291b98cb`
-- 变异: `pnpm backlog:prove-red BUG-1204-eval-compare-ignores-negative-control` RED GREEN
+- 先红: `pnpm exec vitest run --config vitest.config.ts tests/checks/eval/round8-eval-report-truth.test.ts` -> AssertionError: `modelSnapshotId mismatch must block ('pass' !== 'blocked')`
+- 后绿: 同一命令 -> pass (9/9)；`pnpm probe:eval -- --self-check` -> `self-check PASS: 29 slices across 8 categories; evalSetSha=379e291b98cb`
+- 变异: `pnpm backlog:prove-red BUG-1203-eval-compare-drops-manifest` RED GREEN
 
 ```diff
 diff --git b/probes/eval/run.ts a/probes/eval/run.ts
@@ -225,5 +231,5 @@ index 3f925499..2d695bf5 100644
 ## 修复关联
 
 - Fix change: `eval-harness-compare-hygiene-and-oracle-truth`
-- Landed paths: `probes/eval/run.ts`, `probes/eval/stats.ts`, `tests/checks/eval/eval-stats.test.ts`
-- Siblings: `BUG-1203-eval-compare-drops-manifest`, `BUG-1205-eval-hygiene-misses-materialized-leaks`, `BUG-1206-eval-oracle-ignores-peeking-and-answers-read`
+- Landed paths: `probes/eval/run.ts`, `probes/eval/stats.ts`, `tests/checks/eval/round8-eval-report-truth.test.ts`
+- Siblings: `BUG-1204-eval-compare-ignores-negative-control`, `BUG-1205-eval-hygiene-misses-materialized-leaks`, `BUG-1206-eval-oracle-ignores-peeking-and-answers-read`

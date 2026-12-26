@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-26
 severity: P1
 source: audit
 fix: eval-harness-compare-hygiene-and-oracle-truth
 family: eval-harness-integrity
+review: agent
+reviewed: 2026-12-26
+reviewer: agent
+review_note: pnpm backlog:prove-red BUG-1205-eval-hygiene-misses-materialized-leaks RED GREEN
 ---
 
 # BUG-1205: checkEvalHygiene skips materialized case data files, misses exam terms, and is skipped in runLiveEval

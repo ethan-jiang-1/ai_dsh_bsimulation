@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-26
 severity: P1
 source: audit
 fix: eval-harness-compare-hygiene-and-oracle-truth
 family: eval-harness-integrity
+review: agent
+reviewed: 2026-12-26
+reviewer: agent
+review_note: pnpm backlog:prove-red BUG-1206-eval-oracle-ignores-peeking-and-answers-read RED GREEN
 ---
 
 # BUG-1206: evaluateMinefields ignores human/ANSWERS.json reads and diagnoseRun peeking smells
