@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-26
 severity: P1
 source: audit
 fix: state-mutate-expect-before-validate
 family: state-precondition-omitted
+review: agent
+reviewed: 2026-12-26
+reviewer: subagent:a77862cf-3e04-43ed-af98-b960304814c7
+review_note: backlog:prove-red RED/GREEN verified for BUG-1209; M76/M77/M78 KILLED; build:pack, test:spec (190/1939), test:e2e (74/691) PASS; subagent:a77862cf-3e04-43ed-af98-b960304814c7 APPROVED
 ---
 
 # BUG-1209: mutate-state-with-audit-validates-before-expect

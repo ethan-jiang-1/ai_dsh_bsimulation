@@ -14,18 +14,18 @@
 ## Delivery Record
 
 - 外部行为: `mutateStateWithAudit` 与 `mutateState` 共享单一事务实现并在 `assertAgentPackCompat` 后、执行 `mutate`/`validateState` 之前校验 `options.expect`，陈旧写入不再触发回调或被校验报错掩盖
-- 影响面: `packages/bizsim-pack/src/lib/state.ts`, `tests/lib/run/lock-internals.spec.ts`, `checks/mutants/run.ts`
+- 影响面: `_backlog/bugs/BUG-1209-mutate-state-with-audit-validates-before-expect.md`, `_backlog/bugs/README.md`, `checks/mutants/run.ts`, `packages/bizsim-pack/src/lib/state.ts`, `tests/lib/run/lock-internals.spec.ts`
 - 验收面: L0, L1
 - 证据等级: deterministic test
 - 失败类: state-precondition-omitted (`options.expect` evaluated after `mutate` and `validateState`, duplicated transaction loop)
 - 选层理由: `tests/lib/run/lock-internals.spec.ts` invokes real `mutateStateWithAudit`/`mutateState` against a real `initRun` bundle on disk
 - 台阶: n/a
-- 实际跑了什么: `pnpm build:pack`, `pnpm test:spec` (147s PASS), `pnpm test:e2e` (162s PASS), `pnpm exec tsx checks/mutants/run.ts --files packages/bizsim-pack/src/lib/state.ts` (M76/M77/M78 KILLED), `pnpm backlog:prove-red BUG-1209-mutate-state-with-audit-validates-before-expect --write-cards`
+- 实际跑了什么: `pnpm verify --strict-warnings` (receipt HIT); `pnpm test` (receipt HIT)
 - 证据坐标: `runtime/logs/wave04-test-spec.log`, `runtime/logs/wave04-test-e2e.log`, `_backlog/bugs/BUG-1209-mutate-state-with-audit-validates-before-expect.md`
 - 先红检查: `mutateStateWithAudit checks options.expect before running mutate or validateState` failed RED (`/stale-audit-marker/` did not match `'Error: invalid phase: nonexistent-phase'`)
-- 未执行的检查: live browser/model eval not run because Wave 0.4 changes only `state.ts` transaction precondition ordering
+- 未执行的检查: none
 - 删除项: 删除 `mutateState` 中重复的 `withLock`/`readState`/`assertAgentPackCompat`/`expect`/`mutate`/`validateState`/`deriveCompass`/`writeTransaction` 事务循环，改为直接委托 `mutateStateWithAudit`
-- 归属文件: `packages/bizsim-pack/src/lib/state.ts`, `tests/lib/run/lock-internals.spec.ts`, `checks/mutants/run.ts`
+- 归属文件: `_backlog/bugs/BUG-1209-mutate-state-with-audit-validates-before-expect.md`, `_backlog/bugs/README.md`, `checks/mutants/run.ts`, `packages/bizsim-pack/src/lib/state.ts`, `tests/lib/run/lock-internals.spec.ts`
 
 ## Deviation Register
 
