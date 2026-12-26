@@ -100,14 +100,14 @@ index 3d750a46..8ec12622 100644
     posture (family / evidence / output), horizon and risk appetite, the research
     preview (if any), the BP summary + top gaps, and an optional
 diff --git b/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md a/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md
-index cb21e27d..08d3a42a 100644
+index 02e963ea..08d3a42a 100644
 --- b/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md
 +++ a/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md
 @@ -10,7 +10,6 @@ description: Use when the Basis is ready and the Lead must assemble the fixed wo
  2. Analysts write `work/<lens>.md` (from `work/<lens>.template.md`); Critic writes `work/red-team.md` (`work/red-team.template.md`).
  3. Before analysis, check `CURRENT.md` `- simulation:` (or `bizsim_state` / `./bin/bsim status <run>`): if `multi-period-cashflow`, load the `multi-period-cashflow` skill and author `scenarios/timeseries.json` (`bizsim-timeseries/1`) + `scenarios/SCENARIOS.md` (`Scenario Matrix`) with integer-aligned `B-*` units (`R-033`); otherwise (`what-if`), write `scenarios/SCENARIOS.md` (Driver Tree, `## Derived Metrics` with `formula_ref` + `B-*`, Scenario Matrix; base-only needs `no_alternative_reason`) and `scenarios/model.json` (each param mapped to `B-*`; if no `calc.*` fits, set `derived: []` + `derived_not_applicable_reason`). For `v13+` `what-if` runs with derived metrics, populate `scenarios[]` 1-to-1 with Scenario Matrix rows (`base` has no `overrides`; each alternative declares numeric `overrides: { "B-*": <num> }` or non-placeholder `uncomputed_reason`). Preview formulas via `bizsim_calc` (`formula_ref` + `values`) and execute full calculation via `bizsim_calc({ write: true })` or `./bin/bsim calc <run>`; copy computed scenario `outputs`/`deltas` into Scenario Matrix and never hand-write computed outputs.
  4. **PEV-A** (max 3 attempts: initial + 2 retries; 4th is invalid → write `human_review_required`, run `bsim block` for human `block_disposition`):
--   - Draft `assessment/ASSESSMENT.md` and `assessment/DECISIONS.md` before PEV-A validation so the validator can check the assessment draft against Basis and scenarios.
+-   - Draft `assessment/ASSESSMENT.md` (from `assessment/ASSESSMENT.template.md`) and `assessment/DECISIONS.md` before PEV-A validation so the validator can check the assessment draft against Basis and scenarios.
     - Planner writes `pev/a/iter-1/PLAN.md` with hooks + current `source_iteration` & `source_basis_digest`; Executor writes `EXECUTE.md` only to plan.
     - Spawn independent `validator` (name lane/iter in description). It reads PLAN + basis/scenarios/assessment (never EXECUTE reasoning) and writes `VALIDATE.md` (`validated_by: validator`).
     - Lead writes `DISPOSITION.md`, then runs `bizsim_check` (`gate: "pev"`) or `./bin/bsim check <run> --gate pev`. (PEV-C uses `source_iteration` + `plan_digest` on `state.active_candidate`.)
@@ -123,7 +123,7 @@ index 845ce8d5..240c44c2 100644
 +   - Write full `frame/GOAL.md` (`## Run posture`), run `./bin/bsim decide <run> --type frame_run --option confirm`, `./bin/bsim check <run> --gate frame`, `./bin/bsim advance <run> --to framed`.
     - First `todo_write`: the five stage names (plain words, no `B-*`/`PEV`/`publish`), updated per stage. Inform user and load `basis`.
 diff --git b/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md a/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md
-index eea9252d..ba1846f3 100644
+index 3f2b77b4..ba1846f3 100644
 --- b/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md
 +++ a/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md
 @@ -8,8 +8,7 @@ description: Use when analysis, red team, panel, and PEV-A are complete and the
@@ -136,6 +136,23 @@ index eea9252d..ba1846f3 100644
  `source_iteration` and `source_basis_digest` (from `bizsim_state`, `state.json`, or `bsim digest`).
  
  1. Core conclusion (one paragraph; what is supported and what is not).
+@@ -25,14 +24,14 @@ prepared before PEV-A validation; its header carries the current
+ 7. Panel consensus, dissent, conditions, unanswered questions.
+ 8. Human decisions needed.
+ 
+-Finalize the drafted `assessment/DECISIONS.md` D-* register. Only accepted/revised
++Write `assessment/DECISIONS.md` with the D-* register. Only accepted/revised
+ D-IDs support settled conclusions; draft D-IDs stay visibly draft. A `## Core
+ conclusion` citation must be a settled D-ID.
+ 
+ For a v9+ case (`run_schema_version >= 9`), before the reviewed advance:
+ 
+ 1. Write `assessment/DECISION.json` from `assessment/DECISION.template.json` (replace every `<...>`): `call`, `criteria`, `crux`, `change`, `against`, `gaps`, `instrument`, `ask`, `provenance`. Row keys: `against.dissent[]` (`lens`, `claim`, `what_would_resolve`), `against.red_team[]` (`failure_mode`, `kill_criterion`), `change[]` (`current`, `source` or `reason`; v13+ links: `metric_id`/`scenario_id`/`strategy_id`/`formula_ref`), `gaps[]` (omit duplicate `route_kind:` in `route`; v13+ `basis_ref`). Decisions go in `provenance.decisions_recorded`. Run `./bin/bsim brief <run> --sync-facts` to sync objective Basis/scenario/panel/PEV facts without overwriting judgments, keeping units, periods, and formulas honest.
+-2. Ensure the drafted `assessment/ASSESSMENT.md` carries the `## Decision brief` markers from `assessment/ASSESSMENT.template.md` below (preserve the draft; do not copy a blank template over it), then run `./bin/bsim brief <run> --write` (re-run after H1/H2):
++2. Copy `assessment/ASSESSMENT.template.md` (with the `## Decision brief` markers below), then run `./bin/bsim brief <run> --write` (re-run after H1/H2):
+ 
+    ```markdown
+    <!-- bizsim:brief:start -->
 diff --git b/packages/bizsim-pack/scaffold/templates/run/journal.md a/packages/bizsim-pack/scaffold/templates/run/journal.md
 index 4eb176db..b8e8bd08 100644
 --- b/packages/bizsim-pack/scaffold/templates/run/journal.md
