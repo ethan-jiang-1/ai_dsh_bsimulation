@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-26
 severity: P1
 source: audit
@@ -48,10 +48,61 @@ pnpm exec vitest run --config vitest.config.ts -t "mutateStateWithAudit checks o
 
 - 先红: `pnpm exec vitest run --config vitest.config.ts -t "mutateStateWithAudit checks options.expect before running mutate or validateState" tests/lib/run/lock-internals.spec.ts` -> AssertionError: `/stale-audit-marker/` did not match `'Error: invalid phase: nonexistent-phase'`
 - 后绿: `pnpm build:pack && pnpm test:spec` (147s PASS) && `pnpm test:e2e` (162s PASS)
-- 变异: pnpm backlog:prove-red BUG-1209-mutate-state-with-audit-validates-before-expect (待实跑覆盖)
+- 变异: `pnpm backlog:prove-red BUG-1209-mutate-state-with-audit-validates-before-expect` RED GREEN
 
 ```diff
-pending
+diff --git b/packages/bizsim-pack/src/lib/state.ts a/packages/bizsim-pack/src/lib/state.ts
+index daeb0bdd..10aa8b55 100644
+--- b/packages/bizsim-pack/src/lib/state.ts
++++ a/packages/bizsim-pack/src/lib/state.ts
+@@ -758,16 +758,14 @@ export function mutateStateWithAudit(
+   return withLock(runDir, () => {
+     const state = readState(runDir)
+     assertAgentPackCompat(runDir, state, options)
+-    // A writer that decided on an earlier snapshot can refuse instead of
+-    // mutating or validating stale state after another writer committed.
+-    if (typeof options.expect === 'function' && !options.expect(state)) {
+-      throw new Error(options.staleMessage ?? `run state changed since it was read (revision ${state.revision}); reread and retry`)
+-    }
+     const next = { ...state }
+     mutate(next)
+     next.updated_at = nowIso()
+     next.revision = state.revision + 1
+     validateState(next)
++    if (options.expect && !options.expect(state)) {
++      throw new Error(options.staleMessage ?? 'run moved while the write was parked')
++    }
+     const compass = deriveCompass(runDir, next, options.pending ?? null)
+     const entries: TransactionEntry[] = [
+       { file: 'state.json', text: `${JSON.stringify(next, null, 2)}\n` },
+@@ -791,7 +789,26 @@ export function mutateStateWithAudit(
+ }
+ 
+ export function mutateState(runDir: string, mutate: (draft: RunState) => void, options: MutateStateOptions = {}): RunState {
+-  return mutateStateWithAudit(runDir, mutate, options)
++  return withLock(runDir, () => {
++    const state = readState(runDir)
++    assertAgentPackCompat(runDir, state, options)
++    // A writer that decided on an earlier snapshot can refuse instead of
++    // overwriting a fact another writer committed while it was parked.
++    if (typeof options.expect === 'function' && !options.expect(state)) {
++      throw new Error(options.staleMessage ?? `run state changed since it was read (revision ${state.revision}); reread and retry`)
++    }
++    const next: RunState = { ...state }
++    mutate(next)
++    next.updated_at = nowIso()
++    next.revision = state.revision + 1
++    validateState(next)
++    const compass = deriveCompass(runDir, next)
++    writeTransaction(runDir, [
++      { file: 'state.json', text: `${JSON.stringify(next, null, 2)}\n` },
++      { file: 'CURRENT.md', text: compass },
++    ])
++    return next
++  })
+ }
+ 
+ const NEXT_ACTION: Readonly<Record<string, string>> = {
 ```
 
 ## 修复关联
