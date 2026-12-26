@@ -104,3 +104,15 @@ intent: shape-agent-delivery spine 的完整 change 设计：3 个 change 的边
 
 `agent-projection-levers` → `agent-surface-budget` → `subagent-receipts-and-h1-guard`；一次一个 active change，print `landing_order` 一致。
 `w3b` 的 protected 面在 spike 与 owner 批准前不开；不要把 protected 变更混进非 protected change。
+
+---
+
+## v7..v14 兼容 Spike 结论（2026-12-27 只读核查）
+
+| 范围 | 结论 | 关键依据 / 影响清单 |
+|---|---|---|
+| `bsim journal` + `journal.md` 纳入 `PROTECTED_WRITE_FILES` | **零破坏、无需升 `RUN_SCHEMA_VERSION`** | 无 `v7..v14` 夹具通过 Lead 直接写/shell 改 `journal.md`；`role-guard.ts` 已拦截 worker；`caseCliVerdict` 允许 `./bin/bsim journal`。保持 `scaffold/templates/run/journal.md` 与 `OWNERS.md` 中的 `Lead` + `bsim` + `bottom` 用语以保 `preset-instruction-truth.spec.ts:96-102` 全绿。 |
+| 结构化子代理回执 + `work/` 最小门禁 | **零破坏、无需升版（须存在触发）** | `review-tamper-audit-v14.spec.ts`、`cli/surface.e2e.ts`、`cli/export.e2e.ts` 等既有 `v14` 用例与 `cafe-payback` (`v12`) 均不含 `work/`；改为在 `effectiveStateSchemaVersion >= 14 && fullReview` 下仅校验实际存在的 `work/*.md`（显式跳过 `*.template.md`），不强求 `work/` 必存，零误伤 `v7..v13`、`quick_review` 与存量 `v14` 夹具。 |
+| `EXECUTE.md` 退役 / 空 `DISPOSITION.md` 可选 | **继续暂缓（20+ 强耦合点）** | `pev.ts:22,514-516`、`cafe-payback`、`role-guard.ts`、validator preset/skill 及多套契约/E2E 测试均硬依赖 `EXECUTE.md` 与 `DISPOSITION.md`。 |
+| H1（`DECISIONS.md`/`DECISION.json`）与 `PLAN.md` 判据冻结 | **继续暂缓** | `brief-v13-crosscheck.e2e.ts:392-406` 依赖 `--sync-facts` 在活跃阶段更新 `DECISION.json`；需先区分客观事实同步与判断字段并对齐 `rerun` 轮转。 |
+| `panel/brief.md` 防锚定延伸至派活 `prompt` | **落诊断层 `probe:trajectory`** | 复用 `findBriefAnchoringErrors`，不改门禁 allow/deny。 |

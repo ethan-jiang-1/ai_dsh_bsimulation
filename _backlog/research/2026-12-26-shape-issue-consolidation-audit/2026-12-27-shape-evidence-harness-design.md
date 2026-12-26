@@ -5,7 +5,7 @@ intent: shape-evidence-harness spine 的完整 change 设计：4 个 repo-side c
 
 # Shape evidence harness — 设计（4 个 change，全部 skip_specs）
 
-> 对应 issue：[2026-12-27-shape-evidence-harness](../../issues/2026-12-27-shape-evidence-harness.md)。合并旧 `w2` + `w4`。
+> 对应 issue：[2026-12-27-shape-evidence-harness](../../_archive/issues/2026-12-27-shape-evidence-harness.md)。合并旧 `w2` + `w4`。
 > **状态：设计完成，未开 change、未写代码。** 无 product contract，无 protected；是 repo-side `skip_specs` 工作。
 
 ## Change map
