@@ -787,11 +787,11 @@ export const MUTANTS: MutantSpec[] = [
     from: `    next.updated_at = nowIso()
     next.revision = state.revision + 1
     validateState(next)
-    const compass = deriveCompass(runDir, next)`,
+    const compass = deriveCompass(runDir, next, options.pending ?? null)`,
     to: `    next.updated_at = nowIso()
     next.revision = state.revision
     validateState(next)
-    const compass = deriveCompass(runDir, next)`,
+    const compass = deriveCompass(runDir, next, options.pending ?? null)`,
     suite: 'tests/lib/run/state.e2e.ts',
   },
   {

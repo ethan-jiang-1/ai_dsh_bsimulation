@@ -464,6 +464,35 @@ test('mutateStateWithAudit checks options.expect before running mutate or valida
     )
     assert.equal(plainCalls, 0, 'mutateState must share the same expect-before-mutate ordering')
     assert.equal(fs.readFileSync(stateFile, 'utf8'), before, 'refused stale writes must leave state.json unchanged')
+
+    // Omitted expect and non-function expect both proceed normally and advance revision.
+    const omitted = mutateStateWithAudit(runDir, (draft) => { draft.iteration = 1 })
+    assert.equal(omitted.revision, 1)
+    const nonFnOpts: Parameters<typeof mutateStateWithAudit>[2] = {}
+    Reflect.set(nonFnOpts, 'expect', 'not-a-function')
+    const nonFn = mutateStateWithAudit(runDir, (draft) => { draft.iteration = 2 }, nonFnOpts)
+    assert.equal(nonFn.revision, 2)
+
+    // assertAgentPackCompat runs before options.expect (mismatch wins over stale error).
+    const raw = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as {
+      agent_pack: Record<string, unknown>
+    }
+    delete raw.agent_pack.behaviorDigest
+    delete raw.agent_pack.assetsDigest
+    raw.agent_pack.digest = 'f'.repeat(64)
+    fs.writeFileSync(stateFile, `${JSON.stringify(raw, null, 2)}\n`)
+    let compatCalls = 0
+    assert.throws(
+      () => {
+        mutateStateWithAudit(
+          runDir,
+          () => { compatCalls += 1 },
+          { expect: () => false, staleMessage: 'stale-audit-marker' },
+        )
+      },
+      /agent pack mismatch/,
+    )
+    assert.equal(compatCalls, 0, 'pack mismatch must refuse before expect or mutate')
   } finally {
     fs.rmSync(base, { recursive: true, force: true })
   }
