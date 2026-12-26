@@ -219,7 +219,8 @@ span:has(> [data-slot="conversation.hero.brand.mark"] [data-bizsim-hero-mark]) +
 .bsim-guide-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dsw-alias-state-business-primary); flex: none; margin-left: auto; pointer-events: none; }
 .bsim-guide-footer button:not(:has(span:not([aria-hidden]))) .bsim-guide-dot { position: absolute; right: 6px; top: 4px; margin-left: 0; }
 .bsim-guide { flex: 1; width: 100%; min-width: 0; height: 100%; overflow: auto; container-type: inline-size; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); }
-.bsim-guide article { max-width: 1080px; margin: 0 auto; padding: clamp(16px, 4%, 44px); font-size: 14px; line-height: 1.65; display: grid; gap: 18px; }
+.bsim-guide article { box-sizing: border-box; width: 100%; min-width: 0; max-width: 1080px; margin: 0 auto; padding: clamp(16px, 4%, 44px); font-size: 14px; line-height: 1.65; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.bsim-guide article > * { min-width: 0; }
 .bsim-guide header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .bsim-guide-hero { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
 .bsim-guide-hero-copy { flex: 1 1 320px; min-width: 0; }
@@ -252,6 +253,10 @@ span:has(> [data-slot="conversation.hero.brand.mark"] [data-bizsim-hero-mark]) +
 .bsim-guide-boundary { padding: 12px 14px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-base); display: grid; gap: 4px; }
 .bsim-guide-boundary strong { font-size: 12.5px; color: var(--dsw-alias-label-primary); }
 .bsim-guide-boundary span { font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); }
+.bsim-guide-specimen-banner { padding: 12px 14px; border: 0.5px solid var(--dsw-alias-state-business-primary); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-state-business-tertiary); display: grid; gap: 4px; font-size: 13px; color: var(--dsw-alias-label-primary); }
+.bsim-guide-specimen-banner span { font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.bsim-guide-specimen-state { padding: 14px 16px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); font-size: 13px; color: var(--dsw-alias-label-secondary); }
+.bsim-guide-specimen-state--fallback { border-color: var(--dsw-alias-state-warn-primary); background: var(--dsw-alias-state-warn-tertiary); color: var(--dsw-alias-label-primary); }
 @container (max-width: 720px) {
   .bsim-guide-grid { grid-template-columns: 1fr; }
   .bsim-guide-method-grid { grid-template-columns: 1fr; }

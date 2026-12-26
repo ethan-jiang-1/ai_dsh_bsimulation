@@ -3,7 +3,7 @@ import { panelVerdictClass } from '../lib/gates/panel.ts'
 import { getNodeSimulationMethod } from '../lib/methods/registry.ts'
 import { clipStudioText as clip, readSectionTableSafe } from '../lib/methods/studio-helpers.ts'
 import type { StudioCashflowData } from '../shared/methods/multi-period-cashflow.ts'
-import type { StudioDerivedMetric } from '../lib/methods/types.ts'
+import type { StudioDriverSpec, StudioDerivedMetric } from '../lib/methods/types.ts'
 import { columnIndex } from '../lib/md.ts'
 import { caseFiles, isArtifactReadError, readJsonObject } from '../lib/read.ts'
 import { parseStrictNumeric } from '../lib/calc.ts'
@@ -12,7 +12,7 @@ import { asText, errorMessageOf, isRecord } from '../lib/value.ts'
 import { basisCounts, type BasisStatusCounts } from './basis-counts.ts'
 import { portableProjectionText, pushUniqueError } from './projection.ts'
 
-export type { StudioCashflowData, StudioDerivedMetric }
+export type { StudioCashflowData, StudioDerivedMetric, StudioDriverSpec }
 
 const CAPS = {
   basis: 60,
@@ -98,6 +98,7 @@ export interface StudioDetail {
   readonly model: {
     readonly derived: StudioDerivedMetric[]
     readonly numericBasis: Record<string, number>
+    readonly drivers?: StudioDriverSpec[] | undefined
     readonly cashflow?: StudioCashflowData | undefined
   }
   readonly scenarios: StudioScenarioRow[]
@@ -401,6 +402,7 @@ export function buildStudioDetail(runDir: string, state: RunState | null = null)
     model: {
       derived: modelResult.derived,
       numericBasis: modelResult.numericBasis,
+      ...(modelResult.drivers && modelResult.drivers.length > 0 ? { drivers: modelResult.drivers } : {}),
       ...(cashflow ? { cashflow } : {}),
     },
     scenarios,

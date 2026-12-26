@@ -16,6 +16,40 @@ export interface DriverDomainRule {
   readonly strictPositive?: boolean
 }
 
+export interface MergedDriverDomain {
+  min?: number
+  max?: number
+  strictPositive?: boolean
+}
+
+/** Intersect an existing domain bound with a formula parameter rule, ignoring non-finite values. */
+export function mergeDriverDomain(existing: MergedDriverDomain | undefined, rule: DriverDomainRule): MergedDriverDomain {
+  const next: MergedDriverDomain = {}
+  if (existing?.min !== undefined && Number.isFinite(existing.min)) next.min = existing.min
+  if (existing?.max !== undefined && Number.isFinite(existing.max)) next.max = existing.max
+  if (existing?.strictPositive) next.strictPositive = true
+  if (rule.min !== undefined && Number.isFinite(rule.min)) {
+    next.min = next.min !== undefined ? Math.max(next.min, rule.min) : rule.min
+  }
+  if (rule.max !== undefined && Number.isFinite(rule.max)) {
+    next.max = next.max !== undefined ? Math.min(next.max, rule.max) : rule.max
+  }
+  if (rule.strictPositive) next.strictPositive = true
+  return next
+}
+
+/** Return true when `min <= base <= max`, `step > 0`, and both `base` and `max` sit on the `min + k * step` grid. */
+export function isStepGridAligned(base: number, min: number, max: number, step: number): boolean {
+  if (!Number.isFinite(base) || !Number.isFinite(min) || !Number.isFinite(max) || !Number.isFinite(step)) return false
+  if (step <= 0 || min > max || base < min || base > max) return false
+  const baseSteps = (base - min) / step
+  const maxSteps = (max - min) / step
+  return Number.isFinite(baseSteps)
+    && Number.isFinite(maxSteps)
+    && Math.abs(baseSteps - Math.round(baseSteps)) < 1e-9
+    && Math.abs(maxSteps - Math.round(maxSteps)) < 1e-9
+}
+
 export interface UnitSpec {
   readonly raw: string
   readonly currency: string | null

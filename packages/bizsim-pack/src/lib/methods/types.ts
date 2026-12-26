@@ -39,11 +39,20 @@ export interface StudioDerivedMetric {
   readonly time_scope: string
 }
 
+/** Validated interactive What-If driver bounds declared in `scenarios/model.json`. */
+export interface StudioDriverSpec {
+  readonly basis_id: string
+  readonly min: number
+  readonly max: number
+  readonly step: number
+}
+
 /** Method-scoped projection payload embedded into `StudioDetail.model`. */
 export interface MethodStudioModel {
   readonly method: string
   readonly derived: StudioDerivedMetric[]
   readonly numericBasis: Record<string, number>
+  readonly drivers?: StudioDriverSpec[] | undefined
   readonly extra?: Readonly<Record<string, unknown>> | undefined
 }
 

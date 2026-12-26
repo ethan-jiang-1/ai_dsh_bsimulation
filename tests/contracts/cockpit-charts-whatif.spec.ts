@@ -14,7 +14,7 @@ import {
   OUTPUT_VALUES as SHARED_OUTPUT_VALUES,
   PACE_VALUES as SHARED_PACE_VALUES,
 } from '../../packages/bizsim-pack/src/shared/contracts.ts'
-import { SHARED_DOMAIN_CHECKS, SHARED_FORMULAS, formulaUnitError, parseUnitSpec } from '../../packages/bizsim-pack/src/shared/what-if.ts'
+import { SHARED_DOMAIN_CHECKS, SHARED_FORMULAS, formulaUnitError, isStepGridAligned, mergeDriverDomain, parseUnitSpec } from '../../packages/bizsim-pack/src/shared/what-if.ts'
 import { WHAT_IF_FORMULAS, computeWhatIfMetric, evaluateWhatIf, extractWhatIfDrivers } from '../../packages/bizsim-pack/src/client/contract/what-if-calc.ts'
 import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.ts'
 import { STUDIO_CSS } from '../../packages/bizsim-pack/src/client/contract/shell.tsx'
@@ -520,4 +520,29 @@ test('shared contracts and what-if helpers match lib/calc, decisions, and run-se
   assert.match(formulaUnitError('calc.ltv.v1', { arpu: 'EUR/year' })!, /monthly/)
   assert.match(formulaUnitError('calc.revenue.v1', { arpu: 'EUR', customers: '万' })!, /base units/)
   assert.equal(formulaUnitError('calc.revenue.v1', { arpu: 'EUR/month', customers: 'users' }), null)
+})
+
+test('mergeDriverDomain and isStepGridAligned enforce finite, ordered, step-aligned bounds', () => {
+  // mergeDriverDomain intersects bounds, drops undefined keys, and ignores non-finite rules.
+  const d1 = mergeDriverDomain(undefined, { min: 0, max: 10 })
+  assert.deepEqual(d1, { min: 0, max: 10 })
+  assert.equal('strictPositive' in d1, false)
+  const d2 = mergeDriverDomain(d1, { min: 2, strictPositive: true })
+  assert.deepEqual(d2, { min: 2, max: 10, strictPositive: true })
+  const d3 = mergeDriverDomain(d2, { min: Number.NaN, max: Number.POSITIVE_INFINITY })
+  assert.deepEqual(d3, { min: 2, max: 10, strictPositive: true })
+
+  // isStepGridAligned accepts valid integer and decimal grids.
+  assert.equal(isStepGridAligned(240, 120, 480, 1), true)
+  assert.equal(isStepGridAligned(0.3, 0, 0.9, 0.1), true)
+  assert.equal(isStepGridAligned(0.3, 0.1, 0.7, 0.2), true)
+
+  // Rejects zero/negative step, inverted range, out-of-range base, NaN, and off-grid values.
+  assert.equal(isStepGridAligned(10, 0, 20, 0), false)
+  assert.equal(isStepGridAligned(10, 0, 20, -5), false)
+  assert.equal(isStepGridAligned(10, 20, 0, 5), false)
+  assert.equal(isStepGridAligned(100, 0, 20, 5), false)
+  assert.equal(isStepGridAligned(Number.NaN, 0, 20, 5), false)
+  assert.equal(isStepGridAligned(10, 0, 20, 7), false)
+  assert.equal(isStepGridAligned(12, 0, 20, 5), false)
 })

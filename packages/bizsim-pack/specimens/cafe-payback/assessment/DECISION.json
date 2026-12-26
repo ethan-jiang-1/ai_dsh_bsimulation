@@ -1,0 +1,158 @@
+{
+  "schema": "decision-brief/1",
+  "call": {
+    "recommendation": "conditional_go",
+    "confidence": "medium",
+    "confidence_reason": "四项单店公式经确定性重算一致，但日均销量仍为假设，复购率与开业周转金缺失。",
+    "owner": "创始人",
+    "clock": "签署新门店租约前",
+    "reversibility": "two_way",
+    "review_date": "试点满 60 天",
+    "trigger": "非促销日均销量 >= 272 杯且补齐周转金预算"
+  },
+  "criteria": {
+    "opposite_branch": "若 10 家同步开业前能拿到书面批量折扣报价且实测日均稳定高于 272 杯，可重新评估加速扩店。",
+    "used": [
+      "FC-1",
+      "DP-1"
+    ],
+    "risk_posture": "balanced"
+  },
+  "crux": [
+    {
+      "id": "CRUX-1",
+      "claim": "按计划 240 杯/天需 18.97 个月回本，达不到 14 个月硬约束",
+      "why": "月毛利扣固定成本仅 44,808 元，14 个月回本至少需要日均 272 杯（比计划多 32 杯）。",
+      "falsifier": "实际非促销日均销量稳定达到 272 杯以上，或单店投入与固定成本显著下降。",
+      "status": "verified",
+      "refs": [
+        "B-01",
+        "B-02",
+        "B-08",
+        "B-09"
+      ],
+      "formula_ref": "calc.static_payback_months.v1",
+      "owner": "创始人",
+      "route": "核验试点门店收银流水"
+    },
+    {
+      "id": "CRUX-2",
+      "claim": "150 杯/天无法覆盖月固定成本",
+      "why": "盈亏平衡需日均 151 杯，150 杯时月盈余为 -120 元。",
+      "falsifier": "实际月固定成本低于 74,880 元或毛利率高于预期。",
+      "status": "verified",
+      "refs": [
+        "B-03",
+        "B-04",
+        "B-07",
+        "B-08"
+      ],
+      "formula_ref": "calc.breakeven_daily_units.v1",
+      "owner": "财务负责人",
+      "route": "复核租约递增与淡季排班成本"
+    }
+  ],
+  "against": {
+    "dissent": [
+      {
+        "lens": "cfo",
+        "claim": "在 60 天复购率与开业周转金缺失前反对一次开 10 家，否则爬坡期现金缺口被同步放大。",
+        "what_would_resolve": "补齐开业前 3 个月现金垫预算与书面批量采购报价。",
+        "resolved_by": "CFO"
+      }
+    ],
+    "red_team": [
+      {
+        "failure_mode": "开业促销拉高首月杯数，促销结束后滑落至 150 杯以下导致持续亏损。",
+        "kill_criterion": "试点门店连续 30 个非促销营业日均值低于 151 杯立即暂停后续开店。"
+      }
+    ]
+  },
+  "gaps": [
+    {
+      "gap": "缺少开业 60 天会员复购率（B-05）",
+      "impact": "无法确认 240 杯/天是否为可持续常态销量。",
+      "why": "计划书未提供复购记录，按规则标为缺失不静默补齐。",
+      "route": "试点店上线会员码跟踪 60 天复购",
+      "route_kind": "evidence",
+      "owner": "运营负责人",
+      "due": "试点第 60 天",
+      "critical": true
+    },
+    {
+      "gap": "缺少开业前 3 个月周转金与批量采购正式报价（B-06）",
+      "impact": "静态回本不包含爬坡资金占用与融资成本。",
+      "why": "无报价单不能把采购节省计入模型。",
+      "route": "向供应商索取书面阶梯报价并核算资金垫",
+      "route_kind": "evidence",
+      "owner": "财务负责人",
+      "due": "签约前",
+      "critical": true
+    }
+  ],
+  "change": [
+    {
+      "variable": "日均杯数（B-02）",
+      "current": "240",
+      "threshold": "<= 150 亏损 / >= 272 达标",
+      "effect": "44808",
+      "effect_kind": "level",
+      "unit": "CNY/month",
+      "period": "monthly",
+      "source": "B-02"
+    },
+    {
+      "variable": "每杯售价（B-03）",
+      "current": "26",
+      "threshold": "定价下探压缩单杯毛利",
+      "effect": "18.97",
+      "effect_kind": "duration",
+      "unit": "months",
+      "period": "per store",
+      "source": "B-03"
+    }
+  ],
+  "instrument": {
+    "inputs": "计划书示意数据 1 份（B-01..B-09，含 2 项显式缺失）",
+    "analysis": "闭式公式确定性验算 + 3 席独立专家评审（分歧保留）",
+    "not_done": "静态回本未计入开业爬坡、税费、融资成本与多期现金流折现；不含真实门店客流抽样。",
+    "panel": {
+      "nature": "illustrative",
+      "confidence": 3,
+      "scale": "1-5"
+    },
+    "validation": {
+      "assessment": "pass",
+      "candidate": "not_run",
+      "conditions": []
+    }
+  },
+  "ask": {
+    "question": "在当前静态回本约 19 个月、两项关键证据缺失的情况下，是否改为先试点 3 家并设定停损线？",
+    "options": [
+      {
+        "label": "先试点 3 家再复评",
+        "protocol_option": "revise",
+        "consequence": "控制现金敞口，60 天后用真实收银数据决定扩店。"
+      },
+      {
+        "label": "维持 10 家同步开",
+        "protocol_option": "adopt",
+        "consequence": "承担多店同时低于 272 杯或 151 杯的放大亏损风险。"
+      }
+    ],
+    "recommended": "先试点 3 家再复评"
+  },
+  "provenance": {
+    "as_of": "2026-12-26T00:00:00.000Z",
+    "decisions_recorded": [
+      "DEC-001",
+      "DEC-002",
+      "DEC-003",
+      "DEC-004"
+    ],
+    "source_iteration": 1,
+    "source_basis_digest": "ec1f282e7cbad16cbe87fb6e4aa4b3aecf7b2741f663e1cff43837bb648d6003",
+    "brief_digest": "8d98547840edba28b391a8a881e833c70b16d97970a535a67f9f7ef47b24422c"
+  }
+}

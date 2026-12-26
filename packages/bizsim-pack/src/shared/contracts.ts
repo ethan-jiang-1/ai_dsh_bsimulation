@@ -375,6 +375,10 @@ export interface ProjectionData {
     updated_at?: string | null | undefined
     as_of?: string | null | undefined
   } | undefined
+  specimen?: {
+    readonly id: string
+    readonly readonly: true
+  } | undefined
   readiness?: {
     state?: ReadinessState | (string & {}) | undefined
     completeness?: string | undefined

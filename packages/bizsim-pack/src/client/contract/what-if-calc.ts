@@ -4,11 +4,14 @@ import {
   SHARED_FORMULAS,
   SHARED_METRIC_LABELS,
   formulaUnitError,
+  isStepGridAligned,
+  mergeDriverDomain,
   parseStrictNumeric,
+  type FormulaDefinition,
+  type MergedDriverDomain,
 } from '../../shared/what-if.ts'
-import type { DriverDomainRule } from '../../shared/what-if.ts'
 import { tr, trParams } from './style.ts'
-import { isArrayOf, type StudioBasisItem, type StudioData, type StudioDerivedEntry, type Translator } from './types.ts'
+import { isArrayOf, type StudioBasisItem, type StudioData, type StudioDerivedEntry, type StudioDriverSpec, type Translator } from './types.ts'
 
 export const WHAT_IF_FORMULAS = SHARED_FORMULAS
 
@@ -42,7 +45,24 @@ export interface WhatIfEvaluationRow {
   time_scope: string
   baseValue: number
   currentValue: number
+  rawCurrentValue: number
   delta: number
+}
+
+export interface WhatIfDisplayRow {
+  metric_id: string
+  label: string
+  formula_ref: string
+  unit: string
+  time_scope: string
+  baseValue: number
+  currentValue: number | null
+  rawCurrentValue: number | null
+  delta: number | null
+  unachievablePayback?: boolean | undefined
+  fixedCostStatus?: 'covered' | 'uncovered' | undefined
+  targetStatus?: 'met' | 'missed' | undefined
+  targetMonths?: number | undefined
 }
 
 export function computeWhatIfMetric(
@@ -98,22 +118,6 @@ function indexBasisItems(studio: StudioData | null | undefined): Record<string, 
   return byId
 }
 
-interface MutableDomainRule {
-  min?: number | undefined
-  max?: number | undefined
-  strictPositive?: boolean | undefined
-}
-
-function mergeDomainConstraint(existing: MutableDomainRule | undefined, rule: DriverDomainRule): MutableDomainRule {
-  const next: MutableDomainRule = existing
-    ? { min: existing.min, max: existing.max, strictPositive: existing.strictPositive }
-    : {}
-  if (rule.min !== undefined) next.min = next.min !== undefined ? Math.max(next.min, rule.min) : rule.min
-  if (rule.max !== undefined) next.max = next.max !== undefined ? Math.min(next.max, rule.max) : rule.max
-  if (rule.strictPositive) next.strictPositive = true
-  return next
-}
-
 function niceStep(base: number): number {
   const abs = Math.abs(base)
   if (abs === 0 || !Number.isFinite(abs)) return 1
@@ -152,7 +156,7 @@ function roundCoord(value: number, step: number, base: number): number {
   return Number(value.toPrecision(15))
 }
 
-function driverBounds(base: number, domain?: MutableDomainRule): { min: number; max: number; step: number } {
+function driverBounds(base: number, domain?: MergedDriverDomain): { min: number; max: number; step: number } {
   const abs = Math.abs(base)
   const unitInterval = abs === 0 && domain?.min !== undefined && domain.max !== undefined && domain.max - domain.min <= 1
   const span = abs > 0 ? abs * 0.5 : (unitInterval ? (domain.max ?? 1) - (domain.min ?? 0) : 10)
@@ -181,12 +185,32 @@ function driverBounds(base: number, domain?: MutableDomainRule): { min: number; 
   return { min, max, step }
 }
 
+function isStudioDriverSpec(value: unknown): value is StudioDriverSpec {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+    && typeof (value as { basis_id?: unknown }).basis_id === 'string'
+}
+
+function isValidDeclaredDriver(
+  spec: StudioDriverSpec,
+  base: number,
+  domain?: MergedDriverDomain,
+): boolean {
+  if (!Number.isFinite(spec.min) || !Number.isFinite(spec.max) || !Number.isFinite(spec.step)) return false
+  if (spec.min >= spec.max || spec.step <= 0 || base < spec.min || base > spec.max) return false
+  if (!isStepGridAligned(base, spec.min, spec.max, spec.step)) return false
+  if (domain?.min !== undefined && spec.min < domain.min) return false
+  if (domain?.max !== undefined && spec.max > domain.max) return false
+  if (domain?.strictPositive && spec.min <= 0) return false
+  return true
+}
+
 export function extractWhatIfDrivers(studio: StudioData | null | undefined): WhatIfDriver[] {
-  const derived = studio?.model?.derived
-  const numeric = studio?.model?.numericBasis
-  if (!derived || !isArrayOf(derived) || !numeric) return []
+  const model = studio?.model
+  const derived = model?.derived
+  const numeric = model?.numericBasis
+  if (!model || !derived || !isArrayOf(derived) || !numeric) return []
   const byId = indexBasisItems(studio)
-  const domainById: Record<string, MutableDomainRule> = {}
+  const domainById: Record<string, MergedDriverDomain> = {}
   for (const entry of derived) {
     const formula = tableValue(WHAT_IF_FORMULAS, entry.formula_ref)
     if (!formula || !entry.inputs) continue
@@ -194,7 +218,7 @@ export function extractWhatIfDrivers(studio: StudioData | null | undefined): Wha
     for (const p of formula.params) {
       const id = entry.inputs[p]
       const rule = DRIVER_DOMAIN_RULES[`${entry.formula_ref}:${p}`]
-      if (id && rule) domainById[id] = mergeDomainConstraint(domainById[id], rule)
+      if (id && rule) domainById[id] = mergeDriverDomain(domainById[id], rule)
     }
   }
   const seen: Record<string, boolean> = {}
@@ -246,6 +270,20 @@ export function extractWhatIfDrivers(studio: StudioData | null | undefined): Wha
       })
     }
   }
+  const rawDeclared: readonly unknown[] = isArrayOf(model.drivers) ? model.drivers : []
+  if (rawDeclared.length > 0) {
+    const byDriverId = new Map(drivers.map(d => [d.id, d]))
+    const picked: WhatIfDriver[] = []
+    const pickedIds = new Set<string>()
+    for (const spec of rawDeclared) {
+      if (!isStudioDriverSpec(spec) || pickedIds.has(spec.basis_id)) continue
+      const candidate = byDriverId.get(spec.basis_id)
+      if (!candidate || !isValidDeclaredDriver(spec, candidate.base, domainById[candidate.id])) continue
+      pickedIds.add(spec.basis_id)
+      picked.push({ ...candidate, min: spec.min, max: spec.max, step: spec.step })
+    }
+    return picked
+  }
   return drivers
 }
 
@@ -263,16 +301,24 @@ export function formatWhatIfMetricLabel(
   return raw || r.metric_id || ref
 }
 
-export function evaluateWhatIf(
+interface PreparedWhatIfEntry {
+  entry: StudioDerivedEntry
+  formula: FormulaDefinition
+  baseRes: ComputedWhatIfMetric
+  curArgs: Record<string, number>
+  curRes: ComputedWhatIfMetric | null
+}
+
+function collectEvaluatedEntries(
   studio: StudioData | null | undefined,
   overrides?: Readonly<Record<string, number>> | null,
-): WhatIfEvaluationRow[] {
+): { entries: PreparedWhatIfEntry[]; derived: readonly StudioDerivedEntry[]; nextValues: Record<string, number> } | null {
   const derived = studio?.model?.derived
   const baseValues = studio?.model?.numericBasis
-  if (!derived || !isArrayOf(derived) || !baseValues) return []
+  if (!derived || !isArrayOf(derived) || !baseValues) return null
   const nextValues: Record<string, number> = { ...baseValues, ...(overrides ?? {}) }
   const byId = indexBasisItems(studio)
-  const out: WhatIfEvaluationRow[] = []
+  const entries: PreparedWhatIfEntry[] = []
   for (const entry of derived) {
     const formula = tableValue(WHAT_IF_FORMULAS, entry.formula_ref)
     if (!formula || !entry.inputs) continue
@@ -297,18 +343,97 @@ export function evaluateWhatIf(
     }
     if (!validInputs) continue
     const baseRes = computeWhatIfMetric(entry.formula_ref, baseArgs)
-    const curRes = computeWhatIfMetric(entry.formula_ref, curArgs)
-    if (!baseRes || !curRes) continue
+    if (!baseRes) continue
+    entries.push({ entry, formula, baseRes, curArgs, curRes: computeWhatIfMetric(entry.formula_ref, curArgs) })
+  }
+  return { entries, derived, nextValues }
+}
+
+function rowBaseFields(entry: StudioDerivedEntry, baseRes: ComputedWhatIfMetric, unit: string) {
+  return {
+    metric_id: entry.metric_id || entry.formula_ref,
+    label: typeof entry.label === 'string' ? entry.label : '',
+    formula_ref: entry.formula_ref,
+    unit: entry.unit || unit,
+    time_scope: entry.time_scope ?? '',
+    baseValue: baseRes.value,
+  }
+}
+
+export function evaluateWhatIf(
+  studio: StudioData | null | undefined,
+  overrides?: Readonly<Record<string, number>> | null,
+): WhatIfEvaluationRow[] {
+  const prepared = collectEvaluatedEntries(studio, overrides)
+  if (!prepared) return []
+  const out: WhatIfEvaluationRow[] = []
+  for (const { entry, baseRes, curRes } of prepared.entries) {
+    if (!curRes) continue
     out.push({
-      metric_id: entry.metric_id || entry.formula_ref,
-      label: typeof entry.label === 'string' ? entry.label : '',
-      formula_ref: entry.formula_ref,
-      unit: entry.unit || curRes.unit,
-      time_scope: entry.time_scope ?? '',
-      baseValue: baseRes.value,
+      ...rowBaseFields(entry, baseRes, curRes.unit),
       currentValue: curRes.value,
+      rawCurrentValue: curRes.raw,
       delta: Number((curRes.value - baseRes.value).toFixed(curRes.decimals)),
     })
+  }
+  return out
+}
+
+function findTargetPaybackMonths(
+  derived: readonly StudioDerivedEntry[],
+  values: Readonly<Record<string, number>>,
+): number | undefined {
+  for (const entry of derived) {
+    const id = entry.inputs?.target_payback_months
+    if (!id) continue
+    const val = parseStrictNumeric(values[id])
+    if (val !== null && val > 0) return val
+  }
+  return undefined
+}
+
+/** Display-oriented evaluation that preserves unachievable payback rows and unrounded target judgments. */
+export function evaluateWhatIfDisplay(
+  studio: StudioData | null | undefined,
+  overrides?: Readonly<Record<string, number>> | null,
+): WhatIfDisplayRow[] {
+  const prepared = collectEvaluatedEntries(studio, overrides)
+  if (!prepared) return []
+  const targetMonths = findTargetPaybackMonths(prepared.derived, prepared.nextValues)
+  const out: WhatIfDisplayRow[] = []
+  for (const { entry, baseRes, curArgs, curRes } of prepared.entries) {
+    if (!curRes) {
+      if (entry.formula_ref === 'calc.static_payback_months.v1') {
+        const domainCheck = tableValue(SHARED_DOMAIN_CHECKS, entry.formula_ref)
+        if (!domainCheck || domainCheck(curArgs) === null) {
+          const netRes = computeWhatIfMetric('calc.unit_contribution_after_fixed.v1', curArgs)
+          if (netRes && netRes.raw <= 0) {
+            out.push({
+              ...rowBaseFields(entry, baseRes, baseRes.unit),
+              currentValue: null,
+              rawCurrentValue: null,
+              delta: null,
+              unachievablePayback: true,
+              ...(targetMonths !== undefined ? { targetStatus: 'missed' as const, targetMonths } : {}),
+            })
+          }
+        }
+      }
+      continue
+    }
+    const row: WhatIfDisplayRow = {
+      ...rowBaseFields(entry, baseRes, curRes.unit),
+      currentValue: curRes.value,
+      rawCurrentValue: curRes.raw,
+      delta: Number((curRes.value - baseRes.value).toFixed(curRes.decimals)),
+    }
+    if (entry.formula_ref === 'calc.unit_contribution_after_fixed.v1') {
+      row.fixedCostStatus = curRes.raw > 0 ? 'covered' : 'uncovered'
+    } else if (entry.formula_ref === 'calc.static_payback_months.v1' && targetMonths !== undefined) {
+      row.targetMonths = targetMonths
+      row.targetStatus = curRes.raw <= targetMonths + 1e-12 ? 'met' : 'missed'
+    }
+    out.push(row)
   }
   return out
 }
@@ -317,14 +442,16 @@ export function buildWhatIfDraft(
   t: Translator | undefined | null,
   drivers: readonly WhatIfDriver[] | null | undefined,
   overrides: Readonly<Record<string, number>> | null | undefined,
-  results: readonly WhatIfEvaluationRow[] | null | undefined,
+  results: readonly (WhatIfEvaluationRow | WhatIfDisplayRow)[] | null | undefined,
 ): string {
   const parts = (drivers ?? []).map((d) => {
     const val = overrides && d.id in overrides ? overrides[d.id] : d.base
     return `${d.id} (${d.label}): ${String(val ?? d.base)}${d.unit ? ` ${d.unit}` : ''}`
   })
   const metrics = (results ?? []).map(r => (
-    `${formatWhatIfMetricLabel(t, r)} = ${r.currentValue}${r.unit ? ` ${r.unit}` : ''}`
+    r.currentValue === null
+      ? `${formatWhatIfMetricLabel(t, r)} = ${tr(t, 'studio.whatIfUnachievablePayback')}`
+      : `${formatWhatIfMetricLabel(t, r)} = ${r.currentValue}${r.unit ? ` ${r.unit}` : ''}`
   ))
   return trParams(t, 'studio.whatIfDraft', {
     inputs: parts.join(', '),

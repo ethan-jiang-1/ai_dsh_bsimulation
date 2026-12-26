@@ -4,6 +4,11 @@ import { ok, openStream } from '../../vendor/dsh/packages/test-support/remote-mo
 import * as settingsGeneralLocales from '../../vendor/dsh/packages/client/ui-settings-general/lib/types/client/locales.js'
 import { SHIPPED_LOCALE_IDS } from '../../vendor/dsh/scripts/shipped-locales.ts'
 import { WELCOME_NOTICE_VERSION } from '../../vendor/dsh/packages/client/ui-settings-models/src/onboarding-copy.ts'
+import {
+  registerCockpitRoutes,
+  type CockpitRouteRequest,
+  type CockpitRouteResponse,
+} from '../../packages/bizsim-pack/src/cockpit/routes.ts'
 import { CASES_ID, KIND } from '../../packages/bizsim-pack/src/client/contract/constants.ts'
 import { openCockpitTab } from '../../packages/bizsim-pack/src/client/contract/format.ts'
 import { resetIntakeState } from '../../packages/bizsim-pack/src/client/contract/intake-actions.tsx'
@@ -552,6 +557,139 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       await waitForCondition(() => !!page()?.textContent?.includes('44,808'), 4000, 'guide opens from cold-start link')
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
       await waitForCondition(() => !page() && !!document.querySelector(coldLink), 4000, 'Escape returns to cold start')
+      expect(mock.log.calls('session/create')).toHaveLength(createsBefore)
+      expect(mock.log.calls('session/prompt')).toHaveLength(0)
+      mock.assertNoUnmatched()
+    } finally {
+      await client?.unload('@deepseek-ai/dsh-client-ui-conversation')
+      await client?.dispose()
+      globalThis.fetch = prevFetch
+    }
+  })
+
+  it('IA-1 Card 3 mounts native read-only specimen WhatIfLab via real cockpit routes and falls back to static on error', async () => {
+    const routes = new Map<string, (req: CockpitRouteRequest, res: CockpitRouteResponse) => void | Promise<void>>()
+    registerCockpitRoutes({
+      connection: { admit: () => ({ peer: {} }) },
+      webServer: { register: (spec) => { routes.set(spec.path, spec.handler); return () => {} } },
+    })
+    const { mock, prevFetch } = blankLeadFixture()
+    const baseFetch = globalThis.fetch
+    let specimenFail = false
+    globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const rawUrl = requestUrl(input)
+      if (rawUrl.includes('specimen=')) {
+        if (specimenFail) {
+          return new Response(JSON.stringify({ code: 'invalid-specimen', error: 'specimen unavailable' }), {
+            status: 500,
+            headers: { 'content-type': 'application/json' },
+          })
+        }
+        const parsed = new URL(rawUrl, 'http://localhost')
+        const handler = routes.get(parsed.pathname)
+        if (!handler) return new Response('not found', { status: 404 })
+        const out = { status: 0, body: '' }
+        await handler(
+          { method: 'GET', url: `${parsed.pathname}${parsed.search}` },
+          { writeHead: (status) => { out.status = status }, end: (chunk) => { out.body = chunk ?? '' } },
+        )
+        return new Response(out.body, { status: out.status, headers: { 'content-type': 'application/json' } })
+      }
+      return baseFetch(input, init)
+    }
+
+    const setRange = (el: HTMLInputElement, value: string): void => {
+      const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
+      const setter = desc ? Reflect.get(desc, 'set') : undefined
+      if (typeof setter === 'function') setter.call(el, value)
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+      el.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+
+    let client: TestClient | undefined
+    try {
+      client = await startWholeClient({ mock })
+      const ctx = readWholeClientCtx(client)
+      const sid = 'sess-alpha-1'
+      const cards = () => document.querySelectorAll<HTMLButtonElement>('.bsim-v7-card')
+      const page = () => document.querySelector<HTMLElement>('.bsim-guide')
+      ctx.locale.setLocale('zh')
+      await waitForCondition(() => cards().length === 3, 4000, 'three intake cards')
+
+      const binding = ctx.sessions?.binding?.(sid)
+      const conv = ctx.conversation
+      const input = conv?.input?.for?.(binding?.ctx)
+      if (!binding || !conv || !input) throw new Error('Missing native conversation input')
+      const createsBefore = mock.log.calls('session/create').length
+
+      // Open Card 3 directly from empty desk -> native read-only dossier + 3 sliders
+      cards()[2]?.click()
+      await waitForCondition(() => !!page()?.querySelector('.bsim-whatif-lab'), 4000, 'native specimen WhatIfLab mounts')
+      expect(page()?.querySelector('.bsim-studio')).toBeTruthy()
+      expect(page()?.querySelector('a.bsim-link')?.getAttribute('href')).toBe('bizsim/final?specimen=cafe-payback')
+      const sliders = () => page()?.querySelectorAll<HTMLInputElement>('.bsim-whatif-lab input[type="range"]')
+      expect(sliders()).toHaveLength(3)
+      expect(page()?.textContent).not.toContain('带参数回对话追问')
+      expect(page()?.textContent).not.toContain('Ask in chat')
+      expect(page()?.textContent).toMatch(/44808|44,808/)
+      expect(page()?.textContent).toContain('18.97')
+      expect(page()?.textContent).toContain('151')
+      expect(page()?.textContent).toContain('272')
+
+      // Test 150 / 151 / 271 / 272 boundaries + price/fixed-cost linkage + Reset
+      const cups = sliders()?.[0]
+      const price = sliders()?.[1]
+      const fixed = sliders()?.[2]
+      if (!cups || !price || !fixed) throw new Error('Missing 3 specimen sliders')
+      setRange(cups, '150')
+      await waitForCondition(() => !!page()?.textContent?.includes('无法回本'), 2000, '150 cups unachievable payback')
+      expect(page()?.textContent).not.toMatch(/Infinity|NaN/)
+      setRange(cups, '151')
+      await waitForCondition(() => !!page()?.textContent?.includes('379.2'), 2000, '151 cups covers fixed cost')
+      setRange(cups, '271')
+      await waitForCondition(() => !!page()?.textContent?.includes('14.1'), 2000, '271 cups misses 14m target')
+      setRange(cups, '272')
+      await waitForCondition(() => !!page()?.textContent?.includes('13.98'), 2000, '272 cups meets 14m target')
+      setRange(price, '30')
+      setRange(fixed, '80000')
+      await waitForCondition(() => price.value === '30' && fixed.value === '80000', 1500, 'price and fixed cost move')
+
+      const resetBtn = [...(page()?.querySelectorAll('button') ?? [])].find(b => b.textContent?.includes('重置基准'))
+      resetBtn?.click()
+      await waitForCondition(() => cups.value === '240' && price.value === '26' && fixed.value === '75000', 2000, 'reset restores baseline')
+
+      // English live switch keeps native read-only dossier translated
+      ctx.locale.setLocale('en')
+      await waitForCondition(() => !!page()?.textContent?.includes('Reset baseline'), 2000, 'English specimen labels')
+
+      // Escape returns to desk with zero submissions
+      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await waitForCondition(() => !page() && cards().length === 3, 4000, 'Escape back to desk')
+
+      // Now populate draft + attachment, enter guide via footer -> preview specimen, and test 500 fallback
+      ctx.locale.setLocale('zh')
+      const draft = '先核对门店租金和复购率。'
+      input.actions.setDraft(draft)
+      const file = new File([Uint8Array.of(137, 80, 78, 71)], 'lease.png', { type: 'image/png' })
+      const ids = conv.createDrafts(sid, [file], false).map(item => item.id)
+      expect(input.actions.addAttachments(ids)).toBe(true)
+
+      const footer = '[data-slot="sidebar.footer.action"] button[aria-label="推演原理与示例"]'
+      await waitForCondition(() => !!document.querySelector(footer), 4000, 'Chinese footer button restored')
+      specimenFail = true
+      document.querySelector<HTMLButtonElement>(footer)?.click()
+      await waitForCondition(() => !!page()?.textContent?.includes('44,808'), 4000, 'guide page opens')
+      const demoCta = [...(page()?.querySelectorAll('button') ?? [])].find(b => b.textContent?.includes('先看推演成品示例'))
+      demoCta?.click()
+      await waitForCondition(() => !!page()?.querySelector('[role="status"]'), 4000, 'specimen fallback notice')
+      expect(page()?.querySelectorAll('input')).toHaveLength(0)
+      expect(page()?.textContent).toContain('44,808')
+
+      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await waitForCondition(() => !page() && !!document.querySelector('.bsim-hero-options'), 4000, 'Escape back with draft')
+      const restored = conv.input?.for?.(binding.ctx).state.getSnapshot()
+      expect(restored?.draft).toBe(draft)
+      expect(restored?.attachmentIds).toEqual(ids)
       expect(mock.log.calls('session/create')).toHaveLength(createsBefore)
       expect(mock.log.calls('session/prompt')).toHaveLength(0)
       mock.assertNoUnmatched()

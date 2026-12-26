@@ -251,7 +251,22 @@ export function apply(ctx: ClientPluginContext): void {
     ))
   )), 'bizsim: guide footer')
   ctx.effect(() => ctx.slots.inject('main', () => (
-    ctx.slots.register({ name: 'main', key: GUIDE_ID, locale: NS }, () => <GuidePage t={t} guide={guide} />)
+    ctx.slots.register({ name: 'main', key: GUIDE_ID, locale: NS }, () => (
+      <GuidePage
+        t={t}
+        guide={guide}
+        renderSpecimenDossier={({ p, studio }) => renderFullDossier({
+          t,
+          p,
+          studio,
+          locale: localeId(),
+          mode: 'preview',
+          readonly: true,
+          inputActions: null,
+          openDocument: undefined,
+        })}
+      />
+    ))
   )), 'bizsim: guide panel')
 
   ctx.effect(() => ctx.slots.inject('conversation.input.left', () => (

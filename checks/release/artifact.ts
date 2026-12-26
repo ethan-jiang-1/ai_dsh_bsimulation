@@ -23,7 +23,7 @@ const REQUIRED = [
 
 const FORBIDDEN_PREFIXES = ['runs/', 'runtime/', 'node_modules/', '_backlog/', 'openspec/'] as const
 const FORBIDDEN_SUFFIXES = ['.tgz', '.log', '.DS_Store'] as const
-const DECLARED_PREFIXES = ['presets/', 'scaffold/'] as const
+const DECLARED_PREFIXES = ['presets/', 'scaffold/', 'specimens/'] as const
 const DECLARED_FILES = new Set(['package.json', 'cordis.patch.yml', 'LICENSE', 'icon.svg'])
 const NPM_UNCONDITIONAL = new Set(['package.json', 'README.md', 'LICENSE'])
 const EXPECTED_LIB_JS = new Set(['lib/index.js', 'lib/bsim-cli.js', 'lib/client.js'])

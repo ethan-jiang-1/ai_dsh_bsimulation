@@ -176,6 +176,10 @@ test('what-if-calc.ts mirrors calc.mjs closed formulas exactly and hides missing
     ['calc.ltv.v1', { arpu: 232, margin: 0.82, lifetime_months: 40 }],
     ['calc.runway.v1', { cash: 600000, monthly_burn: 45000 }],
     ['calc.human_efficiency.v1', { revenue: 1200000, headcount: 6 }],
+    ['calc.unit_contribution_after_fixed.v1', { daily_units: 240, unit_price: 26, operating_days: 30, gross_margin: 0.64, monthly_fixed_cost: 75000 }],
+    ['calc.static_payback_months.v1', { capex: 850000, daily_units: 240, unit_price: 26, operating_days: 30, gross_margin: 0.64, monthly_fixed_cost: 75000 }],
+    ['calc.breakeven_daily_units.v1', { monthly_fixed_cost: 75000, unit_price: 26, operating_days: 30, gross_margin: 0.64 }],
+    ['calc.target_payback_daily_units.v1', { capex: 850000, monthly_fixed_cost: 75000, target_payback_months: 14, unit_price: 26, operating_days: 30, gross_margin: 0.64 }],
   ]
   for (const [ref, params] of vectors) {
     assert.deepEqual(computeWhatIfMetric(ref, params), computeMetric(ref, params), `${ref} mismatch`)
@@ -1258,5 +1262,108 @@ test('useStudio and useProcess refetch when projection transitions from no-run t
     globalThis.fetch = origFetch
     runtime.dispose()
     resetStore()
+  }
+})
+
+test('WhatIfLab honors declared model.drivers, renders unachievable payback, judges unrounded 14m target, and resets cleanly', async () => {
+  const tZh: Translator = key => ZH[key] ?? key
+  const tEn: Translator = key => EN[key] ?? key
+  const studio: StudioData = {
+    method: 'what-if',
+    basis: {
+      items: [
+        { id: 'B-01', label: '单店投入', value: '850000', unit: 'CNY', status: 'usable' },
+        { id: 'B-02', label: '日均杯数', value: '240', unit: 'cups/day', status: 'conditional' },
+        { id: 'B-03', label: '每杯售价', value: '26', unit: 'CNY', status: 'usable' },
+        { id: 'B-04', label: '毛利率', value: '0.64', unit: 'ratio', status: 'usable' },
+        { id: 'B-07', label: '月营业天数', value: '30', unit: 'days', status: 'usable' },
+        { id: 'B-08', label: '月固定成本', value: '75000', unit: 'CNY/month', status: 'usable' },
+        { id: 'B-09', label: '目标回本期', value: '14', unit: 'months', status: 'usable' },
+      ],
+    },
+    model: {
+      numericBasis: { 'B-01': 850000, 'B-02': 240, 'B-03': 26, 'B-04': 0.64, 'B-07': 30, 'B-08': 75000, 'B-09': 14 },
+      drivers: [
+        { basis_id: 'B-02', min: 120, max: 480, step: 1 },
+        { basis_id: 'B-03', min: 18, max: 36, step: 1 },
+        { basis_id: 'B-08', min: 55000, max: 105000, step: 5000 },
+      ],
+      derived: [
+        { metric_id: 'M-NET', formula_ref: 'calc.unit_contribution_after_fixed.v1', inputs: { daily_units: 'B-02', unit_price: 'B-03', operating_days: 'B-07', gross_margin: 'B-04', monthly_fixed_cost: 'B-08' }, unit: 'CNY/month' },
+        { metric_id: 'M-PAYBACK', formula_ref: 'calc.static_payback_months.v1', inputs: { capex: 'B-01', daily_units: 'B-02', unit_price: 'B-03', operating_days: 'B-07', gross_margin: 'B-04', monthly_fixed_cost: 'B-08' }, unit: 'months' },
+        { metric_id: 'M-BREAKEVEN', formula_ref: 'calc.breakeven_daily_units.v1', inputs: { monthly_fixed_cost: 'B-08', unit_price: 'B-03', operating_days: 'B-07', gross_margin: 'B-04' }, unit: 'units/day' },
+        { metric_id: 'M-TARGET', formula_ref: 'calc.target_payback_daily_units.v1', inputs: { capex: 'B-01', monthly_fixed_cost: 'B-08', target_payback_months: 'B-09', unit_price: 'B-03', operating_days: 'B-07', gross_margin: 'B-04' }, unit: 'units/day' },
+      ],
+    },
+  }
+  const runtime = hooksRuntime()
+  const sliderOf = (node: unknown, driverId: string) =>
+    findAll(node, n => n.type === 'input' && n.props?.['data-driver'] === driverId)[0]
+  try {
+    let tree = await settle(runtime, WhatIfLab, { t: tZh, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} })
+    const sliders = findAll(tree, n => n.type === 'input' && n.props?.type === 'range')
+    assert.deepEqual(sliders.map(s => s.props?.['data-driver']), ['B-02', 'B-03', 'B-08'])
+    assert.equal(sliders[0]?.props?.min, '120')
+    assert.equal(sliders[0]?.props?.max, '480')
+    assert.equal(sliders[0]?.props?.step, '1')
+    assert.match(textOf(tree), /44808|44,808/)
+    assert.match(textOf(tree), /18\.97/)
+    assert.match(textOf(tree), /151/)
+    assert.match(textOf(tree), /272/)
+
+    // 150 cups -> net -120, payback unachievable (never negative or Infinity).
+    sliderOf(tree, 'B-02')?.props?.onChange?.({ target: { value: '150' } })
+    tree = await settle(runtime, WhatIfLab, { t: tZh, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} })
+    const at150Zh = textOf(tree)
+    assert.match(at150Zh, /-120/)
+    assert.match(at150Zh, /无法回本/)
+    assert.doesNotMatch(at150Zh, /Infinity|NaN/)
+
+    const en150 = await settle(runtime, WhatIfLab, { t: tEn, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} })
+    assert.match(textOf(en150), /Cannot pay back/)
+
+    // 151 cups -> covers fixed costs (positive contribution).
+    sliderOf(tree, 'B-02')?.props?.onChange?.({ target: { value: '151' } })
+    tree = await settle(runtime, WhatIfLab, { t: tZh, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} })
+    assert.match(textOf(tree), /379\.2/)
+
+    // 271 cups -> missed 14m target; 272 cups -> met 14m target.
+    sliderOf(tree, 'B-02')?.props?.onChange?.({ target: { value: '271' } })
+    tree = await settle(runtime, WhatIfLab, { t: tZh, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} })
+    assert.match(textOf(tree), /14\.1/)
+    assert.match(textOf(tree), /未达.*14/)
+
+    sliderOf(tree, 'B-02')?.props?.onChange?.({ target: { value: '272' } })
+    tree = await settle(runtime, WhatIfLab, { t: tZh, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} })
+    assert.match(textOf(tree), /13\.98/)
+    assert.match(textOf(tree), /已达.*14|可达/)
+
+    // Price & fixed-cost linkage + Reset returns 240 / 26 / 75000.
+    sliderOf(tree, 'B-03')?.props?.onChange?.({ target: { value: '30' } })
+    sliderOf(tree, 'B-08')?.props?.onChange?.({ target: { value: '80000' } })
+    tree = await settle(runtime, WhatIfLab, { t: tZh, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} })
+    assert.equal(sliderOf(tree, 'B-03')?.props?.value, '30')
+    assert.equal(sliderOf(tree, 'B-08')?.props?.value, '80000')
+    const resetBtn = findAll(tree, n => typeof n.props?.onClick === 'function' && textOf(n).includes('重置基准'))[0]
+    assert.ok(resetBtn?.props?.onClick)
+    resetBtn.props.onClick()
+    tree = await settle(runtime, WhatIfLab, { t: tZh, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} })
+    assert.equal(sliderOf(tree, 'B-02')?.props?.value, '240')
+    assert.equal(sliderOf(tree, 'B-03')?.props?.value, '26')
+    assert.equal(sliderOf(tree, 'B-08')?.props?.value, '75000')
+
+    // Unrounded target boundary: raw = 14.004 rounds to 14.00 yet MUST still report missed!
+    const rawStudio: StudioData = {
+      ...studio,
+      model: {
+        ...studio.model,
+        numericBasis: { ...studio.model?.numericBasis, 'B-01': 140040, 'B-02': 100, 'B-03': 100, 'B-04': 1, 'B-07': 1, 'B-08': 0, 'B-09': 14 },
+        drivers: [{ basis_id: 'B-02', min: 50, max: 150, step: 1 }],
+      },
+    }
+    const rawTree = await settle(runtime, WhatIfLab, { t: tZh, studio: rawStudio, runPath: 'specimen:raw-check', basisMap: {}, sourceMap: {} })
+    assert.match(textOf(rawTree), /未达.*14/, 'raw=14.004 must stay missed even when rounded to 14')
+  } finally {
+    runtime.dispose()
   }
 })

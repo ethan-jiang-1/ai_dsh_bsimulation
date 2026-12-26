@@ -208,7 +208,8 @@ export function makeBizSimFetchStub(fetchedUrls: string[]): typeof fetch {
       ],
     },
   ]
-  const stub = (input: string | URL | Request): Promise<Response> => {
+  let runSettings: Record<string, unknown> = { pace: 'auto', evidence: 'auto', output: 'auto', locale: null }
+  const stub = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = requestUrl(input)
     fetchedUrls.push(url)
     if (url.includes('bizsim/workspace')) {
@@ -224,8 +225,18 @@ export function makeBizSimFetchStub(fetchedUrls: string[]): typeof fetch {
       ))
     }
     if (url.includes('bizsim/run-settings')) {
+      if (init?.method?.toUpperCase() === 'POST' && typeof init.body === 'string') {
+        try {
+          const parsed = JSON.parse(init.body) as { settings?: Record<string, unknown> }
+          if (parsed.settings && typeof parsed.settings === 'object' && !Array.isArray(parsed.settings)) {
+            runSettings = { ...runSettings, ...parsed.settings }
+          }
+        } catch {
+          // Leave existing runSettings intact on malformed test payloads.
+        }
+      }
       return Promise.resolve(new Response(
-        JSON.stringify({ settings: { pace: 'auto', evidence: 'auto', output: 'auto', locale: null } }),
+        JSON.stringify({ settings: runSettings }),
         { status: 200, headers: { 'content-type': 'application/json' } },
       ))
     }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { MULTI_PERIOD_CASHFLOW_METHOD_ID } from '../../shared/methods/multi-period-cashflow.ts'
 import { DEFAULT_SIMULATION_METHOD } from '../../shared/methods/types.ts'
-import { tr } from '../contract/style.ts'
+import { tr, trParams } from '../contract/style.ts'
 import type {
   StudioData,
   StudioLabComponent,
@@ -10,7 +10,7 @@ import type {
 } from '../contract/types.ts'
 import {
   buildWhatIfDraft,
-  evaluateWhatIf,
+  evaluateWhatIfDisplay,
   extractWhatIfDrivers,
   formatWhatIfMetricLabel,
 } from '../contract/what-if-calc.ts'
@@ -37,7 +37,7 @@ export function WhatIfLab(props: StudioLabProps): ReactElement | null {
     }
   }, [props.runPath])
   if (drivers.length === 0) return null
-  const results = evaluateWhatIf(studio, overrides)
+  const results = evaluateWhatIfDisplay(studio, overrides)
   return (
     <section className={`bsim-card bsim-whatif-lab ${studioStyles.studioSection}`}>
       {renderStudioLabHeader({
@@ -50,13 +50,37 @@ export function WhatIfLab(props: StudioLabProps): ReactElement | null {
       })}
       <div className="bsim-whatif-kpis">
         {results.map((r) => {
-          const deltaStr = r.delta === 0 ? '±0' : (r.delta > 0 ? `+${r.delta}` : String(r.delta))
           const auditTip = `${r.metric_id} (${r.formula_ref})`
+          const valueText = r.unachievablePayback || r.currentValue === null
+            ? tr(t, 'studio.whatIfUnachievablePayback')
+            : `${r.currentValue}${r.unit ? ` ${r.unit}` : ''}`
+          const deltaText = r.unachievablePayback || r.delta === null
+            ? tr(t, 'studio.whatIfNoPaybackNote')
+            : `${r.delta === 0 ? '±0' : (r.delta > 0 ? `+${r.delta}` : String(r.delta))} ${tr(t, 'studio.vsBase')}`
+          let statusNode: ReactElement | null = null
+          if (r.fixedCostStatus === 'covered') {
+            statusNode = <div className="bsim-kpi-status bsim-kpi-status--ok">{tr(t, 'studio.whatIfFixedCovered')}</div>
+          } else if (r.fixedCostStatus === 'uncovered') {
+            statusNode = <div className="bsim-kpi-status bsim-kpi-status--warn">{tr(t, 'studio.whatIfFixedUncovered')}</div>
+          } else if (r.targetStatus === 'met' && r.targetMonths !== undefined) {
+            statusNode = (
+              <div className="bsim-kpi-status bsim-kpi-status--ok">
+                {trParams(t, 'studio.whatIfTargetMet', { months: String(r.targetMonths) })}
+              </div>
+            )
+          } else if (r.targetStatus === 'missed' && r.targetMonths !== undefined) {
+            statusNode = (
+              <div className="bsim-kpi-status bsim-kpi-status--warn">
+                {trParams(t, 'studio.whatIfTargetMissed', { months: String(r.targetMonths) })}
+              </div>
+            )
+          }
           return (
             <div key={r.metric_id} className="bsim-kpi-box">
               <div className="bsim-kpi-label" title={auditTip}>{formatWhatIfMetricLabel(t, r)}</div>
-              <div className="bsim-kpi-num">{`${r.currentValue}${r.unit ? ` ${r.unit}` : ''}`}</div>
-              <div className="bsim-kpi-delta">{`${deltaStr} ${tr(t, 'studio.vsBase')}`}</div>
+              <div className="bsim-kpi-num">{valueText}</div>
+              <div className="bsim-kpi-delta">{deltaText}</div>
+              {statusNode}
             </div>
           )
         })}
@@ -65,6 +89,7 @@ export function WhatIfLab(props: StudioLabProps): ReactElement | null {
         {drivers.map((d) => {
           const current = d.id in overrides ? (overrides[d.id] ?? d.base) : d.base
           const sliderId = `bsim-whatif-${d.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`
+          const valueText = `${current}${d.unit ? ` ${d.unit}` : ''}`
           return (
             <div key={d.id} className="bsim-slider-item">
               <div className="bsim-slider-head">
@@ -81,11 +106,12 @@ export function WhatIfLab(props: StudioLabProps): ReactElement | null {
                     openDocument={props.openDocument}
                   />
                 </span>
-                <strong>{`${current}${d.unit ? ` ${d.unit}` : ''}`}</strong>
+                <strong>{valueText}</strong>
               </div>
               <input
                 id={sliderId}
                 aria-label={d.label}
+                aria-valuetext={valueText}
                 type="range"
                 data-driver={d.id}
                 min={String(d.min)}

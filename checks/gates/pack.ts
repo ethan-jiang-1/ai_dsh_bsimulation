@@ -531,6 +531,7 @@ function checkPackStatic(root: string): {
   const requiredFiles = [
     'presets/**',
     'scaffold/**',
+    'specimens/**',
     'scripts/bsim/cli.mjs',
     'lib/index.js',
     'lib/bsim-cli.js',

@@ -20,6 +20,13 @@ import { acceptPackForRun } from '../lib/pack-accept.ts'
 import type { ChildSubagentSummary } from '../lib/session-log.ts'
 import { readState } from '../lib/state.ts'
 import { MAX_CASE_PATHS, readCases } from './cases.ts'
+import {
+  projectBundledSpecimen,
+  projectBundledSpecimenProcess,
+  projectBundledSpecimenStudio,
+  resolveBundledSpecimen,
+  type ResolvedSpecimen,
+} from './specimen.ts'
 import { canonicalPath, packRoot } from '../lib/paths.ts'
 import { caseFiles, finalFile, isArtifactReadError } from '../lib/read.ts'
 import { GrammarError, RULE } from '../lib/document.ts'
@@ -83,6 +90,7 @@ export interface CockpitDefaultWorkspaceConfig {
 export interface RegisterCockpitRoutesOptions {
   readonly defaultWorkspace?: CockpitDefaultWorkspaceConfig | undefined
   readonly retryBreaker?: RetryBreakerTracker | undefined
+  readonly specimensRoot?: string | undefined
   /**
    * Host-provided admission callable, bound to a context that injected
    * `connection.authentication`. The route context itself must not access
@@ -270,11 +278,34 @@ async function resolveProcessSubagents(
   }
 }
 
+function resolveSpecimenQuery(
+  url: URL,
+  res: CockpitRouteResponse,
+  specimensRoot?: string,
+): ResolvedSpecimen | null {
+  if (url.searchParams.has('run') || url.searchParams.has('session')) {
+    send(res, 400, { error: 'specimen cannot be combined with run or session', code: 'invalid-specimen' })
+    return null
+  }
+  const allSpecimens = url.searchParams.getAll('specimen')
+  if (allSpecimens.length !== 1) {
+    send(res, 400, { error: 'duplicate specimen parameter is not allowed', code: 'invalid-specimen' })
+    return null
+  }
+  const resolved = resolveBundledSpecimen(allSpecimens[0], { specimensRoot })
+  if (!resolved.ok) {
+    send(res, resolved.status, { error: resolved.error, code: resolved.code })
+    return null
+  }
+  return resolved
+}
+
 function projectionRoute(
   ctx: CockpitRouteContext,
   req: CockpitRouteRequest,
   res: CockpitRouteResponse,
   retryBreaker?: RetryBreakerTracker,
+  specimensRoot?: string,
 ): void | Promise<void> {
   const method = asText(req.method ?? 'GET', 'GET').toUpperCase()
   if (method !== 'GET' && method !== 'HEAD') {
@@ -282,6 +313,36 @@ function projectionRoute(
     return
   }
   const url = new URL(req.url ?? '/', 'http://localhost')
+  const detail = url.searchParams.get('detail')
+  if (url.searchParams.has('specimen')) {
+    const resolved = resolveSpecimenQuery(url, res, specimensRoot)
+    if (!resolved) return
+    if (detail === 'process') {
+      const procRes = projectBundledSpecimenProcess(resolved)
+      if (!procRes.ok) {
+        send(res, procRes.status, { error: procRes.error, code: procRes.code })
+        return
+      }
+      send(res, 200, procRes.data)
+      return
+    }
+    if (detail === 'studio') {
+      const studioRes = projectBundledSpecimenStudio(resolved)
+      if (!studioRes.ok) {
+        send(res, studioRes.status, { error: studioRes.error, code: studioRes.code })
+        return
+      }
+      send(res, 200, studioRes.data)
+      return
+    }
+    const projRes = projectBundledSpecimen(resolved)
+    if (!projRes.ok) {
+      send(res, projRes.status, { error: projRes.error, code: projRes.code })
+      return
+    }
+    send(res, 200, projRes.data)
+    return
+  }
   const nulRun = nulRunRefusal(url.searchParams.get('run'))
   if (nulRun) {
     send(res, 400, nulRun)
@@ -293,7 +354,6 @@ function projectionRoute(
     return
   }
   const run = runFrom(req)
-  const detail = url.searchParams.get('detail')
   if (!run) {
     // The session has no case yet. That is an empty read, not a failure: a
     // steady state answers 200 empty (BUG-329) so the poll logs no warn.
@@ -363,35 +423,48 @@ function projectionRoute(
   }
 }
 
-function finalRoute(ctx: CockpitRouteContext, req: CockpitRouteRequest, res: CockpitRouteResponse): void {
+function finalRoute(
+  ctx: CockpitRouteContext,
+  req: CockpitRouteRequest,
+  res: CockpitRouteResponse,
+  specimensRoot?: string,
+): void {
   const method = asText(req.method ?? 'GET', 'GET').toUpperCase()
   if (method !== 'GET') {
     send(res, 405, { error: 'FINAL is a read-only route; use GET', code: 'method-not-allowed' })
     return
   }
-  const nulRun = nulRunRefusal(new URL(req.url ?? '/', 'http://localhost').searchParams.get('run'))
-  if (nulRun) {
-    send(res, 400, nulRun)
-    return
-  }
-  const onRunSet = runSetRefusal(req)
-  if (onRunSet) {
-    send(res, 404, { error: 'this workspace is a run set, not a project directory', ...onRunSet })
-    return
-  }
-  const run = runFrom(req)
-  if (!run) {
-    send(res, 404, { error: 'no run bound to this session', code: 'no-run' })
-    return
-  }
-  const symRefusal = symlinkedRunRefusal(run)
-  if (symRefusal) {
-    send(res, 400, symRefusal)
-    return
-  }
-  if (!isRunDir(run)) {
-    send(res, 404, { error: 'run bundle not found', code: 'not-a-run' })
-    return
+  const url = new URL(req.url ?? '/', 'http://localhost')
+  let run: string | null = null
+  if (url.searchParams.has('specimen')) {
+    const resolved = resolveSpecimenQuery(url, res, specimensRoot)
+    if (!resolved) return
+    run = resolved.dir
+  } else {
+    const nulRun = nulRunRefusal(url.searchParams.get('run'))
+    if (nulRun) {
+      send(res, 400, nulRun)
+      return
+    }
+    const onRunSet = runSetRefusal(req)
+    if (onRunSet) {
+      send(res, 404, { error: 'this workspace is a run set, not a project directory', ...onRunSet })
+      return
+    }
+    run = runFrom(req)
+    if (!run) {
+      send(res, 404, { error: 'no run bound to this session', code: 'no-run' })
+      return
+    }
+    const symRefusal = symlinkedRunRefusal(run)
+    if (symRefusal) {
+      send(res, 400, symRefusal)
+      return
+    }
+    if (!isRunDir(run)) {
+      send(res, 404, { error: 'run bundle not found', code: 'not-a-run' })
+      return
+    }
   }
   // The one FINAL predicate: a symlinked FINAL or a symlinked `deliverables/`
   // parent can name any file on the host, so it is refused before any read.
@@ -954,13 +1027,21 @@ export function registerCockpitRoutes(
     ctx.webServer.register({
       kind: 'exact',
       path: '/bizsim/projection',
-      handler: observeRouteErrors(ctx, '/bizsim/projection', bindRoute(ctx, (req, res) => projectionRoute(ctx, req, res, options.retryBreaker))),
+      handler: observeRouteErrors(
+        ctx,
+        '/bizsim/projection',
+        bindRoute(ctx, (req, res) => projectionRoute(ctx, req, res, options.retryBreaker, options.specimensRoot)),
+      ),
       auth: 'anonymous',
     }),
     ctx.webServer.register({
       kind: 'exact',
       path: '/bizsim/final',
-      handler: observeRouteErrors(ctx, '/bizsim/final', bindRoute(ctx, (req, res) => { finalRoute(ctx, req, res) })),
+      handler: observeRouteErrors(
+        ctx,
+        '/bizsim/final',
+        bindRoute(ctx, (req, res) => { finalRoute(ctx, req, res, options.specimensRoot) }),
+      ),
       auth: 'anonymous',
     }),
     ctx.webServer.register({
@@ -1202,6 +1283,7 @@ function bindRoute(ctx: CockpitRouteContext, handler: RouteHandler): RouteHandle
   return function bound(req, res) {
     if (req.url && /[?&]session=/.test(req.url)) {
       const url = new URL(req.url, 'http://localhost')
+      if (url.searchParams.has('specimen')) return handler(req, res)
       const allRuns = url.searchParams.getAll('run')
       const sessionId = url.searchParams.get('session') ?? ''
       if (allRuns.every(v => v.trim() === '') && sessionId) {

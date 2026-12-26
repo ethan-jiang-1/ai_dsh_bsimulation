@@ -3,7 +3,14 @@
  * CLI calculation, `scenario` gate validation, Cockpit Studio projection, and `explain`.
  */
 import path from 'node:path'
-import { SHARED_FORMULAS, SHARED_METRIC_LABELS } from '../../shared/what-if.ts'
+import {
+  DRIVER_DOMAIN_RULES,
+  SHARED_FORMULAS,
+  SHARED_METRIC_LABELS,
+  isStepGridAligned,
+  mergeDriverDomain,
+  type MergedDriverDomain,
+} from '../../shared/what-if.ts'
 import { DEFAULT_SIMULATION_METHOD, DEFAULT_SIMULATION_METHOD_VERSION } from '../../shared/methods/types.ts'
 import {
   basisUnits,
@@ -35,6 +42,7 @@ import type {
   MethodCalcResult,
   NodeSimulationMethod,
   StudioDerivedMetric,
+  StudioDriverSpec,
 } from './types.ts'
 
 const DERIVED_COLUMNS = ['metric_id', 'formula', 'input_basis_refs', 'output'] as const
@@ -403,38 +411,102 @@ function repeatedDerivedMetricIds(rawDerived: readonly unknown[]): Set<string> {
   return new Set([...counts].filter(([, count]) => count > 1).map(([id]) => id))
 }
 
+function readDerivedMarkdownMeta(
+  runDir: string,
+  errors: string[],
+  normalize: (raw: unknown) => string,
+): Map<string, MetricMdMeta> {
+  const table = readSectionTableSafe(runDir, 'scenarios/SCENARIOS.md', 'Derived Metrics', errors)
+  const mdById = new Map<string, MetricMdMeta>()
+  if (!table) return mdById
+  const idCol = table.headers.indexOf('metric_id')
+  const labelCol = ['label', 'name', 'title', 'metric_name', 'description', '指标', '指标名称', '名称']
+    .map(h => columnIndex(table.headers, h))
+    .find(idx => idx >= 0) ?? -1
+  const refCol = table.headers.indexOf('formula_ref')
+  const unitCol = table.headers.indexOf('unit')
+  const scopeCol = table.headers.indexOf('time_scope')
+  if (idCol < 0) return mdById
+  for (const row of table.data) {
+    const id = clipStudioText(row[idCol], 64)
+    if (!id) continue
+    mdById.set(id, {
+      label: labelCol >= 0 ? clipStudioText(normalize(row[labelCol]), 80) : '',
+      formula_ref: refCol >= 0 ? clipStudioText(row[refCol], 64) : '',
+      unit: unitCol >= 0 ? clipStudioText(row[unitCol], 32) : '',
+      time_scope: scopeCol >= 0 ? clipStudioText(row[scopeCol], 64) : '',
+    })
+  }
+  return mdById
+}
+
+function validateDeclaredDrivers(
+  rawDrivers: unknown,
+  referencedNumeric: Readonly<Record<string, number>>,
+  domainById: Readonly<Record<string, MergedDriverDomain>>,
+  errors: string[],
+): StudioDriverSpec[] {
+  if (rawDrivers === undefined) return []
+  if (!Array.isArray(rawDrivers)) {
+    errors.push('scenarios/model.json drivers must be an array')
+    return []
+  }
+  const seen = new Set<string>()
+  const out: StudioDriverSpec[] = []
+  for (const [idx, item] of rawDrivers.entries()) {
+    if (!isRecord(item)) {
+      errors.push(`scenarios/model.json drivers[${idx}] must be an object`)
+      continue
+    }
+    const basisId = typeof item.basis_id === 'string' ? clipStudioText(item.basis_id, 48) : ''
+    if (!basisId || seen.has(basisId) || !Object.hasOwn(referencedNumeric, basisId)) {
+      errors.push(`scenarios/model.json drivers[${idx}] basis_id "${basisId}" is invalid, duplicated, or unreferenced`)
+      continue
+    }
+    const min = typeof item.min === 'number' && Number.isFinite(item.min) ? item.min : null
+    const max = typeof item.max === 'number' && Number.isFinite(item.max) ? item.max : null
+    const step = typeof item.step === 'number' && Number.isFinite(item.step) ? item.step : null
+    const base = referencedNumeric[basisId]
+    if (min === null || max === null || step === null || base === undefined || min >= max || step <= 0 || base < min || base > max) {
+      errors.push(`scenarios/model.json drivers[${idx}] (${basisId}) bounds must satisfy min <= base <= max and step > 0`)
+      continue
+    }
+    if (!isStepGridAligned(base, min, max, step)) {
+      errors.push(`scenarios/model.json drivers[${idx}] (${basisId}) bounds are not aligned to step grid`)
+      continue
+    }
+    const domain = domainById[basisId]
+    if (domain) {
+      if (domain.min !== undefined && min < domain.min) {
+        errors.push(`scenarios/model.json drivers[${idx}] (${basisId}) min ${min} violates domain min ${domain.min}`)
+        continue
+      }
+      if (domain.max !== undefined && max > domain.max) {
+        errors.push(`scenarios/model.json drivers[${idx}] (${basisId}) max ${max} violates domain max ${domain.max}`)
+        continue
+      }
+      if (domain.strictPositive && min <= 0) {
+        errors.push(`scenarios/model.json drivers[${idx}] (${basisId}) min ${min} must be > 0`)
+        continue
+      }
+    }
+    seen.add(basisId)
+    out.push({ basis_id: basisId, min, max, step })
+  }
+  return out
+}
+
 /** Project read-only `what-if` derived metrics and numeric Basis subset for Decision Studio. */
 export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] = createStudioModelProjector(
   DEFAULT_SIMULATION_METHOD,
   'scenarios/model.json',
   ({ runDir, doc, numericBasis, unitMap, errors, normalize }) => {
-    const table = readSectionTableSafe(runDir, 'scenarios/SCENARIOS.md', 'Derived Metrics', errors)
-    const mdById = new Map<string, MetricMdMeta>()
-    if (table) {
-      const idCol = table.headers.indexOf('metric_id')
-      const labelCol = ['label', 'name', 'title', 'metric_name', 'description', '指标', '指标名称', '名称']
-        .map(h => columnIndex(table.headers, h))
-        .find(idx => idx >= 0) ?? -1
-      const refCol = table.headers.indexOf('formula_ref')
-      const unitCol = table.headers.indexOf('unit')
-      const scopeCol = table.headers.indexOf('time_scope')
-      if (idCol >= 0) {
-        for (const row of table.data) {
-          const id = clipStudioText(row[idCol], 64)
-          if (!id) continue
-          mdById.set(id, {
-            label: labelCol >= 0 ? clipStudioText(normalize(row[labelCol]), 80) : '',
-            formula_ref: refCol >= 0 ? clipStudioText(row[refCol], 64) : '',
-            unit: unitCol >= 0 ? clipStudioText(row[unitCol], 32) : '',
-            time_scope: scopeCol >= 0 ? clipStudioText(row[scopeCol], 64) : '',
-          })
-        }
-      }
-    }
+    const mdById = readDerivedMarkdownMeta(runDir, errors, normalize)
     const rawDerived = Array.isArray(doc.derived) ? doc.derived : []
     const repeatedMetricIds = repeatedDerivedMetricIds(rawDerived)
     const derived: StudioDerivedMetric[] = []
     const referencedNumeric: Record<string, number> = {}
+    const domainById: Record<string, MergedDriverDomain> = {}
     for (const entry of rawDerived) {
       if (!isRecord(entry)) continue
       const metricId = clipStudioText(entry.metric_id ?? '', 64)
@@ -465,9 +537,11 @@ export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] = 
         errors.push(`scenarios/model.json ${metricId || formulaRef}: ${errorMessageOf(error)}`)
         continue
       }
-      for (const refId of Object.values(mapped)) {
+      for (const [param, refId] of Object.entries(mapped)) {
         const refNum = numericBasis[refId]
         if (refNum !== undefined) referencedNumeric[refId] = refNum
+        const rule = DRIVER_DOMAIN_RULES[`${formulaRef}:${param}`]
+        if (rule) domainById[refId] = mergeDriverDomain(domainById[refId], rule)
       }
       const outputNum = parseStrictNumeric(entry.output)
       derived.push({
@@ -481,7 +555,13 @@ export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] = 
       })
       if (derived.length >= STUDIO_DERIVED_CAP) break
     }
-    return { method: DEFAULT_SIMULATION_METHOD, derived, numericBasis: referencedNumeric }
+    const drivers = validateDeclaredDrivers(doc.drivers, referencedNumeric, domainById, errors)
+    return {
+      method: DEFAULT_SIMULATION_METHOD,
+      derived,
+      numericBasis: referencedNumeric,
+      ...(drivers.length > 0 ? { drivers } : {}),
+    }
   },
 )
 

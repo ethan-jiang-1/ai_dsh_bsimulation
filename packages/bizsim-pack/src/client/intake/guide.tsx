@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, 
 import { BizSimMark } from '../contract/brand.tsx'
 import { reportClientWarn } from '../contract/diagnostics.ts'
 import { DshButton } from '../contract/dsh-primitives.tsx'
+import { DEFAULT_SPECIMEN_ID, useSpecimen } from '../contract/specimen-store.ts'
 import { useCases } from '../contract/store.ts'
-import type { ClientPluginContext, Translator, WorkspacesService } from '../contract/types.ts'
+import type { ClientPluginContext, ProjectionData, StudioData, Translator, WorkspacesService } from '../contract/types.ts'
 
 export const GUIDE_ID = 'bizsim-guide'
 const seenKey = 'bizsim.guide.viewed'
@@ -66,7 +67,11 @@ export function createGuide(layout: () => ClientPluginContext['layout']) {
   }
 }
 
-interface GuideProps { guide: ReturnType<typeof createGuide>; t: Translator }
+interface GuideProps {
+  guide: ReturnType<typeof createGuide>
+  t: Translator
+  renderSpecimenDossier?: ((pair: { p: ProjectionData; studio: StudioData }) => ReactElement | null) | undefined
+}
 
 function FirstVisitDot({ workspaces }: { workspaces: WorkspacesService | undefined }): ReactElement | null {
   const { view, paths } = useCases(workspaces)
@@ -93,8 +98,9 @@ export function GuideFooter({
   </div>
 }
 
-export function GuidePage({ guide, t }: GuideProps): ReactElement {
+export function GuidePage({ guide, t, renderSpecimenDossier }: GuideProps): ReactElement {
   const { result } = useSyncExternalStore(guide.subscribe, guide.snapshot)
+  const specimen = useSpecimen(DEFAULT_SPECIMEN_ID, result)
   const [step, setStep] = useState<Step>('math')
   const [failedKey, setFailedKey] = useState<'guide.unavailable' | 'guide.backUnavailable' | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -122,11 +128,45 @@ export function GuidePage({ guide, t }: GuideProps): ReactElement {
     setStep(nextStep)
     stepRefs.current[nextIdx]?.focus()
   }
+  const readyPair = result
+    && specimen.status === 'ready'
+    && specimen.projection !== null
+    && specimen.studio !== null
+    && typeof renderSpecimenDossier === 'function'
+    ? { p: specimen.projection, studio: specimen.studio }
+    : null
+  const showSpecimenLoading = result && specimen.status === 'loading' && typeof renderSpecimenDossier === 'function'
+  const showSpecimenFallback = result && !readyPair && !showSpecimenLoading
+  const staticWalkthrough = <div className="bsim-guide-anatomy">
+    <div className="bsim-guide-anatomy-head">
+      <span className="bsim-guide-anatomy-title">{t('guide.title')}</span>
+      {!result && <div className="bsim-guide-steps" role="group" aria-label={t('guide.disclosure')}>
+        {steps.map((id, idx) => <button
+          key={id}
+          ref={(el) => { stepRefs.current[idx] = el }}
+          type="button"
+          aria-pressed={id === step}
+          onClick={() => { setStep(id) }}
+          onKeyDown={(event) => { onStepKeyDown(event, idx) }}
+        >{t(`guide.${id}`)}</button>)}
+      </div>}
+    </div>
+    <div className="bsim-guide-grid" aria-live="polite">
+      {(['input', 'check', 'output'] as const).map(col => <section
+        key={col}
+        className={col === 'check' ? 'bsim-guide-col--active' : undefined}
+      >
+        <h2>{t(`guide.${col}`)}</h2>
+        <p>{t(`guide.${result ? 'math' : step}.${col}`)}</p>
+      </section>)}
+    </div>
+    <p className="bsim-guide-limit">{t('guide.limit')}</p>
+  </div>
   return <section className="bsim-guide" aria-label={t('guide.title')}>
     <article>
       <header>
         <DshButton variant="ghost" size="sm" onClick={back}>{t('guide.back')}</DshButton>
-        <span>{t('guide.disclosure')}</span>
+        <span>{result ? t('guide.specimenDisclosure') : t('guide.disclosure')}</span>
       </header>
       <div className="bsim-guide-hero">
         <div className="bsim-guide-hero-copy">
@@ -135,36 +175,22 @@ export function GuidePage({ guide, t }: GuideProps): ReactElement {
         </div>
         <div className="bsim-guide-hero-actions">
           <DshButton variant="primary" size="sm" onClick={() => { setFailedKey((result ? guide.open() : guide.preview()) ? null : 'guide.unavailable') }}>
-            {result ? t('guide.title') : t('intake.v7.demoTitle')}
+            {result ? t('guide.backToGuide') : t('intake.v7.demoTitle')}
           </DshButton>
         </div>
       </div>
       {failedKey && <p role="alert">{t(failedKey)}</p>}
-      <div className="bsim-guide-anatomy">
-        <div className="bsim-guide-anatomy-head">
-          <span className="bsim-guide-anatomy-title">{t('guide.title')}</span>
-          {!result && <div className="bsim-guide-steps" role="group" aria-label={t('guide.disclosure')}>
-            {steps.map((id, idx) => <button
-              key={id}
-              ref={(el) => { stepRefs.current[idx] = el }}
-              type="button"
-              aria-pressed={id === step}
-              onClick={() => { setStep(id) }}
-              onKeyDown={(event) => { onStepKeyDown(event, idx) }}
-            >{t(`guide.${id}`)}</button>)}
-          </div>}
-        </div>
-        <div className="bsim-guide-grid" aria-live="polite">
-          {(['input', 'check', 'output'] as const).map(col => <section
-            key={col}
-            className={col === 'check' ? 'bsim-guide-col--active' : undefined}
-          >
-            <h2>{t(`guide.${col}`)}</h2>
-            <p>{t(`guide.${result ? 'math' : step}.${col}`)}</p>
-          </section>)}
-        </div>
-        <p className="bsim-guide-limit">{t('guide.limit')}</p>
-      </div>
+      {result && <div className="bsim-guide-specimen-banner">
+        <strong>{t('guide.specimenBanner')}</strong>
+        <span>{t('guide.specimenHint')}</span>
+      </div>}
+      {showSpecimenLoading && <div className="bsim-guide-specimen-state" role="status">{t('guide.specimenLoading')}</div>}
+      {showSpecimenFallback && <div className="bsim-guide-specimen-state bsim-guide-specimen-state--fallback" role="status">
+        {t('guide.specimenFallback')}
+      </div>}
+      {readyPair && renderSpecimenDossier
+        ? renderSpecimenDossier(readyPair)
+        : (!showSpecimenLoading && staticWalkthrough)}
       {!result && <div className="bsim-guide-methods">
         <h2 className="bsim-guide-methods-title">{t('guide.methodsTitle')}</h2>
         <div className="bsim-guide-method-grid">

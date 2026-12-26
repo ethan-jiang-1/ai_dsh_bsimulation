@@ -387,6 +387,13 @@ export interface StudioVerdictRow {
   dissent_note?: string | undefined
 }
 
+export interface StudioDriverSpec {
+  basis_id: string
+  min: number
+  max: number
+  step: number
+}
+
 export interface StudioData {
   method?: string | undefined
   basis?: {
@@ -397,6 +404,7 @@ export interface StudioData {
   model?: {
     derived?: readonly StudioDerivedEntry[] | undefined
     numericBasis?: Readonly<Record<string, number>> | undefined
+    drivers?: readonly StudioDriverSpec[] | undefined
     cashflow?: StudioCashflowData | undefined
   } | undefined
   verdicts?: readonly StudioVerdictRow[] | undefined

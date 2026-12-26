@@ -101,14 +101,20 @@ export function FinalLink(props: FinalLinkProps): ReactElement | null {
       setFailed(!opened)
     }
     : undefined
+  const specimenId = typeof runPath === 'string' && runPath.startsWith('specimen:')
+    ? runPath.slice('specimen:'.length)
+    : null
+  const href = specimenId
+    ? `bizsim/final?specimen=${encodeURIComponent(specimenId)}`
+    : (sessionId && !props.preferRunHref
+      ? `bizsim/final?session=${encodeURIComponent(sessionId)}`
+      : `bizsim/final?run=${encodeURIComponent(props.cwd ?? '')}`)
   return (
     <span className="bsim-link-wrap">
       <a
         className="bsim-link"
         title={props.docPath ?? 'deliverables/FINAL.md'}
-        href={sessionId && !props.preferRunHref
-          ? `bizsim/final?session=${encodeURIComponent(sessionId)}`
-          : `bizsim/final?run=${encodeURIComponent(props.cwd ?? '')}`}
+        href={href}
         target="_blank"
         rel="noreferrer"
         onClick={handleClick}
