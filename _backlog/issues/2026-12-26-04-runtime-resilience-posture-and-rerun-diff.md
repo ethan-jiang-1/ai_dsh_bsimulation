@@ -78,3 +78,4 @@ type: Feature
 ## 落地关联
 
 - change: `gate-streak-breaker-and-hints` (proposed)
+- change: `posture-bp-only-and-panel-guard` (proposed)

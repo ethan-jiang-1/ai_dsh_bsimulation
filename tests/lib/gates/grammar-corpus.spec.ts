@@ -134,7 +134,10 @@ function baseline(gate: string): string {
       writeScenarios(run)
       writeAssessment(run)
     }
-    if (gate === 'panel') writePanel(run)
+    if (gate === 'panel') {
+      writeBasis(run)
+      writePanel(run)
+    }
     if (gate === 'final') {
       mutateState(run, (state) => { state.phase = 'reviewed' })
       writeBasis(run)

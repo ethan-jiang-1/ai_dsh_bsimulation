@@ -5,9 +5,11 @@ import { bsim } from './env.ts'
 /**
  * A filled H0 frame; the negative tests write their own broken variants.
  * @param {string} runDir
+ * @param {{ evidence?: string }} [options]
  * @returns {void}
  */
-export function writeFrame(runDir: string): void {
+export function writeFrame(runDir: string, options: { readonly evidence?: string } = {}): void {
+  const evidence = options.evidence ?? 'bp_only'
   fs.writeFileSync(
     path.join(runDir, 'frame/GOAL.md'),
     [
@@ -56,7 +58,7 @@ export function writeFrame(runDir: string): void {
       '| field | value | source | note |',
       '|---|---|---|---|',
       '| family | underwriting | derived | unit economics decide this plan |',
-      '| evidence | bp_only | declared | |',
+      `| evidence | ${evidence} | declared | |`,
       '| output | brief | declared | |',
       '',
     ].join('\n'),

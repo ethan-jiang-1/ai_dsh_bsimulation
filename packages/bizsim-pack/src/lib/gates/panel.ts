@@ -1,8 +1,9 @@
 import path from 'node:path'
+import { RECOMMENDATIONS } from '../brief-core.ts'
 import { isPlaceholderText, labeledLines, parseDocument, unfencedText } from '../document.ts'
 import { sectionBody, sectionContentLines, topHeaderValue } from '../md.ts'
-import { caseFiles } from '../read.ts'
-import { readState } from '../state.ts'
+import { caseFiles, describeReadFailure, readJsonObject } from '../read.ts'
+import { effectiveStateSchemaVersion, readState } from '../state.ts'
 import { asText, errorMessageOf, isRecord } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
 import { gateData } from './gate-data.ts'
@@ -28,7 +29,64 @@ function hasContent(value: unknown): boolean {
   return false
 }
 
-function checkBrief(text: string, runId: string | null = null): string[] {
+const ANCHORING_LABEL_RE = new RegExp([
+  '^(?:recommendation|recommended|verdict|panel\\s*verdict|chair\\s*verdict|final\\s*verdict|decision|conclusion',
+  '|建议|推荐|结论|最终结论|裁决|推荐结论)$',
+].join(''), 'i')
+let cachedLeakedEnumRe: RegExp | null = null
+function leakedEnumRe(): RegExp {
+  // Compute lazily to avoid circular initialization between brief-core.ts and gates/panel.ts.
+  if (!cachedLeakedEnumRe) {
+    const tokens = [
+      ...RECOMMENDATIONS.filter(value => value !== 'go'),
+      ...PANEL_VERDICTS.filter(value => value === 'strong_support' || value === 'strong_oppose'),
+    ]
+    cachedLeakedEnumRe = new RegExp(`\\b(?:${tokens.join('|')})\\b`, 'i')
+  }
+  return cachedLeakedEnumRe
+}
+const INLINE_CONCLUSION_RE = /(?:recommended|recommendation|verdict|推荐结论|建议结论|主控建议|最终结论)\s*[:：]/i
+
+function checkBriefAntiAnchoring(doc: ReturnType<typeof parseDocument>, rows: ReturnType<typeof labeledLines>): string[] {
+  const errors: string[] = []
+  for (const row of rows) {
+    if (ANCHORING_LABEL_RE.test(row.label.trim())) {
+      errors.push(`brief.md: anchoring conclusion label "${row.label}" leaks a verdict into blind review`)
+    }
+  }
+  const unfenced = unfencedText(doc)
+  const enumMatch = leakedEnumRe().exec(unfenced)
+  if (enumMatch) {
+    errors.push(`brief.md: leaked conclusion enum "${enumMatch[0]}" must not appear in blind review brief`)
+  }
+  const inlineMatch = INLINE_CONCLUSION_RE.exec(unfenced)
+  if (inlineMatch) {
+    errors.push(`brief.md: anchoring conclusion marker "${inlineMatch[0].trim()}" must not appear in blind review brief`)
+  }
+  return errors
+}
+
+function loadValidBasisIds(runDir: string): { ids: Set<string> | null; error: string | null } {
+  const res = readJsonObject(runDir, 'basis/basis.json')
+  if (!res.ok) {
+    return {
+      ids: null,
+      error: res.status === 'absent' ? 'missing basis/basis.json for v14+ panel basis_refs check' : `basis/basis.json: ${describeReadFailure(res)}`,
+    }
+  }
+  if (!Array.isArray(res.value.items)) {
+    return { ids: null, error: 'basis/basis.json items must be an array for v14+ panel basis_refs check' }
+  }
+  const ids = new Set<string>()
+  for (const item of res.value.items) {
+    if (isRecord(item) && typeof item.basis_id === 'string' && /^B-\d+$/.test(item.basis_id)) {
+      ids.add(item.basis_id)
+    }
+  }
+  return { ids, error: null }
+}
+
+function checkBrief(text: string, runId: string | null = null, v14 = false): string[] {
   const errors: string[] = []
   const doc = parseDocument(text)
   const rows = labeledLines(doc)
@@ -46,6 +104,7 @@ function checkBrief(text: string, runId: string | null = null): string[] {
   if (!/S-\d+|\bbase\b|\bupside\b|\bdownside\b/i.test(unfenced)) {
     errors.push('brief.md: does not name a scenario input')
   }
+  if (v14) errors.push(...checkBriefAntiAnchoring(doc, rows))
   return errors
 }
 
@@ -265,7 +324,7 @@ function normalizeVerdictFields(record: Record<string, unknown>): Record<string,
   return { ...record, must_answer: record.must_answer_questions }
 }
 
-function checkVerdict(file: string, record: Record<string, unknown>): string[] {
+function checkVerdict(file: string, record: Record<string, unknown>, basisIds: ReadonlySet<string> | null = null): string[] {
   const verdict = normalizeVerdictFields(record)
   const errors: string[] = []
   for (const key of VERDICT_KEYS) {
@@ -295,6 +354,15 @@ function checkVerdict(file: string, record: Record<string, unknown>): string[] {
       errors.push(`${file}: ${key} has no content`)
     }
   }
+  if (basisIds && Array.isArray(verdict.basis_refs)) {
+    for (const ref of verdict.basis_refs) {
+      if (typeof ref !== 'string' || !/^B-\d+$/.test(ref)) {
+        errors.push(`${file}: basis_refs entry "${asText(ref)}" is not a valid B-* id`)
+      } else if (!basisIds.has(ref)) {
+        errors.push(`${file}: basis_refs "${ref}" is not in basis/basis.json`)
+      }
+    }
+  }
   if (Array.isArray(verdict.kill_criteria) && verdict.kill_criteria.length > 0 && !verdict.kill_criteria.some(hasContent)) {
     errors.push(`${file}: kill_criteria has empty items`)
   }
@@ -310,13 +378,18 @@ function checkPanelInner(runDir: string): GateCheckResult {
     if (problem !== null) errors.push(problem)
   }
   let runId: string | null = null
+  let v14 = false
   try {
-    runId = readState(runDir).run_id
+    const state = readState(runDir)
+    runId = state.run_id
+    v14 = (effectiveStateSchemaVersion(runDir, state) ?? 0) >= 14
   } catch {
     runId = null
   }
+  const basisCheck = v14 ? loadValidBasisIds(runDir) : { ids: null, error: null }
+  if (basisCheck.error) errors.push(basisCheck.error)
   const briefPath = path.join(runDir, 'panel/brief.md')
-  if (files.kind(briefPath) === 'file') errors.push(...checkBrief(files.read(briefPath), runId))
+  if (files.kind(briefPath) === 'file') errors.push(...checkBrief(files.read(briefPath), runId, v14))
   const panelPath = path.join(runDir, 'panel/PANEL.md')
   const panelReadable = files.kind(panelPath) === 'file'
   if (panelReadable) errors.push(...checkPanelReport(files.read(panelPath)))
@@ -353,7 +426,7 @@ function checkPanelInner(runDir: string): GateCheckResult {
       verdicts.push(parsed.verdict)
       if (typeof parsed.lens === 'string' && parsed.lens.trim() !== '') lenses.push(parsed.lens.trim().toLowerCase())
       try {
-        errors.push(...checkVerdict(file, parsed))
+        errors.push(...checkVerdict(file, parsed, basisCheck.ids))
       } catch (error) {
         errors.push(`${rel}: ${errorMessageOf(error)}`)
       }

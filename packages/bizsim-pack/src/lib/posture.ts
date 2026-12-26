@@ -2,6 +2,7 @@ import path from 'node:path'
 import { caseFiles } from './read.ts'
 import { GrammarError, isPlaceholderText, type DocumentTable } from './document.ts'
 import { sectionTable } from './md.ts'
+import { errorMessageOf } from './value.ts'
 
 /** The three declared rows; `conventions` is optional and free text. */
 export const POSTURE_FIELDS = ['family', 'evidence', 'output'] as const
@@ -110,6 +111,60 @@ export function readPosture(runDir: string): ParsedPosture {
   const file = path.join(runDir, 'frame/GOAL.md')
   if (!files.exists(file)) return { present: false, rows: [], errors: [] }
   return parsePosture(files.read(file))
+}
+
+/** Fail-closed result of reading the `evidence` posture row from `frame/GOAL.md`. */
+export type EvidencePostureResult =
+  | { readonly status: 'ok'; readonly evidence: string | null }
+  | { readonly status: 'unreadable'; readonly error: string }
+
+/**
+ * Read the declared `evidence` posture from `frame/GOAL.md` fail-closed.
+ * Absent `frame/GOAL.md`, absent `## Run posture`, or an unfilled scaffold
+ * placeholder returns `{ status: 'ok', evidence: null }`; symlinks, directories,
+ * read failures, grammar faults, missing/duplicate `evidence` rows, or invalid
+ * enums return `{ status: 'unreadable', error }`.
+ */
+export function readEvidencePosture(runDir: string): EvidencePostureResult {
+  const files = caseFiles(runDir)
+  const file = path.join(runDir, 'frame/GOAL.md')
+  let kind: ReturnType<typeof files.kind>
+  try {
+    kind = files.kind(file)
+  } catch (error) {
+    return { status: 'unreadable', error: `frame/GOAL.md unreadable: ${errorMessageOf(error)}` }
+  }
+  if (kind === 'missing') return { status: 'ok', evidence: null }
+  if (kind !== 'file') {
+    return { status: 'unreadable', error: `frame/GOAL.md is ${kind}, expected regular file` }
+  }
+  let text: string
+  try {
+    text = files.read(file)
+  } catch (error) {
+    return { status: 'unreadable', error: `frame/GOAL.md unreadable: ${errorMessageOf(error)}` }
+  }
+  const parsed = parsePosture(text)
+  if (!parsed.present) return { status: 'ok', evidence: null }
+  const grammarFault = parsed.errors.find(err => /^G\d+:/.test(err))
+  if (grammarFault) return { status: 'unreadable', error: `frame/GOAL.md posture invalid: ${grammarFault}` }
+  const evidenceRows = parsed.rows.filter(row => row.field === 'evidence')
+  if (evidenceRows.length !== 1) {
+    return {
+      status: 'unreadable',
+      error: `frame/GOAL.md posture must declare exactly one evidence row (found ${evidenceRows.length})`,
+    }
+  }
+  const value = (evidenceRows[0]?.value ?? '').trim()
+  if (placeholder(value)) return { status: 'ok', evidence: null }
+  const allowed = POSTURE_VALUES.evidence ?? []
+  if (!allowed.includes(value)) {
+    return {
+      status: 'unreadable',
+      error: `frame/GOAL.md posture evidence value "${value}" is not one of ${allowed.join('|')}`,
+    }
+  }
+  return { status: 'ok', evidence: value }
 }
 
 /** One derived line for the compass; `none` when the table is absent or invalid. */

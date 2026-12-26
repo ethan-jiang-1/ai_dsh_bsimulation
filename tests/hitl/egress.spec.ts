@@ -139,6 +139,34 @@ test('a restricted source denies web even with a plan', () => {
   assert.match(webEgressDecision(runDir, 'web_fetch', { url: URL_A })?.reason ?? '', /restricted/)
 })
 
+test('bp_only posture denies web_fetch even with an approved plan and corrupt GOAL.md fails closed', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  writePlan(runDir)
+  const goalPath = path.join(runDir, 'frame/GOAL.md')
+  fs.mkdirSync(path.dirname(goalPath), { recursive: true })
+  const postureTable = (ev: string) => [
+    '## Run posture',
+    '',
+    '| field | value | source | note |',
+    '|---|---|---|---|',
+    '| family | underwriting | declared | |',
+    `| evidence | ${ev} | declared | |`,
+    '| output | brief | declared | |',
+  ].join('\n')
+
+  fs.writeFileSync(goalPath, postureTable('bp_only'), 'utf8')
+  const bpOnlyDeny = webEgressDecision(runDir, 'web_fetch', { url: URL_A })
+  assert.equal(bpOnlyDeny?.info?.code, 'BIZSIM_WEB_BP_ONLY')
+
+  fs.writeFileSync(goalPath, postureTable('invalid_enum'), 'utf8')
+  const corruptDeny = webEgressDecision(runDir, 'web_fetch', { url: URL_A })
+  assert.equal(corruptDeny?.info?.code, 'BIZSIM_WEB_POSTURE_UNREADABLE')
+
+  fs.writeFileSync(goalPath, postureTable('public_research'), 'utf8')
+  assert.equal(webEgressDecision(runDir, 'web_fetch', { url: URL_A }), null)
+})
+
 test('a legacy run delegates', () => {
   const runDir = freshRun({ type: 'quick_review' })
   const file = path.join(runDir, 'state.json')

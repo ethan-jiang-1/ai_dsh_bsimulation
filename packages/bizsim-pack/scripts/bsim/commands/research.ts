@@ -18,8 +18,19 @@ import {
   writePlan,
 } from '../../../src/lib/research.ts'
 import { writeTransaction } from '../../../src/lib/write.ts'
+import { readEvidencePosture } from '../../../src/lib/posture.ts'
 import { nowIso, withGuardedCaseLock, withLock } from '../../../src/lib/state.ts'
 import { errorCodeOf } from '../../../src/lib/value.ts'
+
+function assertResearchAllowedByPosture(runDir: string, verb: string): void {
+  const posture = readEvidencePosture(runDir)
+  if (posture.status === 'unreadable') {
+    throw new Error(`research ${verb} refused: ${posture.error}`)
+  }
+  if (posture.evidence === 'bp_only') {
+    throw new Error(`research ${verb} refused: frame/GOAL.md declares evidence: bp_only`)
+  }
+}
 
 const plan = {
   usage: 'bsim research plan <runDir> --file <plan.json>',
@@ -57,6 +68,7 @@ const plan = {
       if (status === 'blocked' || status === 'superseded' || state.phase === 'closed') {
         throw new Error(`research plan refused: case is ${status === 'blocked' || status === 'superseded' ? status : 'closed'}`)
       }
+      assertResearchAllowedByPosture(runDir, 'plan')
       writePlan(runDir, data)
     })
     process.stdout.write(`wrote research/plan.json (${data.urls.length} URL(s)); approve it before execution\n`)
@@ -77,6 +89,7 @@ const approve = {
     const planId = requireText(flags, 'plan')
     const owner = optionalText(flags, 'owner', 'human')
     const id = withLock(runDir, () => {
+      assertResearchAllowedByPosture(runDir, 'approve')
       const currentPlan = readPlan(runDir)
       if (currentPlan.plan_id !== planId) throw new Error(`research plan is ${currentPlan.plan_id}, not ${planId}`)
       if (currentPlan.status !== 'draft') throw new Error(`research plan is already ${currentPlan.status}`)

@@ -7,6 +7,7 @@ import {
   POSTURE_FIELDS,
   parsePosture,
   postureSummary,
+  readEvidencePosture,
   readPosture,
 } from '../../../packages/bizsim-pack/src/lib/posture.ts'
 
@@ -160,6 +161,67 @@ test('readPosture and postureSummary degrade to none', () => {
       'utf8',
     )
     assert.equal(postureSummary(runDir), 'none', 'an invalid table never renders a summary')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('readEvidencePosture distinguishes bp_only, public_research, placeholder/absent, and unreadable/symlink GOAL.md', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-ev-posture-'))
+  try {
+    const runDir = path.join(root, 'case')
+    fs.mkdirSync(runDir)
+    assert.deepEqual(readEvidencePosture(runDir), { status: 'ok', evidence: null })
+
+    fs.mkdirSync(path.join(runDir, 'frame'), { recursive: true })
+    fs.writeFileSync(path.join(runDir, 'frame/GOAL.md'), VALID, 'utf8')
+    assert.deepEqual(readEvidencePosture(runDir), { status: 'ok', evidence: 'bp_only' })
+
+    fs.writeFileSync(
+      path.join(runDir, 'frame/GOAL.md'),
+      TABLE([
+        '| family | underwriting | declared |  |',
+        '| evidence | public_research | declared |  |',
+        '| output | brief | declared |  |',
+      ]),
+      'utf8',
+    )
+    assert.deepEqual(readEvidencePosture(runDir), { status: 'ok', evidence: 'public_research' })
+
+    fs.writeFileSync(
+      path.join(runDir, 'frame/GOAL.md'),
+      TABLE([
+        '| family | <underwriting> | derived | <why> |',
+        '| evidence | <bp_only / public_research> | declared |  |',
+        '| output | <brief> | declared |  |',
+      ]),
+      'utf8',
+    )
+    assert.deepEqual(readEvidencePosture(runDir), { status: 'ok', evidence: null })
+
+    fs.writeFileSync(
+      path.join(runDir, 'frame/GOAL.md'),
+      TABLE(['| family | underwriting | declared |  |', '| evidence | web | declared |  |', '| output | brief | declared |  |']),
+      'utf8',
+    )
+    assert.equal(readEvidencePosture(runDir).status, 'unreadable')
+
+    fs.writeFileSync(
+      path.join(runDir, 'frame/GOAL.md'),
+      TABLE(['| family | underwriting | declared |  |', '| output | brief | declared |  |']),
+      'utf8',
+    )
+    assert.equal(readEvidencePosture(runDir).status, 'unreadable')
+
+    const outside = path.join(root, 'outside-goal.md')
+    fs.writeFileSync(outside, VALID, 'utf8')
+    fs.rmSync(path.join(runDir, 'frame/GOAL.md'))
+    fs.symlinkSync(outside, path.join(runDir, 'frame/GOAL.md'))
+    assert.equal(readEvidencePosture(runDir).status, 'unreadable')
+
+    fs.rmSync(path.join(runDir, 'frame/GOAL.md'))
+    fs.mkdirSync(path.join(runDir, 'frame/GOAL.md'))
+    assert.equal(readEvidencePosture(runDir).status, 'unreadable')
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }

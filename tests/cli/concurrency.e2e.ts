@@ -350,6 +350,8 @@ describe.concurrent('bsim concurrency', () => {
 
   test('concurrent research approve, record, and accept serialize under withLock without duplicate IDs or desync', async () => {
     const runDir = initViaCli('quick_review', { seed: true })
+    const goalPath = path.join(runDir, 'frame/GOAL.md')
+    fs.writeFileSync(goalPath, fs.readFileSync(goalPath, 'utf8').replace('| evidence | bp_only |', '| evidence | public_research |'), 'utf8')
     const urls = [1, 2, 3, 4].map(i => `https://example.com/evidence-${i}`)
     const planFile = path.join(path.dirname(runDir), `plan-${process.pid}.json`)
     fs.writeFileSync(planFile, JSON.stringify({

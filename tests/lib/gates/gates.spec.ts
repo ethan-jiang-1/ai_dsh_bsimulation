@@ -85,6 +85,11 @@ test('checkPanel accepts Chinese split/dissent consensus phrasing when verdicts 
   const runDir = path.join(root, 'run')
   initRun({ runDir, bpPath: bp, runType: 'stress_test', language: 'zh' })
   const runId = (JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')) as RunState).run_id
+  fs.mkdirSync(path.join(runDir, 'basis'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'basis/basis.json'), JSON.stringify({
+    schema: 1,
+    items: [{ basis_id: 'B-001', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', value: '100', unit: 'CNY', time_scope: 'annual', materiality: 'decision_critical', use_mode: 'base', status: 'usable', confidence: 'high', frame_ref: '', route_or_revisit: '' }],
+  }, null, 2), 'utf8')
   fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true })
   fs.writeFileSync(path.join(runDir, 'panel/RUBRIC.md'), '# Rubric\n\n## Scale\n\n1-5\n\n## Axes\n\n- market fit\n', 'utf8')
   fs.writeFileSync(path.join(runDir, 'panel/brief.md'), `# Panel brief\n\n- Run: ${runId}\n- Question: Proceed?\n- Basis: B-001 cash reserve\n- Scenarios: base vs downside\n`, 'utf8')
@@ -164,6 +169,11 @@ function makePanelCase(verdictList: string[], consensus: string, dissent = 'None
   const runDir = path.join(root, 'runs', 'case-p')
   initRun({ runDir, bpPath: bp, runType: 'decision_review' })
   const runId = path.basename(runDir)
+  fs.mkdirSync(path.join(runDir, 'basis'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'basis/basis.json'), JSON.stringify({
+    schema: 1,
+    items: [{ basis_id: 'B-001', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', value: '100', unit: 'CNY', time_scope: 'annual', materiality: 'decision_critical', use_mode: 'base', status: 'usable', confidence: 'high', frame_ref: '', route_or_revisit: '' }],
+  }, null, 2), 'utf8')
   fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true })
   fs.writeFileSync(path.join(runDir, 'panel/RUBRIC.md'), '# Rubric\n\n## Scale\n\n1-5\n\n## Axes\n\n- market fit\n', 'utf8')
   fs.writeFileSync(path.join(runDir, 'panel/brief.md'), `# Panel brief\n\n- Run: ${runId}\n- Question: Proceed?\n- Basis: B-001 cash reserve\n- Scenarios: base vs downside\n`, 'utf8')

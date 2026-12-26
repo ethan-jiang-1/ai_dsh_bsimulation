@@ -67,6 +67,13 @@ interface PanelVerdictInput {
 }
 
 function writePanel(runDir: string, verdicts: PanelVerdictInput[]) {
+  if (!fs.existsSync(path.join(runDir, 'basis/basis.json'))) {
+    fs.mkdirSync(path.join(runDir, 'basis'), { recursive: true })
+    fs.writeFileSync(path.join(runDir, 'basis/basis.json'), JSON.stringify({
+      schema: 1,
+      items: [{ basis_id: 'B-001', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', value: '120', unit: 'seats', time_scope: 'annual', materiality: 'decision_critical', use_mode: 'base', status: 'usable', confidence: 'high', frame_ref: '', route_or_revisit: '' }],
+    }, null, 2), 'utf8')
+  }
   fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true })
   fs.writeFileSync(path.join(runDir, 'panel/RUBRIC.md'), '# Panel rubric\n', 'utf8')
   fs.writeFileSync(path.join(runDir, 'panel/PANEL.md'), '# PANEL\n\nConsensus: conditional.\nDissent: ops.\nConditions: pilot below 10% churn.\nUnanswered: who owns renewal?\n', 'utf8');
@@ -474,6 +481,76 @@ test('final gate requires a real DEC reference and non-empty open gaps', () => {
   const noGaps = runGate(runDir, 'final')
   assert.equal(noGaps.ok, false)
   assert.match(noGaps.errors.join('; '), /Open gaps is empty/)
+})
+
+test('v14 panel gate requires existing basis_refs and rejects anchoring conclusions in panel/brief.md while v13 stays exempt', () => {
+  const verdictBase = {
+    verdict: 'conditional',
+    confidence: 3,
+    top_strengths: ['margin'],
+    top_risks: ['churn'],
+    must_answer: ['renewal owner'],
+    kill_criteria: ['churn > 10%'],
+    basis_refs: ['B-001'],
+  }
+
+  // v14 valid neutral brief + existing B-001 passes.
+  const runDir = freshRun({ type: 'decision_review' })
+  writeBasis(runDir)
+  writePanel(runDir, [verdictBase, verdictBase, verdictBase])
+  writeFilledBrief(runDir)
+  const briefPath = path.join(runDir, 'panel/brief.md')
+  fs.writeFileSync(
+    briefPath,
+    fs.readFileSync(briefPath, 'utf8').replace('- Decision question: price the second year?', '- Decision question: Should we go ahead or stop?'),
+    'utf8',
+  )
+  assert.equal(runGate(runDir, 'panel').ok, true, runGate(runDir, 'panel').errors.join('; '))
+
+  // v14 unknown B-999 and non-B-* basis_refs fail.
+  fs.writeFileSync(
+    path.join(runDir, 'panel/verdicts/cfo.json'),
+    JSON.stringify({ lens: 'cfo', ...verdictBase, basis_refs: ['B-999'] }),
+    'utf8',
+  )
+  assert.match(runGate(runDir, 'panel').errors.join('; '), /B-999/)
+  fs.writeFileSync(
+    path.join(runDir, 'panel/verdicts/cfo.json'),
+    JSON.stringify({ lens: 'cfo', ...verdictBase, basis_refs: ['SRC-1'] }),
+    'utf8',
+  )
+  assert.match(runGate(runDir, 'panel').errors.join('; '), /SRC-1/)
+
+  // Restore valid verdict, test anchoring conclusion labels and leaked enums in brief.md.
+  fs.writeFileSync(path.join(runDir, 'panel/verdicts/cfo.json'), JSON.stringify({ lens: 'cfo', ...verdictBase }), 'utf8')
+  const baseBrief = fs.readFileSync(briefPath, 'utf8')
+  for (const leak of [
+    '- Recommendation: proceed now',
+    '- Verdict: hold',
+    '- 结论: 建议推进',
+    '- Note: leaning conditional_go pending pilot',
+    '- Note: likely no_go without funding',
+    '- Note: watch insufficient_evidence risk',
+    '- Note: expect strong_oppose from finance',
+    '- Note: expecting strong_support',
+  ]) {
+    fs.writeFileSync(briefPath, `${baseBrief}\n${leak}\n`, 'utf8')
+    const res = runGate(runDir, 'panel')
+    assert.equal(res.ok, false, `v14 must reject anchoring line: ${leak}`)
+  }
+
+  // v13 remains exempt from both new checks.
+  const statePath = path.join(runDir, 'state.json')
+  const stateDoc = JSON.parse(fs.readFileSync(statePath, 'utf8')) as RunState
+  stateDoc.run_schema_version = 13
+  fs.writeFileSync(statePath, `${JSON.stringify(stateDoc, null, 2)}\n`, 'utf8')
+  fs.writeFileSync(
+    path.join(runDir, 'panel/verdicts/cfo.json'),
+    JSON.stringify({ lens: 'cfo', ...verdictBase, basis_refs: ['B-999'] }),
+    'utf8',
+  )
+  fs.writeFileSync(briefPath, `${baseBrief}\n- Recommendation: conditional_go\n`, 'utf8')
+  assert.equal(runGate(runDir, 'panel').ok, true, 'v13 must remain exempt from v14 panel rules')
 })
 
 test('panel gate requires the brief to name Basis and scenario inputs', () => {

@@ -191,7 +191,7 @@ test('research approval follows later revocation and block state', () => {
   const r = path.join(root, 'case-res', 'runs', 'case-res')
   const url = 'https://example.com/report'
   initRun({ runDir: r, bpPath: BP, runType: 'quick_review', question: 'q' })
-  writeFrame(r)
+  writeFrame(r, { evidence: 'public_research' })
   writeBasis(r)
   setState(r, { phase: 'basis', status: 'draft_by_agent' })
   const approveId = appendDecision(r, { type: 'research_approve', option: 'approve', owner: 'operator', note: 'plan=P1' })
@@ -288,7 +288,7 @@ test('sources and digest tolerate escaped URL pipes and reordered source columns
   const root = tempDir('843')
   const runA = path.join(root, 'pipe', 'runs', 'case-pipe')
   initRun({ runDir: runA, bpPath: BP, runType: 'quick_review', question: 'q' })
-  writeFrame(runA)
+  writeFrame(runA, { evidence: 'public_research' })
   writeBasis(runA)
   setState(runA, { phase: 'basis', status: 'draft_by_agent' })
   const pipeUrl = 'https://example.com/api?fields=a|b'
@@ -313,7 +313,7 @@ test('sources and digest tolerate escaped URL pipes and reordered source columns
 
   const runB = path.join(root, 'reorder', 'runs', 'case-reorder')
   initRun({ runDir: runB, bpPath: BP, runType: 'quick_review', question: 'q' })
-  writeFrame(runB)
+  writeFrame(runB, { evidence: 'public_research' })
   writeBasis(runB)
   setState(runB, { phase: 'basis', status: 'draft_by_agent' })
   const basisPath = path.join(runB, 'basis/BASIS.md')

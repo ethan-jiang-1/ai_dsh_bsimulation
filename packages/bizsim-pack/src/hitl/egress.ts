@@ -3,6 +3,7 @@ import { SHELL_TOOLS, WRITE_TOOLS, argCommandOf, argPathsOf } from '../host/trac
 import { adoptionGuardsRejection } from '../lib/brief-core.ts'
 import { decisionRejection } from '../lib/decisions.ts'
 import { pendingBlockRequest } from '../lib/ledger.ts'
+import { readEvidencePosture } from '../lib/posture.ts'
 import { researchApprovalOf } from '../lib/research.ts'
 import {
   RECURSIVE_COPY_FLAG,
@@ -1595,6 +1596,20 @@ export function webEgressDecision(scope: unknown, toolName: string, args: unknow
   const state = stateRes.value
   if (typeof state.run_schema_version !== 'number' || !Number.isInteger(state.run_schema_version) || state.run_schema_version < 2) {
     return null
+  }
+
+  const evidencePosture = readEvidencePosture(runDir)
+  if (evidencePosture.status === 'unreadable') {
+    return denyPolicy(
+      BIZSIM_ERROR_CODES.WEB_POSTURE_UNREADABLE,
+      `web access denied: ${evidencePosture.error}`,
+    )
+  }
+  if (evidencePosture.evidence === 'bp_only') {
+    return denyPolicy(
+      BIZSIM_ERROR_CODES.WEB_BP_ONLY,
+      'web access denied: frame/GOAL.md declares evidence: bp_only; external research is disallowed in this run',
+    )
   }
 
   if (!ledgerRes.ok) {

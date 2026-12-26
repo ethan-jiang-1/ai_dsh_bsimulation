@@ -32,6 +32,7 @@ interface BasisJson {
 function makePanelRun(verdicts: (string | undefined)[][] | string[][], { language = 'zh', fullwidthBrief = false }: { language?: string; fullwidthBrief?: boolean } = {}) {
   const runDir = freshRun({ type: 'stress_test', language } as { type?: string })
   const runId = readState(runDir).run_id
+  writeBasis(runDir)
   fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true })
   writeFile(path.join(runDir, 'panel/RUBRIC.md'), '# Rubric\n\n## Scale\n\n1-5\n\n## Axes\n\n- market fit\n')
   const sep = fullwidthBrief ? '：' : ': '

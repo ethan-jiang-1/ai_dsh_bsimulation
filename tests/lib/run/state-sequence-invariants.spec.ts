@@ -72,7 +72,7 @@ function setState(runDir: string, patch: Record<string, unknown>): void {
 /** Seed a reviewed quick_review run without going through the CLI. */
 function seedReviewedCase(runDir: string): void {
   initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'Should we launch?' })
-  writeFrame(runDir)
+  writeFrame(runDir, { evidence: 'public_research' })
   writeBasis(runDir)
   const digest = basisDigest(runDir)
   setState(runDir, { phase: 'basis', status: 'draft_by_agent', basis_digest: digest })
@@ -273,7 +273,7 @@ test('sequence: research approve → reject → approve → block invalidates ap
   const root = tempDir('research')
   const runDir = path.join(root, 'ws', 'runs', 'case-res')
   initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'q' })
-  writeFrame(runDir)
+  writeFrame(runDir, { evidence: 'public_research' })
   writeBasis(runDir)
   setState(runDir, { phase: 'basis', status: 'draft_by_agent' })
   writeCurrent(runDir)

@@ -27,7 +27,7 @@ function setState(runDir: string, patch: Record<string, unknown>): void {
 
 async function recordBacktickSource(runDir: string, root: string): Promise<void> {
   initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'q' })
-  writeFrame(runDir)
+  writeFrame(runDir, { evidence: 'public_research' })
   writeBasis(runDir)
   setState(runDir, { phase: 'basis', status: 'draft_by_agent' })
   const url = 'https://example.com/a`b'
@@ -59,7 +59,7 @@ async function recordBacktickSource(runDir: string, root: string): Promise<void>
 
 async function recordUrlSource(runDir: string, root: string, url: string): Promise<void> {
   initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'q' })
-  writeFrame(runDir)
+  writeFrame(runDir, { evidence: 'public_research' })
   writeBasis(runDir)
   setState(runDir, { phase: 'basis', status: 'draft_by_agent' })
   const planFile = path.join(root, 'plan.json')
@@ -100,7 +100,7 @@ test('research record round-trips a backtick and backslash URL through checkSour
   const root2 = tempDir('research-backslash')
   const runDir2 = path.join(root2, 'case')
   initRun({ runDir: runDir2, bpPath: BP, runType: 'quick_review', question: 'q' })
-  writeFrame(runDir2)
+  writeFrame(runDir2, { evidence: 'public_research' })
   writeBasis(runDir2)
   setState(runDir2, { phase: 'basis', status: 'draft_by_agent' })
   const url = 'https://example.com/a\\b'

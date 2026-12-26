@@ -40,6 +40,8 @@ function planFile() {
 function plannedAtBasis() {
   return cachedCliTemplate('research:plannedAtBasis', () => {
     const runDir = initViaCli('quick_review', { seed: true })
+    const goalPath = path.join(runDir, 'frame/GOAL.md')
+    fs.writeFileSync(goalPath, fs.readFileSync(goalPath, 'utf8').replace('| evidence | bp_only |', '| evidence | public_research |'), 'utf8')
     assert.equal(bsim(['research', 'plan', runDir, '--file', planFile()]).status, 0)
     assert.equal(bsim(['research', 'approve', runDir, '--plan', 'RP-1', '--owner', 'operator']).status, 0)
     advanceViaCli(runDir, ['framed', 'basis'])
@@ -113,6 +115,40 @@ test('record is pre-simulation and approve needs a plan', async () => {
   const late = await runCliInProcess(['research', 'record', simDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y'])
   assert.equal(late.status, 2)
   assert.match(late.stderr, /pre-simulation/)
+})
+
+test('bsim research plan and approve refuse bp_only and corrupt GOAL.md posture', async () => {
+  const bpOnlyRun = initViaCli('quick_review', { seed: true })
+  const goalPath = path.join(bpOnlyRun, 'frame/GOAL.md')
+  fs.writeFileSync(goalPath, [
+    '## Run posture',
+    '',
+    '| field | value | source | note |',
+    '|---|---|---|---|',
+    '| family | underwriting | declared | |',
+    '| evidence | bp_only | declared | |',
+    '| output | brief | declared | |',
+  ].join('\n'), 'utf8')
+  const blockedPlan = await runCliInProcess(['research', 'plan', bpOnlyRun, '--file', planFile()])
+  assert.equal(blockedPlan.status, 2)
+  assert.match(blockedPlan.stderr, /bp_only/i)
+
+  // Seed a draft plan under public_research, then flip GOAL.md to bp_only before approve.
+  const flipRun = plannedAtBasis()
+  const flipGoal = path.join(flipRun, 'frame/GOAL.md')
+  const flipPlan = path.join(flipRun, 'research/plan.json')
+  const rawPlan = JSON.parse(fs.readFileSync(flipPlan, 'utf8')) as Record<string, unknown>
+  rawPlan.status = 'draft'
+  fs.writeFileSync(flipPlan, `${JSON.stringify(rawPlan, null, 2)}\n`, 'utf8')
+  fs.writeFileSync(flipGoal, fs.readFileSync(flipGoal, 'utf8').replace('| evidence | public_research |', '| evidence | bp_only |'), 'utf8')
+  const blockedApprove = await runCliInProcess(['research', 'approve', flipRun, '--plan', 'RP-1', '--owner', 'operator'])
+  assert.equal(blockedApprove.status, 2)
+  assert.match(blockedApprove.stderr, /bp_only/i)
+
+  fs.writeFileSync(flipGoal, fs.readFileSync(flipGoal, 'utf8').replace('| evidence | bp_only |', '| evidence | bogus |'), 'utf8')
+  const corruptApprove = await runCliInProcess(['research', 'approve', flipRun, '--plan', 'RP-1', '--owner', 'operator'])
+  assert.equal(corruptApprove.status, 2)
+  assert.match(corruptApprove.stderr, /posture/i)
 })
 
 test('accept needs reviewed and a real DEC reviewer', async () => {
@@ -198,6 +234,8 @@ test('research plan and approve succeed in basis phase before basis_authorize', 
   assert.equal((await runCliInProcess(['advance', runDir, '--to', 'basis'])).status, 0)
   assert.equal(readState(runDir).phase, 'basis')
   seedReviewed(runDir)
+  const goalPath = path.join(runDir, 'frame/GOAL.md')
+  fs.writeFileSync(goalPath, fs.readFileSync(goalPath, 'utf8').replace('| evidence | bp_only |', '| evidence | public_research |'), 'utf8')
 
   assert.equal((await runCliInProcess(['research', 'plan', runDir, '--file', planFile()])).status, 0)
   const approveAtBasis = await runCliInProcess(['research', 'approve', runDir, '--plan', 'RP-1', '--owner', 'operator'])
@@ -208,6 +246,8 @@ test('research plan and approve succeed in basis phase before basis_authorize', 
   assert.equal(record.status, 0, record.stderr)
 
   const lateRun = reviewedViaCli('quick_review', ['framed', 'basis', 'simulated'])
+  const lateGoal = path.join(lateRun, 'frame/GOAL.md')
+  fs.writeFileSync(lateGoal, fs.readFileSync(lateGoal, 'utf8').replace('| evidence | bp_only |', '| evidence | public_research |'), 'utf8')
   assert.equal((await runCliInProcess(['research', 'plan', lateRun, '--file', planFile()])).status, 0)
   const approveAtSimulated = await runCliInProcess(['research', 'approve', lateRun, '--plan', 'RP-1', '--owner', 'operator'])
   assert.equal(approveAtSimulated.status, 2)
