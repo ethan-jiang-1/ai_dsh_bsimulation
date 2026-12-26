@@ -107,7 +107,7 @@ The client store SHALL retain prior projection data with `syncStale: true` and `
 
 ### Requirement: Blank Lead Quickstart dock and case document actions stay scoped and draft-only
 
-Blank Lead sessions SHALL preserve the native composer, workspace, pace, shortcuts, headless locale sync and three responsive intake cards. The guide and example SHALL be read-only and preserve the originating conversation.
+Blank Lead sessions SHALL preserve the native composer, workspace, pace, shortcuts, headless locale sync, three responsive intake cards, and a bilingual folder-import readability receipt (ready confirmation when clean; warning with expandable file/notice breakdown and zero `raw/` links when partial, `raw_only`, scanned, skipped, or BP-truncated). The guide and example SHALL be read-only and preserve the originating conversation.
 
 #### Scenario: Quickstart dock enforces 4-guard isolation and only populates draft
 
@@ -136,3 +136,8 @@ Blank Lead sessions SHALL preserve the native composer, workspace, pace, shortcu
 - **WHEN** the third card opens the example result directly or the user navigates from the guide and returns, including with attachments or a blocked composer
 - **THEN** the view fetches the bundled `cafe-payback` specimen projection and studio model to mount the native read-only Decision Desk dossier (with `bizsim/final?specimen=cafe-payback` link) and three-slider `WhatIfLab` (daily cups, unit price, monthly fixed cost; Reset restores `240` / `26` / `75000`; `150`/`151` and `271`/`272` boundaries accurate) without writing drafts, invoking a model, creating a session or case, or listing the specimen in `Cases`
 - **AND** if the specimen is missing, invalid, or lacks valid drivers, the view falls back honestly to the static worked walkthrough with zero `<input>` sliders, and the original session, draft, and attachments remain intact
+
+#### Scenario: Folder import readability receipt distinguishes clean imports from blind spots without dead raw links
+
+- **WHEN** a folder import completes in `zh` or `en` with a clean summary versus `rawOnly`, `scannedPdf`, `skipped`, `bpTruncated`, or partial file notices
+- **THEN** clean imports show `bsim-intake-cue--ready` with the all-clear confirmation and no warning drawer, while imports with gaps show `bsim-intake-cue--warn`, categorized counts, and an expandable `<details>` list naming affected files and localized notices without rendering any `input/materials/raw/` link

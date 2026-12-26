@@ -78,4 +78,4 @@ type: Feature
 ## 落地关联
 
 - change: `ingest-coverage-contract` (archived 2026-12-26)
-- change: `ingest-receipt-cockpit` (proposed)
+- change: `ingest-receipt-cockpit` (archived 2026-12-26)
