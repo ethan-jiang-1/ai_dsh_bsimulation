@@ -77,4 +77,4 @@ repo-side 的证据工具本身不够可信：
 
 ## 落地关联
 
-- change: `closeout-review-binding` (proposed)
+- change: `closeout-review-binding` (archived 2026-12-27)

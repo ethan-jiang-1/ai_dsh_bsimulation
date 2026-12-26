@@ -80,6 +80,7 @@
 | [2026-12-26-unit-payback-closed-formulas](2026-12-26-unit-payback-closed-formulas/proposal.md) | 2026-12-26 | artifacts/scenarios | 0 | 2 | 0 | The [approved IA-1 card](../../../_backlog/issues/2026-12-26-ux-v9-first-run-trust-and-brand.md) requires native deterministic math (AC5) for the caf… | — |
 | [2026-12-26-v14-receipt-and-trace-hardening](2026-12-26-v14-receipt-and-trace-hardening/proposal.md) | 2026-12-26 | run/gates, run/protocol | 0 | 2 | 0 | Acceptance review on Issue `03` (`human-ask-receipts-v14` + `independent-review-tamper-audit`) reproduced three concrete defense bypasses on `v14+`: … | — |
 | [2026-12-26-whatif-multi-scenario-calc](2026-12-26-whatif-multi-scenario-calc/proposal.md) | 2026-12-26 | artifacts/basis, artifacts/scenarios | 0 | 3 | 0 | In `what-if` runs, `bsim calc` currently recomputes only the `base` snapshot in `scenarios/model.json.derived[]`; alternative scenarios (`upside`/`do… | — |
+| [2026-12-27-closeout-review-binding](2026-12-27-closeout-review-binding/proposal.md) | 2026-12-27 | — | 0 | 0 | 0 | closeout 不验证评审看过的代码是否仍是当前树：评审后改一个 code 文件仍可直接 `--apply`。`--review-packet` 只有自由文本，缺机器可比的 `codeDigest` 与结构化 `Attention`/`Dropped`；`page-evidence` 绑 `so… | — |
 
 ## Sealed epochs
 

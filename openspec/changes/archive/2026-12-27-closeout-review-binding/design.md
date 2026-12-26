@@ -50,9 +50,13 @@
 
 - Writing `review-binding.json` changes `docsDigest`, so the first `--apply` after the packet may miss docs-keyed receipts and re-run the scoped lanes; codeDigest stays stable and the later closeout is the single scoped pass.
 - Lane evidence ignores the prose-digest prefix; deliberate because invoking `--apply` rewrites `tasks.md` after the lane run. Only receipts for the exact `codeDigest` count.
-- UI digest intentionally covers client sources/locale/icon, not shared types or server code; a UI change through shared imports is still caught when the client file changes. New UI roots must be added to `PAGE_EVIDENCE_UI_PATHS`.
+- UI digest covers the client build inputs (client sources, locale, icon, and the client-imported shared TS via the tsconfig include globs), not server code; new UI roots must be added to `PAGE_EVIDENCE_UI_PATHS`.
 - `research:archive` cannot choose an editorial archive-index section; it uses a neutral `新归档` table which a human can relocate later.
 
 ## Migration Plan
 
 none — no persisted schema/product profile moves. New review packets write v3 records; existing changes without `review-binding.json` and existing page-evidence v2 records remain readable (grandfathered).
+
+## Review
+
+- subagent:review-closeout-binding-1, 2026-12-27: round 1 CHANGES REQUESTED (cache bypass, alternate archive path, shared TS digest, missing-binding cutoff); round 2 VERDICT: APPROVED after fixes in 9cfe58ae.
