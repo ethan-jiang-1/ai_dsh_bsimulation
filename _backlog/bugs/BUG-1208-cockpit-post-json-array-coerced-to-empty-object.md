@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-26
 severity: P1
 source: audit
@@ -48,10 +48,27 @@ pnpm exec vitest run --config vitest.config.ts -t "POST JSON routes reject array
 
 - 先红: `pnpm exec vitest run --config vitest.config.ts -t "POST JSON routes reject arrays, primitives, and null with 400 expected a JSON object" tests/lib/cockpit/routes-adversarial.spec.ts` -> AssertionError: `/bizsim/cases/new body=[] must report expected a JSON object ('question must be a non-empty single line' !== 'expected a JSON object')`
 - 后绿: `pnpm build:pack && pnpm test:spec` (165s PASS) && `pnpm test:e2e` (173s PASS)
-- 变异: pnpm backlog:prove-red BUG-1208-cockpit-post-json-array-coerced-to-empty-object (待实跑覆盖)
+- 变异: `pnpm backlog:prove-red BUG-1208-cockpit-post-json-array-coerced-to-empty-object` RED GREEN
 
 ```diff
-pending
+diff --git b/packages/bizsim-pack/src/cockpit/routes.ts a/packages/bizsim-pack/src/cockpit/routes.ts
+index 64577ead..35a1f524 100644
+--- b/packages/bizsim-pack/src/cockpit/routes.ts
++++ a/packages/bizsim-pack/src/cockpit/routes.ts
+@@ -686,11 +686,11 @@ async function readPostJsonObject(
+     send(res, 400, { error: errorMessageOf(error) })
+     return null
+   }
+-  if (!isRecord(payload)) {
++  if (!payload || typeof payload !== 'object') {
+     send(res, 400, { error: 'expected a JSON object' })
+     return null
+   }
+-  return payload
++  return isRecord(payload) ? payload : {}
+ }
+ 
+ /**
 ```
 
 ## 修复关联
