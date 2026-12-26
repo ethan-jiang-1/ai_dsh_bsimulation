@@ -74,4 +74,4 @@ type: Feature
 
 ## 落地关联
 
-- change: `human-ask-receipts-v14` (proposed)
+- change: `human-ask-receipts-v14` (archived 2026-12-26)

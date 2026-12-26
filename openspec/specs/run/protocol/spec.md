@@ -44,7 +44,7 @@ In headless mode, automated HITL answers SHALL be read strictly from the active 
 
 ### Requirement: Decisions carry provenance, unique ids, finite phase-bound options, and machine-first ordering
 
-`bsim decide` SHALL append decisions to `decisions/DECISIONS.md` with explicit owner provenance, monotonic `DEC-*` IDs, idempotent `call_id` retry deduplication, and machine-generated facts ahead of user notes, aligned to shared `RunPhase`/`RunStatus` enums. Only finite declared options at valid phase(s) SHALL be accepted; invalid options or wrong phases SHALL fail without appending.
+`bsim decide` SHALL append decisions to `decisions/DECISIONS.md` with explicit owner provenance, monotonic `DEC-*` IDs, idempotent `call_id` retry deduplication, and machine facts ahead of user notes. At `v14+`, `--owner human` SHALL verify a valid `ask_receipt` (or `user_turn` when `--call-id` is omitted) and record `proof=*`; `--owner operator` SHALL record `proof=operator`. `bsim rerun` SHALL invalidate only per-iteration checkpoints, preserving `frame_run` and `research_approve`.
 
 #### Scenario: Unique decision IDs and machine-first provenance cannot be shadowed
 
@@ -60,6 +60,11 @@ In headless mode, automated HITL answers SHALL be read strictly from the active 
 
 - **WHEN** `bsim decide` receives an undeclared option or a decision type disallowed in the current phase
 - **THEN** the command exits non-zero and `decisions/DECISIONS.md` is unchanged
+
+#### Scenario: v14 human decisions require non-pending receipts while rerun preserves whole-case approvals
+
+- **WHEN** a v14+ case invokes `bsim decide --owner human` without proof or with a `pending`/skipped `call_id`, versus with a valid receipt, real chat turn, or `--owner operator`, or runs `bsim rerun`
+- **THEN** missing, pending, or skipped proofs exit non-zero, valid proofs record `proof=ask_receipt|user_turn|operator`, and `bsim rerun` invalidates only per-iteration checkpoints while keeping `frame_run` and `research_approve` valid
 
 ### Requirement: H0 frame confirmation and Basis authorization gate entry into framed and simulated phases
 
