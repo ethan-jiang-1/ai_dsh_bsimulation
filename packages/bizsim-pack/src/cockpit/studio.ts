@@ -209,8 +209,10 @@ function readBasis(runDir: string, errors: string[], referencedIds: ReadonlySet<
   const rawItems = res.value.items
   const meta = basisTableMeta(runDir, errors)
   const counts = basisCounts(rawItems) || empty.counts
-  const numericBasis: Record<string, number> = {}
+  const numericBasisMap = new Map<string, number>()
   const unitMap: Record<string, string> = {}
+  const seenBasisIds = new Set<string>()
+  const rejectedBasisIds = new Set<string>()
   const items: StudioBasisItem[] = []
   for (const raw of rawItems) {
     if (!isRecord(raw) || typeof raw.basis_id !== 'string') continue
@@ -228,7 +230,13 @@ function readBasis(runDir: string, errors: string[], referencedIds: ReadonlySet<
     const rawStatus = asText(raw.status).trim()
     const rawUseMode = asText(raw.use_mode).trim()
     const isIneligible = INELIGIBLE_STATUS_SET.has(rawStatus) || rawUseMode === 'blocked'
-    if (num !== null && !isIneligible) numericBasis[id] = num
+    if (seenBasisIds.has(id) || isIneligible) {
+      rejectedBasisIds.add(id)
+      numericBasisMap.delete(id)
+    } else if (num !== null && !rejectedBasisIds.has(id)) {
+      numericBasisMap.set(id, num)
+    }
+    seenBasisIds.add(id)
     const unitVal = clip(effectiveUnit, 32)
     unitMap[id] = unitVal
     if (items.length < CAPS.basis || referencedIds.has(id)) {
@@ -248,7 +256,7 @@ function readBasis(runDir: string, errors: string[], referencedIds: ReadonlySet<
   }
   return {
     basis: { counts, items, truncated: rawItems.length > CAPS.basis },
-    numericBasis,
+    numericBasis: Object.fromEntries(numericBasisMap),
     unitMap,
   }
 }

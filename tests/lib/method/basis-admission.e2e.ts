@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { buildStudioDetail } from '../../../packages/bizsim-pack/src/cockpit/studio.ts'
+import { eligibleBasisForCalc } from '../../../packages/bizsim-pack/src/lib/calc.ts'
 import { runCashflowCalc } from '../../../packages/bizsim-pack/src/lib/methods/multi-period-cashflow.ts'
 import { checkWhatIfScenario, runWhatIfCalc } from '../../../packages/bizsim-pack/src/lib/methods/what-if.ts'
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
@@ -169,4 +170,34 @@ test('runCashflowCalc rejects ineligible basis refs and reports conditional_refs
   ])
   const res = runCashflowCalc(runDir, { write: false })
   assert.deepEqual(res.conditional_refs, ['B-02'])
+})
+
+test('eligibleBasisForCalc and buildStudioDetail reject duplicate basis_id without leaking values or overwriting ineligible rows', () => {
+  const dupA = eligibleBasisForCalc([
+    { basis_id: 'B-001', status: 'conflicting', use_mode: 'blocked', value: '100', unit: 'CNY' },
+    { basis_id: 'B-001', status: 'usable', use_mode: 'base', value: '200', unit: 'USD' },
+  ])
+  assert.equal(dupA.values.has('B-001'), false)
+  assert.equal(dupA.units.has('B-001'), false)
+  assert.equal(dupA.conditionalIds.has('B-001'), false)
+  assert.equal(dupA.rejected.get('B-001'), 'duplicate basis_id')
+
+  const dupB = eligibleBasisForCalc([
+    { basis_id: 'B-001', status: 'conditional', use_mode: 'sensitivity', value: '100', unit: 'CNY' },
+    { basis_id: 'B-001', status: 'usable', use_mode: 'base', value: '999' },
+  ])
+  assert.equal(dupB.values.has('B-001'), false)
+  assert.equal(dupB.conditionalIds.has('B-001'), false)
+  assert.equal(dupB.rejected.get('B-001'), 'duplicate basis_id')
+
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir, [
+    ['B-01', 'bp_number', 'SRC-1', 'number', '10', 'users', 'monthly', 'decision_critical', 'blocked', 'conflicting', 'low', 'human_now', ''],
+    ['B-01', 'bp_number', 'SRC-1', 'number', '999', 'users', 'monthly', 'decision_critical', 'base', 'usable', 'high', 'none', ''],
+    ['B-02', 'bp_number', 'SRC-1', 'number', '20', 'EUR', 'monthly', 'decision_critical', 'base', 'usable', 'high', 'none', ''],
+  ])
+  writeWhatIfModel(runDir)
+  const studio = buildStudioDetail(runDir, readState(runDir))
+  assert.equal('B-01' in studio.model.numericBasis, false, 'duplicate usable row must not overwrite conflicting row in Studio')
+  assert.equal(studio.model.derived.length, 0)
 })

@@ -159,10 +159,13 @@ function checkViewAgreement(
     for (const field of DECLARED) {
       const column = table.headers.indexOf(field)
       if (column < 0) continue
-      // Authored cells may wrap a value in backticks, escape pipes (`\|`), or pad it; compare the value.
+      // Authored cells may wrap a value in backticks, escape backslash/pipe runs (`\|`), or pad it; compare the value.
       const cellValue = (raw: unknown): string => asText(raw).replace(/`/g, '').replace(/\s+/g, ' ').trim()
       const left = cellValue(item[field])
-      const right = cellValue(row[column]).replace(/\\\|/g, '|')
+      const right = cellValue(row[column]).replace(
+        /(\\*)\|/g,
+        (_m, slashes: string) => `${slashes.slice(0, Math.floor(slashes.length / 2))}|`,
+      )
       if (field === 'value' && v13) {
         const leftNum = parseStrictNumeric(left)
         const rightNum = parseStrictNumeric(right)

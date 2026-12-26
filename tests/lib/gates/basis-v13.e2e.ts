@@ -228,3 +228,66 @@ test('checkBasis enforces value/unit/time_scope agreement and status/use_mode ru
     assert.equal(checkBasis(condBase).ok, true, `v13 must allow ${badStatus} with use_mode=blocked`)
   }
 })
+
+test('bsim basis --write round-trips backslash/pipe runs, preserves prose/subsections without a table, and rejects duplicate basis_id', () => {
+  // B1: bijective escaping of backslash+pipe runs (`\|`, `\\|`, `` `a\|b` ``) passes checkBasis and re-write.
+  const escRun = freshRun({ type: 'quick_review' })
+  writeFrame(escRun)
+  writeBasis(escRun, [defaultBasisRow()])
+  mutateState(escRun, (s) => { s.phase = 'basis'; s.basis_digest = null })
+  writeBasisJson(escRun, [
+    basisItem({ basis_id: 'B-001', value: 'a\\|b', value_kind: 'statement', unit: 'text' }),
+    basisItem({ basis_id: 'B-002', value: 'a\\\\|b', value_kind: 'statement', unit: 'text' }),
+    basisItem({ basis_id: 'B-003', value: '`a\\|b`', value_kind: 'statement', unit: 'text' }),
+  ])
+  const escWrite = bsim(['basis', escRun, '--write'])
+  assert.equal(escWrite.status, 0, escWrite.stderr)
+  const escGate = checkBasis(escRun)
+  assert.equal(escGate.ok, true, escGate.errors.join('; '))
+  const escRewrite = bsim(['basis', escRun, '--write'])
+  assert.equal(escRewrite.status, 0, escRewrite.stderr)
+
+  // B2: no-table ## Basis Items preserves intro prose and ### subsection verbatim.
+  const noTblRun = freshRun({ type: 'quick_review' })
+  writeFrame(noTblRun)
+  writeBasis(noTblRun, [defaultBasisRow()])
+  mutateState(noTblRun, (s) => { s.phase = 'basis'; s.basis_digest = null })
+  const mdPath = path.join(noTblRun, 'basis/BASIS.md')
+  fs.writeFileSync(mdPath, [
+    '# Simulation Basis',
+    '',
+    '## Basis Items',
+    '',
+    'Important intro note.',
+    '',
+    '### Sub Notes',
+    '',
+    'Keep subsection intact.',
+    '',
+    '## Readiness Summary',
+    '',
+    '| readiness_class | basis_refs | safe_summary | route_or_revisit |',
+    '|---|---|---|---|',
+    '| decision_critical | B-001 | priced seats | none |',
+    '',
+  ].join('\n'), 'utf8')
+  writeBasisJson(noTblRun, [basisItem({ basis_id: 'B-001', value: '1200', unit: 'CNY', time_scope: 'monthly' })])
+  const noTblWrite = bsim(['basis', noTblRun, '--write'])
+  assert.equal(noTblWrite.status, 0, noTblWrite.stderr)
+  const afterNoTbl = fs.readFileSync(mdPath, 'utf8')
+  assert.ok(afterNoTbl.includes('Important intro note.'), 'intro prose must survive no-table insert')
+  assert.ok(afterNoTbl.includes('### Sub Notes'), 'subsection heading must survive no-table insert')
+  assert.ok(afterNoTbl.includes('Keep subsection intact.'), 'subsection body must survive no-table insert')
+  assert.ok(afterNoTbl.includes('| B-001 |'), 'table must be inserted cleanly')
+
+  // B3: duplicate basis_id rejected by bsim basis --write leaving disk untouched.
+  const beforeDup = afterNoTbl
+  writeBasisJson(noTblRun, [
+    basisItem({ basis_id: 'B-001', value: '100' }),
+    basisItem({ basis_id: 'B-001', value: '200' }),
+  ])
+  const dupWrite = bsim(['basis', noTblRun, '--write'])
+  assert.equal(dupWrite.status, 2)
+  assert.match(dupWrite.stderr, /duplicate/i)
+  assert.equal(fs.readFileSync(mdPath, 'utf8'), beforeDup)
+})

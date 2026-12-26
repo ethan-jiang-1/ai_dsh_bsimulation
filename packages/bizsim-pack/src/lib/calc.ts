@@ -82,11 +82,20 @@ export function eligibleBasisForCalc(items: unknown): EligibleBasisResult {
   const units = new Map<string, string>()
   const conditionalIds = new Set<string>()
   const rejected = new Map<string, string>()
+  const seenIds = new Set<string>()
   if (!Array.isArray(items)) return { values, units, conditionalIds, rejected }
   for (const item of items) {
     if (!isRecord(item) || typeof item.basis_id !== 'string') continue
     const id = item.basis_id.trim()
     if (!id) continue
+    if (seenIds.has(id)) {
+      values.delete(id)
+      units.delete(id)
+      conditionalIds.delete(id)
+      rejected.set(id, 'duplicate basis_id')
+      continue
+    }
+    seenIds.add(id)
     const status = asText(item.status).trim()
     const useMode = asText(item.use_mode).trim()
     if (INELIGIBLE_STATUS_SET.has(status)) {

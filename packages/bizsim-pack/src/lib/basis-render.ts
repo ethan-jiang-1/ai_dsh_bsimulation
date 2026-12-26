@@ -4,7 +4,7 @@
  * verbatim and fails closed on disallowed phases, frozen digests, broken
  * Markdown grammar, or symlinks.
  */
-import { findSection, normalizeLines, parseDocument, tableOf } from './document.ts'
+import { findSection, isPlaceholderBlock, normalizeLines, parseDocument, tableOf } from './document.ts'
 import { describeReadFailure, readJsonObject, readTextResult } from './read.ts'
 import { withGuardedCaseLock } from './state.ts'
 import { asText, errorMessageOf, isRecord } from './value.ts'
@@ -46,7 +46,10 @@ export type BasisProjectionPreviewResult =
 
 function escapeMarkdownCell(raw: unknown): string {
   const text = raw === null || raw === undefined ? '' : asText(raw)
-  return text.replace(/\r\n|\r|\n/g, ' ').replace(/(?<!\\)\|/g, '\\|').trim()
+  return text
+    .replace(/\r\n|\r|\n/g, ' ')
+    .replace(/(\\*)\|/g, (_m, slashes: string) => `${slashes}${slashes}\\|`)
+    .trim()
 }
 
 /**
@@ -87,13 +90,28 @@ export function projectBasisItemsMarkdown(
       ...lines.slice(existing.endLine),
     ]
   } else {
-    nextLines = [
-      ...lines.slice(0, section.bodyStart),
-      '',
-      ...tableLines,
-      '',
-      ...lines.slice(section.bodyEnd),
-    ]
+    const bodyText = lines.slice(section.bodyStart, section.bodyEnd).join('\n')
+    const isEmptyOrPlaceholder = bodyText.trim() === '' || isPlaceholderBlock(bodyText, { allowTable: true })
+    if (isEmptyOrPlaceholder) {
+      nextLines = [
+        ...lines.slice(0, section.bodyStart),
+        '',
+        ...tableLines,
+        '',
+        ...lines.slice(section.bodyEnd),
+      ]
+    } else {
+      // Preserve authored intro prose and `###` subsections when inserting a missing table.
+      const tail = lines.slice(section.bodyStart)
+      while (tail.length > 0 && tail[0]?.trim() === '') tail.shift()
+      nextLines = [
+        ...lines.slice(0, section.bodyStart),
+        '',
+        ...tableLines,
+        '',
+        ...tail,
+      ]
+    }
   }
   const joined = nextLines.join('\n')
   return joined.endsWith('\n') ? joined : `${joined}\n`
@@ -114,6 +132,7 @@ function loadValidatedBasisItems(
     return { ok: false, errors: ['basis/basis.json items must be a non-empty array'] }
   }
   const items: Record<string, unknown>[] = []
+  const seenIds = new Set<string>()
   const errors: string[] = []
   for (const [index, entry] of rawItems.entries()) {
     if (!isRecord(entry)) {
@@ -124,6 +143,12 @@ function loadValidatedBasisItems(
       errors.push(`basis/basis.json items[${index}] has no B-* basis_id`)
       continue
     }
+    const id = entry.basis_id.trim()
+    if (seenIds.has(id)) {
+      errors.push(`basis/basis.json items[${index}] duplicates basis_id ${id}`)
+      continue
+    }
+    seenIds.add(id)
     items.push(entry)
   }
   if (errors.length > 0) return { ok: false, errors }
