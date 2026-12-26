@@ -26,6 +26,7 @@
 - 先红检查: `npx vitest run tests/lib/run/ingest.spec.ts tests/lib/gates/sources.spec.ts` (7 failed | 59 passed: `sources` returned `true !== false`, `legacy.xls` counted as `converted: 3 !== 2`, PPTX/DOCX chart missing, `extractDocxResult is not a function`, PDF returned `scanned_pdf`, XLSX `sheetCount: 2 !== 1`, `summary.rawOnly` `undefined !== 1`).
 - 未执行的检查: `pnpm test:client:whole`, `pnpm test:page:dsh` (no cockpit/UI files changed in 1/3; scheduled for 2/3 `ingest-receipt-cockpit`).
 - 删除项: removed duplicated `IngestFileRecord`/`IngestSummary`/`IngestResult` interface declarations in `packages/bizsim-pack/src/lib/ingest.ts` (consolidated into `packages/bizsim-pack/src/shared/ingest-contract.ts`) and removed misleading `preserved in raw/` truncation notes.
+- 复审: `reviewer: subagent:f390042b-64ae-4770-9392-07de7fc44ccc` (`VERDICT: APPROVED` on `1147be3b`, all 10 findings from `83eb96b0-4155-4360-a1ac-c91a8858ff5d` closed, zero blockers)
 
 ## Deviation Register
 
