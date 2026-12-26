@@ -1,0 +1,114 @@
+# platform/host-runtime Specification
+
+## Purpose
+
+Define BizSim's live DSH runtime host surface: zero-dependency `ctx.bizsim` Cordis service, Lead-only typed tools (`bizsim_calc`, `bizsim_state`, `bizsim_check`, `bizsim_enter_case`), monotonic `ctx.tools.guard()` egress/role/shell/ParseGap fences (including restricted-run shell fencing), bounded DSH-native case anchor, non-mutating observe-and-guard retry circuit breaker, portable host receipts (`logs/present.jsonl`), and zero-approval runtime enforcement. Excludes static host/bundle defaults (`platform/host-boundary`).
+
+## Requirements
+
+### Requirement: The host half provides the zero-dependency ctx.bizsim Cordis service
+
+When mounted, the BizSim host entry SHALL provide a `bizsim` service on the Cordis host context via `ctx.provide('bizsim', service)` exposing registered simulation method lookup, case method resolution, deterministic closed-formula evaluation, read-only case calculation delegation, and read-only gate checks, automatically withdrawing the service when the plugin fiber disposes, without adding runtime npm dependencies or altering the strict `{ name, Config, apply }` host export shape.
+
+#### Scenario: Host plugin provides ctx.bizsim and cleans up on dispose
+
+- **WHEN** `bizsim-host` activates on a real Cordis Context and later its plugin fiber disposes
+- **THEN** `ctx.get('bizsim')` resolves registered methods and computes closed formulas while active, `fiber.dispose()` withdraws the service cleanly, and strict named exports `{ name, Config, apply }` remain unchanged
+
+### Requirement: The host half registers Lead-only case-scoped BizSim typed tools
+
+When `ctx.tools` is present, the host plugin SHALL register `bizsim_calc`, `bizsim_state`, and `bizsim_check` backed by `ctx.bizsim`, gated by the host's per-Agent tool registry visibility and monotonic `ctx.tools.guard()` so only an active case session running the `lead` preset sees or invokes them, conforming to DSH JSON Schema rules without touching `state.json`.
+
+#### Scenario: Active case Lead session resolves schemas and executes calculation, state, and gate checks
+
+- **WHEN** the host plugin installs on a `ToolsService` and evaluates an active case session assigned to preset `lead`
+- **THEN** `bizsim_calc`, `bizsim_state`, and `bizsim_check` appear in that Agent's resolved tool set with DSH-compliant input and output schemas
+- **AND** `bizsim_calc` executes read-only preview by default, supports optional controlled scenario write-back (`write: true`) without modifying `state.json`, and supports `explain_ref` across both `what-if` and `multi-period-cashflow`
+- **AND** `bizsim_state` and `bizsim_check` return lossless JSON state and gate diagnostics cleanly, and unregister on plugin disposal
+
+#### Scenario: Non-Lead presets and unbound sessions are excluded and denied fail-closed
+
+- **WHEN** a worker preset (`analyst`, `critic`, `panelist`, `validator`), an unknown preset, or a session without an active case directory resolves or calls any BizSim typed tool
+- **THEN** the per-Agent tool set omits all three tools
+- **AND** direct execution against the included tools is rejected by the monotonic `ctx.tools.guard()` with `BIZSIM_TOOL_ROLE_DENIED`
+
+### Requirement: The host half exposes a Lead case-entry tool before binding
+
+The host plugin SHALL expose `bizsim_enter_case` to a Lead session on a project workspace that has at least one case, moving that session's working directory to a case directory inside its workspace and refusing paths that are not contained run bundles or that another session owns. Read-only viewer, non-Lead, and subagent sessions SHALL NOT see or invoke it.
+
+#### Scenario: Lead enters a case created in its workspace
+
+- **WHEN** a Lead session opened on the project workspace calls `bizsim_enter_case` with the path of a case in that workspace
+- **THEN** the host moves the session working directory to that case and subsequent binding and trace checks see the case as the session's run
+
+#### Scenario: Foreign, escaping, or non-Lead entry is refused
+
+- **WHEN** the path is outside the workspace run set, is a symlink, belongs to another session, or the caller is a worker, subagent, or read-only viewer
+- **THEN** the host refuses or hides the tool without moving the session directory, and the role guard rejects direct invocations with `BIZSIM_TOOL_ROLE_DENIED`
+
+### Requirement: The host half enforces egress, role isolation, and ParseGap fences monotonically via ctx.tools.guard()
+
+`bizsim-host` SHALL register ask-timeout, protected-file, shell/web egress (fencing `restricted`/`secret` runs to single case-CLI invocations), and five-role boundaries synchronously via `ctx.tools.guard()` inside `ctx.inject(['tools'], ...)`. It SHALL dispose cleanly, skip non-BizSim workspaces, fail closed with `BIZSIM_EGRESS_FAIL_CLOSED`, and close Bash ParseGap and opaque dynamic metasyntax escapes.
+
+#### Scenario: Peer prepend hooks cannot bypass monotonic guard and Bash ParseGap stays closed
+
+- **WHEN** a peer plugin prepends a `tools/pre-execute` listener returning `{ kind: 'allow' }` in a bound BizSim case, or when shell commands use `<>`, `cd <dir> && cp`, `work/../state.json`, `<RUN>/state.json`, `cp -a work/. .`, `python3 -m json.tool`, or `sed -n '1wstate.json'`
+- **THEN** `ctx.tools.guard()` monotonically blocks unauthorized protected writes, shell escapes, unapproved web calls, and cross-role violations with coded `BizSimPolicyError` entries logged to `bizsim:egress`
+- **AND** benign `echo`/`printf` writes to unguarded working files pass and `fiber.dispose()` unloads all host guards cleanly
+
+#### Scenario: Opaque dynamic and metaprogramming Bash constructs fail closed inside a bound case
+
+- **WHEN** a shell command inside a bound BizSim case uses unquoted process substitution (`<(` or `>(`), indirect parameter expansion (`${!`), `exec` redirection, `declare`/`typeset`/`local` `-n`, `alias`, `shopt`, `enable`, shell function definitions, or a dynamic variable/substitution command head (outside comments, single-quoted literals, and heredoc data bodies)
+- **THEN** `answersWriteDecision` and `evaluateHostToolGuard` fail closed and deny the command
+- **AND** benign simple commands, heredoc data bodies, and inert single-quoted literals mentioning `${!}`, `exec`, `alias`, `declare -n`, or function syntax continue to pass (`hasOpaqueShellMetasyntax` also ignores single-quoted `<(`/`>(`; `egress.ts`'s existing `nestedShellBodies` still fails closed on unquoted `<(` after quote stripping)
+
+#### Scenario: Restricted runs deny arbitrary shell commands and chaining while allowing case CLI
+
+- **WHEN** a restricted run invokes `curl` or `./bin/bsim status .; curl ...` versus `./bin/bsim status .`
+- **THEN** arbitrary commands and chained invocations are denied naming the restricted source, while bare case CLI commands and public-run commands are allowed
+
+### Requirement: Lead sessions receive a bounded DSH-native case anchor across turns and compaction
+
+When `ctx.systemPrompt` is available, `bizsim-host` SHALL register `bizsim:case-anchor` via `systemPrompt.context({ order: 45, required: true, interpolate: false })`. Bound `lead` sessions SHALL receive a read-only `<= 250 B` `[BizSim Case Anchor]` naming `run_id`, `phase`, `status`, `iteration`, optional decision/candidate, and `CURRENT.md`; subagent and unbound sessions SHALL receive `''`, leaving static `sections` unchanged across turns and compaction.
+
+#### Scenario: Lead anchor tracks bsim advance and compaction while subagents and static sections stay untouched
+
+- **WHEN** a bound `lead` session advances via `bsim advance` or undergoes a `RuntimeContextProjection` compaction replacement, versus an unbound or `validator` session
+- **THEN** `lead` receives the updated `<= 250 B` `[BizSim Case Anchor]` automatically, static `sections` remain identical, and subagent/unbound sessions receive `''`
+
+### Requirement: The host half enforces a non-mutating observe-and-guard retry circuit breaker
+
+When `ctx.tools` is present, `bizsim-host` SHALL observe `tools/result` without mutating results, `session/event` `turn/start`, and `session/disposed`, guarding via `ctx.tools.guard()`. Three same-code policy denials or four same-error non-readonly failures (including `bash` non-zero exit) SHALL trip `BIZSIM_RETRY_CIRCUIT_BREAKER`. Read-only tools stay exempt, and any success, `turn/start`, or `state.json` change resets immediately.
+
+#### Scenario: Breaker trips on policy denials and shell exits without result mutation, and resets on success or state change
+
+- **WHEN** a session hits 3 same-code policy denials or 4 non-readonly failures (`bash` `[exit code: 2]`, `isError: false`), versus 5 `read` calls, followed by a successful `read`/`edit`, `turn/start`, or `state.json` update
+- **THEN** the breaker denies further non-readonly calls with `BIZSIM_RETRY_CIRCUIT_BREAKER` without mutating `tools/result`, spares `read`, and resets immediately on success, new turn, or state change
+
+### Requirement: The host half records a portable present receipt
+
+When mounted, the host half SHALL observe `session/event` and, for every `deliverables/presented` file belonging to a readable BizSim case (`state.json` + `RUN_RECORD.md` owned by `dsh-bizsim-pack`), append one schema-1 row to `logs/present.jsonl` (session id, seq, call id, turn, case-relative POSIX path, timestamp, pack identity). Read-only refusals SHALL be logged without blocking other cases or throwing, and the host SHALL NOT write `state.json` or emit custom session event types.
+
+#### Scenario: Present event records writable cases and isolates read-only refusals
+
+- **WHEN** a `deliverables/presented` event names files in a writable BizSim case, a read-only case, and a non-BizSim directory
+- **THEN** the writable case gains one relative receipt row, the read-only refusal is logged without throwing, and the non-BizSim directory receives no receipt
+
+### Requirement: Designed paths put no host approval card in front of the user
+
+Under the host default file policy (`workspace-write`, approval=ask), BizSim launch, activation, and runtime steps SHALL confine reads, writes, and commands to the bound workspace and isolated home so no step submits a host approval card. Shipped carriers SHALL NOT recommend approval-reliant permission modes. An unforeseen host situation MAY ask in conversation, bilingual, named, recorded, and metabolized, never as a designed step.
+
+#### Scenario: The static gate keeps approval-reliant guidance out of shipped carriers
+
+- **WHEN** a carrier under `packages/bizsim-pack` (or `_dist/安装手册.md`) names `plugin_manager`, `danger-full-access`, `auto-approval`, or `--permission-mode`
+- **THEN** the `host-boundary` gate in `pnpm verify` (zero-approval scan) goes red naming the file and the token, and stays green on token-free carriers
+
+#### Scenario: A real launch plus one turn reports zero approval card asks
+
+- **WHEN** the e2e turn probe drives a real `bizsim` profile launch and one turn, then summarizes the session log
+- **THEN** the summary reports `approvalAsks: 0` (host `approval/asked` events only; `permission/preset` and `approval/policy` knob events are not cards), and any ask fails the probe with the count in the error
+
+#### Scenario: Governed product questions stay outside the ban
+
+- **WHEN** a Lead session records a `basis_authorize` or `research_approve` decision, or an H0/H1/H2 or `ask_user_question` flow asks the human
+- **THEN** these product-initiated, bilingual, ledger-recorded questions remain permitted, and only unexpected host approval cards are violations

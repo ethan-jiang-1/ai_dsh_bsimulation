@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define the sole terminal deliverable (`deliverables/FINAL.md`), its single authored source (`assessment/DECISION.json`), derived readiness, deterministic grammar-safe rendering and region digest, atomic multi-document writes, and the standalone single-page `bsim pack` output. Excludes Cockpit UI presentation (`cockpit/ui`) and historical pre-brief `v8` FINAL rules (`run/legacy`).
+Define the sole terminal deliverable (`deliverables/FINAL.md`), its single authored source (`assessment/DECISION.json`), derived readiness, deterministic grammar-safe rendering and region digest, atomic multi-document writes, and the standalone single-page `bsim pack` output. Excludes Cockpit UI presentation (`cockpit/decision-ui`) and historical pre-brief `v8` FINAL rules (`run/legacy`).
 
 ## Requirements
 

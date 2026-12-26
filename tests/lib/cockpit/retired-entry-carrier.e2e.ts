@@ -32,7 +32,10 @@ const EXCLUDED = (rel: string) => rel.startsWith('_backlog/')
   || rel === 'probes/e2e/journey.ts'
 
 test('the retired entry has no live carrier', () => {
-  const specText = fs.readFileSync(at('openspec/specs/cockpit/ui/spec.md'), 'utf8')
+  const workspaceSpec = fs.readFileSync(at('openspec/specs/cockpit/workspace-ui/spec.md'), 'utf8')
+  const decisionSpec = fs.readFileSync(at('openspec/specs/cockpit/decision-ui/spec.md'), 'utf8')
+  const liveSpec = fs.readFileSync(at('openspec/specs/cockpit/live-ui/spec.md'), 'utf8')
+  const specText = [workspaceSpec, decisionSpec, liveSpec].join('\n')
   const clientReadme = fs.readFileSync(at('packages/bizsim-pack/src/client/README.md'), 'utf8')
   const design = fs.readFileSync(at('docs/architecture/cockpit.md'), 'utf8')
 
@@ -44,17 +47,17 @@ test('the retired entry has no live carrier', () => {
   }
 
   // A spec requirement may quote the retired entry in a negative rule; the
-  // Purpose must not, and it must name all four live tabs (the sweep missed it).
-  // When an active OpenSpec change carries a cockpit/ui delta, specs/ is updated
-  // at archive time, so allow the active delta to carry a newly renamed label
-  // until archive syncs Purpose; once no active cockpit/ui delta exists, Purpose
-  // itself is strictly enforced.
-  const purpose = specText.slice(specText.indexOf('## Purpose'), specText.indexOf('## Requirements'))
+  // Purpose must not, and together the split cockpit UI specs must name all four
+  // live tabs. When an active OpenSpec change carries a cockpit UI delta, specs/
+  // is updated at archive time, so allow active deltas until archive syncs Purpose.
+  const purposeOf = (text: string): string => text.slice(text.indexOf('## Purpose'), text.indexOf('## Requirements'))
+  const purpose = [workspaceSpec, decisionSpec, liveSpec].map(purposeOf).join('\n')
   assert.doesNotMatch(purpose, RETIRED, 'the spec Purpose names the retired entry')
+  const uiCaps = ['cockpit/workspace-ui', 'cockpit/live-ui', 'cockpit/decision-ui']
   const activeUiDeltas = fs.existsSync(at('openspec/changes'))
     ? fs.readdirSync(at('openspec/changes'), { withFileTypes: true })
       .filter(d => d.isDirectory() && d.name !== 'archive')
-      .map(d => at(`openspec/changes/${d.name}/specs/cockpit/ui/spec.md`))
+      .flatMap(d => uiCaps.map(cap => at(`openspec/changes/${d.name}/specs/${cap}/spec.md`)))
       .filter(f => fs.existsSync(f))
       .map(f => fs.readFileSync(f, 'utf8'))
     : []
@@ -74,7 +77,7 @@ test('the retired entry has no live carrier', () => {
     const rel = `openspec/specs/${capability}/spec.md`
     const text = fs.readFileSync(file, 'utf8')
     if (!RETIRED.test(text)) continue
-    assert.equal(rel, 'openspec/specs/cockpit/ui/spec.md', `${rel} names the retired entry`)
+    assert.equal(rel, 'openspec/specs/cockpit/workspace-ui/spec.md', `${rel} names the retired entry`)
     const start = text.indexOf(oneEntry)
     const next = text.indexOf('\n### Requirement:', start + oneEntry.length)
     const rest = text.slice(0, start) + (next < 0 ? '' : text.slice(next))

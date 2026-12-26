@@ -140,7 +140,7 @@ Every `/bizsim/*` route that creates or modifies product or host state SHALL app
 
 ### Requirement: Host intake import route stages external sources into a workspace inbox
 
-`POST /bizsim/intake/import` SHALL require POST and the host's authenticated caller, validate the target workspace (refusing DSH internal default workspaces and protected roots), delegate to the shared intake ingest kernel to copy and convert an external local file or directory into `<workspace>/runs/_inbox-<id>/`, and return workspace-relative paths (`inboxRel`, `manifestRel`, `bpRel`) plus conversion and warning summaries without leaking host absolute paths.
+`POST /bizsim/intake/import` SHALL require POST and the host's authenticated caller, validate the workspace (refusing DSH defaults and protected roots), stage external sources into `<workspace>/runs/_inbox-<id>/`, and return bounded workspace-relative metadata (`inboxRel`, `manifestRel`, `bpRel`, counts, warnings) without document bodies or host absolute paths.
 
 #### Scenario: Authenticated import stages an external directory and returns workspace-relative summary
 
@@ -151,6 +151,12 @@ Every `/bizsim/*` route that creates or modifies product or host state SHALL app
 
 - **WHEN** `POST /bizsim/intake/import` receives a non-POST method, malformed JSON, DSH `default-workspace`, standalone `.xlsx`, or a protected/missing source path
 - **THEN** the route answers `405` or `400` with a machine-readable `code` and creates no inbox directory
+
+#### Scenario: A directory import
+
+- **WHEN** a folder is imported
+- **THEN** `files[]` in the `201` response and in `manifest.json` carry no
+  `markdown` key, and `extracted/*.md` keeps the full text
 
 ### Requirement: Read-route failures are coded, portable refusals
 
@@ -187,19 +193,6 @@ move the session.
 - **WHEN** `mode=reset` names a session with no live agent
 - **THEN** the route answers `400` with the `no live agent` reason and does not
   claim the workspace was applied
-
-### Requirement: Intake import answers metadata, not document bodies
-
-The intake import route SHALL answer bounded conversion metadata for each file
-(path/format/status/bytes/sha256/raw/extracted) and SHALL NOT return or persist
-the converted document text: the text already lives in `extracted/*.md` and
-`BP.md`.
-
-#### Scenario: A directory import
-
-- **WHEN** a folder is imported
-- **THEN** `files[]` in the `201` response and in `manifest.json` carry no
-  `markdown` key, and `extracted/*.md` keeps the full text
 
 ### Requirement: Projection separates unreadable artifacts from content-gate errors
 

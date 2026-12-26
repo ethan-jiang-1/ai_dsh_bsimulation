@@ -60,3 +60,12 @@ The `multi-period-cashflow` simulation method SHALL deterministically evaluate `
 
 - **WHEN** `scenarios/timeseries.json` breaks `ending_cash[t] == ending_cash[t-1] + net_cash_flow[t]`, omits `computed` or a `Scenario Matrix` strategy row, mixes currencies or scaled units (`万元`, `M EUR`), or passes an unaligned period unit
 - **THEN** calculation and `bsim check --gate scenario` fail closed naming the failing period, unit mismatch, or missing field without mutating `BASIS.md`
+
+### Requirement: Simulation methods register isomorphically and declare case method in v12 state
+
+Simulation methods SHALL register across shared metadata, Node runtime, and Cockpit `STUDIO_LABS` (with `what-if` v1 default), failing closed on duplicate or unknown IDs. New v12 cases SHALL record `simulation: { method, method_version }` while `v7..v11` runs resolve read-only to `what-if` v1 without mutation, and `calc`, `scenario`/`structure`, and Studio SHALL dispatch by method.
+
+#### Scenario: Registered method dispatch, fail-closed rejection, and read-only v7-v11 compatibility
+
+- **WHEN** a v12 case initializes with `--method what-if` versus an unknown method, a duplicate method ID is registered, or a `v7..v11` run without `simulation` undergoes `calc` or `scenario` gate checks
+- **THEN** unknown or duplicate methods fail closed before writing, v12 records `simulation`, and `v7..v11` runs evaluate cleanly as `what-if` without mutating `state.json`

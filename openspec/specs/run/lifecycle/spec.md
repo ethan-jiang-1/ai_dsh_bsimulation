@@ -67,12 +67,22 @@ A moved case directory SHALL continue running via `BSIM_PACK` (reporting invalid
 
 ### Requirement: Archive, restore, and purge are explicit real-directory operations
 
-`bsim archive`, `bsim restore`, and `bsim purge` SHALL require `--yes` where destructive, operate only on real directories (refusing symlinked `.archive` destinations or symlinked targets), hide archived cases from `bsim list`, and leave session logs untouched.
+`bsim archive`, `bsim restore`, and `bsim purge` SHALL require `--yes` where destructive, hold the writer lock via `withCaseMove` (cleaning carried `.bsim.lock` in `finally`), operate only on real directories (refusing symlinked `.archive` or targets), hide archived cases from `bsim list`, leave session logs untouched, and make late writes refuse with `.archive` without recreating ghost directories.
 
 #### Scenario: Explicit archive moves real directories and refuses symlinked .archive
 
 - **WHEN** `bsim archive <case> --yes` runs on a real workspace versus a symlinked `.archive` destination
 - **THEN** valid archives move under `.archive` and disappear from `bsim list`, while symlinked destinations fail without moving files
+
+#### Scenario: Archive waits for a live writer and carries no lock
+
+- **WHEN** `bsim archive` runs while another process holds the case's writer lock, or the case carries a dead lock token
+- **THEN** the archive waits for the live holder and moves the case after it releases, reclaims a dead token and moves immediately, and the archived bundle contains no `.bsim.lock`
+
+#### Scenario: Restore and purge wait for a live writer, exception exits clean carried locks, and late writes refuse without ghost directories
+
+- **WHEN** `bsim restore` or `bsim purge` contends with a live lock, a post-rename archive step throws, or a late writer targets an archived case path
+- **THEN** `restore` and `purge` wait or fail closed, exception exits leave no `.bsim.lock` in the moved bundle, late writers emit a readable `.archive` refusal, and no ghost directory is recreated to block `bsim restore`
 
 ### Requirement: Case operations use contained I/O channels and reject invalid paths
 

@@ -52,12 +52,12 @@ type: Feature
 
 ## OpenSpec 落点
 
-- capability: `openspec/specs/cockpit/projection/spec.md`, `openspec/specs/cockpit/ui/spec.md`, `openspec/specs/artifacts/decision-brief/spec.md`
+- capability: `openspec/specs/cockpit/projection/spec.md`, `openspec/specs/cockpit/decision-ui/spec.md`, `openspec/specs/cockpit/live-ui/spec.md`, `openspec/specs/artifacts/decision-brief/spec.md`
 - 入口: 决策台首屏凭证条/敏感性区/专家席/拍板区、过程页与工具卡、`/bizsim/final?format=clean`、「复制一页纸」按钮与 `bsim pack`
 - 看到: 首屏可展开核验四项真实凭证且无英文工程枚举泄露；跨量纲或单行不再画虚假 100% 绿条；拍板旁直见边界与红线锁定；进行中工具卡与过程页说人话显自愈；「复制一页纸」贴出无注释/无哈希/带诚实页脚的商务双语简报
 - 反例: `cafe-payback` 只读示例误亮红黄验真告警；跨量纲指标画出满格绿条；`process.tsx` 主视图倾倒原始门禁码；复制一页纸含 `<!-- bizsim:brief:start -->` 或 `conditional_go`；冷缓存打开旧案点复制报空或报错；客户端同层跨模块违规导入触发 `verify-client-domain-graph` 变红
 - 证据面: `tests/contracts/cockpit-client.spec.ts`、`tests/contracts/cockpit-charts-whatif.spec.ts`、`tests/contracts/cockpit-state-honesty.spec.ts`、`tests/contracts/cockpit-documents.spec.ts`、`tests/contracts/dsh-whole-client-decision.vitest.ts`、`tests/contracts/dsh-whole-client-intake-expert.vitest.ts`、`tests/contracts/locale-copy-truth.spec.ts`、`tests/lib/delivery/pack.e2e.ts`、`pnpm test:client:whole`、`pnpm test:page:dsh`、`pnpm verify`
-- 明确不做: 不改 `vendor/dsh/`、不改落盘 `deliverables/FINAL.md` 的 `R-018` 结构头、不另造第二套外发渲染器或重复 CLI 命令、不放装饰性无门禁背书绿勾、`cockpit/ui` 仅 `MODIFIED` 既有需求不新增需求槽位（保 `<= 25`）
+- 明确不做: 不改 `vendor/dsh/`、不改落盘 `deliverables/FINAL.md` 的 `R-018` 结构头、不另造第二套外发渲染器或重复 CLI 命令、不放装饰性无门禁背书绿勾、优先 `MODIFIED` `cockpit/decision-ui` 与 `cockpit/live-ui` 既有需求
 
 ## 验收标准
 
@@ -70,6 +70,6 @@ type: Feature
 
 - change_count: 3
 - changes: decision-trust-proof-and-visual-honesty, live-run-tool-cards-and-self-heal, executive-one-pager-clean-export
-- why_this_many: 按观察面与 `R-049` 增量上限拆为 3 个 `standard` 变更：① 静态决策台验真与视觉诚实（`cockpit/projection` + `cockpit/ui`）；② 进行中现场透明度与自愈摘要（`cockpit/projection` + `cockpit/ui`）；③ 干净一页纸共享外发（`artifacts/decision-brief` + `cockpit/ui`）。
+- why_this_many: 按观察面与 `R-049` 增量上限拆为 3 个 `standard` 变更：① 静态决策台验真、视觉诚实与 `SRC-*` 读取徽标（`cockpit/projection` + `cockpit/decision-ui`，同步在 `projection` 透出 `validation` 计数与 breaker `kind`/`gate`）；② 进行中现场透明度与自愈摘要（`cockpit/live-ui`）；③ 干净一页纸共享外发（`artifacts/decision-brief` + `cockpit/decision-ui`）。
 - not_split_because: 共同交付面向经营者的信服感表达与交付外发体验，共享双语词典与客户端 Layer-0 契约。
 - landing_order: decision-trust-proof-and-visual-honesty → live-run-tool-cards-and-self-heal → executive-one-pager-clean-export

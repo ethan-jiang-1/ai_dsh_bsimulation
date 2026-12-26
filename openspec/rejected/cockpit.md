@@ -3,7 +3,8 @@
 ## Scope
 
 Rejected Web UI, client-plugin, host-projection, and browser-bundling designs
-for the `cockpit` domain (`cockpit/projection`, `cockpit/ui`). Enforced by
+for the `cockpit` domain (`cockpit/projection`, `cockpit/workspace-ui`,
+`cockpit/live-ui`, `cockpit/decision-ui`). Enforced by
 `checks/gates/rejected.ts`.
 
 ## Active
@@ -13,7 +14,7 @@ for the `cockpit` domain (`cockpit/projection`, `cockpit/ui`). Enforced by
 - **Rejected**: Adding any case-file write path in the cockpit client (or making What-If/Studio mutate case files), letting the browser scan `runs/` directly, or embedding literal `runs/` path logic / raw Markdown artifact parsing in client code.
 - **Why**: Violates the read-only cockpit contract and single-writer boundary (`bsim` owns `state.json`), couples client code to filesystem layouts, and creates shadow parsers that drift from host projections.
 - **Instead**: Serve all case views from read-only host HTTP projections (`/bizsim/projection`, `detail=process`/`studio`, `/bizsim/final`) through one shared projection store and keep What-If strictly draft-only in memory.
-- **Reopen when**: never: read-only cockpit and single-writer invariant (`openspec/specs/cockpit/ui/spec.md`, `openspec/specs/cockpit/projection/spec.md`).
+- **Reopen when**: never: read-only cockpit and single-writer invariant (`openspec/specs/cockpit/decision-ui/spec.md`, `openspec/specs/cockpit/workspace-ui/spec.md`, `openspec/specs/cockpit/projection/spec.md`).
 - **Origin**: `2026-10-22-client-cockpit`, `2026-10-23-cockpit-decision-surface`, `2026-11-21-cockpit-single-owner`, `2026-11-28-cockpit-decision-studio-and-visuals` (Legacy: D28, D29, D39)
 
 ### <a id="r-038"></a>R-038 — Taking over `conversation.composer` overlay or shipping a shadow What-If modal
@@ -29,7 +30,7 @@ for the `cockpit` domain (`cockpit/projection`, `cockpit/ui`). Enforced by
 - **Rejected**: Shipping a standalone `新建推演` / `New simulation` create-form screen, adding a parallel case-creation route outside the unified flow, or showing a separate 4-verb first-screen form.
 - **Why**: Fragmented entry points caused orphaned empty runs, duplicate session-binding bugs, and stale UI carriers (`retired-entry-carrier.e2e.mjs`).
 - **Instead**: Offer one unified entry — a new Lead session plus pasted BP / attachment / folder import — and bind workspace runs through `bsim`.
-- **Reopen when**: never: single new-case entry invariant (`openspec/specs/cockpit/ui/spec.md`).
+- **Reopen when**: never: single new-case entry invariant (`openspec/specs/cockpit/workspace-ui/spec.md`).
 - **Origin**: `2026-10-29-new-simulation-entry`, `2026-10-30-case-entry-integrity`, `2026-10-31-start-new-first-screen`, `docs/architecture/cockpit.md` (Legacy: D80, D83, D88, D145)
 
 ### <a id="r-040"></a>R-040 — `createPortal`, `MutationObserver`, locale private monkey-patching, or owning `document.title` for branding
@@ -53,7 +54,7 @@ for the `cockpit` domain (`cockpit/projection`, `cockpit/ui`). Enforced by
 - **Rejected**: Triggering hidden DOM clicks or adding rogue header buttons to simulate opening the Decision view, hardcoding hex colors instead of `--dsw-*` tokens, exposing raw gate/technical checklists in the main executive Process list, or writing literal CJK/English UI strings outside bilingual dictionaries.
 - **Why**: Hidden DOM selectors break silently when host markup changes; raw hex colors break dark/light theme parity; literal strings violate bilingual parity (`CHARTER.md` §10); raw gate dumps overwhelm executive readers.
 - **Instead**: Route through native `Decision` tab / `sidebarRight.openTab`, use `--dsw-*` tokens and optional `ui-primitives` adapter, keep `CockpitShell` owning tab scroll, and keep every UI string in `dictionaries-{zh,en}*.mjs` with key parity.
-- **Reopen when**: never: cockpit UI and bilingual contract (`CHARTER.md` §10, `openspec/specs/cockpit/ui/spec.md`).
+- **Reopen when**: never: cockpit UI and bilingual contract (`CHARTER.md` §10, `openspec/specs/cockpit/workspace-ui/spec.md`, `openspec/specs/cockpit/decision-ui/spec.md`).
 - **Origin**: `2026-10-23-cockpit-cta-tab-only`, `2026-10-25-cockpit-surface`, `2026-10-28-executive-cockpit` (Legacy: D40, D56, D57)
 
 ### <a id="r-043"></a>R-043 — Hand-rolled `ts.transpileModule` client concatenation instead of a real ESM bundler
@@ -77,7 +78,7 @@ for the `cockpit` domain (`cockpit/projection`, `cockpit/ui`). Enforced by
 - **Rejected**: Building an unbound Cases home that scans arbitrary filesystem roots (`~` or legacy global case directories) to discover cases.
 - **Why**: Breaks workspace isolation, causes unbounded filesystem I/O, and leaks unrelated directories into the UI.
 - **Instead**: Scope `Cases` strictly to DSH-registered project workspaces (and the active configured workspace), listing contained `<workspace>/runs/case-*/` bundles with bounded metadata.
-- **Reopen when**: never: workspace-scoped discovery invariant (`openspec/specs/cockpit/ui/spec.md`, `T-013` resolved).
+- **Reopen when**: never: workspace-scoped discovery invariant (`openspec/specs/cockpit/workspace-ui/spec.md`, `T-013` resolved).
 - **Origin**: `2026-10-23-cockpit-cases-home`, `2026-11-01-workspace-session-identity` (Legacy: D43)
 
 ### <a id="r-046"></a>R-046 — Running live Chrome/DSH browser probes inside `pnpm test`

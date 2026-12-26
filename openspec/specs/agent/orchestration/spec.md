@@ -8,12 +8,7 @@ Define BizSim's shipped model-visible agent plane: the five role presets (`lead`
 
 ### Requirement: Shipped carriers stay aligned with phase and gate contracts
 
-Every non-terminal phase transition in the machine `TRANSITIONS` table SHALL be
-reachable through an `advance --to <phase>` instruction in the shipped Lead
-skills, every shipped gate template SHALL match the exact required headings its
-gate enforces, and every command, option, tool, roster entry, and method name a
-preset/skill/scaffold prints SHALL exist in the shipped CLI, gate, tool face, or
-skill catalog.
+Every non-terminal phase in `TRANSITIONS` SHALL be reachable from shipped Lead skills, templates SHALL match exact gate headings, and commands/options/tools/gates/rosters/methods printed by presets, skills, or `scaffold/` SHALL resolve to live registries. Worker skills SHALL stay shell-free and all shipped manuals/skills SHALL remain self-contained with zero repository-checkout leaks.
 
 #### Scenario: Every phase is reachable from a shipped Lead skill and templates match gate headings
 
@@ -29,14 +24,27 @@ skill catalog.
   skill, the tool is mounted on the preset, the roster includes every child the
   gates require, and the phase is legal for that decision type
 
+#### Scenario: Shipped skills and scaffold manual reference only registered CLI commands and gates
+- **WHEN** every `bsim <command>` and `--gate <name>` reference across all 11 shipped skills and shipped scaffold manuals is checked against the live CLI command registry and gate list
+- **THEN** every referenced command and gate resolves to a real registered entry and all four worker skills contain zero `bsim` CLI invocations
+
+#### Scenario: Shipped case manual and skills remain self-contained with zero repository leaks
+- **WHEN** shipped `scaffold/` manuals and `presets/*/skills/*/SKILL.md` are scanned for repository-checkout paths
+- **THEN** none reference repository-only paths outside the installed pack or case directory
+
 ### Requirement: Role presets declare isolated tool faces, ordering, and localized framing
 
-The five `presets/*/preset.patch.yml` manifests SHALL assign `lead` `order: 0` and contiguous trailing orders `91..94` to `analyst`, `critic`, `panelist`, and `validator`, SHALL carry bilingual English and Chinese `description` copy without internal workflow jargon, and SHALL label the four worker presets as internal subagents in both languages.
+The five `presets/*/preset.patch.yml` manifests SHALL assign `lead` `order: 0` and workers `analyst`/`critic`/`panelist`/`validator` contiguous `order: 91..94`, carry bilingual descriptions without internal jargon, and label workers as internal subagents. Full runs SHALL mount those four fixed subagent role tools on `lead` with zero `agent-team` or `tool-agent-team` rows.
 
 #### Scenario: Preset picker renders clean bilingual descriptions and internal worker framing
 
 - **WHEN** `presets/*/preset.patch.yml` are validated and assembled
 - **THEN** `lead` has `order: 0`, workers have contiguous `order` `91..94`, all five descriptions are bilingual without banned internal jargon, and all four workers declare internal-subagent framing
+
+#### Scenario: Lead mounts four fixed worker tools and zero team rows
+
+- **WHEN** the Lead preset patch is composed
+- **THEN** it mounts the four fixed subagent roles (`analyst`, `critic`, `panelist`, `validator`) and zero `agent-team` rows
 
 ### Requirement: Resident prompt and skill catalog surface stays within byte ceilings
 
@@ -79,15 +87,6 @@ Each completed phase SHALL conclude with a concise five-line executive brief, an
 
 - **WHEN** `presets/lead/skills/start/SKILL.md` and `scaffold/templates/run/reference/COMMUNICATION.md` describe the trimmed `stress_test` route step
 - **THEN** they state `finalize-or-stop` and `继续定案/停` without `adopt-or-stop` or `采纳/停`
-
-### Requirement: Full runs delegate through fixed subagent roles with isolated tool faces
-
-Full runs (`stress_test` and `decision_review`) SHALL mount four fixed subagent role tools (`analyst`, `critic`, `panelist`, `validator`) on the Lead preset and SHALL NOT mount retired `agent-team` or `tool-agent-team` rows.
-
-#### Scenario: Lead mounts four fixed worker tools and zero team rows
-
-- **WHEN** the Lead preset patch is composed
-- **THEN** it mounts the four fixed subagent roles (`analyst`, `critic`, `panelist`, `validator`) and zero `agent-team` rows
 
 ### Requirement: Lead maintains one durable run goal that yields at human checkpoints
 
@@ -136,18 +135,6 @@ Shipped worker presets (`analyst`, `critic`, `panelist`, `validator`) SHALL moun
 
 - **WHEN** Lead attempts to write or `present` `deliverables/FINAL_draft.md`, `deliverables/FINAL-v1.md`, or `deliverables/FINAL.v1.md` before H2 `candidate_disposition` records
 - **THEN** `ctx.tools.guard()` denies both direct writes/shell mutations and `present` identically to `deliverables/FINAL.md`
-
-### Requirement: Case manual and shipped skills stay self-contained and machine-aligned with CLI and gates
-
-Shipped case manuals (`scaffold/AGENTS.md`, `scaffold/templates/run/**`) and all shipped role skills (`presets/*/skills/*/SKILL.md`) SHALL reference only registered `bsim` CLI subcommands and registered gate names, SHALL keep worker skills free of shell CLI invocations, and SHALL remain self-contained with zero repository-checkout path leaks.
-
-#### Scenario: Shipped skills and scaffold manual reference only registered CLI commands and gates
-- **WHEN** every `bsim <command>` and `--gate <name>` reference across all 11 shipped skills and shipped scaffold manuals is checked against the live CLI command registry and gate list
-- **THEN** every referenced command and gate resolves to a real registered entry and all four worker skills contain zero `bsim` CLI invocations
-
-#### Scenario: Shipped case manual and skills remain self-contained with zero repository leaks
-- **WHEN** shipped `scaffold/` manuals and `presets/*/skills/*/SKILL.md` are scanned for repository-checkout paths
-- **THEN** none reference repository-only paths outside the installed pack or case directory
 
 ### Requirement: Prompt-named reference files resolve for the phase that reads them
 

@@ -1,0 +1,110 @@
+# cockpit/decision-ui Specification
+
+## Purpose
+
+Define BizSim decision reading, interactive simulation sandboxes, and executive deliverable actions: unified `Decision Brief` right-sidebar tab (`Brief` / `Process` primary views and explicit secondary `Run settings`), Decision view and six-section Decision Desk dossier (`canShowRecommendation`, `composerSeat`), evidence/deliverable link refusals, token-native evidence visuals and draft-only `WhatIfLab`, and multi-period `CashflowLab` via `STUDIO_LABS`. Strictly read-only toward case artifacts; excludes workspace shell/Cases (`cockpit/workspace-ui`), live views (`cockpit/live-ui`), and HTTP projections (`cockpit/projection`).
+
+## Requirements
+
+### Requirement: Unified right-sidebar tab is read-only, discoverable, and session-local
+
+The client SHALL mount one unified, read-only, session-local right-sidebar tab (`Brief | Process` primary tabs without a ghost `decision` branch; `settings` reachable only as an explicit secondary view with a back-to-brief bar), register its additive guide card at `order: 5`, tolerate `null` settings or readiness, integrate commands/shortcuts, hide composer `SettingsEntry` on blank and case-bound sessions, and perform one-shot auto-open only after surface adoption.
+
+#### Scenario: Unified tab stays read-only, tolerates null payloads, and waits for surface adoption
+
+- **WHEN** the right-sidebar tab opens with `null` settings/readiness, receives a pending HITL ask, or auto-opens from Cases
+- **THEN** it renders read-only with strictly 2 primary segmented tabs (`brief | process`), maps legacy `decision` navigation back to `brief`, shows a back-to-brief bar when `settings` is explicitly opened, names the next HITL ask, registers the additive guide at `order: 5`, hides `SettingsEntry` when a session is bound to an active case, and consumes its one-shot auto-open token only after surface adoption
+
+### Requirement: Decision view and brief surface present evidence, countercase, and HITL cues
+
+The client SHALL register one session-local Decision view preferring `run.question`
+in its topbar, with friendly What-If KPI labels, localized audit counts, executive
+brief, countercase, gaps, and next step. Active `not_ready` runs SHALL render live
+progress, and their draft CTA SHALL render only while no HITL ask is pending; a
+pending HITL ask SHALL take its place with a read-only return-to-chat cue.
+`Process` SHALL omit duplicated `gaps` and `trigger` sections while localizing
+subagent roles.
+
+#### Scenario: Brief surface preserves currency signs, explains human gaps, and highlights pending H1/H2
+
+- **WHEN** the Decision view or right-sidebar Brief renders a ready brief with currency `$` amounts, an unreadable brief, an active in-progress `not_ready` brief, or a pending H1/H2 ask
+- **THEN** currency `$` signs stay intact, unreadable briefs are named explicitly, active `not_ready` briefs render a live in-progress card with phase rail, business question summary, human gaps, a draft CTA only while no HITL ask is pending, and folded technical details, and pending H1/H2 asks highlight decision sections
+
+#### Scenario: Commercial Decision Desk, deduplicated Process, and read-only HITL return cue
+
+- **WHEN** Decision Desk, right-sidebar `Brief`, and `Process` render a ready case with pending active HITL, What-If metrics, and subagent chats
+- **THEN** Decision Desk headlines `run.question` and shows friendly KPI labels with `metric_id (formula_ref)` tooltips, `Brief` displays a strictly read-only return-to-chat guidance cue, and `Process` omits duplicated `gaps` and `trigger` while localizing subagent role names
+
+#### Scenario: Blocked, legacy, and waiting states are told as they are
+
+- **WHEN** the projection reports `ask.hitl.type = blocked`, `legacy = true`, or a
+  `not_ready` run whose only next step is a pending human answer
+- **THEN** the Brief names the block reason and drops the decision options, the
+  legacy case carries a read-only notice and drops the decision options, and the
+  waiting run says it waits for the answer instead of claiming progress
+
+#### Scenario: One next step while a HITL answer is pending
+
+- **WHEN** an active `not_ready` run in the right-sidebar `Brief` has a pending HITL ask and a writable composer
+- **THEN** the card renders the HITL answer path (options or the read-only return cue) and does not render the draft CTA, so the case offers exactly one next step
+
+### Requirement: Decision Desk renders full-lifecycle six-section dossier and coordinates with DSH composerSeat
+
+`DecisionView` SHALL render one unified six-section dossier (`now`, `conclusion`, `evidence`, `against`, `decision`, `delivery`) across `not_ready` and `ready` states with `canShowRecommendation` lock, restored conditions/crux/gaps/candidates/ledger, and lazy `userQuestionPanels.reveal()` plus in-place `composerSeat` actions frozen under faults.
+
+#### Scenario: Middle-state continuity keeps existing evidence and interactive labs visible under recommendation lock
+
+- **WHEN** `DecisionView` renders an active `not_ready` case carrying completed Basis counts, `studio.sources` with `readiness`, scenarios, panel verdicts, `research/plan.json`, `ValidationConditions`, or `STUDIO_LABS` data
+- **THEN** the recommendation headline remains locked behind `canShowRecommendation`, deterministic `blockers`/`pack_compat` appear honestly in the `now` band, and already-completed evidence, interactive calculator labs, conditions, and ledger rows remain inspectable
+
+#### Scenario: Ready Decision Desk restores critical conditions, crux falsifiers, gap impacts, candidates, and 4-tier intent receipts
+
+- **WHEN** `DecisionView` renders a case with `ValidationConditions` (`critical` + `open`), `crux.status`/`crux.falsifier`, `gaps.impact`, `candidates` + PEV-C verdicts, settled `decisions`, `lineage.rerunCount`, and `feedback_notes`
+- **THEN** the `against` section flags `critical` + `open` conditions blocking `adopt`, shows `crux.status`, `crux.falsifier`, `gaps.impact`, and candidate PEV-C summaries, and the `decision` section displays the 4-tier `userQuestions` + `DECISIONS.md` ledger receipt, `rerun` lineage hint, and collapsible non-authoritative feedback notes
+
+#### Scenario: In-place composerSeat coordination reveals pending question panels and respects action freezes
+
+- **WHEN** a live session has an active `userQuestions` `callId` or a writable draft fix action under healthy vs `sync_stale`/`disconnected` state
+- **THEN** clicking the reveal trigger invokes optional `ctx.get('userQuestionPanels')?.reveal(sessionId, callId)` without switching away from `DecisionView`, draft CTAs fill `inputActions.setDraft(...)` with inline confirmation, and action controls disable when `!situation.canAct`
+
+### Requirement: Evidence and deliverable links surface a refusal and the brief names the error class
+
+The Brief and Decision Studio footer SHALL render a visible refusal (`doc.openFailed`)
+at the click site when the document viewer returns `false` or throws, SHALL NOT drop
+that refusal silently, and SHALL NOT send the reader to the raw `/bizsim/final?...`
+route when a viewer handler exists. The degraded banner SHALL say "部分文件读取失败"
+only when `readErrors` is non-empty; a gate-only projection SHALL instead name the
+offending artifacts in `brief.gateErrors`.
+
+#### Scenario: A refused evidence click stays visible
+
+- **WHEN** a footer document button's viewer returns `false` or throws
+- **THEN** the footer shows the localized refusal under the row
+
+#### Scenario: The banner never mislabels a gate error
+
+- **WHEN** the projection carries only content-gate errors
+- **THEN** the brief shows the gate line naming the file and does not claim a read failure
+
+#### Scenario: A healthy click is unchanged
+
+- **WHEN** every artifact is readable and the viewer opens
+- **THEN** the five entries open their documents in the right sidebar as before
+
+### Requirement: Decision Studio renders evidence visuals, provenance hover, and read-only What-If
+
+Decision Studio SHALL render token-native evidence visuals (SVG tornado, panel matrix), inline/grouped provenance hover cards, and an isomorphic draft-only What-If lab (matching the closed registered formula model and optional validated `model.drivers` bounds) that never writes case files, shows localized unachievable payback instead of negative or infinite months, and evaluates target payback against unrounded values.
+
+#### Scenario: Decision Studio renders visuals, provenance hover, and draft-only What-If
+
+- **WHEN** Decision Studio mounts for a case with Studio projection data (including optional declared `model.drivers` and unit-payback formulas)
+- **THEN** SVG tornado, panel matrix, provenance hover cards, and draft-only What-If controls render without mutating any case file, respect validated driver bounds, flag unachievable payback in localized copy when net contribution is non-positive, and judge payback target attainment from unrounded values
+
+### Requirement: Decision Studio renders a read-only multi-period cashflow lab via STUDIO_LABS
+
+`STUDIO_LABS` SHALL register `'multi-period-cashflow'` to render `CashflowLab`, displaying read-only multi-strategy cash-balance SVG trajectories, KPI comparison metrics (`min_cash`, trough, funding need, payback, cumulative net cash, TCO), and three sensitivity sliders in both `zh` and `en` using theme tokens without mutating case files.
+
+#### Scenario: Multi-period Studio view renders accessible bilingual cashflow visuals and draft-only controls
+
+- **WHEN** Decision Desk renders a `multi-period-cashflow` studio projection in `zh` or `en` and the user adjusts read-only levers or clicks Reset or Ask
+- **THEN** `CashflowLab` renders multi-strategy SVG paths, localized KPI columns, and labelled sliders using `--dsw-*` tokens, recomputes metrics identically to the shared engine without file writes, passes structural accessibility checks, and leaves `what-if` cases rendering `WhatIfLab`

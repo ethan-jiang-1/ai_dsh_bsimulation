@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Keep the BizSim plugin strictly on DSH's pinned public surface (`vendor/dsh` read-only submodule, Cordis plugin contract, locale base, session/workspace bindings, portable present receipts, credential inheritance, and redacted host traces). Excludes CLI deployment management (`platform/deployment`) and release packaging (`platform/distribution`).
+Keep the BizSim plugin strictly on DSH's pinned static/boot surface (`vendor/dsh` read-only submodule, public packages, Cordis Loader contract, overridable `cordis.patch.yml` defaults and chrome purification, session/workspace bindings, fresh-home credential inheritance, and redacted `ctx.logger` traces). Excludes live runtime tools/guards/receipts (`platform/host-runtime`), CLI deployment (`platform/deployment`), and release packaging (`platform/distribution`).
 
 ## Requirements
 
@@ -47,24 +47,6 @@ The host half SHALL resolve a session's run from its binding first, then from `c
 
 - **WHEN** `ctx.workingDirectory.get(session)` returns a directory different from `session.header.cwd`, or is absent/throws
 - **THEN** the HITL answerer and web-egress guard use the service directory when available and fall back to `session.header.cwd` without throwing
-
-### Requirement: The host half records a portable present receipt
-
-When mounted, the host half SHALL observe `session/event` and, for every `deliverables/presented` file belonging to a readable BizSim case (`state.json` + `RUN_RECORD.md` owned by `dsh-bizsim-pack`), append one schema-1 row to `logs/present.jsonl` (session id, seq, call id, turn, case-relative POSIX path, timestamp, pack identity). Read-only refusals SHALL be logged without blocking other cases or throwing, and the host SHALL NOT write `state.json` or emit custom session event types.
-
-#### Scenario: Present event records writable cases and isolates read-only refusals
-
-- **WHEN** a `deliverables/presented` event names files in a writable BizSim case, a read-only case, and a non-BizSim directory
-- **THEN** the writable case gains one relative receipt row, the read-only refusal is logged without throwing, and the non-BizSim directory receives no receipt
-
-### Requirement: The bundle defaults the GUI to Chinese
-
-The BizSim bundle SHALL set `locale.preference: zh` as the composition base through DSH's public `locale` config entry, matching `@deepseek-ai/dsh-client-locale`'s `Config` schema (`['preference']`). Any profile patch, user Settings preference, or CLI patch SHALL win over that base; the pack SHALL NOT call `setLocale` or write user/profile files, and English SHALL remain selectable.
-
-#### Scenario: Fresh profile defaults to zh while user and profile overrides win
-
-- **WHEN** a profile with no preference loads the pack versus a profile or user setting `en`
-- **THEN** the fresh profile opens with `lang=zh-CN` without calling `setLocale`, while an explicit `en` preference persists unchanged
 
 ### Requirement: The host half binds a session to its run bundle
 
@@ -116,9 +98,14 @@ At profile boot on a fresh home, the pack SHALL one-way copy unresolved credenti
 - **WHEN** a fresh home boots alongside a source credentials file holding `DEEPSEEK_API_KEY` and sign-in `records`, or when a reference is already resolved by environment/`.env`
 - **THEN** unresolved references become available in the fresh home's managed store, sign-in records are never copied, existing references are never overwritten, and boundary failures never block boot
 
-### Requirement: The bundle defaults work details to compact
+### Requirement: The bundle sets overridable Chinese locale, compact work details, and lead preset defaults
 
-The BizSim bundle SHALL set `ui-chat` `config.transcriptView: compact` and `config.performanceUsage: compact` as an overridable base matching `@deepseek-ai/dsh-client-ui-chat`'s five-key volatile `Config` schema (`foldedReplies` included). Profile patches, Settings choices, or CLI patches SHALL win; the pack SHALL NOT call `setTranscriptView` or write user/profile files, and all modes SHALL remain selectable.
+The BizSim bundle SHALL set `locale.preference: zh`, `ui-chat` `transcriptView: compact` and `performanceUsage: compact`, and `agent-preset-registry` `default: lead` as composition bases matching their upstream DSH `Config` schemas. Profile patches, user Settings, or CLI patches SHALL win without the pack writing user/profile files, keeping English, detailed modes, and all presets selectable.
+
+#### Scenario: Fresh profile defaults to zh while user and profile overrides win
+
+- **WHEN** a profile with no preference loads the pack versus a profile or user setting `en`
+- **THEN** the fresh profile opens with `lang=zh-CN` without calling `setLocale`, while an explicit `en` preference persists unchanged
 
 #### Scenario: Fresh profile defaults to compact while user and profile overrides win
 
@@ -130,10 +117,6 @@ The BizSim bundle SHALL set `ui-chat` `config.transcriptView: compact` and `conf
 - **WHEN** `@deepseek-ai/dsh-client-ui-chat` `Config` gains or renames a field, or one of `collapseTiming`, `foldedReplies`, `linkOpening` loses its schema default
 - **THEN** the bundle-default contract test fails and names the wholesale `- id: ui-chat` override for review
 
-### Requirement: The bundle defaults the agent preset to lead
-
-The BizSim bundle SHALL set `agent-preset-registry` `config.default: lead` as the composition base through DSH's public `agent-preset-registry` config entry, matching `@deepseek-ai/dsh-agent-preset-registry`'s `Config` schema (`['default', 'selectedDefault']`). Any profile patch, user Settings `selectedDefault`, or CLI patch SHALL win over that base; the pack SHALL NOT write user/profile patch files from the client or setup, and all host and subagent presets SHALL remain registered.
-
 #### Scenario: Fresh profile defaults to lead while user and profile overrides win
 
 - **WHEN** a profile with no agent-preset preference loads the pack versus a profile patch or user Settings choosing `standard`
@@ -144,120 +127,19 @@ The BizSim bundle SHALL set `agent-preset-registry` `config.default: lead` as th
 - **WHEN** `@deepseek-ai/dsh-agent-preset-registry` `Config` gains or renames a field or removes volatility on `selectedDefault`
 - **THEN** the agent-preset-default contract test fails and names the wholesale `- id: agent-preset-registry` override for review
 
-### Requirement: The bundle defaults code work view off while retaining local open
+### Requirement: The bundle purifies host developer chrome, code view, Office skills, Team UI, brand canvas, and Computer Use as overridable bases
 
-The pack's `cordis.patch.yml` SHALL set `- id: ui-settings` (`@deepseek-ai/dsh-client-ui-settings`) `config.enabled: false` as an overridable base matching upstream `ui-settings` Config schema while explicitly keeping `@deepseek-ai/dsh-client-ui-open-in-app` enabled and letting user preferences or profile patches override `ui-settings`.
+`cordis.patch.yml` SHALL disable the 23 non-BizSim host UI/developer chrome rows, `skill-office`, `ui-agent-team`, and `ui-brand-official`, and set `ui-settings` and `ui-cua` `config.enabled: false` as overridable bases while keeping business surfaces, runtime engines, `ui-open-in-app`, and DSH `0.3.0` default-off `fs-observation-policy` intact.
 
 #### Scenario: Composed profile sets ui-settings enabled false while user override and open-in-app stay active
 
 - **WHEN** the pack patch composes over the upstream base and web-app bundles with and without a user profile patch `{ id: 'ui-settings', config: { enabled: true } }`
 - **THEN** `ui-settings.config.enabled` defaults to `false` (validating against upstream `@deepseek-ai/dsh-client-ui-settings` `Config` volatile key `enabled`), `ui-open-in-app` stays enabled, and the user profile patch wins cleanly
 
-### Requirement: The bundle purifies host-level Office skills, Team UI, and official home brand canvas as overridable bases
-
-`packages/bizsim-pack/cordis.patch.yml` SHALL disable host-plane `skill-office`, `ui-agent-team`, and `ui-brand-official` as overridable bundle bases (preserving role skill isolation, fixed subagent orchestration, and BizSim's branded blank hero) while following DSH `0.3.0`'s default-off `fs-observation-policy` without counter-overriding it.
-
 #### Scenario: Composed profile isolates skill-office, ui-agent-team, and ui-brand-official while staying profile-overridable
 
 - **WHEN** the BizSim bundle composes over DSH `0.3.0` `dsh-base` and `dsh-web-app` with and without a user profile override setting `disabled: false`
 - **THEN** `skill-office`, `ui-agent-team`, and `ui-brand-official` resolve `disabled: true` by default, `fs-observation-policy` keeps the host default `disabled: true`, and a user profile patch override wins cleanly
-
-### Requirement: The host half provides the zero-dependency ctx.bizsim Cordis service
-
-When mounted, the BizSim host entry SHALL provide a `bizsim` service on the Cordis host context via `ctx.provide('bizsim', service)` exposing registered simulation method lookup, case method resolution, deterministic closed-formula evaluation, read-only case calculation delegation, and read-only gate checks, automatically withdrawing the service when the plugin fiber disposes, without adding runtime npm dependencies or altering the strict `{ name, Config, apply }` host export shape.
-
-#### Scenario: Host plugin provides ctx.bizsim and cleans up on dispose
-
-- **WHEN** `bizsim-host` activates on a real Cordis Context and later its plugin fiber disposes
-- **THEN** `ctx.get('bizsim')` resolves registered methods and computes closed formulas while active, `fiber.dispose()` withdraws the service cleanly, and strict named exports `{ name, Config, apply }` remain unchanged
-
-### Requirement: The host half registers Lead-only case-scoped BizSim typed tools
-
-When `ctx.tools` is present, the host plugin SHALL register `bizsim_calc`, `bizsim_state`, and `bizsim_check` backed by `ctx.bizsim`, gated by the host's per-Agent tool registry visibility and monotonic `ctx.tools.guard()` so only an active case session running the `lead` preset sees or invokes them, conforming to DSH JSON Schema rules without touching `state.json`.
-
-#### Scenario: Active case Lead session resolves schemas and executes calculation, state, and gate checks
-
-- **WHEN** the host plugin installs on a `ToolsService` and evaluates an active case session assigned to preset `lead`
-- **THEN** `bizsim_calc`, `bizsim_state`, and `bizsim_check` appear in that Agent's resolved tool set with DSH-compliant input and output schemas
-- **AND** `bizsim_calc` executes read-only preview by default, supports optional controlled scenario write-back (`write: true`) without modifying `state.json`, and supports `explain_ref` across both `what-if` and `multi-period-cashflow`
-- **AND** `bizsim_state` and `bizsim_check` return lossless JSON state and gate diagnostics cleanly, and unregister on plugin disposal
-
-#### Scenario: Non-Lead presets and unbound sessions are excluded and denied fail-closed
-
-- **WHEN** a worker preset (`analyst`, `critic`, `panelist`, `validator`), an unknown preset, or a session without an active case directory resolves or calls any BizSim typed tool
-- **THEN** the per-Agent tool set omits all three tools
-- **AND** direct execution against the included tools is rejected by the monotonic `ctx.tools.guard()` with `BIZSIM_TOOL_ROLE_DENIED`
-
-### Requirement: The host half enforces egress, role isolation, and ParseGap fences monotonically via ctx.tools.guard()
-
-When `ctx.tools` is present, `bizsim-host` SHALL register ask-timeout, protected-file, shell-egress, web-egress, and five-role boundaries synchronously via `ctx.tools.guard()` inside `ctx.inject(['tools'], ...)` instead of `tools/pre-execute`. The guard SHALL dispose cleanly on fiber teardown, skip non-BizSim workspaces, fail closed with `BIZSIM_EGRESS_FAIL_CLOSED`, close Bash ParseGap escapes, and fail closed on opaque dynamic or metaprogramming Bash constructs inside bound BizSim cases.
-
-#### Scenario: Peer prepend hooks cannot bypass monotonic guard and Bash ParseGap stays closed
-
-- **WHEN** a peer plugin prepends a `tools/pre-execute` listener returning `{ kind: 'allow' }` in a bound BizSim case, or when shell commands use `<>`, `cd <dir> && cp`, `work/../state.json`, `<RUN>/state.json`, `cp -a work/. .`, `python3 -m json.tool`, or `sed -n '1wstate.json'`
-- **THEN** `ctx.tools.guard()` monotonically blocks unauthorized protected writes, shell escapes, unapproved web calls, and cross-role violations with coded `BizSimPolicyError` entries logged to `bizsim:egress`
-- **AND** benign `echo`/`printf` writes to unguarded working files pass and `fiber.dispose()` unloads all host guards cleanly
-
-#### Scenario: Opaque dynamic and metaprogramming Bash constructs fail closed inside a bound case
-
-- **WHEN** a shell command inside a bound BizSim case uses unquoted process substitution (`<(` or `>(`), indirect parameter expansion (`${!`), `exec` redirection, `declare`/`typeset`/`local` `-n`, `alias`, `shopt`, `enable`, shell function definitions, or a dynamic variable/substitution command head (outside comments, single-quoted literals, and heredoc data bodies)
-- **THEN** `answersWriteDecision` and `evaluateHostToolGuard` fail closed and deny the command
-- **AND** benign simple commands, heredoc data bodies, and inert single-quoted literals mentioning `${!}`, `exec`, `alias`, `declare -n`, or function syntax continue to pass (`hasOpaqueShellMetasyntax` also ignores single-quoted `<(`/`>(`; `egress.ts`'s existing `nestedShellBodies` still fails closed on unquoted `<(` after quote stripping)
-
-### Requirement: Lead sessions receive a bounded DSH-native case anchor across turns and compaction
-
-When `ctx.systemPrompt` is available, `bizsim-host` SHALL register `bizsim:case-anchor` via `systemPrompt.context({ order: 45, required: true, interpolate: false })`. Bound `lead` sessions SHALL receive a read-only `<= 250 B` `[BizSim Case Anchor]` naming `run_id`, `phase`, `status`, `iteration`, optional decision/candidate, and `CURRENT.md`; subagent and unbound sessions SHALL receive `''`, leaving static `sections` unchanged across turns and compaction.
-
-#### Scenario: Lead anchor tracks bsim advance and compaction while subagents and static sections stay untouched
-
-- **WHEN** a bound `lead` session advances via `bsim advance` or undergoes a `RuntimeContextProjection` compaction replacement, versus an unbound or `validator` session
-- **THEN** `lead` receives the updated `<= 250 B` `[BizSim Case Anchor]` automatically, static `sections` remain identical, and subagent/unbound sessions receive `''`
-
-### Requirement: The host half enforces a non-mutating observe-and-guard retry circuit breaker
-
-When `ctx.tools` is present, `bizsim-host` SHALL observe `tools/result` without mutating results, `session/event` `turn/start`, and `session/disposed`, guarding via `ctx.tools.guard()`. Three same-code policy denials or four same-error non-readonly failures (including `bash` non-zero exit) SHALL trip `BIZSIM_RETRY_CIRCUIT_BREAKER`. Read-only tools stay exempt, and any success, `turn/start`, or `state.json` change resets immediately.
-
-#### Scenario: Breaker trips on policy denials and shell exits without result mutation, and resets on success or state change
-
-- **WHEN** a session hits 3 same-code policy denials or 4 non-readonly failures (`bash` `[exit code: 2]`, `isError: false`), versus 5 `read` calls, followed by a successful `read`/`edit`, `turn/start`, or `state.json` update
-- **THEN** the breaker denies further non-readonly calls with `BIZSIM_RETRY_CIRCUIT_BREAKER` without mutating `tools/result`, spares `read`, and resets immediately on success, new turn, or state change
-
-### Requirement: The host half exposes a Lead case-entry tool before binding
-
-The host plugin SHALL expose `bizsim_enter_case` to a Lead session on a project workspace that has at least one case, moving that session's working directory to a case directory inside its workspace and refusing paths that are not contained run bundles or that another session owns. Read-only viewer, non-Lead, and subagent sessions SHALL NOT see or invoke it.
-
-#### Scenario: Lead enters a case created in its workspace
-
-- **WHEN** a Lead session opened on the project workspace calls `bizsim_enter_case` with the path of a case in that workspace
-- **THEN** the host moves the session working directory to that case and subsequent binding and trace checks see the case as the session's run
-
-#### Scenario: Foreign, escaping, or non-Lead entry is refused
-
-- **WHEN** the path is outside the workspace run set, is a symlink, belongs to another session, or the caller is a worker, subagent, or read-only viewer
-- **THEN** the host refuses or hides the tool without moving the session directory, and the role guard rejects direct invocations with `BIZSIM_TOOL_ROLE_DENIED`
-
-### Requirement: Designed paths put no host approval card in front of the user
-
-Under the host default file policy (`workspace-write`, approval=ask), BizSim launch, activation, and runtime steps SHALL confine reads, writes, and commands to the bound workspace and isolated home so no step submits a host approval card. Shipped carriers SHALL NOT recommend approval-reliant permission modes. An unforeseen host situation MAY ask in conversation, bilingual, named, recorded, and metabolized, never as a designed step.
-
-#### Scenario: The static gate keeps approval-reliant guidance out of shipped carriers
-
-- **WHEN** a carrier under `packages/bizsim-pack` (or `_dist/安装手册.md`) names `plugin_manager`, `danger-full-access`, `auto-approval`, or `--permission-mode`
-- **THEN** the `host-boundary` gate in `pnpm verify` (zero-approval scan) goes red naming the file and the token, and stays green on token-free carriers
-
-#### Scenario: A real launch plus one turn reports zero approval card asks
-
-- **WHEN** the e2e turn probe drives a real `bizsim` profile launch and one turn, then summarizes the session log
-- **THEN** the summary reports `approvalAsks: 0` (host `approval/asked` events only; `permission/preset` and `approval/policy` knob events are not cards), and any ask fails the probe with the count in the error
-
-#### Scenario: Governed product questions stay outside the ban
-
-- **WHEN** a Lead session records a `basis_authorize` or `research_approve` decision, or an H0/H1/H2 or `ask_user_question` flow asks the human
-- **THEN** these product-initiated, bilingual, ledger-recorded questions remain permitted, and only unexpected host approval cards are violations
-
-### Requirement: The bundle defaults Computer Use off as an overridable base
-
-`packages/bizsim-pack/cordis.patch.yml` SHALL set `- id: ui-cua` with `config.enabled: false` as an overridable composition base, preserving the DSH 0.3.0-rc.2 default while a user profile patch or Settings choice can set `enabled: true`. It SHALL NOT disable the `ui-cua` row or alter the platform provider configuration.
 
 #### Scenario: Composed profile keeps Computer Use off by default
 
@@ -268,3 +150,28 @@ Under the host default file policy (`workspace-write`, approval=ask), BizSim lau
 
 - **WHEN** a user profile patch sets `- id: ui-cua` with `config.enabled: true`
 - **THEN** the composed profile uses the user's value while the rest of the BizSim defaults stay unchanged
+
+#### Scenario: The composed profile hides the chrome class and keeps business surfaces
+
+- **WHEN** the pack patch composes over the upstream base + web-app bundles
+- **THEN** `ui-plugin-manager`, `ui-schedule`, `entry-customization`, `ui-sidebar-terminal`, `ui-trajectory`, `ui-agent-preset`, `ui-permission`, `ui-goal`, `ui-plan`, `ui-jobs`, `ui-cordis`, `ui-workflow-run`, `ui-skill`, `session-log-download`, `command-feedback`, `ui-message-feedback`, `ui-settings-shell`, `ui-settings-agent-loop`, `ui-settings-subagent`, `ui-settings-web-search`, `ui-shortcuts`, `ui-settings-session-log`, and `ui-sidebar-files` are disabled, `ui-conversation`/`ui-sidebar`/`ui-sidebar-right`/`ui-workspace`/`permission`/`goal`/`goal-round-driver`/`shortcuts`/`ui-deliverables`/`ui-open-in-app`/`ui-sidebar-documentpreview`/`ui-user-questions`/`ui-subagent`/`agent-preset-registry` stay enabled, and the composition warns on no unmatched row id
+
+#### Scenario: A user patch re-enables the Trajectory tab
+
+- **WHEN** a user profile patch sets `- id: ui-trajectory` with `disabled: false`
+- **THEN** the composed profile shows the host Trajectory tab again while the other hidden rows stay hidden
+
+#### Scenario: A user patch re-enables ui-agent-preset
+
+- **WHEN** a user profile patch sets `- id: ui-agent-preset` with `disabled: false`
+- **THEN** the composed profile shows the preset selector again while the other hidden rows stay hidden
+
+#### Scenario: A user patch re-enables ui-permission
+
+- **WHEN** a user profile patch sets `- id: ui-permission` with `disabled: false`
+- **THEN** the composed profile shows the permission selector again while the other hidden rows stay hidden
+
+#### Scenario: A user patch re-enables a newly purified UI chrome row
+
+- **WHEN** a user profile patch sets `- id: ui-sidebar-files` or `- id: ui-goal` with `disabled: false`
+- **THEN** the composed profile shows that row again while the other hidden rows stay hidden

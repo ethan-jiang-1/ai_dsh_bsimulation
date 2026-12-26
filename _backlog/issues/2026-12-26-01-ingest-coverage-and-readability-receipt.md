@@ -53,12 +53,12 @@ type: Feature
 
 ## OpenSpec 落点
 
-- capability: `openspec/specs/run/lifecycle/spec.md`, `openspec/specs/artifacts/basis/spec.md`, `openspec/specs/cockpit/projection/spec.md`, `openspec/specs/cockpit/ui/spec.md`, `openspec/specs/agent/orchestration/spec.md`
+- capability: `openspec/specs/run/lifecycle/spec.md`, `openspec/specs/artifacts/basis/spec.md`, `openspec/specs/cockpit/projection/spec.md`, `openspec/specs/cockpit/workspace-ui/spec.md`, `openspec/specs/agent/orchestration/spec.md`
 - 入口: `bsim ingest`、`POST /bizsim/intake/import`、`bsim check --gate sources`、Lead `start` skill、驾驶舱首屏导入回执条与决策台证据区 `SRC-*`
 - 看到: PPTX/DOCX 原生图表落盘为标准 Markdown 表格；混合 PDF 精确报出 `imageOnlyPages`；`.xls`/`.xlsb` 独立计入 `rawOnly`；首屏导入回执条、H0 开场与决策台 `SRC-*` 三处一致展示「完整文本读取 / 部分读取」回执
 - 反例: 含截图财务页的混合 PDF 静默标 `ok` 无告警；`.xls` 计入 `converted`；带盲区文件未在 `BASIS.md ## Coverage` 标 `partial`/`missing` 却通过 `sources` 门禁
 - 证据面: `tests/lib/run/ingest.spec.ts`、`tests/lib/run/round8-ingest-truth.spec.ts`、`tests/lib/gates/sources.spec.ts`、`tests/lib/cockpit/intake-import.spec.ts`、`tests/contracts/cockpit-intake-concierge.spec.ts`、`tests/contracts/dsh-whole-client-intake-expert.vitest.ts`、`pnpm verify`
-- 明确不做: 不改 `vendor/dsh/`、不引入 OCR 第三方依赖、不硬阻断含盲区材料入库建案、不改 `preset.patch.yml`、`cockpit/ui` 仅 `MODIFIED` 既有需求不新增需求槽位（保 `<= 25`）
+- 明确不做: 不改 `vendor/dsh/`、不引入 OCR 第三方依赖、不硬阻断含盲区材料入库建案、不改 `preset.patch.yml`（决策台 `SRC-*` 读取徽标归位至卡 `06` 1/3 `cockpit/decision-ui` 与 `deriveTrustProof` 同批落地）
 
 ## 验收标准
 
@@ -71,7 +71,7 @@ type: Feature
 
 - change_count: 3
 - changes: ingest-coverage-contract, ingest-receipt-cockpit, ingest-h0-skill-disclosure
-- why_this_many: 按 `R-049`（单变更 `<= 2` capability）拆为 3 片 `standard` 变更：① 后端提取与来源门禁（`run/lifecycle`, `artifacts/basis`）；② 驾驶舱读取回执（`cockpit/projection`, `cockpit/ui`，`cockpit/ui` 仅 `MODIFIED` 保 `<= 25`）；③ `start/SKILL.md` H0 交底（`agent/orchestration`）。
+- why_this_many: 按 `R-049`（单变更 `<= 2` capability）拆为 3 片 `standard` 变更：① 后端提取与来源门禁（`run/lifecycle`, `artifacts/basis`）；② 驾驶舱首屏读取回执（`cockpit/projection`, `cockpit/workspace-ui`；决策台 `SRC-*` 徽标与卡 `06` 1/3 `cockpit/decision-ui` 协同）；③ `start/SKILL.md` H0 交底（`agent/orchestration`）。
 - not_split_because: 同属 `#10` 单一入库可读性契约垂直闭环，后端提取与门禁共用同一份 `IngestFileSignals` 契约，前端回执与 H0 交底同卡收口确保一次做透。
 - landing_order: ingest-coverage-contract → ingest-receipt-cockpit → ingest-h0-skill-disclosure
 

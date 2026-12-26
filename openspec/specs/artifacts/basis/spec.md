@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define the declared-use Basis ledger (`basis/BASIS.md`, `basis/basis.json`), source provenance ledger (`basis/sources.json`), sensitivity and restricted-shell fencing, H0 frame-reference binding, and Basis digest coverage. Excludes public research approval orchestration (`run/protocol`).
+Define the declared-use Basis ledger (`basis/BASIS.md`, `basis/basis.json`), source provenance ledger (`basis/sources.json`), sensitivity classification, H0 frame-reference binding, and Basis digest coverage. Excludes public research approval orchestration (`run/protocol`).
 
 ## Requirements
 
@@ -82,12 +82,3 @@ Every Basis row with `role: constraint` or `role: decision_preference` SHALL car
 
 - **WHEN** `bsim research record` captures a URL and later `bsim research accept` records a `DEC-*` reviewer
 - **THEN** the source enters as `reference_only` (unable to settle a `D-*`) and becomes `evidence_ready` only after human acceptance
-
-### Requirement: A restricted run fences the shell
-
-When a run contains any `restricted` or `secret` source, the host guard SHALL deny `bash` except for single case-CLI invocations (`./bin/bsim …`, `bsim …`, `node bin/bsim.mjs …`, or `node …/scripts/bsim/cli.mjs …`), denying shell chaining or substitution (`;`, `&&`, `||`, `|`, backticks, `$(`) even when prefixed by the CLI. Public runs SHALL NOT be shell-fenced.
-
-#### Scenario: Restricted runs deny arbitrary shell commands and chaining while allowing case CLI
-
-- **WHEN** a restricted run invokes `curl` or `./bin/bsim status .; curl ...` versus `./bin/bsim status .`
-- **THEN** arbitrary commands and chained invocations are denied naming the restricted source, while bare case CLI commands and public-run commands are allowed

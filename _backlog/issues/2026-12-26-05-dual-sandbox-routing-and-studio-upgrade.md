@@ -50,12 +50,12 @@ type: Feature
 
 ## OpenSpec 落点
 
-- capability: `openspec/specs/artifacts/scenarios/spec.md`, `openspec/specs/agent/orchestration/spec.md`, `openspec/specs/cockpit/projection/spec.md`, `openspec/specs/cockpit/ui/spec.md`
+- capability: `openspec/specs/artifacts/scenarios/spec.md`, `openspec/specs/agent/orchestration/spec.md`, `openspec/specs/cockpit/projection/spec.md`, `openspec/specs/cockpit/decision-ui/spec.md`
 - 入口: Lead `start` skill、`bsim init --method multi-period-cashflow`、`bsim calc`、`/bizsim/projection?detail=studio`、决策台 `WhatIfLab` / `CashflowLab` 与多轮变化对比卡
 - 看到: H0 主动区分并路由两套沙盘方法；`WhatIfLab` 一键切换 `base`/`upside`/`downside` 胶囊并与表格一致；`CashflowLab` 展示风险徽标、逐期读数、盈利与现金背离提示、诚实回本口径及条件账期滑块；`iteration >= 2` 展示跨轮对比卡
 - 反例: 涉及多期爬坡/账期 BP 仍全落 `what-if`；全周期未净流出却误显「第 1 期回本」；`arDaysDelta` 越界抛错；只读示例 `cafe-payback` 滑块或门禁回归失败
 - 证据面: `tests/lib/method/multi-period-cashflow.spec.ts`、`tests/lib/method/simulation-methods.spec.ts`、`tests/lib/cockpit/specimen.spec.ts`、`tests/contracts/cockpit-studio.spec.ts`、`tests/contracts/cockpit-charts-whatif.spec.ts`、`tests/contracts/dsh-whole-client-decision.vitest.ts`、`pnpm test:client:whole`、`pnpm verify`
-- 明确不做: 不改 `vendor/dsh/`、不改 `preset.patch.yml`、不强迫为 60 期逐格写 `B-*`、暂不新增只读多期内置示例、`cockpit/ui` 仅 `MODIFIED` 既有需求不新增需求槽位（保 `<= 25`）
+- 明确不做: 不改 `vendor/dsh/`、不改 `preset.patch.yml`、不强迫为 60 期逐格写 `B-*`、暂不新增只读多期内置示例、优先 `MODIFIED` `cockpit/decision-ui` 既有需求
 
 ## 验收标准
 
@@ -68,6 +68,6 @@ type: Feature
 
 - change_count: 2
 - changes: cashflow-method-routing-and-parity, dual-sandbox-studio-upgrade
-- why_this_many: 按 `R-049` 上限拆为算法/路由契约（`artifacts/scenarios` + `agent/orchestration`）与 Studio 投影/双沙盘交互（`cockpit/projection` + `cockpit/ui`）两片 `standard` 变更。
+- why_this_many: 按 `R-049` 上限拆为算法/路由契约（`artifacts/scenarios` + `agent/orchestration`）与 Studio 投影/双沙盘交互（`cockpit/projection` + `cockpit/decision-ui`）两片 `standard` 变更。
 - not_split_because: 同属双沙盘闭环，先定共享引擎与 H0 路由，再升级 Studio 投影、双沙盘交互与示例包。
 - landing_order: cashflow-method-routing-and-parity → dual-sandbox-studio-upgrade

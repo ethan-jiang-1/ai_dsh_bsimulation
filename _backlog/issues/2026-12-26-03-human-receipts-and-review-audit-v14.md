@@ -46,28 +46,28 @@ type: Feature
   - `checkPev`（v14+）要求每条 `Hook results.evidence`（非占位、去空格长度 `>= 8`）至少含一个可复核锚点（案件 ID / 相对文件名 / `bsim` 门禁或算账引用 / 带数值实测记录），并在 `GateCheckResult` 显式输出 `validator_provenance: 'session_verified' | 'unverified_no_home' | 'unverified_no_session'`；同步升级既有 `tests/contracts/presets.spec.ts` 等测试夹具；
   - `bsim publish` **仅在会话日志可读时**强制要求 `session_verified`，无日志/未设 `DSH_HOME` 时严守 `R-021` 纯回执离线可移植发布；投影层对 `derived_not_applicable_reason` / `not_computed: true` 透出 `has_deterministic_calc`。
 - **注**：`checkPanel` 的 `basis_refs` 存在性与 `panel/brief.md` 反锚定检查归属 [04-runtime-resilience-posture-and-rerun-diff](2026-12-26-04-runtime-resilience-posture-and-rerun-diff.md) 的 `posture-bp-only-and-panel-guard`（保持本卡 `<= 2` 变更且聚焦 `protected` 边界）。
-- **禁区与触发器核对**：守住 [R-001](../../openspec/rejected/platform.md#r-001)（不改 `vendor/dsh/`）、[R-006](../../openspec/rejected/platform.md#r-006)（不向 DSH 日志写自定义事件）、[R-021](../../openspec/rejected/run.md#r-021)（不拷日志进案、保留离线回执 `publish`）、[R-023](../../openspec/rejected/run.md#r-023)（人类主权与独立 PEV）、[R-028](../../openspec/rejected/run.md#r-028)（v14 分层兼容 v7–v13）、[R-049](../../openspec/rejected/repo.md#r-049)（`platform/host-boundary` 当前已用 `22/25` 需求，本卡仅 `MODIFIED` 既有需求不新增需求槽位）；对齐 `T-032`。
+- **禁区与触发器核对**：守住 [R-001](../../openspec/rejected/platform.md#r-001)（不改 `vendor/dsh/`）、[R-006](../../openspec/rejected/platform.md#r-006)（不向 DSH 日志写自定义事件）、[R-021](../../openspec/rejected/run.md#r-021)（不拷日志进案、保留离线回执 `publish`）、[R-023](../../openspec/rejected/run.md#r-023)（人类主权与独立 PEV）、[R-028](../../openspec/rejected/run.md#r-028)（v14 分层兼容 v7–v13）、[R-049](../../openspec/rejected/repo.md#r-049)（运行期宿主守卫与回执归口 `platform/host-runtime`，容量充裕）；对齐 `T-032`。
 
 ## OpenSpec 落点
 
-- capability: `openspec/specs/platform/host-boundary/spec.md`, `openspec/specs/run/protocol/spec.md`, `openspec/specs/run/gates/spec.md`, `openspec/specs/run/evidence/spec.md`
+- capability: `openspec/specs/platform/host-runtime/spec.md`, `openspec/specs/run/protocol/spec.md`, `openspec/specs/run/gates/spec.md`, `openspec/specs/run/evidence/spec.md`
 - 入口: Host 提问回执监听器、`bsim decide --owner human|operator`、`bsim check --gate pev|trace`、`bsim publish`
 - 看到: 6 类人类拍板记录携带真实证明（`ask_receipt` / `user_turn` / `operator`）；一席一隔离会话盲评与无主控代写可被 `checkTrace` 验真；`checkPev` 显式区分 `session_verified` 与离线结构核验并拦截敷衍空话
 - 反例: `ask_user_question` 超时 `pending` 后 Lead 自调 `bsim decide --owner human` 仍过关；`rerun` 误失效 `frame_run` 回执；单 `panelist` 会话代写 3 份 verdict 过 `checkTrace`；`Hook results.evidence` 仅填「已检查通过」过 v14 `checkPev`；无 `DSH_HOME` 离线 `publish` 意外中断
 - 证据面: `tests/lib/host/host-receipt.spec.ts`、`tests/lib/evidence/present-receipt.spec.ts`、`tests/lib/evidence/trace.spec.ts`、`tests/lib/gates/pev-contract.e2e.ts`、`tests/lib/delivery/publish.spec.ts`、`tests/lib/run/human-control.e2e.ts`、`tests/contracts/presets.spec.ts`、`pnpm verify`
-- 明确不做: 不改 `vendor/dsh/`、不向 DSH 会话日志写自定义事件、不在 `platform/host-boundary` 新增需求槽位、不破坏 v7–v13 历史归档夹具与无日志离线 `publish`
+- 明确不做: 不改 `vendor/dsh/`、不向 DSH 会话日志写自定义事件、不触碰静态宿主/bundle 默认配置（`platform/host-boundary`）、不破坏 v7–v13 历史归档夹具与无日志离线 `publish`
 
 ## 验收标准
 
 - **AC1**：`logs/asks.jsonl`（`0600`、`PROTECTED_WRITE_FILES`）捕获同步 `tools/result`（日志 `tool/result`）与 `user/message`（`user-question-reply`）双路径并过滤 `pending`/全空跳过；H0 建案前内存缓冲在绑定时同步刷盘；`rerun` 仅按轮失效当轮检查点不伤 `frame_run`/`research_approve`；v14+ `bsim decide --owner human` 校验 `ask_receipt`/`user_turn`，离线 CLI 走 `--owner operator`；升 `RUN_SCHEMA_VERSION = 14` 并更新 `CHARTER.md §6`。
 - **AC2**：共享 `tamper-audit` 统一审计 `VALIDATE.md` 与 `panel/verdicts/*.json`；v14+ `checkTrace` 强制验证独立 `panelist` 会话数 `>= verdicts`（且 `>= 3`）、无 Lead 或单席代写、人类拍板证明一致且 `validator_provenance === 'session_verified'`。
 - **AC3**：v14+ `checkPev` 要求每条 `Hook results.evidence`（去空格 `>= 8`）含可复核锚点，输出 `validator_provenance` 三态；`bsim publish` 仅在会话日志可读时强制要求 `session_verified`，无日志/无 `DSH_HOME` 时严守 `R-021` 离线回执发布；投影层输出 `has_deterministic_calc`。
-- **AC4**：受 v14 影响的既有测试夹具合规迁移，`platform/host-boundary` 需求数保持 `<= 25`，两项 `protected` 变更获人工 `Approval` 与独立复审，`pnpm verify` 与相关测试全绿。
+- **AC4**：受 v14 影响的既有测试夹具合规迁移，`platform/host-runtime` 需求数保持 `<= 25`，两项 `protected` 变更获人工 `Approval` 与独立复审，`pnpm verify` 与相关测试全绿。
 
 ## Change map
 
 - change_count: 2
 - changes: human-ask-receipts-v14, independent-review-tamper-audit
-- why_this_many: 按能力域与 `R-049` 上限拆为 2 个 `protected` 变更：① `human-ask-receipts-v14`（`platform/host-boundary` MOD + `run/protocol`，升 v14）；② `independent-review-tamper-audit`（`run/gates` + `run/evidence`）。
+- why_this_many: 按能力域与 `R-049` 上限拆为 2 个 `protected` 变更：① `human-ask-receipts-v14`（`platform/host-runtime` MOD + `run/protocol`，升 v14）；② `independent-review-tamper-audit`（`run/gates` + `run/evidence`）。
 - not_split_because: 均属于 v14 人类主权与独立复核防伪信任契约，`checkTrace` 直接消费拍板回执与共享篡改审计。
 - landing_order: human-ask-receipts-v14 → independent-review-tamper-audit

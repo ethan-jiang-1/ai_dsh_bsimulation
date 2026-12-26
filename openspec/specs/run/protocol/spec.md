@@ -42,9 +42,9 @@ In headless mode, automated HITL answers SHALL be read strictly from the active 
 - **WHEN** a headless HITL request arrives and the run's answer file is absent
 - **THEN** the answerer fails closed without supplying a fabricated human decision
 
-### Requirement: Decisions carry provenance, unique ids, and machine-first ordering
+### Requirement: Decisions carry provenance, unique ids, finite phase-bound options, and machine-first ordering
 
-`bsim decide` SHALL append every human decision to `decisions/DECISIONS.md` with explicit owner provenance (`human:<name>` or `operator`), issue monotonic `DEC-*` IDs that are never duplicated or reused even after deletion, deduplicate retries sharing a `call_id` idempotently when `(type, option)` matches, place machine-generated facts (incl. `basis_digest`, `call_id`) ahead of user notes, and align shared `RunPhase`/`RunStatus` enums with `state.ts`.
+`bsim decide` SHALL append decisions to `decisions/DECISIONS.md` with explicit owner provenance, monotonic `DEC-*` IDs, idempotent `call_id` retry deduplication, and machine-generated facts ahead of user notes, aligned to shared `RunPhase`/`RunStatus` enums. Only finite declared options at valid phase(s) SHALL be accepted; invalid options or wrong phases SHALL fail without appending.
 
 #### Scenario: Unique decision IDs and machine-first provenance cannot be shadowed
 
@@ -56,72 +56,52 @@ In headless mode, automated HITL answers SHALL be read strictly from the active 
 - **WHEN** `bsim decide --call-id <id>` is invoked twice with matching `(type, option)` versus a conflicting `(type, option)` or malformed `call_id`
 - **THEN** matching retries return the original `DEC-*` ID without duplicating rows or mutating `state.json`, while conflicts or malformed IDs exit non-zero without writing
 
-### Requirement: H2 disposition is recorded at the review route
+#### Scenario: Unknown option or wrong phase appends no decision row
 
-Closing a run SHALL require an explicit H2 `candidate_disposition` decision (`adopt`, `revise`, `alternative`, or `reject`) recorded at the review or validated route, including finalize-without-candidate routes which SHALL accept all four dispositions.
+- **WHEN** `bsim decide` receives an undeclared option or a decision type disallowed in the current phase
+- **THEN** the command exits non-zero and `decisions/DECISIONS.md` is unchanged
 
-#### Scenario: Finalize-without-candidate H2 accepts all four dispositions
+### Requirement: H0 frame confirmation and Basis authorization gate entry into framed and simulated phases
 
-- **WHEN** a run takes the finalize route without candidates and records `candidate_disposition` with any of `adopt|revise|alternative|reject`
-- **THEN** the decision row is accepted and unlocks `FINAL.md`
-
-### Requirement: H0 writes a confirmed frame and verbatim question
-
-`bsim init` SHALL write `frame/GOAL.md` and seed `RUN.md ## Decision question` with the submitted single-line question (refusing questions that break `RUN.md` structure with zero partial case) or a pending placeholder. Only a latest `frame_run confirm` at `intake` SHALL confirm the question (read back verbatim; candidate-draft authorization defaults false), and `advance --to framed` SHALL require latest `confirm`, a non-placeholder question, and a complete frame.
+`bsim init` SHALL validate single-line `RUN.md ## Decision question` before creating a case; advancing to `framed` SHALL require latest `frame_run confirm` at `intake` with a non-placeholder question and complete frame. Advancing from `basis` to `simulated` SHALL require `basis_authorize approve` with `basis_digest` matching current `basisDigest` from an explicit `ask_user_question`.
 
 #### Scenario: Structural question is validated, confirmed at H0, and read back verbatim
 
 - **WHEN** `bsim init` receives a structure-breaking question versus a valid single-line question later confirmed via `frame_run confirm`
 - **THEN** structure-breaking questions fail before creating a case, while valid confirmed questions read back verbatim and allow advancing to `framed`
 
-### Requirement: The Basis is authorized before simulation
-
-Before advancing from `basis` to `simulated`, a run SHALL record `basis_authorize` with option `approve` and `basis_digest=<64-hex>` matching the current `basisDigest`, gathered via an explicit native `ask_user_question` after presenting the Basis summary. Missing, skipped, or timed-out answers SHALL append no row, and `advance --to simulated` SHALL refuse missing, non-approve, or stale-digest authorizations.
-
 #### Scenario: Stale or missing Basis authorization blocks simulated advance
 
 - **WHEN** `advance --to simulated` runs with no `basis_authorize`, a non-approve option, or a stale `basis_digest`
 - **THEN** advancement is refused and `state.json` remains at `basis`
 
-### Requirement: The review route is a human decision
+### Requirement: H1 review route, candidate comparison decisions, and H2 disposition govern closure
 
-At `reviewed`, the human SHALL record `review_route` with option `finalize`, `candidates` (permitted only for `decision_review`), or `stop`. `stop` SHALL leave the run at `reviewed`; missing routes SHALL block `candidates` and `closed`, and closing SHALL require a non-`stop` route.
+At `reviewed`, humans SHALL record `review_route` (`finalize`, `candidates` on `decision_review` only, or `stop`). Candidate lifecycle decisions (comparison-set confirm, retry reconfirm, H2 selection) SHALL use finite options naming an existing member. Closing SHALL require a non-`stop` route and an explicit H2 `candidate_disposition` (`adopt|revise|alternative|reject`), including finalize-without-candidate routes.
 
 #### Scenario: Review route governs transition out of reviewed
 
 - **WHEN** a run at `reviewed` records `stop`, omits `review_route`, or records `finalize` / `candidates`
 - **THEN** missing or `stop` routes block closing, `candidates` is allowed only on `decision_review`, and valid routes unlock the corresponding next phase
 
-### Requirement: Decision options are finite and phase-bound
-
-`bsim decide` SHALL accept only the finite options declared for each decision type at its valid phase(s). Unknown options or wrong phases SHALL fail without appending any row to `decisions/DECISIONS.md`.
-
-#### Scenario: Unknown option or wrong phase appends no decision row
-
-- **WHEN** `bsim decide` receives an undeclared option or a decision type disallowed in the current phase
-- **THEN** the command exits non-zero and `decisions/DECISIONS.md` is unchanged
-
-### Requirement: Candidate decisions are finite and name a real candidate
-
-Candidate lifecycle decisions (comparison-set confirmation, retry reconfirmation after owner `PLAN.md` revision, and H2 selection) SHALL accept only finite declared options and SHALL name an existing candidate in the case's comparison set.
-
 #### Scenario: Retry reconfirmation preserves membership and rejects unknown candidates
 
 - **WHEN** an owner revises `PLAN.md` and requests retry reconfirmation, or names a candidate absent from the comparison set
 - **THEN** valid reconfirmation keeps set membership intact while unknown candidates or invalid options fail closed
 
-### Requirement: A block is a human-routed control state
+#### Scenario: Finalize-without-candidate H2 accepts all four dispositions
 
-Entering `blocked` SHALL preserve run state for explicit human routing, and only a human `block_disposition` decision SHALL clear or redirect a blocked run.
+- **WHEN** a run takes the finalize route without candidates and records `candidate_disposition` with any of `adopt|revise|alternative|reject`
+- **THEN** the decision row is accepted and unlocks `FINAL.md`
+
+### Requirement: Block disposition and feedback routing stay finite, human-owned, and tamper-fenced
+
+Entering `blocked` SHALL preserve run state until a human `block_disposition` decision clears or redirects it. `bsim feedback` SHALL accept only finite declared routing options without mutating the ledger on error, and host write/shell egress fences SHALL deny direct agent mutations to `human/FEEDBACK.md` (`BIZSIM_FEEDBACK_WRITE_DENIED`) while allowing read-only inspection.
 
 #### Scenario: Only human block_disposition changes blocked status
 
 - **WHEN** a run is `blocked` and an automated step attempts to clear it versus a human recording `block_disposition`
 - **THEN** the run stays `blocked` until a valid human `block_disposition` is recorded
-
-### Requirement: Feedback carries a finite route
-
-Recording human feedback (`bsim feedback`) SHALL accept only finite declared routing options and reject unknown routes without mutating the feedback ledger. Host write and shell egress fences SHALL forbid agents from directly writing or mutating `human/FEEDBACK.md` (`BIZSIM_FEEDBACK_WRITE_DENIED`), allowing read-only inspection only.
 
 #### Scenario: Unknown feedback route is refused
 
@@ -168,17 +148,3 @@ Every current run's `frame/GOAL.md` SHALL carry a `## Run Posture` table using c
 
 - **WHEN** `frame/GOAL.md` omits `## Run Posture` or writes an unknown posture enum value
 - **THEN** `bsim check --gate frame` fails naming the missing table or unknown value
-
-### Requirement: A case move joins the writer lock
-
-An operation that moves or removes a case bundle (`archive`, `restore`, and `purge`) SHALL hold the writer lock via `withCaseMove`, wait within the lock budget, and remove any carried `.bsim.lock` in `finally` on every exit path. Late writes against an archived path SHALL fail with a readable `.archive` refusal rather than bare `ENOENT` and SHALL NEVER recreate a ghost case directory.
-
-#### Scenario: Archive waits for a live writer and carries no lock
-
-- **WHEN** `bsim archive` runs while another process holds the case's writer lock, or the case carries a dead lock token
-- **THEN** the archive waits for the live holder and moves the case after it releases, reclaims a dead token and moves immediately, and the archived bundle contains no `.bsim.lock`
-
-#### Scenario: Restore and purge wait for a live writer, exception exits clean carried locks, and late writes refuse without ghost directories
-
-- **WHEN** `bsim restore` or `bsim purge` contends with a live lock, a post-rename archive step throws, or a late writer targets an archived case path
-- **THEN** `restore` and `purge` wait or fail closed, exception exits leave no `.bsim.lock` in the moved bundle, late writers emit a readable `.archive` refusal, and no ghost directory is recreated to block `bsim restore`

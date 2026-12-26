@@ -1,0 +1,138 @@
+# cockpit/workspace-ui Specification
+
+## Purpose
+
+Define BizSim browser client lifecycle (`{ apply, inject }`), DSH primitives/brand/responsive shell, key-complete bilingual dictionary, left-sidebar `Cases` hub, session binding/viewer retirement/unified new-case entry, sync freshness and uniform three-axis situation engine, and blank Lead Quickstart/guide/specimen entry. Strictly read-only toward case artifacts; excludes live execution views (`cockpit/live-ui`), Decision Desk/sandboxes (`cockpit/decision-ui`), and HTTP projections (`cockpit/projection`).
+
+## Requirements
+
+### Requirement: Client plugin activates safely on strict Cordis contexts and cleans up on dispose
+
+The client plugin bundle SHALL export only `apply` and `inject`, activate cleanly on a strict Cordis `Context` proxy without reading un-injected service properties before they are provided, and reset all module-level projection/settings caches when the plugin fiber disposes.
+
+#### Scenario: Strict Cordis proxy activation and fiber dispose reset
+
+- **WHEN** `apply` runs on a strict Cordis proxy before optional services mount and later the plugin fiber disposes
+- **THEN** activation succeeds without throwing, exports contain only `{ apply, inject }`, and dispose clears module caches
+
+### Requirement: Client uses DSH native primitives, brand identity, and accessible responsive layout
+
+The client SHALL brand the sidebar and blank-session hero bilingually without editing `vendor/dsh` or owning `document.title`, delegate controls to DSH primitives with fallback, purify residual developer/telemetry host chrome via token-only semantic CSS, keep 390px overflow-free layout, expose `aria-expanded`, and dismiss popovers on `Escape` or outside click.
+
+#### Scenario: Native primitives, narrow 390px layout, aria-expanded, and popover dismissal
+
+- **WHEN** the cockpit renders in a narrow split pane or 390px viewport, opens a floating popover, or toggles collapsible ask options
+- **THEN** controls use DSH primitives with fallback, semantic CSS rules purify developer/telemetry chrome without `:nth-child`/hex/CJK literals or breaking non-BizSim sessions, layout stays overflow-free without overlapping docks, toggles expose `aria-expanded`, and `Escape` or outside clicks close popovers
+
+#### Scenario: Blank-session hero renders BizSim bilingual headline and hides host preview copy
+
+- **WHEN** the client mounts in DSH's blank-session hero state in `zh` or `en` and later disposes
+- **THEN** the native hero brand shows the mark, 商业推演工作台 / Business Simulation and BizSim badge without duplicate host copy; disposal restores host content and styles
+
+#### Scenario: Brand and guide remain discoverable
+
+- **WHEN** the sidebar expands, collapses or becomes inaccessible on a narrow startup screen without a session
+- **THEN** the expanded brand reads 商业推演 · BizSim in Chinese and BizSim in English on one line, the collapsed brand shows only its mark, and the guide above Settings has an accessible icon when collapsed and a visible text entry when the sidebar is hidden
+- **AND** only a first visit with confirmed zero cases gets a quiet dot; viewing the guide or example or having cases removes emphasis, not access
+
+### Requirement: Every cockpit string is bilingual and key-complete
+
+Every user-facing string in the cockpit client bundle SHALL come from the
+bilingual `bizsim` dictionary in both `zh` and `en` with identical key sets, zero
+CJK literals outside `zh`, and zero engineering jargon leaks. A rendered
+sentence SHALL be one template with placeholders rather than fragments glued
+together in TSX, and a relative timestamp SHALL use the locale its copy is
+rendered in (the dictionaries' resolved `zh`/`en`), not a host tag the
+dictionaries do not ship.
+
+#### Scenario: Dictionary parity and zero literal CJK outside zh dictionary
+
+- **WHEN** the cockpit client bundle and dictionaries are audited
+- **THEN** every static dictionary key resolves in both `zh` and `en` and no CJK literal exists outside the `zh` dictionary
+
+#### Scenario: Commercial vocabulary purification and hover audit tooltips
+
+- **WHEN** the cockpit surfaces render tabs, document links, Decision Desk audit counts, What-If KPIs, expert artifact buttons, settings, and read-only viewer notices in `zh` and `en`
+- **THEN** commercial labels replace internal jargon (`tab.guide` as `Decision Brief` / `商业决策简报`, `view.decision` as `Decision Desk` / `决策台`, `brief.final`, evidence docs, `view.instrument`, `studio.criteriaTitle`, `studio.whatIf*`, `D-ID`/`DEC`, `cases.newSession`, `H0`/`PEV-*`, expert artifact buttons, settings/readonly copy) while raw paths or formula IDs stay inspectable via `title` tooltips
+
+#### Scenario: A rendered sentence is one template and the clock matches its language
+
+- **WHEN** a count, a dissent label, a PEV summary, a reliability clause, a
+  readiness badge, a document action, or a relative timestamp renders in `zh`,
+  `en`, or a host locale the dictionaries do not ship
+- **THEN** the sentence keeps its classifier/word order in both languages, and
+  the timestamp uses the same locale as the copy around it
+
+### Requirement: Cases hub lists, groups, previews, and opens cases read-only
+
+The `Cases` hub SHALL list and group project cases read-only by manager action,
+highlight only the active bound run, attribute an unreadable
+`decisions/DECISIONS.md` as well as an unreadable `state.json` (including a closed
+case whose ledger no pending ask would otherwise read), preview by run path with
+`Escape` dismissal, declutter normal `CaseCard` items to four commercial cues,
+and present a zero-jargon empty state.
+
+#### Scenario: Cases hub groups cases, distinguishes unreadable files, and previews by run path
+
+- **WHEN** `Cases` displays active/needs-you/closed cases, an unreadable `DECISIONS.md` vs `state.json`, a missing/stale `sessionId` preview, or keyboard `Escape`
+- **THEN** cases group by manager action, unreadable files attribute the exact failing artifact for every run (not only when a pending ask reads it), previews load by run path, and `Escape` dismisses the preview regardless of focus
+
+#### Scenario: Cases empty state centers starting a commercial simulation with folder selection secondary
+
+- **WHEN** `Cases` renders with zero cases across registered workspaces
+- **THEN** the empty state speaks in commercial terms, offers the primary action to start the first simulation, and tucks local project-folder picking inside a secondary disclosure while still handling picker cancellation and timeout recovery
+
+#### Scenario: Four-cue CaseCard declutter hides single-workspace and healthy linked noise while preserving stale attribution
+
+- **WHEN** `Cases` renders live linked, stale, and unreadable cases across one versus multiple workspaces
+- **THEN** normal cards surface only the commercial question (with slug on `title`), recommendation/attention/current badges (plus `stale`/`unlinked` only when abnormal), phase + relative time, and one `Open` action, hiding the workspace pill on single-workspace setups and hiding `cases.linked` on healthy cards
+
+### Requirement: Case session binding, viewer retirement, and new-case entry stay isolated
+
+The client SHALL offer one unified new-case entry — a new session plus a pasted BP (with no retired `新建推演` / `New simulation` create form) — and bind workspace sessions to new empty runs through `bsim`. Opening a case SHALL reuse a live non-blank linked session or open a transient read-only viewer, retiring prior blank viewers without disturbing owners or reusing run-bound blank viewers on "New session". Case actions SHALL fall back to HTTP status on non-JSON error responses.
+
+#### Scenario: One new-case entry, transient viewer retirement, and non-JSON error fallback
+
+- **WHEN** a user clicks a case in `Cases`, starts a New session after a viewer open, or receives a non-JSON error response
+- **THEN** live non-blank linked sessions are reused, prior blank viewers are retired cleanly, no create-form screen exists, and non-JSON errors fall back to the HTTP status
+
+### Requirement: Client tracks sync freshness, watches case state files, and derives uniform three-axis situations
+
+The client store SHALL retain prior projection data with `syncStale: true` and `lastSuccessAt` on transient fetch failures while freezing action eligibility, clear cached projections on explicit `no-run`, expand `projectionFingerprint` and `watchWorkspaceFiles` across case state directories, observe optional `connection` and `userQuestions` via `ctx.get(...)`, and compute `(stage, owner, fault)` uniformly via pure `deriveCaseSituation()`.
+
+#### Scenario: Sync freshness freezes stale actions, clears no-run caches, and synchronizes all slots via deriveCaseSituation
+
+- **WHEN** a projection fetch transiently fails (`syncStale: true`), returns explicit `no-run`, DSH disconnects (`disconnected`), `userQuestions` updates, or middle-state files (`state.json`, `decisions/DECISIONS.md`, `human/FEEDBACK.md`, `research/plan.json`, `candidates/*`) change
+- **THEN** `store.ts` preserves prior data under `syncStale` with frozen actions until recovery, evicts cache on `no-run`, refreshes via expanded watches and fingerprints, and `deriveCaseSituation()` drives uniform cues across Header Chip, Input Dock, CaseCard, Brief, and DecisionView
+
+### Requirement: Blank Lead Quickstart dock and case document actions stay scoped and draft-only
+
+Blank Lead sessions SHALL preserve the native composer, workspace, pace, shortcuts, headless locale sync and three responsive intake cards. The guide and example SHALL be read-only and preserve the originating conversation.
+
+#### Scenario: Quickstart dock enforces 4-guard isolation and only populates draft
+
+- **WHEN** a blank Lead session with no bound case opens versus a non-Lead, non-blank, or case-bound session
+- **THEN** the intake dock renders only on blank Lead sessions without a bound case, communicates single-BP formats (`Word/PDF/PPT/MD/TXT`) vs multi-file folder import without engineering jargon, adapts cues to draft/Excel/inbox/default-workspace states without auto-sending, and the idea-only card only populates the draft without submitting
+
+#### Scenario: Folder import action copies external folder into workspace inbox and inserts relative path
+
+- **WHEN** a user activates the folder-import action on a blank Lead session and picks an external directory
+- **THEN** the client invokes DSH `uiWorkspace.pickDirectory()`, posts to `/bizsim/intake/import`, displays the converted/scanned/skipped summary, and inserts only the workspace-relative manifest path into the native composer draft without auto-sending
+
+#### Scenario: UX v7 micro-cards, 1-click demo, Hero options, mutual exclusion, and headless locale sync behave cleanly
+
+- **WHEN** a blank Lead opens in either language at 390×820 or 1280×800 with zero or more cases
+- **THEN** folder, idea and example cards remain beside the native intake guidance; workspace, guide link, pace and any existing case count remain reachable without adding a method panel to the desk
+- **AND** locale changes still sync to `_run-settings.json` with blank-session settings hidden, redundant folder action hidden during intake and calm default workspace guidance
+
+#### Scenario: Inspect assumptions without starting a run
+
+- **WHEN** the user opens the guide from the footer or text link
+- **THEN** a separate page opens on calculation, with keyboard access to evidence, calculation, dissent and owner decision; input, reasoning and output appear in three desktop columns and stack in reading order on narrow screens
+- **AND** the illustrative café example distinguishes missing repeat sales and startup reserves from assumptions, showing 240 cups per day at 26 yuan for 30 days at 64% margin less 75,000 yuan yields 44,808 yuan before other costs, not net cash flow; 850,000 yuan takes about 19 months, not 14, which needs at least 272 cups per day
+
+#### Scenario: Read-only result and safe return
+
+- **WHEN** the third card opens the example result directly or the user navigates from the guide and returns, including with attachments or a blocked composer
+- **THEN** the view fetches the bundled `cafe-payback` specimen projection and studio model to mount the native read-only Decision Desk dossier (with `bizsim/final?specimen=cafe-payback` link) and three-slider `WhatIfLab` (daily cups, unit price, monthly fixed cost; Reset restores `240` / `26` / `75000`; `150`/`151` and `271`/`272` boundaries accurate) without writing drafts, invoking a model, creating a session or case, or listing the specimen in `Cases`
+- **AND** if the specimen is missing, invalid, or lacks valid drivers, the view falls back honestly to the static worked walkthrough with zero `<input>` sliders, and the original session, draft, and attachments remain intact

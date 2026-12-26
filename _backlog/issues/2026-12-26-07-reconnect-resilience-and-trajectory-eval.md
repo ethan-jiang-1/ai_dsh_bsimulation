@@ -48,12 +48,12 @@ type: Task
 
 ## OpenSpec 落点
 
-- capability: `openspec/specs/cockpit/ui/spec.md`, `openspec/specs/run/evidence/spec.md`
+- capability: `openspec/specs/cockpit/workspace-ui/spec.md`, `openspec/specs/run/evidence/spec.md`
 - 入口: 驾驶舱 `brief.tsx` 案件绑定与重连恢复、`pnpm probe:trajectory`、`pnpm probe:eval -- --self-check`
 - 看到: 网络断开恢复后自动重绑当前案件，极端失败提供可恢复按钮且不打扰空白新会话；`trajectory-diagnose` 对已知坏夹具精准报出 `outside-case-read` 与 `tool-desc-language-drift`；3 组高危 L3.5 用例纳入 `probes/eval/cases/` 并稳定通过 `--self-check`
 - 反例: 断网 3 次轮询耗尽后重连永久空白死屏；正常空白新会话误弹报错条；`bsim` CLI 合法执行被 `outside-case-read` 误报；已知英文漂移或越界读夹具未被嗅探器捕获
 - 证据面: `tests/contracts/dsh-whole-client-decision.vitest.ts`、`tests/contracts/cockpit-async-interleaving.spec.ts`、`tests/lib/evidence/trajectory-diagnose.spec.ts`、`tests/lib/evidence/trajectory-interrupted.spec.ts`、`pnpm probe:eval -- --self-check`、`pnpm test:client:whole`、`pnpm verify`
-- 明确不做: 不改 `vendor/dsh/`、不把浏览器 WS 塞进无头 `probes/eval`、不另建非 DSH 评测框架、不以代理走查替代 `T-023` 真人 L4 验收、`cockpit/ui` 仅 `MODIFIED` 既有需求不新增需求槽位（保 `<= 25`）
+- 明确不做: 不改 `vendor/dsh/`、不把浏览器 WS 塞进无头 `probes/eval`、不另建非 DSH 评测框架、不以代理走查替代 `T-023` 真人 L4 验收、优先 `MODIFIED` `cockpit/workspace-ui` 既有需求
 
 ## 验收标准
 
@@ -66,6 +66,6 @@ type: Task
 
 - change_count: 2
 - changes: brief-binding-reconnect-state-machine, trajectory-smells-and-high-risk-eval
-- why_this_many: 按独立能力域拆为 2 个 `standard` 变更：① 客户端重连绑定状态机（`cockpit/ui`）；② 轨迹嗅探器与 L3.5 高危切片（`run/evidence`），清晰隔离浏览器态与无头评测层。
+- why_this_many: 按独立能力域拆为 2 个 `standard` 变更：① 客户端重连绑定状态机（`cockpit/workspace-ui`）；② 轨迹嗅探器与 L3.5 高危切片（`run/evidence`），清晰隔离浏览器态与无头评测层。
 - not_split_because: 均服务 `#5` 长跑稳定性与持续体检闭环，各自仅涉 1 个 capability。
 - landing_order: brief-binding-reconnect-state-machine → trajectory-smells-and-high-risk-eval

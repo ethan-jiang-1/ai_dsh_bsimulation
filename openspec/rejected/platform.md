@@ -4,7 +4,7 @@
 
 Rejected architecture routes, forbidden host/packaging seams, and eliminated
 deployment alternatives for the `platform` domain (`platform/host-boundary`,
-`platform/distribution`, `platform/deployment`). Enforced by
+`platform/host-runtime`, `platform/distribution`, `platform/deployment`). Enforced by
 `checks/gates/rejected.ts`.
 
 ## Active

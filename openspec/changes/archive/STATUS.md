@@ -113,6 +113,22 @@ Historical archive directories remain frozen under their original flat paths;
 `removedRequirementErrors` safely skips paths retired or moved by the 2026-11-30
 controlled rebaseline ([R-048](../../rejected/repo.md#r-048)).
 
+### 2026-12-26 Controlled Rebaseline (20 capabilities)
+
+`openspec-specs-20cap-rebaseline` executed a zero-runtime-change `T-028`
+controlled rebaseline from 17 to 20 nested capabilities (179 → 164 requirements,
+all `<= 13/25`):
+
+| Previous location | New owner |
+|---|---|
+| `platform/host-boundary` (runtime tools/guards/anchor/breaker/receipt/zero-approval) | `platform/host-runtime` |
+| `platform/host-boundary` (6 `cordis.patch.yml` defaults) + `platform/deployment` #14 | `platform/host-boundary` (2 consolidated bundle-default requirements) |
+| `cockpit/ui` (18 requirements, retired) | `cockpit/workspace-ui` (7), `cockpit/live-ui` (5), `cockpit/decision-ui` (6) |
+| `artifacts/basis` #9 (restricted shell fence) | `platform/host-runtime` (folded into `ctx.tools.guard()`) |
+| `run/gates` #14 (simulation method registry & v12 declaration) | `artifacts/scenarios` |
+| `run/protocol` #18 (case move writer lock) | `run/lifecycle` (folded into archive/restore/purge) |
+| `cockpit/projection` #12; `run/protocol` #5–#13; `agent/orchestration` #6, #10 | folded in place without dropping scenarios |
+
 If this file and a current spec disagree, the spec wins. If an Active `R-NNN`
 in `openspec/rejected/` and a live spec disagree, `openspec/specs/` wins; open
 a reconciliation change to supersede `R-NNN` or amend the spec rather than

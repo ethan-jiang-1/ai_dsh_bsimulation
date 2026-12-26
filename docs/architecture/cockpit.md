@@ -256,6 +256,8 @@ Copy is Chinese prose with English identifiers; the boundary is owned by
 
 - [run-state](run-state.md)
 - [cockpit/projection spec](../../openspec/specs/cockpit/projection/spec.md)
-- [cockpit/ui spec](../../openspec/specs/cockpit/ui/spec.md)
+- [cockpit/workspace-ui spec](../../openspec/specs/cockpit/workspace-ui/spec.md)
+- [cockpit/live-ui spec](../../openspec/specs/cockpit/live-ui/spec.md)
+- [cockpit/decision-ui spec](../../openspec/specs/cockpit/decision-ui/spec.md)
 - [cockpit-copy](cockpit-copy.md)
 - [client module map](../../packages/bizsim-pack/src/client/README.md)
