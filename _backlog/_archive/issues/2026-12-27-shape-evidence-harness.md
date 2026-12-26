@@ -11,8 +11,8 @@ review_note: AC1: probes/eval/organic.ts + probes/eval/skill-read.ts + tests/che
 # Issue: 仓内证据底座：Eval 自然轨与盲审、测试/变异体减债与评审绑定
 
 > 2026-12-27 合并自 2 张 `推敲中` 旧卡（已归档，见 `## 吸收`）：
-> [w2](../_archive/issues/2026-12-26-shape-w2-organic-eval-explain-and-blind-ab.md)、[w4](../_archive/issues/2026-12-26-shape-w4-test-debt-mutants-and-review-binding.md)。
-> 研究：[2026-12-26-shape-issue-consolidation-audit](../research/2026-12-26-shape-issue-consolidation-audit/README.md) · Design：[evidence-harness design](../research/2026-12-26-shape-issue-consolidation-audit/2026-12-27-shape-evidence-harness-design.md)。
+> [w2](./2026-12-26-shape-w2-organic-eval-explain-and-blind-ab.md)、[w4](./2026-12-26-shape-w4-test-debt-mutants-and-review-binding.md)。
+> 研究：[2026-12-26-shape-issue-consolidation-audit](../../research/2026-12-26-shape-issue-consolidation-audit/README.md) · Design：[evidence-harness design](../../research/2026-12-26-shape-issue-consolidation-audit/2026-12-27-shape-evidence-harness-design.md)。
 
 ## 问题与期望结果
 
@@ -76,8 +76,8 @@ repo-side 的证据工具本身不够可信：
 
 ## 吸收
 
-- [2026-12-26-shape-w2-organic-eval-explain-and-blind-ab](../_archive/issues/2026-12-26-shape-w2-organic-eval-explain-and-blind-ab.md) — Eval 自然轨、explain、盲审、E2E
-- [2026-12-26-shape-w4-test-debt-mutants-and-review-binding](../_archive/issues/2026-12-26-shape-w4-test-debt-mutants-and-review-binding.md) — 测试减债、0-mutant 补盲、吞错棘轮、评审绑定
+- [2026-12-26-shape-w2-organic-eval-explain-and-blind-ab](./2026-12-26-shape-w2-organic-eval-explain-and-blind-ab.md) — Eval 自然轨、explain、盲审、E2E
+- [2026-12-26-shape-w4-test-debt-mutants-and-review-binding](./2026-12-26-shape-w4-test-debt-mutants-and-review-binding.md) — 测试减债、0-mutant 补盲、吞错棘轮、评审绑定
 
 ## 落地关联
 
