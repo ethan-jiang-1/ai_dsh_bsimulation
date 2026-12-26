@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -273,6 +274,29 @@ export function readOptionalJson(file: string, label = 'metadata'): Record<strin
 export function writeKernelFile(file: string, data: string | Buffer, mode = 0o600): void {
   ensurePrivateDir(path.dirname(file), 0o700)
   fs.writeFileSync(file, data, { ...(Buffer.isBuffer(data) ? {} : { encoding: 'utf8' }), mode })
+}
+
+/**
+ * Atomically write a file inside a staging or host state directory via a
+ * same-directory temp file and rename, refusing symlinked leaves and cleaning
+ * up temp residue on failure.
+ */
+export function writeKernelFileAtomic(file: string, data: string | Buffer, mode = 0o600): void {
+  const dir = path.dirname(file)
+  ensurePrivateDir(dir, 0o700)
+  if (lstatOrNull(file)?.isSymbolicLink()) {
+    throw new GrammarError(RULE.SYMLINK, `refusing to overwrite symlinked file: ${path.basename(file)}`)
+  }
+  const tmp = path.join(dir, `.${path.basename(file)}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`)
+  let committed = false
+  try {
+    fs.writeFileSync(tmp, data, { ...(Buffer.isBuffer(data) ? {} : { encoding: 'utf8' }), mode })
+    fs.chmodSync(tmp, mode)
+    fs.renameSync(tmp, file)
+    committed = true
+  } finally {
+    if (!committed) fs.rmSync(tmp, { force: true })
+  }
 }
 
 /** Read entries in a staging or control directory without raw fs in callers. */

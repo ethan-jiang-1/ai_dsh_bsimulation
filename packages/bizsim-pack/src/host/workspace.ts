@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { lstatOrNull, removePathForce, writeKernelFile } from '../lib/case-ops.ts'
+import { lstatOrNull, removePathForce, writeKernelFileAtomic } from '../lib/case-ops.ts'
 import { canonicalPath } from '../lib/paths.ts'
 import { caseFiles, isRenderableRun, readJsonObject } from '../lib/read.ts'
 import { describeSessionLookup, isWorkingDirectoryChangeType, summarizeSessionLog } from '../lib/session-log.ts'
@@ -421,7 +421,7 @@ export function markHostViewSession(ctx: unknown, sessionId: unknown): void {
   const file = sessionMarkFileOf(ctx, VIEW_MARK_DIR, sessionId)
   if (file === null) return
   try {
-    writeKernelFile(file, `${JSON.stringify({ schema: 1, mode: 'view', session_id: sessionId, marked_at: new Date().toISOString() })}\n`)
+    writeKernelFileAtomic(file, `${JSON.stringify({ schema: 1, mode: 'view', session_id: sessionId, marked_at: new Date().toISOString() })}\n`, 0o600)
   } catch (error) {
     // `enterSession` never throws: a host that cannot write its state directory
     // keeps the mark in memory and says so, rather than failing the view open.
@@ -469,7 +469,7 @@ export function markHostResetSession(ctx: unknown, sessionId: unknown): void {
   const file = sessionMarkFileOf(ctx, RESET_MARK_DIR, sessionId)
   if (file === null) return
   try {
-    writeKernelFile(file, `${JSON.stringify({ schema: 1, mode: 'reset', session_id: sessionId, marked_at: new Date().toISOString() })}\n`)
+    writeKernelFileAtomic(file, `${JSON.stringify({ schema: 1, mode: 'reset', session_id: sessionId, marked_at: new Date().toISOString() })}\n`, 0o600)
   } catch {
     // Memory fallback keeps active-session reset intact when state dir is unwritable.
   }

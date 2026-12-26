@@ -12,8 +12,11 @@ import {
   readSetupRegistry,
   resolveHome,
   resolveSetupProfile,
+  setupLockPath,
   setupPath,
   setupProfiles,
+  withSetupLock,
+  writeSetupFileAtomic,
 } from '../../src/lib/setup-record.ts'
 import { asText, errorCodeOf, errorMessageOf, isRecord } from '../../src/lib/value.ts'
 
@@ -25,8 +28,10 @@ export {
   readSetupRegistry,
   resolveHome,
   resolveSetupProfile,
+  setupLockPath,
   setupPath,
   setupProfiles,
+  withSetupLock,
 }
 
 /** Default HTTP port reserved by `bsim setup` for the managed DSH profile. */
@@ -86,31 +91,27 @@ export function readJson(file: string): PackageManifestJson {
 }
 
 function writeSetupRegistry(home: string, registry: unknown): void {
-  const file = setupPath(home)
-  const dir = path.dirname(file)
-  let dirStat: fs.Stats | null = null
-  try {
-    dirStat = fs.lstatSync(dir)
-  } catch {
-    dirStat = null
+  writeSetupFileAtomic(home, `${JSON.stringify(registry, null, 2)}\n`)
+}
+
+function readRegistryProfiles(home: string): {
+  readonly registry: ReturnType<typeof readSetupRegistry>
+  readonly profiles: Record<string, Record<string, unknown>>
+} {
+  const registry = readSetupRegistry(home)
+  // A null-prototype map makes assignment an own-property write for every name,
+  // including `__proto__`, `constructor`, and `toString`; a plain `{}` would
+  // invoke an inherited setter and then serialize as an empty registry.
+  const profiles = Object.create(null) as Record<string, Record<string, unknown>>
+  if (registry) {
+    if (registry.schema === 1) {
+      const { schema: _schema, ...clean } = registry.record
+      profiles[registry.record.profile] = clean
+    } else {
+      for (const [name, entry] of Object.entries(registry.profiles)) profiles[name] = entry
+    }
   }
-  if (dirStat?.isSymbolicLink()) {
-    throw new Error(`refusing to write ${dir}: it is a symbolic link`)
-  }
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
-  try {
-    fs.chmodSync(dir, 0o700)
-  } catch {
-    /* an existing directory keeps its mode */
-  }
-  const tmp = path.join(dir, `.setup.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`)
-  try {
-    fs.writeFileSync(tmp, `${JSON.stringify(registry, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 })
-    fs.renameSync(tmp, file)
-    fs.chmodSync(file, 0o600)
-  } finally {
-    fs.rmSync(tmp, { force: true })
-  }
+  return { registry, profiles }
 }
 
 /** Merge one profile record into the registry, upgrading schema 1 on write. */
@@ -118,66 +119,106 @@ export function writeSetup(home: string, record: unknown): Record<string, unknow
   if (!isRecord(record) || typeof record.profile !== 'string' || record.profile === '') {
     throw new Error('writeSetup needs a record with a profile')
   }
-  const registry = readSetupRegistry(home)
-  // A null-prototype map makes assignment an own-property write for every name,
-  // including `__proto__`, `constructor`, and `toString`; a plain `{}` would
-  // invoke an inherited setter and then serialize as an empty registry.
-  const profiles = Object.create(null) as Record<string, Record<string, unknown>>
-  if (registry) {
-    if (registry.schema === 1) profiles[registry.record.profile] = registry.record
-    else for (const [name, entry] of Object.entries(registry.profiles)) profiles[name] = entry
-  }
-  const { schema: _schema, ...clean } = record
-  const nextEntry: Record<string, unknown> = { ...clean, profile: record.profile }
-  profiles[record.profile] = nextEntry
-  writeSetupRegistry(home, { schema: 2, profiles })
-  return nextEntry
+  const profileName = record.profile
+  return withSetupLock(home, () => {
+    const { profiles } = readRegistryProfiles(home)
+    const { schema: _schema, ...clean } = record
+    const nextEntry: Record<string, unknown> = { ...clean, profile: profileName }
+    profiles[profileName] = nextEntry
+    writeSetupRegistry(home, { schema: 2, profiles })
+    return nextEntry
+  })
+}
+
+export type RemovedSetupSnapshot =
+  | { readonly kind: 'schema1'; readonly record: Record<string, unknown> }
+  | { readonly kind: 'profile'; readonly profile: string; readonly entry: Record<string, unknown> }
+
+export interface RemoveSetupResult {
+  readonly removed: string[]
+  readonly file: string
+  readonly snapshot?: RemovedSetupSnapshot | undefined
+}
+
+/**
+ * Restore a single profile entry captured by `removeSetup`, merging it into
+ * the current on-disk registry under `withSetupLock` so concurrent profile
+ * writes are never clobbered.
+ */
+export function restoreSetupSnapshot(home: string, snapshot: RemovedSetupSnapshot): void {
+  withSetupLock(home, () => {
+    const { registry, profiles } = readRegistryProfiles(home)
+    if (snapshot.kind === 'schema1' && !registry) {
+      writeSetupRegistry(home, { schema: 1, ...snapshot.record })
+      return
+    }
+    if (snapshot.kind === 'schema1') {
+      const { schema: _schema, ...clean } = snapshot.record
+      const name = typeof clean.profile === 'string' ? clean.profile : ''
+      if (name !== '') profiles[name] = clean
+    } else {
+      profiles[snapshot.profile] = snapshot.entry
+    }
+    writeSetupRegistry(home, { schema: 2, profiles })
+  })
 }
 
 /** Remove one profile entry; `profile` omitted removes the whole registry. */
-export function removeSetup(home: string, profile?: string): { readonly removed: string[]; readonly file: string } {
+export function removeSetup(home: string, profile?: string): RemoveSetupResult {
   const file = setupPath(home)
-  let fileStat: fs.Stats | null = null
-  try {
-    fileStat = fs.lstatSync(file)
-  } catch {
-    fileStat = null
-  }
-  if (!fileStat) return { removed: [], file }
   const dir = path.dirname(file)
-  if (fs.lstatSync(dir).isSymbolicLink()) throw new Error(`refusing to remove through a symbolic link: ${dir}`)
-  if (!profile) {
-    fs.rmSync(file, { force: true })
+  let dirStat: fs.Stats | null = null
+  try {
+    dirStat = fs.lstatSync(dir)
+  } catch (error) {
+    const code = errorCodeOf(error)
+    if (code === 'ENOENT' || code === 'ENOTDIR') return { removed: [], file }
+    throw error
+  }
+  if (dirStat.isSymbolicLink()) throw new Error(`refusing to remove through a symbolic link: ${dir}`)
+  try {
+    fs.lstatSync(file)
+  } catch (error) {
+    const code = errorCodeOf(error)
+    if (code === 'ENOENT' || code === 'ENOTDIR') return { removed: [], file }
+    throw error
+  }
+  return withSetupLock(home, () => {
     try {
-      if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir)
-    } catch {
-      /* another file keeps the directory */
+      fs.lstatSync(file)
+    } catch (error) {
+      const code = errorCodeOf(error)
+      if (code === 'ENOENT' || code === 'ENOTDIR') return { removed: [], file }
+      throw error
     }
-    return { removed: ['*'], file }
-  }
-  const registry = readSetupRegistry(home)
-  if (!registry) return { removed: [], file }
-  if (registry.schema === 1) {
-    if (registry.record.profile !== profile) return { removed: [], file }
-    fs.rmSync(file, { force: true })
-    return { removed: [profile], file }
-  }
-  if (!Object.hasOwn(registry.profiles, profile)) return { removed: [], file }
-  const profiles = Object.create(null) as Record<string, Record<string, unknown>>
-  for (const [name, entry] of Object.entries(registry.profiles)) {
-    if (name !== profile) profiles[name] = entry
-  }
-  if (Object.keys(profiles).length === 0) {
-    fs.rmSync(file, { force: true })
-    try {
-      if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir)
-    } catch {
-      /* another file keeps the directory */
+    if (!profile) {
+      fs.rmSync(file, { force: true })
+      return { removed: ['*'], file }
     }
-  } else {
-    writeSetupRegistry(home, { schema: 2, profiles })
-  }
-  return { removed: [profile], file }
+    const registry = readSetupRegistry(home)
+    if (!registry) return { removed: [], file }
+    if (registry.schema === 1) {
+      if (registry.record.profile !== profile) return { removed: [], file }
+      const snapshot: RemovedSetupSnapshot = { kind: 'schema1', record: { ...registry.record } }
+      fs.rmSync(file, { force: true })
+      return { removed: [profile], file, snapshot }
+    }
+    if (!Object.hasOwn(registry.profiles, profile)) return { removed: [], file }
+    const removedEntry = registry.profiles[profile]
+    const snapshot: RemovedSetupSnapshot | undefined = removedEntry
+      ? { kind: 'profile', profile, entry: { ...removedEntry } }
+      : undefined
+    const profiles = Object.create(null) as Record<string, Record<string, unknown>>
+    for (const [name, entry] of Object.entries(registry.profiles)) {
+      if (name !== profile) profiles[name] = entry
+    }
+    if (Object.keys(profiles).length === 0) {
+      fs.rmSync(file, { force: true })
+    } else {
+      writeSetupRegistry(home, { schema: 2, profiles })
+    }
+    return { removed: [profile], file, ...(snapshot ? { snapshot } : {}) }
+  })
 }
 
 /** The profile's user patch file. */

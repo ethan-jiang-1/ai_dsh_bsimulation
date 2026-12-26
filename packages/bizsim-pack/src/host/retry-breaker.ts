@@ -1,9 +1,9 @@
 import crypto from 'node:crypto'
 import path from 'node:path'
-import { lstatOrNull } from '../lib/case-ops.ts'
+import { lstatOrNull, readKernelBytes } from '../lib/case-ops.ts'
 import { canonicalPath } from '../lib/paths.ts'
-import { readJsonObject } from '../lib/read.ts'
-import { isRecord } from '../lib/value.ts'
+import { parseJsonObject } from '../lib/read.ts'
+import { errorCodeOf, isRecord } from '../lib/value.ts'
 import { BIZSIM_ERROR_CODES, type ProjectionBreakerSnapshot } from '../shared/contracts.ts'
 import {
   SHELL_TOOLS,
@@ -138,14 +138,25 @@ function fingerprintStateFile(runDir: string | null): string | null {
   const statePath = path.join(runDir, 'state.json')
   const st = lstatOrNull(statePath)
   if (!st || st.isSymbolicLink() || !st.isFile()) return 'missing'
-  const parsed = readJsonObject(runDir, 'state.json')
-  if (!parsed.ok) return `${st.mtimeMs}:${st.size}:unreadable`
+  let rawBytes: Buffer | null = null
+  let readMissing = false
+  try {
+    rawBytes = readKernelBytes(statePath)
+  } catch (error) {
+    const code = errorCodeOf(error)
+    if (code === 'ENOENT' || code === 'ENOTDIR') readMissing = true
+    else return `${st.ino}:${st.size}:unreadable`
+  }
+  if (readMissing || rawBytes === null) return 'missing'
+  const contentHash = crypto.createHash('sha256').update(rawBytes).digest('hex').slice(0, 16)
+  const parsed = parseJsonObject(rawBytes.toString('utf8'), 'state.json')
+  if (!parsed.ok) return `${contentHash}:${st.size}:unreadable`
   const v = parsed.value
   const phase = typeof v.phase === 'string' ? v.phase : ''
   const status = typeof v.status === 'string' ? v.status : ''
   const iter = typeof v.iteration === 'number' && Number.isFinite(v.iteration) ? String(v.iteration) : ''
   const rev = typeof v.revision === 'number' && Number.isFinite(v.revision) ? String(v.revision) : ''
-  return `${st.mtimeMs}:${st.size}:${phase}:${status}:${iter}:${rev}`
+  return `${contentHash}:${st.size}:${phase}:${status}:${iter}:${rev}`
 }
 
 function resolveRunScope(ctx: RetryBreakerHostContext | null | undefined, agent: unknown): string | null {

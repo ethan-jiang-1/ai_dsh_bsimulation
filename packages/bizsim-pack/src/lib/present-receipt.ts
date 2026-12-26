@@ -4,6 +4,7 @@ import { GrammarError, RULE } from './document.ts'
 import { assertContainedPath, canonicalPath, type ContainedPath } from './paths.ts'
 import { caseFiles, readJsonObject } from './read.ts'
 import { describeSessionLookup, forEachSessionEvent } from './session-log.ts'
+import { withLock } from './state.ts'
 import { errorCodeOf, errorMessageOf, isRecord } from './value.ts'
 import { isDirectoryPath } from './workspace.ts'
 import { appendContained, type TransactionEntry } from './write.ts'
@@ -104,16 +105,21 @@ export function makePresentReceipt({
   }
 }
 
-/** Append one private `0600` JSONL receipt row under the case, enforcing mode on existing files. */
+/**
+ * Append one private `0600` JSONL receipt row under the case lock so appends
+ * serialize with `bsim rerun` truncation/invalidation (re-entrant in-process).
+ */
 export function appendPrivateReceipt(runDir: string, rel: string, row: unknown): ContainedPath {
-  const file = appendContained(runDir, rel, `${JSON.stringify(row)}\n`, { mode: 0o600 })
-  try {
-    // bizsim-lint-allow no-raw-case-fs: enforces 0600 on pre-existing receipt file
-    fs.chmodSync(file, 0o600)
-  } catch {
-    /* an existing file keeps its mode */
-  }
-  return file
+  return withLock(runDir, () => {
+    const file = appendContained(runDir, rel, `${JSON.stringify(row)}\n`, { mode: 0o600 })
+    try {
+      // bizsim-lint-allow no-raw-case-fs: enforces 0600 on pre-existing receipt file
+      fs.chmodSync(file, 0o600)
+    } catch {
+      /* an existing file keeps its mode */
+    }
+    return file
+  })
 }
 
 /** Return the highest non-negative integer event `seq` in a session log, or null when unreadable/absent. */

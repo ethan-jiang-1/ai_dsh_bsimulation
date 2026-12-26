@@ -9,8 +9,9 @@ import {
   readKernelText,
   removeDirIfEmpty,
   removePathForce,
+  renameKernelPath,
   statOrNull,
-  writeKernelFile,
+  writeKernelFileAtomic,
 } from './case-ops.ts'
 import { canonicalPath, dshHomeRoots, insidePath, packRoot } from './paths.ts'
 import { assertWorkspace, runSetDir } from './workspace.ts'
@@ -19,6 +20,7 @@ import { parseJsonObject } from './read.ts'
 import {
   compactIngestSignals,
   deriveIngestFileNotices,
+  validateIngestManifestShape,
   type IngestFileRecord,
   type IngestFileSignals,
   type IngestResult,
@@ -581,9 +583,9 @@ function processSingleFile(source: SafeSourceRoot, inboxDir: string, limits: Ing
   if (converted.status === 'empty_document') throw ingestError('empty_bp', `${relPath} produced no readable text content`)
   const rawName = `01-${sanitizeStem(relPath)}${cls.ext}`
   const extName = `01-${sanitizeStem(relPath)}.md`
-  writeKernelFile(path.join(inboxDir, 'raw', rawName), buf, 0o644)
-  writeKernelFile(path.join(inboxDir, 'extracted', extName), converted.markdown, 0o644)
-  writeKernelFile(path.join(inboxDir, 'BP.md'), converted.markdown, 0o644)
+  writeKernelFileAtomic(path.join(inboxDir, 'raw', rawName), buf, 0o644)
+  writeKernelFileAtomic(path.join(inboxDir, 'extracted', extName), converted.markdown, 0o644)
+  writeKernelFileAtomic(path.join(inboxDir, 'BP.md'), converted.markdown, 0o644)
 
   const fileRecord = buildPublicFileRecord(relPath, buf, rawName, extName, converted)
   const warnings = formatFileNoticeWarnings(relPath, fileRecord)
@@ -686,8 +688,8 @@ function processDirectory(source: SafeSourceRoot, inboxDir: string, limits: Inge
     const stem = sanitizeStem(item.rel)
     const rawName = `${prefix}-${stem}${cls.ext}`
     const extName = `${prefix}-${stem}.md`
-    writeKernelFile(path.join(inboxDir, 'raw', rawName), buf, 0o644)
-    writeKernelFile(path.join(inboxDir, 'extracted', extName), converted.markdown, 0o644)
+    writeKernelFileAtomic(path.join(inboxDir, 'raw', rawName), buf, 0o644)
+    writeKernelFileAtomic(path.join(inboxDir, 'extracted', extName), converted.markdown, 0o644)
     const publicRecord = buildPublicFileRecord(item.rel, buf, rawName, extName, converted)
     warnings.push(...formatFileNoticeWarnings(item.rel, publicRecord))
     files.push(publicRecord)
@@ -729,7 +731,7 @@ function processDirectory(source: SafeSourceRoot, inboxDir: string, limits: Inge
   if (assembled.bpTruncated && assembled.omittedFromBp.length > 0) {
     warnings.push(`BP.md summary budget reached; omitted files: ${assembled.omittedFromBp.join(', ')}`)
   }
-  writeKernelFile(path.join(inboxDir, 'BP.md'), assembled.markdown, 0o644)
+  writeKernelFileAtomic(path.join(inboxDir, 'BP.md'), assembled.markdown, 0o644)
 
   return {
     mode: 'directory',
@@ -778,16 +780,16 @@ export function ingestToInbox({
 
   const inboxId = `_inbox-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`
   const inboxDir = path.join(runs, inboxId)
+  const stagingDir = path.join(runs, `.${inboxId}.staging`)
+  let publishedInbox = false
 
   try {
-    ensurePrivateDir(path.join(inboxDir, 'raw'), 0o700)
-    ensurePrivateDir(path.join(inboxDir, 'extracted'), 0o700)
+    ensurePrivateDir(path.join(stagingDir, 'raw'), 0o700)
+    ensurePrivateDir(path.join(stagingDir, 'extracted'), 0o700)
 
     const outcome = source.isDir
-      ? processDirectory(source, inboxDir, effectiveLimits)
-      : processSingleFile(source, inboxDir, effectiveLimits)
-
-    ensureRunsDir(validWorkspace)
+      ? processDirectory(source, stagingDir, effectiveLimits)
+      : processSingleFile(source, stagingDir, effectiveLimits)
 
     const commonMeta = {
       mode: outcome.mode,
@@ -799,7 +801,10 @@ export function ingestToInbox({
       ...(outcome.omittedFromBp && outcome.omittedFromBp.length > 0 ? { omittedFromBp: outcome.omittedFromBp } : {}),
     }
     const manifest = { schema: 1, inboxId, createdAt: new Date().toISOString(), ...commonMeta }
-    writeKernelFile(path.join(inboxDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 0o644)
+    writeKernelFileAtomic(path.join(stagingDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 0o644)
+    renameKernelPath(stagingDir, inboxDir)
+    publishedInbox = true
+    ensureRunsDir(validWorkspace)
 
     return {
       inboxId,
@@ -809,7 +814,8 @@ export function ingestToInbox({
       ...commonMeta,
     }
   } catch (error) {
-    removePathForce(inboxDir, { recursive: true })
+    removePathForce(stagingDir, { recursive: true })
+    if (publishedInbox) removePathForce(inboxDir, { recursive: true })
     if (!runsExistedBefore) {
       try { removeDirIfEmpty(runs) } catch { /* Ignore if runs/ is non-empty or already removed. */ }
     }
@@ -858,6 +864,10 @@ export function assertContainedInbox(workspace: string, inboxPath: unknown): str
   const parsedManifest = parseJsonObject(readKernelText(manifestFile), 'manifest.json')
   if (!parsedManifest.ok) {
     throw ingestError('invalid_inbox', `staged inbox manifest.json is invalid: ${parsedManifest.error.message || 'not a JSON object'}`)
+  }
+  const shapeErrors = validateIngestManifestShape(parsedManifest.value)
+  if (shapeErrors.length > 0) {
+    throw ingestError('invalid_inbox', `staged inbox manifest.json is invalid: ${shapeErrors.join('; ')}`)
   }
   return canonicalInbox
 }

@@ -5,7 +5,7 @@ import {
   findCaseRootForFile,
   makePresentReceipt,
 } from '../lib/present-receipt.ts'
-import { readState } from '../lib/state.ts'
+import { readState, withLock } from '../lib/state.ts'
 import { errorMessageOf, isRecord } from '../lib/value.ts'
 import { sessionIdOf } from './session-link.ts'
 import { emitHostTrace, hostService, logHost, type HostLoggerContext } from './trace-log.ts'
@@ -107,18 +107,20 @@ export function recordPresentEvent({
     // One case's failure (corrupt state, invalid seq, read-only directory, tampered
     // receipt file) must not cost the other entries in the same event their receipt.
     try {
-      const state = readState(caseDir)
-      const pack = state.agent_pack ? `${state.agent_pack.name}@${state.agent_pack.version}` : null
-      const row = makePresentReceipt({
-        sessionId,
-        seq: typeof eventRec.seq === 'number' ? eventRec.seq : Number.NaN,
-        callId: data?.callId ?? data?.callID ?? null,
-        turn: data?.turn,
-        caseDir,
-        file,
-        pack,
-      })
-      written.push(appendPresentReceipt(caseDir, row))
+      written.push(withLock(caseDir, () => {
+        const state = readState(caseDir)
+        const pack = state.agent_pack ? `${state.agent_pack.name}@${state.agent_pack.version}` : null
+        const row = makePresentReceipt({
+          sessionId,
+          seq: typeof eventRec.seq === 'number' ? eventRec.seq : Number.NaN,
+          callId: data?.callId ?? data?.callID ?? null,
+          turn: data?.turn,
+          caseDir,
+          file,
+          pack,
+        })
+        return appendPresentReceipt(caseDir, row)
+      }))
     } catch (error) {
       const skip: PresentSkipNotice = { path: entry.path, error: errorMessageOf(error) }
       skipped.push(skip)

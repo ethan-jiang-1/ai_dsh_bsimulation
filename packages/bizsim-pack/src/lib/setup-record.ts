@@ -1,6 +1,8 @@
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { withFileLock } from './state.ts'
 
 /** The default deployment profile name; a pack constant, not a user setting. */
 export const DEFAULT_PROFILE = 'bizsim'
@@ -80,6 +82,87 @@ export function expandHome(value: string, homedir = os.homedir()): string {
 
 export function setupPath(home: string): string {
   return path.join(home, SETUP_DIR, 'setup.json')
+}
+
+/** Lock file sitting beside `setup.json` (`<home>/bizsim/.setup.lock`). */
+export function setupLockPath(home: string): string {
+  return path.join(path.dirname(setupPath(home)), '.setup.lock')
+}
+
+function assertRealSetupDir(dir: string, verb: 'write' | 'remove'): fs.Stats | null {
+  let stat: fs.Stats | null = null
+  try {
+    stat = fs.lstatSync(dir)
+  } catch (error) {
+    const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined
+    if (code === 'ENOENT' || code === 'ENOTDIR') return null
+    throw error
+  }
+  if (stat.isSymbolicLink()) {
+    throw new Error(verb === 'remove'
+      ? `refusing to remove through a symbolic link: ${dir}`
+      : `refusing to write ${dir}: it is a symbolic link`)
+  }
+  if (!stat.isDirectory()) {
+    throw new Error(`refusing to ${verb} ${dir}: it is not a directory`)
+  }
+  return stat
+}
+
+function assertRegularSetupFile(file: string): void {
+  let stat: fs.Stats | null = null
+  try {
+    stat = fs.lstatSync(file)
+  } catch (error) {
+    const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined
+    if (code === 'ENOENT' || code === 'ENOTDIR') return
+    throw error
+  }
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    throw new Error(`refusing to write ${file}: ${stat.isSymbolicLink() ? 'it is a symbolic link' : 'it is not a regular file'}`)
+  }
+}
+
+/**
+ * Serialize setup-registry read-modify-write operations using the shared
+ * `withFileLock` primitive on `<home>/bizsim/.setup.lock`.
+ */
+export function withSetupLock<T>(home: string, fn: () => T): T {
+  const dir = path.dirname(setupPath(home))
+  if (assertRealSetupDir(dir, 'write') === null) {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+  }
+  return withFileLock(setupLockPath(home), () => {
+    assertRealSetupDir(dir, 'write')
+    return fn()
+  }, {
+    subject: 'setup registry',
+    missingMessage: lockDir => `setup registry directory is unavailable: ${lockDir}`,
+  })
+}
+
+/**
+ * Atomically replace `setup.json` via a same-directory temp file and rename,
+ * refusing symlinked directories or leaves and cleaning up temp files on failure.
+ */
+export function writeSetupFileAtomic(home: string, data: string | Buffer): void {
+  const file = setupPath(home)
+  const dir = path.dirname(file)
+  if (assertRealSetupDir(dir, 'write') === null) {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+  }
+  assertRegularSetupFile(file)
+  const tmp = path.join(dir, `.setup.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`)
+  let committed = false
+  try {
+    fs.writeFileSync(tmp, data, { ...(Buffer.isBuffer(data) ? {} : { encoding: 'utf8' }), mode: 0o600 })
+    fs.chmodSync(tmp, 0o600)
+    fs.renameSync(tmp, file)
+    committed = true
+    fs.chmodSync(file, 0o600)
+  } finally {
+    if (!committed) fs.rmSync(tmp, { force: true })
+  }
 }
 
 function readJson(file: string): unknown {

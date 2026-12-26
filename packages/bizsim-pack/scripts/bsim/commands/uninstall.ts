@@ -2,7 +2,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { optionalText, validateFlags, type CliCommand } from '../args.ts'
 import { hasBlockRow, removeRows } from '../profile-patch.ts'
-import { errorCodeOf } from '../../../src/lib/value.ts'
 import {
   DEFAULT_PROFILE,
   isGlobalHome,
@@ -10,7 +9,7 @@ import {
   readProfilePatch,
   removeSetup,
   resolveHome,
-  setupPath,
+  restoreSetupSnapshot,
   writeProfilePatch,
 } from '../env.ts'
 
@@ -87,22 +86,16 @@ export const uninstall = {
     // The setup record is the failure-prone half (a corrupt registry, or a
     // read-only bizsim directory). Remove it before touching the user-owned
     // profile patch, so a refusal leaves the patch byte-identical (BUG-906).
-    let setupBefore: Buffer | null = null
-    try {
-      setupBefore = fs.readFileSync(setupPath(home))
-    } catch (error) {
-      if (errorCodeOf(error) !== 'ENOENT') throw error
-    }
-    const setupRecord = removeSetup(home, profile).removed.length > 0 ? 'removed' : 'absent'
+    const removal = removeSetup(home, profile)
+    const setupRecord = removal.removed.length > 0 ? 'removed' : 'absent'
     if (pendingPatch !== null) {
       try {
         writeProfilePatch(pendingPatch.file, pendingPatch.text)
       } catch (error) {
-        // The record is already gone: put it back so a failed patch write is
-        // not a partial uninstall either.
-        if (setupBefore !== null) {
-          fs.mkdirSync(path.dirname(setupPath(home)), { recursive: true, mode: 0o700 })
-          fs.writeFileSync(setupPath(home), setupBefore, { mode: 0o600 })
+        // Put back only the entry we removed, merged under the setup lock so
+        // any concurrent profile write survives rollback.
+        if (setupRecord === 'removed' && removal.snapshot !== undefined) {
+          restoreSetupSnapshot(home, removal.snapshot)
         }
         throw error
       }
