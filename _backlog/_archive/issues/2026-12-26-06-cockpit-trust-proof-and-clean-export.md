@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-26
 type: Feature
+review: agent
+reviewed: 2026-12-26
+reviewer: subagent:0cf5971f-c383-4bdb-aa67-aa095910ccdb
+review_note: AC1: packages/bizsim-pack/src/client/contract/trust-proof.ts + src/client/decision/dossier-sections.tsx + tests/contracts/cockpit-documents.spec.ts; AC2: packages/bizsim-pack/src/client/decision/charts.tsx + tests/contracts/cockpit-charts-whatif.spec.ts + probes/e2e/dom-replay.ts; AC3: packages/bizsim-pack/src/cockpit/projection.ts + src/client/expert/tool-views.tsx + src/client/process/process.tsx + src/client/decision/brief.tsx + tests/lib/cockpit/projection-v9.spec.ts; AC4: packages/bizsim-pack/src/shared/executive-brief-export.ts + src/lib/pack.ts + src/cockpit/routes.ts + src/client/contract/clean-export.ts + src/client/doc-actions/doc-actions.tsx + tests/lib/delivery/executive-brief-export.spec.ts + pnpm test:client:whole + pnpm test:page + pnpm test:page:dsh + pnpm verify --strict-warnings (32/32).
 ---
 
 # Issue: 决策台四项验真凭证、视觉诚实、进行中自愈透明与干净一页纸外发（#6/#7/#8/#14）
 
-> 研究来源：[live-run-reliability-and-trust-ux](../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
+> 研究来源：[live-run-reliability-and-trust-ux](../../research/2026-12-26-live-run-reliability-and-trust-ux/README.md) · [定稿底稿](../../research/2026-12-26-live-run-reliability-and-trust-ux/live-run-reliability-and-trust-ux.md)
 
 ## 问题与期望结果
 
@@ -20,9 +24,9 @@ type: Feature
 
 ## 当前情况
 
-- 决策台区块与图表位于 [dossier-sections.tsx](../../packages/bizsim-pack/src/client/decision/dossier-sections.tsx)、[charts.tsx](../../packages/bizsim-pack/src/client/decision/charts.tsx)、[brief.tsx](../../packages/bizsim-pack/src/client/decision/brief.tsx)。
-- 进行中工具卡与过程页位于 [tool-views.tsx](../../packages/bizsim-pack/src/client/expert/tool-views.tsx) 与 [process.tsx](../../packages/bizsim-pack/src/client/process/process.tsx)。
-- 既有双语人读渲染器已位于 [pack.ts](../../packages/bizsim-pack/src/lib/pack.ts)（`bsim pack`）；客户端复制入口位于 [doc-actions.tsx](../../packages/bizsim-pack/src/client/doc-actions/doc-actions.tsx)。
+- 决策台区块与图表位于 [dossier-sections.tsx](../../../packages/bizsim-pack/src/client/decision/dossier-sections.tsx)、[charts.tsx](../../../packages/bizsim-pack/src/client/decision/charts.tsx)、[brief.tsx](../../../packages/bizsim-pack/src/client/decision/brief.tsx)。
+- 进行中工具卡与过程页位于 [tool-views.tsx](../../../packages/bizsim-pack/src/client/expert/tool-views.tsx) 与 [process.tsx](../../../packages/bizsim-pack/src/client/process/process.tsx)。
+- 既有双语人读渲染器已位于 [pack.ts](../../../packages/bizsim-pack/src/lib/pack.ts)（`bsim pack`）；客户端复制入口位于 [doc-actions.tsx](../../../packages/bizsim-pack/src/client/doc-actions/doc-actions.tsx)。
 - 对应调研结论 `#6`、`#7`、`#8`、`#14` 已定稿并通过定性前对抗自审（取消重复的 `bsim brief --export-clean` 动词，统一复用 `pack.ts`），本卡停在 `推敲中` 供用户 Review。
 
 ## 未决问题
@@ -48,7 +52,7 @@ type: Feature
 - **`#14` 干净一页纸共享外发（零第二真源）**：
   - 落盘 `deliverables/FINAL.md` 严守 `R-018` 审计结构不动；将 `pack.ts` 纯渲染核心抽离至 `packages/bizsim-pack/src/shared/` 下的 `executive-brief-export.ts`（支持 `one_pager | board_memo | full_pack`，联动 `posture.output`），同时驱动 `bsim pack`、`GET /bizsim/final?run=<abs>&format=clean` 与 Layer-0 `packages/bizsim-pack/src/client/contract/` 复制辅助；
   - 剔除 HTML 注释、64 位哈希与英文枚举，强制保留四项诚实核验页脚；保障冷缓存及 `schema < 9` / `not_ready` 优雅回退原始 `FINAL.md`；主按钮「复制一页纸」，更多菜单保留「复制原始审计稿」。
-- **禁区与触发器核对**：守住 [R-018](../../openspec/rejected/agent.md#r-018)、[R-034](../../openspec/rejected/artifacts.md#r-034)、[R-035](../../openspec/rejected/artifacts.md#r-035)、[R-037](../../openspec/rejected/cockpit.md#r-037)、[R-042](../../openspec/rejected/cockpit.md#r-042)（双语词典、宿主主题变量、主流程不倾倒原始门禁码）、[R-049](../../openspec/rejected/repo.md#r-049) 与 `verify-client-domain-graph`。
+- **禁区与触发器核对**：守住 [R-018](../../../openspec/rejected/agent.md#r-018)、[R-034](../../../openspec/rejected/artifacts.md#r-034)、[R-035](../../../openspec/rejected/artifacts.md#r-035)、[R-037](../../../openspec/rejected/cockpit.md#r-037)、[R-042](../../../openspec/rejected/cockpit.md#r-042)（双语词典、宿主主题变量、主流程不倾倒原始门禁码）、[R-049](../../../openspec/rejected/repo.md#r-049) 与 `verify-client-domain-graph`。
 
 ## OpenSpec 落点
 
@@ -77,4 +81,4 @@ type: Feature
 ## 落地关联
 
 - change: `live-projection-and-tool-cards` (archived 2026-12-26)
-- change: `decision-trust-proof-and-clean-export` (proposed)
+- change: `decision-trust-proof-and-clean-export` (archived 2026-12-26)

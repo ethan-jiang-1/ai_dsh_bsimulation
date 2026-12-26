@@ -50,7 +50,7 @@ subagent roles.
 
 ### Requirement: Decision Desk renders full-lifecycle six-section dossier and coordinates with DSH composerSeat
 
-`DecisionView` SHALL render one unified six-section dossier (`now`, `conclusion`, `evidence`, `against`, `decision`, `delivery`) across `not_ready` and `ready` states with `canShowRecommendation` lock, restored conditions/crux/gaps/candidates/ledger, and lazy `userQuestionPanels.reveal()` plus in-place `composerSeat` actions frozen under faults.
+`DecisionView` SHALL render one six-section dossier (`now`, `conclusion`, `evidence`, `against`, `decision`, `delivery`) with a compact gate-backed 4-proof strip (`neutral` on offline specimen), expandable `EvidenceCoverageBar`, numeric provenance badges, plain-language decision timeline (`DEC-*`/`call_id` muted), `not_done`/`criticalOpenBlocksAdopt` beside `adopt`, and `composerSeat` actions frozen under faults.
 
 #### Scenario: Middle-state continuity keeps existing evidence and interactive labs visible under recommendation lock
 
@@ -60,12 +60,17 @@ subagent roles.
 #### Scenario: Ready Decision Desk restores critical conditions, crux falsifiers, gap impacts, candidates, and 4-tier intent receipts
 
 - **WHEN** `DecisionView` renders a case with `ValidationConditions` (`critical` + `open`), `crux.status`/`crux.falsifier`, `gaps.impact`, `candidates` + PEV-C verdicts, settled `decisions`, `lineage.rerunCount`, and `feedback_notes`
-- **THEN** the `against` section flags `critical` + `open` conditions blocking `adopt`, shows `crux.status`, `crux.falsifier`, `gaps.impact`, and candidate PEV-C summaries, and the `decision` section displays the 4-tier `userQuestions` + `DECISIONS.md` ledger receipt, `rerun` lineage hint, and collapsible non-authoritative feedback notes
+- **THEN** the `against` section shows `crux.status`, `crux.falsifier`, `gaps.impact`, and candidate PEV-C summaries, and the `decision` section flags `critical` + `open` conditions blocking `adopt` alongside the 4-tier `userQuestions` + `DECISIONS.md` ledger receipt, `rerun` lineage hint, and collapsible non-authoritative feedback notes
 
 #### Scenario: In-place composerSeat coordination reveals pending question panels and respects action freezes
 
 - **WHEN** a live session has an active `userQuestions` `callId` or a writable draft fix action under healthy vs `sync_stale`/`disconnected` state
 - **THEN** clicking the reveal trigger invokes optional `ctx.get('userQuestionPanels')?.reveal(sessionId, callId)` without switching away from `DecisionView`, draft CTAs fill `inputActions.setDraft(...)` with inline confirmation, and action controls disable when `!situation.canAct`
+
+#### Scenario: Trust proof strip stays neutral on offline specimen and decision section speaks plain language
+
+- **WHEN** Decision Desk renders `cafe-payback` (`readonly`, unlinked) versus a live case with recorded decisions, `instrument.not_done`, and open critical conditions
+- **THEN** proofs 3 and 4 stay calm `neutral` on `cafe-payback`, `EvidenceCoverageBar` expands three `B-*` groups in-page, the decision timeline hides raw English enums (muting `DEC-*`/`call_id`), and `not_done`/`criticalOpenBlocksAdopt` sit directly beside `adopt`
 
 ### Requirement: Evidence and deliverable links surface a refusal and the brief names the error class
 
@@ -93,7 +98,7 @@ offending artifacts in `brief.gateErrors`.
 
 ### Requirement: Decision Studio renders evidence visuals, provenance hover, and read-only What-If
 
-Decision Studio SHALL render token-native evidence visuals, provenance hover cards, a read-only `WhatIfLab` with scenario preset pills and non-slider override badges, and an `IterationDiffCard` when `iteration >= 2` and `iterationDiff.available` — never mutating case files, flagging unachievable payback honestly, and judging target payback from unrounded values.
+Decision Studio SHALL render provenance hover cards, an honest `SensitivityTornado` (bars only for same-unit groups with `>= 2` comparable `delta` rows, else threshold cards across all 5 `EFFECT_KINDS`), an upgraded `PanelSpectrumMatrix` (bilingual seat names, strengths/risks/kill/`basis_refs`, live link hidden on specimen), `WhatIfLab` presets, and `IterationDiffCard` without mutating case files.
 
 #### Scenario: Decision Studio renders visuals, provenance hover, and draft-only What-If
 
@@ -104,6 +109,11 @@ Decision Studio SHALL render token-native evidence visuals, provenance hover car
 
 - **WHEN** `WhatIfLab` mounts with `model.scenarios[]` or Decision Studio renders at `iteration >= 2` with `iterationDiff.available`
 - **THEN** clicking a scenario pill moves sliders and tags non-slider overrides read-only, `IterationDiffCard` shows basis/metric/panel/decision changes cleanly in both `zh` and `en`, and `cafe-payback` keeps 3 core sliders intact
+
+#### Scenario: Cross-unit or single-row sensitivity degrades to threshold cards and panel matrix hides specimen links
+
+- **WHEN** `SensitivityTornado` receives cross-unit or single-row rows across `EFFECT_KINDS` (including `ending_cash`), or `PanelSpectrumMatrix` renders a specimen versus a live case with `subagent_session_id`
+- **THEN** `SensitivityTornado` renders threshold cards with color+text cues (never a fake 100% green bar), and `PanelSpectrumMatrix` shows canonical bilingual seats, strengths/risks/kill/`basis_refs`, and live session links strictly outside offline specimens
 
 ### Requirement: Decision Studio renders a read-only multi-period cashflow lab via STUDIO_LABS
 
