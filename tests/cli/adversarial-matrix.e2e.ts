@@ -60,6 +60,7 @@ test('auto-enumerated CLI COMMANDS reject hostile targets without touching outsi
     research: [['research', 'plan', corruptRun, '--file', path.join(world.outsideDir, 'missing.json')]],
     session: [['session', corruptRun, '--id', 'sess-1']],
     feedback: [['feedback', corruptRun, '--to', 'basis', '--note', 'hostile']],
+    journal: [['journal', corruptRun, '--text', 'hostile']],
     trace: [['trace', corruptRun]],
     basis: [['basis', corruptRun, '--write']],
     publish: [['publish', corruptRun, '--summary', 'hostile']],
