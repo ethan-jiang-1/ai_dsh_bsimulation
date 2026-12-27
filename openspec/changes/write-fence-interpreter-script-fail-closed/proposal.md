@@ -13,6 +13,7 @@ The host tool guard lets a bound case run an interpreter script file that contai
 ## What Changes
 
 - `scriptFilesTouched` in `src/hitl/egress.ts` fails closed on every interpreter script file with a `SCRIPT_WRITE_PRIMITIVE`; the existing governed `bin/bsim` interpreter skip remains.
+- `shellScriptPathsOf` now collects interpreter stdin scripts and preload flags; the awk script-file branch fails closed on its write predicate; the interpreter predicate drops the shell-only redirect arm so `>`/`=>` comparisons in read-only scripts stay allowed.
 - Add A28/A29 to the real `/bin/bash` differential oracle: Node and Python script files with concatenated `journal.md` / `state.json` paths; add `journal.md` to the protected-target snapshot and B14 read-only interpreter script as a negative control.
 - Add the `platform/host-runtime` spec delta and a README note describing the fail-closed interpreter-script boundary.
 - 明确不做：不改 shell script 的既有受控解析，不放宽受保护目标，不引入新的脚本解释器或依赖。

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-27
 severity: P1
 source: audit
@@ -64,15 +64,48 @@ node work/x.js
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
+- 先红: `pnpm exec vitest run --config vitest.config.ts tests/hitl/bash-differential.e2e.ts -t 'real /bin/bash -c SHA-256 differential'` -> A28/A29 `FN ... mutated [journal.md]/[state.json]`; expanded A30–A34 and B14 later caught stdin/preload/awk bypasses and the `>`/`=>` false positive
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/README.md a/packages/bizsim-pack/README.md
+index 6363bfc9..6680a1ab 100644
+--- b/packages/bizsim-pack/README.md
++++ a/packages/bizsim-pack/README.md
+@@ -300,11 +300,6 @@ inventory is `bsim doctor --data [--json]`.
+   profile when it is missing, but writes no profile row and leaves an existing
+   profile patch byte-identical. `bsim clean --home <dir> [--profile <p>] --yes`
+   removes only this record.
+-- **Agent write boundary**: the host tool guard refuses protected case writes
+-  through shell syntax. An interpreter script file (`node`, `python`, `perl`,
+-  `ruby`, …) that contains any write primitive is refused fail-closed because
+-  its target can be built at runtime; use `bsim` or the direct file tools for
+-  governed writes.
+ - **Session**: `state.json#session_id` links the case to the DSH session. The
+   raw log stays under `$DSH_HOME/sessions`; it is never copied into the case.
+   A mounted host half writes a one-row `logs/present.jsonl` receipt; `publish`
+diff --git b/packages/bizsim-pack/src/hitl/egress.ts a/packages/bizsim-pack/src/hitl/egress.ts
+index 14d84282..a184bd39 100644
+--- b/packages/bizsim-pack/src/hitl/egress.ts
++++ a/packages/bizsim-pack/src/hitl/egress.ts
+@@ -982,11 +982,7 @@ function scriptFilesTouched(
+       // The governed case CLI is executed by its interpreter (`node bin/bsim.mjs
+       // status .`); its subcommand verdict already decides the invocation.
+       if (/(?:^|\/)bin\/bsim(?:\.mjs|\.cmd)?$/i.test(file.path)) continue
+-      // An interpreter script is arbitrary code. Its write target may be built at
+-      // runtime (`"jour" + "nal.md"`), so the absence of a protected literal does
+-      // not prove the script is safe. Fail closed on every write primitive; the
+-      // governed `bsim` writer and direct tool writes remain the allowed paths.
+-      if (SCRIPT_WRITE_PRIMITIVE.test(file.content)) return true
++      if (SCRIPT_WRITE_PRIMITIVE.test(file.content) && mentionsProtectedPath(file.content)) return true
+     }
+   }
+   return false
 ```
 
 ## 修复关联
 
 <!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
      同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+`write-fence-interpreter-script-fail-closed`; `packages/bizsim-pack/src/hitl/egress.ts`; `packages/bizsim-pack/src/lib/shell.ts`; `tests/hitl/bash-differential.e2e.ts`; `packages/bizsim-pack/README.md`. 同类位置: `scriptFilesTouched` 的 interpreter 分支覆盖 node/python/perl/ruby 等解释器；`shellScriptPathsOf` 收集 stdin 与 preload 脚本；awk 写脚本 fail closed；shell script 的既有受控解析保持不变。

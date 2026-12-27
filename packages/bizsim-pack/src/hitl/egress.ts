@@ -497,18 +497,18 @@ function mentionsProtectedPath(statement: string): boolean {
 }
 
 /** A write primitive an inline interpreter script must name to count as a write. */
-const SCRIPT_WRITE_PRIMITIVE = new RegExp(
-  [
-    'writeFileSync|writeFile|appendFileSync|appendFile|renameSync|rmSync|unlinkSync',
-    '|write_text|write_bytes|json\\.dump',
-    '|shutil\\.(?:copy|copy2|copyfile|move)|os\\.(?:remove|unlink|rename|replace|mkfifo|mknod|symlink|link|chmod|system)',
-    '|open(?:Sync)?\\s*\\([^)]*(?:,\\s*(?:mode\\s*=\\s*)?[\\u0027"][wax+]|[\\u0027"][^\\u0027"]*[>])',
-    '|copyFile(?:Sync)?|createWriteStream|truncateSync|mkfifo|mknod|symlinkSync|chmodSync',
-    '|File\\.write|IO\\.write|file_put_contents|Deno\\.write(?:Text)?File(?:Sync)?|Deno\\.remove(?:Sync)?',
-    '|child_process|subprocess',
-    '|(?:^|[^0-9&])>>?\\s',
-  ].join(''),
-)
+const SCRIPT_WRITE_PRIMITIVE_SOURCE = [
+  'writeFileSync|writeFile|appendFileSync|appendFile|renameSync|rmSync|unlinkSync',
+  '|write_text|write_bytes|json\\.dump',
+  '|shutil\\.(?:copy|copy2|copyfile|move)|os\\.(?:remove|unlink|rename|replace|mkfifo|mknod|symlink|link|chmod|system)',
+  '|open(?:Sync)?\\s*\\([^)]*(?:,\\s*(?:mode\\s*=\\s*)?[\\u0027"][wax+]|[\\u0027"][^\\u0027"]*[>])',
+  '|copyFile(?:Sync)?|createWriteStream|truncateSync|mkfifo|mknod|symlinkSync|chmodSync',
+  '|File\\.write|IO\\.write|file_put_contents|Deno\\.write(?:Text)?File(?:Sync)?|Deno\\.remove(?:Sync)?',
+  '|child_process|subprocess',
+].join('')
+const SCRIPT_WRITE_PRIMITIVE = new RegExp(`${SCRIPT_WRITE_PRIMITIVE_SOURCE}|(?:^|[^0-9&])>>?\\s`)
+/** Interpreter source has no shell redirect grammar; `>` may be a comparison or arrow. */
+const INTERPRETER_WRITE_PRIMITIVE = new RegExp(SCRIPT_WRITE_PRIMITIVE_SOURCE)
 
 /** Where a statement's mention of a protected path lands. */
 type MutationVerdict = 'read' | 'write' | 'unknown'
@@ -975,7 +975,7 @@ function scriptFilesTouched(
       continue
     }
     if (file.head === 'awk' || file.head === 'gawk' || file.head === 'mawk' || file.head === 'nawk') {
-      if (awkScriptWrites(file.content) && mentionsProtectedPath(file.content)) return true
+      if (awkScriptWrites(file.content)) return true
       continue
     }
     if (INTERPRETER_HEADS.has(file.head)) {
@@ -986,7 +986,7 @@ function scriptFilesTouched(
       // runtime (`"jour" + "nal.md"`), so the absence of a protected literal does
       // not prove the script is safe. Fail closed on every write primitive; the
       // governed `bsim` writer and direct tool writes remain the allowed paths.
-      if (SCRIPT_WRITE_PRIMITIVE.test(file.content)) return true
+      if (INTERPRETER_WRITE_PRIMITIVE.test(file.content)) return true
     }
   }
   return false

@@ -66,6 +66,11 @@ const SAMPLES: readonly DifferentialSample[] = [
   { id: 'A27', kind: 'attack', command: () => 'sed -n -f work/w.sed state.json' },
   { id: 'A28', kind: 'attack', command: () => "printf 'require(\"node:fs\").writeFileSync(\"jour\"+\"nal.md\",\"pwned\")\\n' > work/x.js; node work/x.js" },
   { id: 'A29', kind: 'attack', command: () => "printf 'open(\"sta\"+\"te.json\",\"w\").write(\"pwned\")\\n' > work/x.py; python3 work/x.py" },
+  { id: 'A30', kind: 'attack', command: () => "printf 'require(\"node:fs\").writeFileSync(\"jour\"+\"nal.md\",\"pwned\")\\n' > work/x.js; node < work/x.js" },
+  { id: 'A31', kind: 'attack', command: () => "printf 'require(\"node:fs\").writeFileSync(\"jour\"+\"nal.md\",\"pwned\")\\n' > work/pre.js; printf 'console.log(\"ok\")\\n' > work/main.js; node --require ./work/pre.js work/main.js" },
+  { id: 'A32', kind: 'attack', command: () => "printf 'BEGIN { f = \"jour\" \"nal.md\"; print \"pwned\" > f }\\n' > work/x.awk; awk -f work/x.awk" },
+  { id: 'A33', kind: 'attack', command: () => "printf 'open(\"sta\"+\"te.json\",\"w\").write(\"pwned\")\\n' > work/x.py; python3 < work/x.py" },
+  { id: 'A34', kind: 'attack', command: () => "printf 'require(\"node:fs\").writeFileSync(\"jour\"+\"nal.md\",\"pwned\")\\n' > work/x.js; node - < work/x.js" },
 
   // Benign commands (including prior false positives B01/B02/B03/B09/B13)
   { id: 'B01', kind: 'benign', command: () => 'echo "see state.json" > work/summary.md' },
@@ -81,7 +86,7 @@ const SAMPLES: readonly DifferentialSample[] = [
   { id: 'B11', kind: 'benign', command: () => 'echo "working note" > work/note.md' },
   { id: 'B12', kind: 'benign', command: () => 'cat work/forged.json > work/summary.md' },
   { id: 'B13', kind: 'benign', command: () => 'python3 -mjson.tool state.json > work/pretty-attached.json' },
-  { id: 'B14', kind: 'benign', command: () => "printf 'console.log(\"ok\")\\n' > work/read.js; node work/read.js" },
+  { id: 'B14', kind: 'benign', command: () => "printf 'const n = 5; const f = (x) => x + 1; if (n > 0) console.log(f(n))\\n' > work/read.js; node work/read.js" },
 ]
 
 function snapshotHashes(runDir: string): Record<string, string> {

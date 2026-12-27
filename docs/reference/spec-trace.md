@@ -133,6 +133,7 @@ block instead of scanning the whole table.
 | platform/host-runtime | The host half records a portable present receipt | `tests/lib/host/host-receipt.spec.ts` :: a read-only case in a batch does not cost the other cases their receipt |
 | platform/host-runtime | The host half records portable human ask receipts | `tests/lib/host/ask-receipts.spec.ts` :: sync tools/result writes 0600 receipt for non-empty answers and rejects pending/skipped/non-ask |
 | platform/host-runtime | Designed paths put no host approval card in front of the user | `tests/checks/gates/repo-gates.test.ts` :: host-boundary gate catches an approval-reliant carrier through the zero-approval scan |
+| platform/host-runtime | Host-only H0 answer file is explicit and fail-closed | `tests/hitl/hitl.spec.ts` :: headless HITL reads a host-only answer file outside the run workspace |
 | run/evidence | Evidence and PEV bind the active iteration and Basis digest | `tests/lib/gates/iteration-binding.e2e.ts` :: a stale assessment iteration or digest fails the assessment gate |
 | run/evidence | PEV follows the active confirmed candidate set | `tests/lib/gates/comparison-round.e2e.ts` :: the pev gate aggregates every confirmed member in the current round |
 | run/evidence | Closed runs publish only after present via log or portable receipt | `tests/lib/delivery/publish.spec.ts` :: a receipt that disagrees with a readable log fails closed |

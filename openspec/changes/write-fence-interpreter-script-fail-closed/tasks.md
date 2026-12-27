@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: interpreter script files with write primitives are denied fail-closed; read-only interpreter scripts, shell scripts, direct tools, and `bsim` governed writes remain usable.
-- 影响面: `packages/bizsim-pack/src/hitl/egress.ts`, `tests/hitl/bash-differential.e2e.ts`, `packages/bizsim-pack/README.md`
+- 影响面: `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/lib/shell.ts`, `tests/hitl/bash-differential.e2e.ts`, `packages/bizsim-pack/README.md`, `docs/reference/spec-trace.md`
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: over-blocking a legitimate interpreter script write; shell-script parser regression
@@ -25,7 +25,7 @@
 - 先红检查: A28/A29 produced `FN A28 ... mutated [journal.md]` and `FN A29 ... mutated [state.json]`
 - 未执行的检查: `pnpm test:mutants`, credentialed live eval, L4 human walkthrough
 - 删除项: no new gate; replaced the literal-only interpreter-script assumption with the fail-closed predicate
-- 归属文件: `packages/bizsim-pack/src/hitl/egress.ts`, `tests/hitl/bash-differential.e2e.ts`, `packages/bizsim-pack/README.md`
+- 归属文件: `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/lib/shell.ts`, `tests/hitl/bash-differential.e2e.ts`, `packages/bizsim-pack/README.md`, `docs/reference/spec-trace.md`
 
 ## Deviation Register
 

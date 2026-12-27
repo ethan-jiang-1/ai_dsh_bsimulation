@@ -18,8 +18,9 @@
 
 ## Decisions
 
-1. **Fail closed at `scriptFilesTouched`:** The guard no longer treats the absence of a protected literal in an interpreter script as proof of safety. If an executed interpreter script file contains any `SCRIPT_WRITE_PRIMITIVE`, deny it. The existing `bin/bsim` interpreter skip remains the governed exception.
-2. **Differential oracle:** Add A28 (Node: `"jour"+"nal.md"`), A29 (Python: `"sta"+"te.json"`), `journal.md` in `PROTECTED_TARGETS`, and B14 (read-only Node script) to `tests/hitl/bash-differential.e2e.ts`. The real `/bin/bash` oracle proves the attack writes before the guard assertion checks denial.
+1. **Fail closed at `scriptFilesTouched`:** The guard no longer treats the absence of a protected literal in an interpreter script as proof of safety. If an executed interpreter script file contains any interpreter write primitive, deny it. The predicate excludes the shell-only redirect arm, so JS/Python `>` comparisons and `=>` arrows in read-only scripts stay allowed. The existing `bin/bsim` interpreter skip remains the governed exception.
+2. **Collect all executed script inputs:** `shellScriptPathsOf` collects interpreter stdin redirects and preload flags (`-r`/`--require`/`--loader`/`--import`, Ruby `-r`, Perl `-M`) as script files. The awk `-f` branch fails closed whenever `awkScriptWrites` is true.
+3. **Differential oracle:** Add A28–A34 (Node/Python direct, stdin, Node preload, awk, and Node `-` stdin) and `journal.md` in `PROTECTED_TARGETS`; strengthen B14 to a read-only Node script containing `>` and `=>`. The real `/bin/bash` oracle proves the attack writes before the guard assertion checks denial.
 3. **Spec and docs:** Extend `platform/host-runtime` with the interpreter-script fail-closed scenario and add one README note. Shell-script parsing and the direct tools remain unchanged.
 
 ## Guard Decision Table

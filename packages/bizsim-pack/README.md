@@ -302,9 +302,9 @@ inventory is `bsim doctor --data [--json]`.
   removes only this record.
 - **Agent write boundary**: the host tool guard refuses protected case writes
   through shell syntax. An interpreter script file (`node`, `python`, `perl`,
-  `ruby`, …) that contains any write primitive is refused fail-closed because
-  its target can be built at runtime; use `bsim` or the direct file tools for
-  governed writes.
+  `ruby`, …), including code loaded through stdin or a preload flag, that
+  contains any write primitive is refused fail-closed because its target can be
+  built at runtime; use `bsim` or the direct file tools for governed writes.
 - **Session**: `state.json#session_id` links the case to the DSH session. The
   raw log stays under `$DSH_HOME/sessions`; it is never copied into the case.
   A mounted host half writes a one-row `logs/present.jsonl` receipt; `publish`

@@ -1579,6 +1579,12 @@ const INTERPRETER_VALUE_FLAGS: Readonly<Record<string, ReadonlySet<string>>> = {
   ruby: new Set(['-I', '-r', '-C']),
   php: new Set(['-c', '-d', '-z']),
 }
+const INTERPRETER_PRELOAD_FLAGS: Readonly<Record<string, ReadonlySet<string>>> = {
+  node: new Set(['-r', '--require', '--loader', '--experimental-loader', '--import']),
+  nodejs: new Set(['-r', '--require', '--loader', '--experimental-loader', '--import']),
+  ruby: new Set(['-r']),
+  perl: new Set(['-M']),
+}
 const SCRIPT_SIZE_BUDGET = 64 * 1024
 
 function scriptFileFlagValues(operands: readonly string[], shortLetter: string, longName: string): string[] {
@@ -1649,6 +1655,32 @@ function inputRedirectPaths(args: readonly string[]): string[] {
   return out
 }
 
+/** Code loaded by an interpreter flag before the primary script (`node -r x.js`). */
+function interpreterPreloadPaths(head: string, args: readonly string[]): string[] {
+  const flags = INTERPRETER_PRELOAD_FLAGS[head]
+  if (!flags) return []
+  const out: string[] = []
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? ''
+    if (flags.has(arg)) {
+      const value = args[index + 1]
+      if (value !== undefined) { out.push(value); index += 1 }
+      continue
+    }
+    for (const flag of flags) {
+      if (flag.startsWith('--') && arg.startsWith(`${flag}=`)) {
+        out.push(arg.slice(flag.length + 1))
+        break
+      }
+      if (!flag.startsWith('--') && arg.startsWith(flag) && arg.length > flag.length) {
+        out.push(arg.slice(flag.length))
+        break
+      }
+    }
+  }
+  return out
+}
+
 /** The script files a statement executes (`bash file`, `python3 file`, `sed -f`, `source`). */
 function shellScriptPathsOf(head: string, args: readonly string[]): string[] {
   const operands = plainOperands(args)
@@ -1664,10 +1696,11 @@ function shellScriptPathsOf(head: string, args: readonly string[]): string[] {
   }
   if (head === 'sed' || AWK_SCRIPT_HEADS.has(head)) return scriptFileFlagValues(operands, 'f', 'file')
   if (SCRIPT_INTERPRETER_HEADS.has(head)) {
-    if (operands.some(arg => /^-(?:c|e|E)$/.test(arg) || /^--eval$/.test(arg))) return []
-    if (operands.some(arg => arg === '-m' || arg === '--module' || (/^-m./.test(arg) && !arg.startsWith('--')))) return []
+    const preloads = interpreterPreloadPaths(head, args)
+    if (operands.some(arg => /^-(?:c|e|E)$/.test(arg) || /^--eval$/.test(arg))) return preloads
+    if (operands.some(arg => arg === '-m' || arg === '--module' || (/^-m./.test(arg) && !arg.startsWith('--')))) return preloads
     const script = interpreterFileOperand(head, operands)
-    return script === null ? [] : [script]
+    return [...new Set([...preloads, ...(script === null ? inputRedirectPaths(args) : [script])])]
   }
   return []
 }
