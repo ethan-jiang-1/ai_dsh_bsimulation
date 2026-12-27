@@ -24,7 +24,7 @@
 - 失败类: runner-gate-selection-gap
 - 选层理由: 变异锚点唯一性与 `history/` 无快照符号链接拒绝均为确定性契约，在 `mutants.test.ts`、`failure-rerun.e2e.ts` 与全量 `pnpm test:mutants` 层 100% 可证
 - 台阶: 5
-- 实际跑了什么: 定向 4 套测试（`mutants.test.ts`, `failure-rerun.e2e.ts`, `artifact-manifest.test.ts`, `install-literals.test.ts` 4/4, 52/52）PASS；`failure-rerun.e2e.ts`（12/12）PASS；`pnpm test:mutants --only M23`（1/1 KILLED）；全量 `pnpm test:mutants`（`89/89 killed`, 0 SURVIVED, 0 INVALID）；`pnpm backlog:prove-red BUG-1214-full-mutant-suite-drift-m23-and-invalid-sites`（RED `× every curated mutant anchor resolves uniquely in its target file` → GREEN）
+- 实际跑了什么: 定向 4 套测试（`mutants.test.ts`, `failure-rerun.e2e.ts`, `artifact-manifest.test.ts`, `install-literals.test.ts` 4/4, 52/52）PASS；`failure-rerun.e2e.ts`（12/12）PASS；`pnpm test:mutants --only M23`（1/1 KILLED）；全量 `pnpm test:mutants`（`89/89 killed`, 0 SURVIVED, 0 INVALID）；`pnpm backlog:prove-red BUG-1214-full-mutant-suite-drift-m23-and-invalid-sites`（RED `× every curated mutant anchor resolves uniquely in its target file` → GREEN）；`CI= pnpm verify:closeout`（full profile：`verify --strict-warnings` 32/32 + `pnpm test` 396/396, 3757/3757 PASS）
 - 证据坐标: `checks/mutants/run.ts`, `checks/gates/release.ts`, `tests/checks/quality/mutants.test.ts`, `tests/lib/run/failure-rerun.e2e.ts`
 - 先红检查: `tests/checks/quality/mutants.test.ts` 修复前 2/2 失败 RED（`M29: found 2`, `M43: found 0`, `M57: found 0`, `M75: found 0`；`release gate` 断言 `false !== true`）；`backlog:prove-red` 反向补丁复现 RED → GREEN
 - 未执行的检查: 本次不重录 `checks/mutants/baseline.json`（保留至发版 `--strict-release`）
