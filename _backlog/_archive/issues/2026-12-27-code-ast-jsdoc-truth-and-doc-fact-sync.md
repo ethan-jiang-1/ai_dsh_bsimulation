@@ -10,7 +10,7 @@ review_note: AC1: checks/gates/static-shapes.ts + tests/checks/gates/static-shap
 
 # Issue: 代码 AST 悬空 JSDoc / 撒谎类型与工程文档硬事实纠偏及机械防复发
 
-> 来源研究：[2026-12-27-ai-era-comment-prose-and-agent-control](../research/2026-12-27-ai-era-comment-prose-and-agent-control/README.md) · 三层实证台账：[2026-12-27-repo-three-plane-audit.md](../research/2026-12-27-ai-era-comment-prose-and-agent-control/2026-12-27-repo-three-plane-audit.md)
+> 来源研究：[2026-12-27-ai-era-comment-prose-and-agent-control](../../research/2026-12-27-ai-era-comment-prose-and-agent-control/README.md) · 三层实证台账：[2026-12-27-repo-three-plane-audit.md](../../research/2026-12-27-ai-era-comment-prose-and-agent-control/2026-12-27-repo-three-plane-audit.md)
 
 ## 问题与期望结果
 

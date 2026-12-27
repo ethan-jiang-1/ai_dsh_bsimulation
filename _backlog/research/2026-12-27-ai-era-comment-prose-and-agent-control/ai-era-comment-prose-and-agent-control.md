@@ -10,7 +10,7 @@ intent: 经独立红蓝对抗、源码逐行复核、逃逸历史考古、ACH �
 > - 实测基线、AST 标定与逃逸历史考古见 [2026-12-27-repo-three-plane-audit.md](2026-12-27-repo-three-plane-audit.md)；
 > - 独立红蓝对抗逐条裁决、ACH 证伪矩阵、事前验尸与动手前验真门槛见 [2026-12-27-red-blue-adjudication-and-validation.md](2026-12-27-red-blue-adjudication-and-validation.md)。
 > 输入触发源：`~/pstack/_faq_on_digested/08_why-no-comments/answer.md` + 2024–2026 低质量注释与 Agent 控制研究 + `vendor/dsh` 源码实读。
-> 本轮性质：已完成只读调研与对抗打磨，研究题已定性并产出两张 `待落地` Issue（[2026-12-27-agent-surface-truth-and-leak-guard](../../issues/2026-12-27-agent-surface-truth-and-leak-guard.md)、[2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync](../../issues/2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync.md)）；本材料仍不直接授权代码改动，未修改产品代码、测试、`openspec/` 或 `docs/`。
+> 本轮性质：已完成只读调研与对抗打磨，研究题已定性并产出两张 `待落地` Issue（[2026-12-27-agent-surface-truth-and-leak-guard](../../issues/2026-12-27-agent-surface-truth-and-leak-guard.md)、[2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync](../../_archive/issues/2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync.md)）；本材料仍不直接授权代码改动，未修改产品代码、测试、`openspec/` 或 `docs/`。
 
 ---
 
@@ -114,6 +114,6 @@ intent: 经独立红蓝对抗、源码逐行复核、逃逸历史考古、ACH �
 上述四轨分流与 `PM-1..PM-4` 标定已完成收口，并按 [issues-to-openspec](../../../openspec/methods/issues-to-openspec.md) 与 `R-049` 拆分为两张边界独立的 `待落地` Issue（Track 0 永久驳回，Track 3 锁入带 key L3.5 `repeat >= 3` 对照消融前置门槛，暂不立卡）：
 
 1. **Track 1A（Plane 2 活体矛盾 + 闭集防泄漏 + 预算单源）**：[2026-12-27-agent-surface-truth-and-leak-guard](../../issues/2026-12-27-agent-surface-truth-and-leak-guard.md)（`agent/orchestration`, `platform/host-runtime`，建议顺序 #2）。
-2. **Track 1B + Track 2（Plane 1 AST 悬空 JSDoc / `brief-core` 撒谎类型 / 封闭令牌与死 `.mjs` 锁 + Plane 3 硬事实对齐）**：[2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync](../../issues/2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync.md)（`skip_specs` + `x-conforms-to`，`seam: gate`，建议顺序 #1，零模型与录像风险）。
+2. **Track 1B + Track 2（Plane 1 AST 悬空 JSDoc / `brief-core` 撒谎类型 / 封闭令牌与死 `.mjs` 锁 + Plane 3 硬事实对齐）**：[2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync](../../_archive/issues/2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync.md)（`skip_specs` + `x-conforms-to`，`seam: gate`，建议顺序 #1，零模型与录像风险）。
 
 待两张 Issue 均落地并归档后，按研究棚规则在同一 closeout sweep 中通过 `pnpm research:archive` 归档本目录。
