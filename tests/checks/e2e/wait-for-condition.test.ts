@@ -1,8 +1,8 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import path from 'node:path'
 import { WaitTimeoutError, catchWaitTimeout, waitForCondition } from '../../../probes/e2e/cdp-harness.ts'
+import { at } from '../../helpers/paths.ts'
 
 test('waitForCondition returns immediately on truthy value without polling delay', async () => {
   let calls = 0
@@ -123,7 +123,7 @@ test('waitForCondition fails fast when check throws by default, and retries when
 })
 
 test('cockpit-shot browser evaluate template strings contain no TypeScript type annotations', () => {
-  const source = fs.readFileSync(path.resolve('probes/e2e/cockpit-shot.ts'), 'utf8')
+  const source = fs.readFileSync(at('probes/e2e/cockpit-shot.ts'), 'utf8')
   const matches = [...source.matchAll(/evaluate(?:Text)?\(`([\s\S]*?)`\)/g)]
   assert.ok(matches.length >= 5, `expected multiple evaluate template calls in cockpit-shot.ts, found ${matches.length}`)
   for (const match of matches) {
@@ -173,7 +173,7 @@ test('catchWaitTimeout handles WaitTimeoutError and rethrows transport or JS err
 
 test('E2E probes guard timeouts with catchWaitTimeout/WaitTimeoutError and keep cockpit-shot clicks once-guarded', () => {
   for (const rel of ['probes/e2e/cockpit-shot.ts', 'probes/e2e/session.ts', 'probes/e2e/page-replay.ts']) {
-    const src = fs.readFileSync(path.resolve(rel), 'utf8')
+    const src = fs.readFileSync(at(rel), 'utf8')
     assert.equal(
       /\}\)\.catch\(\s*(?:async\s*)?\(\s*\)\s*=>/.test(src),
       false,
@@ -181,7 +181,7 @@ test('E2E probes guard timeouts with catchWaitTimeout/WaitTimeoutError and keep 
     )
   }
 
-  const shot = fs.readFileSync(path.resolve('probes/e2e/cockpit-shot.ts'), 'utf8')
+  const shot = fs.readFileSync(at('probes/e2e/cockpit-shot.ts'), 'utf8')
   const decisionIdx = shot.indexOf("if (view === 'decision')")
   const processIdx = shot.indexOf("if (view === 'process' || view === 'settings')")
   assert.ok(decisionIdx > 0 && processIdx > decisionIdx)
