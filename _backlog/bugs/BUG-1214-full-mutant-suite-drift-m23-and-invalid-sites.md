@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-27
 severity: P1
 source: gate
@@ -68,18 +68,133 @@ pnpm test:mutants
 
 ## 红绿证据
 
-<!-- 待进入 `修就绪` / `已落修` 后补齐先红/后绿/`prove-red` 反向补丁 -->
-- 先红: pending
-- 后绿: pending
-- 变异: pending
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "every curated mutant anchor resolves uniquely in its target file" tests/checks/quality/mutants.test.ts` -> fail (`M29: found 2`, `M43: found 0`, `M57: found 0`, `M75: found 0`)
+- 后绿: 同一命令 -> pass（并实跑 `pnpm test:mutants` 全量 `89/89 killed`）
+- 变异: `pnpm backlog:prove-red BUG-1214-full-mutant-suite-drift-m23-and-invalid-sites`（反向补丁见下）
+
+```diff
+diff --git a/checks/gates/release.ts b/checks/gates/release.ts
+index ee667274..f552604c 100644
+--- a/checks/gates/release.ts
++++ b/checks/gates/release.ts
+@@ -5,7 +5,7 @@ import { errorMessage, errorStderrOrMessage, exists, formatScalar, git } from '.
+ import { artifactManifestProblems, artifactSourceLagProblems, packDriftedPastCommit, type PackManifestLike } from '../release/artifact-manifest.ts'
+ import { taggedArtifactProblems } from '../release/tag-artifact.ts'
+ import { tagManifestProblems } from '../release/tag-manifest.ts'
+-import { baselineProblems, mutantAnchorErrors, MUTANTS } from '../mutants/run.ts'
++import { baselineProblems, MUTANTS } from '../mutants/run.ts'
+ import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.ts'
+ 
+ const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
+@@ -380,9 +380,6 @@ export function checkRelease(
+     const baseline = mutantBaselineProblems(root)
+     errors.push(...baseline.errors, ...baseline.warnings)
+   }
+-  if (exists(path.join(root, 'checks/mutants/run.ts'))) {
+-    errors.push(...mutantAnchorErrors(MUTANTS, root).map(problem => `mutants anchor: ${problem}`))
+-  }
+   if (exists(path.join(root, '.git')) && exists(path.join(root, '_dist'))) {
+     const tracked = git(root, ['-c', 'core.quotePath=false', 'ls-files', '_dist']).split('\n').filter(Boolean)
+     for (const rel of tracked) {
+diff --git a/checks/mutants/run.ts b/checks/mutants/run.ts
+index efa70e6d..21faae01 100644
+--- a/checks/mutants/run.ts
++++ b/checks/mutants/run.ts
+@@ -348,8 +348,8 @@ export const MUTANTS: MutantSpec[] = [
+     id: 'M29',
+     name: 'cockpit finalRoute symlink containment catch removed',
+     file: 'packages/bizsim-pack/src/cockpit/routes.ts',
+-    from: '    file = finalFile(run)\n  } catch (error) {\n    if (error instanceof GrammarError && (error.rule === RULE.SYMLINK || error.rule === RULE.CONTAINMENT)) {',
+-    to: '    file = finalFile(run)\n  } catch (error) {\n    if (false) {',
++    from: '    if (error instanceof GrammarError && (error.rule === RULE.SYMLINK || error.rule === RULE.CONTAINMENT)) {',
++    to: '    if (false) {',
+     suite: 'tests/lib/gates/adversarial-matrix.spec.ts',
+   },
+   {
+@@ -473,7 +473,7 @@ export const MUTANTS: MutantSpec[] = [
+   {
+     id: 'M43',
+     name: 'charts parseEffect concatenates unrelated digits in prose',
+-    file: 'packages/bizsim-pack/src/client/contract/trust-proof.ts',
++    file: 'packages/bizsim-pack/src/client/decision/charts.tsx',
+     from: `  const match = normalized.match(EFFECT_PATTERN)
+   if (!match) return null
+   const sign = match[1] === '-' ? '-' : ''
+@@ -604,8 +604,8 @@ export const MUTANTS: MutantSpec[] = [
+     id: 'M57',
+     name: 'decision-studio WhatIfLab skips overrides reset when switching runPath',
+     file: 'packages/bizsim-pack/src/client/decision/studio-labs.tsx',
+-    from: '    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n      setOverrides({})\n      setActiveScenarioId(null)\n      setLocalDraftSent(false)\n    }',
+-    to: '    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n      setActiveScenarioId(null)\n      setLocalDraftSent(false)\n    }',
++    from: '    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n      setOverrides({})\n      setLocalDraftSent(false)\n    }',
++    to: '    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n      setLocalDraftSent(false)\n    }',
+     suite: 'tests/contracts/cockpit-studio.spec.ts',
+   },
+   {
+@@ -768,10 +768,10 @@ export const MUTANTS: MutantSpec[] = [
+     id: 'M75',
+     name: 'retry-breaker guard blocks read-only exempt inspection tools while tripped',
+     file: 'packages/bizsim-pack/src/host/retry-breaker.ts',
+-    from: `    if (isBreakerExemptToolCall(exec.name, exec.arguments)) return undefined
+-    const active = clearIfStateChanged(ctx, tracker, sessionId, exec.agent)`,
+-    to: `    if (false && isBreakerExemptToolCall(exec.name, exec.arguments)) return undefined
+-    const active = clearIfStateChanged(ctx, tracker, sessionId, exec.agent)`,
++    from: `  return tools.guard((exec: HostToolGuardExecutionLike): HostToolGuardDenialLike | undefined => {
++    if (isBreakerExemptToolCall(exec.name, exec.arguments)) return undefined`,
++    to: `  return tools.guard((exec: HostToolGuardExecutionLike): HostToolGuardDenialLike | undefined => {
++    if (false && isBreakerExemptToolCall(exec.name, exec.arguments)) return undefined`,
+     suite: 'tests/lib/host/host-reanchor-and-breaker.spec.ts',
+   },
+   {
+@@ -1025,23 +1025,6 @@ export function applyMutantSource(
+   return { next, error: null }
+ }
+ 
+-/** Verify every mutant's target file is readable and its anchor resolves uniquely via `applyMutantSource`. */
+-export function mutantAnchorErrors(mutants: readonly MutantSpec[] = MUTANTS, root: string = ROOT): string[] {
+-  const errors: string[] = []
+-  for (const mutant of mutants) {
+-    let source: string
+-    try {
+-      source = fs.readFileSync(path.join(root, mutant.file), 'utf8')
+-    } catch {
+-      errors.push(`${mutant.id}: unreadable target file ${mutant.file}`)
+-      continue
+-    }
+-    const applied = applyMutantSource(source, mutant)
+-    if (applied.error !== null) errors.push(`${mutant.id}: ${applied.error}`)
+-  }
+-  return errors
+-}
+-
+ function linkDir(target: string, linkPath: string): void {
+   if (!fs.existsSync(target)) return
+   fs.mkdirSync(path.dirname(linkPath), { recursive: true })
+@@ -1452,12 +1435,6 @@ async function main(): Promise<number> {
+     for (const error of configErrors) process.stdout.write(`  ${error}\n`)
+     return 2
+   }
+-  const anchorErrors = mutantAnchorErrors(selected, ROOT)
+-  if (anchorErrors.length > 0) {
+-    process.stdout.write('mutants: invalid mutant anchors\n')
+-    for (const error of anchorErrors) process.stdout.write(`  ${error}\n`)
+-    return 2
+-  }
+   // Worker pools run strictly in detached worktrees under runtime/tmp/ and never
+   // mutate tracked source files in the main tree, so only `--record-baseline`
+   // needs the exclusive lock to serialize writes to `checks/mutants/baseline.json`.
+```
 
 ## 修复关联
 
+- fix change: `mutant-anchor-integrity-and-rerun-symlink-coverage`
 - `checks/mutants/run.ts`
-- `packages/bizsim-pack/src/lib/write.ts`
+- `checks/gates/release.ts`
+- `tests/checks/quality/mutants.test.ts`
 - `tests/lib/run/failure-rerun.e2e.ts`
-- `packages/bizsim-pack/src/cockpit/routes.ts`
-- `packages/bizsim-pack/src/client/decision/charts.tsx`
-- `packages/bizsim-pack/src/client/decision/studio-labs.tsx`
-- `packages/bizsim-pack/src/host/retry-breaker.ts`
-- fix change: none（待排查排期后通过 OpenSpec fix change 落地）
+- `packages/bizsim-pack/src/lib/write.ts`（`M23` 主校验保持不动）
+- `packages/bizsim-pack/src/lib/ledger.ts`（`archivedDecisionLines` 双重遮蔽机制已查清）
+- `packages/bizsim-pack/src/cockpit/routes.ts`（`M29` 唯一锚点恢复）
+- `packages/bizsim-pack/src/client/contract/trust-proof.ts`（`M43` 目标迁入）
+- `packages/bizsim-pack/src/client/decision/studio-labs.tsx`（`M57` 唯一锚点恢复）
+- `packages/bizsim-pack/src/host/retry-breaker.ts`（`M75` 唯一锚点恢复）

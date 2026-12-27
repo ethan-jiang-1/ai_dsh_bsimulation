@@ -26,7 +26,7 @@
 
 ### Modified Capabilities
 
-- none (`skip_specs: true` + `x-conforms-to`)
+- none
 
 ## Impact
 
