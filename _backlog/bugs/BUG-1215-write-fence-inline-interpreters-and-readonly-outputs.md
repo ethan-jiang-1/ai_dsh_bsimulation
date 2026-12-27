@@ -378,7 +378,7 @@ index 1cf73486..f9a40ab4 100644
      return true
    }
 diff --git b/packages/bizsim-pack/src/lib/shell.ts a/packages/bizsim-pack/src/lib/shell.ts
-index 3fcd10d9..c6f6092d 100644
+index 6ba5522d..c6f6092d 100644
 --- b/packages/bizsim-pack/src/lib/shell.ts
 +++ a/packages/bizsim-pack/src/lib/shell.ts
 @@ -821,11 +821,7 @@ function modulePositionalOperands(afterModuleArgs: readonly string[]): string[]
@@ -473,7 +473,7 @@ index 3fcd10d9..c6f6092d 100644
 -}
 -
 -const OUTPUT_LONG_PREFIX = /^--o(?:u(?:t(?:p(?:u(?:t)?)?)?)?)?(?:=|$)/
--const LESS_LOG_PREFIX = /^--(?:log-f(?:i(?:l(?:e)?)?)?|LOG-F(?:I(?:L(?:E)?)?)?)(?:=|$)/
+-const LESS_LOG_PREFIX = /^--(?:lo(?:g(?:-(?:f(?:i(?:l(?:e)?)?)?)?)?)?|LO(?:G(?:-(?:F(?:I(?:L(?:E)?)?)?)?)?)?)(?:=|$)/
 -
 -/** Output targets passed via `-o`/`--output` (including unambiguous `--out*` prefixes; stops at `--`; shared by `sort` and `base64`). */
 -export function dashOOutputTargets(args: readonly string[]): string[] {
@@ -540,19 +540,32 @@ index 3fcd10d9..c6f6092d 100644
  }
  const SCRIPT_SIZE_BUDGET = 64 * 1024
  
-@@ -2648,27 +2574,6 @@ function buildStatementFacts(
+@@ -2648,40 +2574,6 @@ function buildStatementFacts(
    }
  }
  
 -function stageHasDisallowedPipedInterpreter(stage: string, depth = 0): boolean {
 -  if (depth > 3) return true
+-  for (const body of scanNestedSubstitutions(stage).bodies) {
+-    if (stageHasDisallowedPipedInterpreter(body, depth + 1)) return true
+-  }
 -  for (const statement of shellStatements(stage)) {
+-    if (statement.some(w => path.posix.basename(w) === 'env')
+-      && statement.some(w => w === '-S' || w.startsWith('-S') || w === '--split-string' || w.startsWith('--split-string='))) {
+-      return true
+-    }
 -    const wrapped = wrappedShellScript(statement) ?? evalScriptOf(statement)
 -    if (wrapped !== null) {
 -      if (stageHasDisallowedPipedInterpreter(wrapped, depth + 1)) return true
 -      continue
 -    }
 -    const { head, args } = unwrapStatementHead(statement)
+-    if (head === 'xargs' && plainOperands(args).some((tok) => {
+-      const base = path.posix.basename(tok).toLowerCase()
+-      return INTERPRETER_HEADS.has(base) || SCRIPT_SHELL_HEADS.has(base)
+-    })) {
+-      return true
+-    }
 -    if (!INTERPRETER_HEADS.has(head)) continue
 -    if (head === 'python' || head === 'python3') {
 -      const first = args[0] ?? ''
@@ -568,7 +581,7 @@ index 3fcd10d9..c6f6092d 100644
  function pipelinesTouchPath(
    sanitized: string,
    normalized: string,
-@@ -2692,14 +2597,10 @@ function pipelinesTouchPath(
+@@ -2705,14 +2597,10 @@ function pipelinesTouchPath(
      return head === 'xargs' || head === 'rm' || head === 'tee' || head === 'sed' || head === 'sh' || head === 'bash'
    })
    if (namesMatched && destructiveStage) return true

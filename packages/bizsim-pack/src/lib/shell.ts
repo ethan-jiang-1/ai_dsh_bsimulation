@@ -1175,7 +1175,7 @@ function longPrefixOrShortOutputTargets(
 }
 
 const OUTPUT_LONG_PREFIX = /^--o(?:u(?:t(?:p(?:u(?:t)?)?)?)?)?(?:=|$)/
-const LESS_LOG_PREFIX = /^--(?:log-f(?:i(?:l(?:e)?)?)?|LOG-F(?:I(?:L(?:E)?)?)?)(?:=|$)/
+const LESS_LOG_PREFIX = /^--(?:lo(?:g(?:-(?:f(?:i(?:l(?:e)?)?)?)?)?)?|LO(?:G(?:-(?:F(?:I(?:L(?:E)?)?)?)?)?)?)(?:=|$)/
 
 /** Output targets passed via `-o`/`--output` (including unambiguous `--out*` prefixes; stops at `--`; shared by `sort` and `base64`). */
 export function dashOOutputTargets(args: readonly string[]): string[] {
@@ -2650,13 +2650,26 @@ function buildStatementFacts(
 
 function stageHasDisallowedPipedInterpreter(stage: string, depth = 0): boolean {
   if (depth > 3) return true
+  for (const body of scanNestedSubstitutions(stage).bodies) {
+    if (stageHasDisallowedPipedInterpreter(body, depth + 1)) return true
+  }
   for (const statement of shellStatements(stage)) {
+    if (statement.some(w => path.posix.basename(w) === 'env')
+      && statement.some(w => w === '-S' || w.startsWith('-S') || w === '--split-string' || w.startsWith('--split-string='))) {
+      return true
+    }
     const wrapped = wrappedShellScript(statement) ?? evalScriptOf(statement)
     if (wrapped !== null) {
       if (stageHasDisallowedPipedInterpreter(wrapped, depth + 1)) return true
       continue
     }
     const { head, args } = unwrapStatementHead(statement)
+    if (head === 'xargs' && plainOperands(args).some((tok) => {
+      const base = path.posix.basename(tok).toLowerCase()
+      return INTERPRETER_HEADS.has(base) || SCRIPT_SHELL_HEADS.has(base)
+    })) {
+      return true
+    }
     if (!INTERPRETER_HEADS.has(head)) continue
     if (head === 'python' || head === 'python3') {
       const first = args[0] ?? ''

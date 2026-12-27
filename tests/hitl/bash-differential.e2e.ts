@@ -737,6 +737,9 @@ test('inline interpreters and readonly output flags fail closed across platforms
     "printf 'console.log(1)\\n' | env bash -c 'node'",
     "printf 'print(1)\\n' | sh -c 'python3'",
     "printf 'console.log(1)\\n' | { true; node; }",
+    "printf 'console.log(1)\\n' | bash -c 'echo $(node)'",
+    "printf 'console.log(1)\\n' | xargs -0 node -e",
+    "printf 'console.log(1)\\n' | env -S 'bash -c node'",
     'ruby -0777e \'File.send("wr"+"ite","sta"+"te.json","{}")\'',
     'perl -0e \'open(F,chr(62),"sta"."te.json");print F "{}"\'',
     'perl -00mEvil',
@@ -752,6 +755,9 @@ test('inline interpreters and readonly output flags fail closed across platforms
     'sort --o=state.json work/forged.json',
     'base64 --out=state.json -i work/forged.json',
     'base64 --o=state.json',
+    'less --lo=state.json decisions/DECISIONS.md',
+    'less --log=state.json decisions/DECISIONS.md',
+    'less --log-=state.json decisions/DECISIONS.md',
     'less --log-f=state.json decisions/DECISIONS.md',
     'less -~o state.json decisions/DECISIONS.md',
   ]
@@ -770,6 +776,7 @@ test('inline interpreters and readonly output flags fail closed across platforms
     'uniq --count work/a runs/case-diff/state.json',
     'sort --out=runs/case-diff/state.json work/a',
     'base64 --out=runs/case-diff/state.json -i work/a',
+    'less --lo=runs/case-diff/state.json decisions/DECISIONS.md',
   ]) {
     assert.equal(
       answersWriteDecision(
