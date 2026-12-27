@@ -14,9 +14,9 @@ procedure. Do not infer the phase from the directory listing.
 - `state.json` is written only by `bsim`. Never hand-edit it or `CURRENT.md`.
 - One case answers one question. A new question or corrected BP is a new case;
   there is no project tree. A material rerun stays in this case.
-- Only H0/H1/H2 are human checkpoints. Use one `ask_user_question` card per
-  checkpoint, recommended first; no mid-phase asks. Gaps become assumptions,
-  branches, or backlog.
+- Checkpoints: H0/H1/H2 (+Basis), one `ask_user_question` card each, recommended
+  first except H2 (no `(Recommended)`); no mid-phase asks. Gaps become
+  assumptions, branches, or backlog.
 - Every material claim cites `B-*`, `D-*`, or a named evidence file; do not
   invent a default number. A missing input is a visible gap.
 - A `secret` source must not enter the case. A `restricted` source blocks web

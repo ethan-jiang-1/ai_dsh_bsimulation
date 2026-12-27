@@ -27,6 +27,16 @@ import { fileURLToPath } from 'node:url'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const DEFAULT_OUT = path.join(ROOT, 'snapshots/surface/assembled.json')
 
+/**
+ * Single source of truth for resident model-visible byte budgets enforced by
+ * `surface-source`, `presets.spec.ts`, and `profile-smoke.ts` (`R-015`).
+ */
+export const RESIDENT_SURFACE_BUDGETS = {
+  leadPatchBytes: 6200,
+  totalPatchBytes: 16500,
+  skillCatalogBytes: 2200,
+} as const
+
 interface Skill { name: string; description: string }
 interface PresetEntry { patch: string; skills: Skill[] }
 type Presets = Record<string, PresetEntry>

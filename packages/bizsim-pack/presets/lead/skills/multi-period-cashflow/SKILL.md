@@ -5,7 +5,7 @@ description: Use when a case uses multi-period-cashflow to model 3-60 period cas
 
 # Multi-Period Cashflow Simulation
 
-0. Initialize multi-period runs at creation with `./bin/bsim init --workspace <ws> --bp <bp> --type <type> --method multi-period-cashflow`. Never embed formulas or time-series assumptions inside `basis/BASIS.md`.
+0. Initialize multi-period runs at creation via the installed profile CLI (see the `start` skill; `./bin/bsim` exists only after a case is created): `bsim init --workspace <ws> --bp <bp> --type <type> --method multi-period-cashflow`. Never embed formulas or time-series assumptions inside `basis/BASIS.md`.
 1. Freeze `basis/basis.json` anchors with uniform currency, base scale (no `K`/`M`/`万元` mixing), and matching period unit (`month` or `quarter`), including the opening cash item and optional safety buffer item referenced via `B-*`.
 2. Author `scenarios/timeseries.json` using schema `"bizsim-timeseries/1"` with `{ schema, currency, period_unit, horizon_periods, opening_cash_basis_ref, safety_buffer_basis_ref?, strategies }`:
    - `horizon_periods` must be an integer in `3..60`; periods per strategy must be contiguous `1..horizon_periods`.

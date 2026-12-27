@@ -885,7 +885,7 @@ export function installBizSimTypedTools(
       if (execution.name === BIZSIM_CASE_ENTRY_TOOL_NAME) {
         if (isLeadCaseEntryAllowed(ctx, execution.agent)) return undefined
         return {
-          reason: 'tool execution denied: BizSim case-entry requires a Lead session (R-014)',
+          reason: 'tool execution denied: BizSim case-entry requires a Lead session',
           info: {
             name: 'BizSimPolicyError',
             code: BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED,
@@ -895,7 +895,7 @@ export function installBizSimTypedTools(
       if (!BIZSIM_TYPED_TOOL_NAME_SET.has(execution.name)) return undefined
       if (isLeadActiveCase(ctx, execution.agent)) return undefined
       return {
-        reason: 'tool execution denied: BizSim typed tools require an active case Lead session (R-014)',
+        reason: 'tool execution denied: BizSim typed tools require an active case Lead session',
         info: {
           name: 'BizSimPolicyError',
           code: BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED,

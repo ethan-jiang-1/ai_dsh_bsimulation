@@ -14,7 +14,7 @@ Each checkpoint is one card (`ask_user_question`); Lead-only one-way `send_messa
 A v9+ case (`run_schema_version >= 9`) authors `assessment/DECISION.json` as the only brief; start
 from the shipped `assessment/DECISION.template.json`. The blocks are
 `call`, `criteria`, `crux`, `change`, `against`, `gaps`, `instrument`, `ask`,
-and `provenance`; the `brief` gate and the `decision-brief` spec own the fields.
+and `provenance`; the brief gate owns the field contract.
 Each rendered row names its fields: `against.dissent[]` uses `lens`, `claim`,
 and `what_would_resolve` (or `resolved_by`); `against.red_team[]` uses
 `failure_mode` and `kill_criterion`; `change[]` uses `current` and `source` (or

@@ -91,3 +91,7 @@ type: Task
 - why_this_many: 单一运行态模型可见面纠偏与防泄漏契约（跨越 `agent/orchestration` 与 `platform/host-runtime` 两个 capability，满足 <= 2 capabilities 上限），需与 `assembled.json` 及 keyless 快照原子同步。
 - not_split_because: 围栏报错（`egress.ts`）、手册（`OWNERS.md` / `OPERATIONS-HITL.md`）、常驻预设（`lead/preset.patch.yml`）与契约对账测试必须同次落盘，拆分会导致中间态对账测试与快照失配。
 - landing_order: agent-surface-truth-and-leak-guard
+
+## 落地关联
+
+- change: `agent-surface-truth-and-leak-guard` (proposed)

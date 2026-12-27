@@ -54,7 +54,7 @@ When material is critically missing or unusable, `Stop / add material` may be ma
 ```text
 Question: Which route after the review?
 Options:
-1. Continue to adoption (Recommended) — go to the H2 adoption decision
+1. Continue to adoption (Recommended) — go to the adoption decision
 2. See candidates — confirm the complete candidate set, then compare
 3. Stop — keep the review record, do not continue
 Notes: cost and time of each route; one line on why the recommendation

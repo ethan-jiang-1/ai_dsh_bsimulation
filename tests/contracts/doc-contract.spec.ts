@@ -64,7 +64,7 @@ test('the documented advance matrix equals phaseGates', () => {
       assert.deepEqual(
         typed[runType],
         phaseGates(runType, target),
-        `${runType} -> ${target} differs between docs/architecture/run-state and check.mjs`,
+        `${runType} -> ${target} differs between docs/architecture/run-state and phaseGates`,
       )
     }
   }

@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import vm from 'node:vm'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { surfaceOf } from '../../tools/evidence/surface.ts'
+import { RESIDENT_SURFACE_BUDGETS, surfaceOf } from '../../tools/evidence/surface.ts'
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts'
 import { checkAssessment } from '../../packages/bizsim-pack/src/lib/gates/assessment.ts'
 import { checkBasis } from '../../packages/bizsim-pack/src/lib/gates/basis.ts'
@@ -256,16 +256,16 @@ test('assembled resident prompt surface stays within lead, total patch, and skil
   const leadSize = (sizes.presets as Record<string, { patchBytes: number } | undefined>).lead
   assert.ok(leadSize, 'surface sizes must include lead preset')
   assert.ok(
-    leadSize.patchBytes <= 6200,
-    `lead preset patchBytes (${leadSize.patchBytes}) exceeds resident budget 6200`,
+    leadSize.patchBytes <= RESIDENT_SURFACE_BUDGETS.leadPatchBytes,
+    `lead preset patchBytes (${leadSize.patchBytes}) exceeds resident budget ${RESIDENT_SURFACE_BUDGETS.leadPatchBytes}`,
   )
   assert.ok(
-    sizes.totals.patchBytes <= 16500,
-    `total preset patchBytes (${sizes.totals.patchBytes}) exceeds resident budget 16500`,
+    sizes.totals.patchBytes <= RESIDENT_SURFACE_BUDGETS.totalPatchBytes,
+    `total preset patchBytes (${sizes.totals.patchBytes}) exceeds resident budget ${RESIDENT_SURFACE_BUDGETS.totalPatchBytes}`,
   )
   assert.ok(
-    sizes.totals.skillCatalogBytes <= 2200,
-    `total skillCatalogBytes (${sizes.totals.skillCatalogBytes}) exceeds resident budget 2200`,
+    sizes.totals.skillCatalogBytes <= RESIDENT_SURFACE_BUDGETS.skillCatalogBytes,
+    `total skillCatalogBytes (${sizes.totals.skillCatalogBytes}) exceeds resident budget ${RESIDENT_SURFACE_BUDGETS.skillCatalogBytes}`,
   )
 })
 

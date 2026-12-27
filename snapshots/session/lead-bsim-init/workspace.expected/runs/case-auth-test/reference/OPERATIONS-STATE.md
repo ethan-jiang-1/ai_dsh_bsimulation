@@ -35,7 +35,7 @@
   `publish`.
 - One case answers one question. A new decision question or corrected BP is a
   new `runs/<slug>`; there is no project tree. A material rerun keeps the same
-  question. D89/D90 record this; T-006 was re-scoped and is not a re-open condition.
+  question.
 - Write `FINAL.md` after H2 and before `advance --to closed`; call `present`
   before `publish`; publish accepts a case-relative `logs/present.jsonl`
   receipt or the session log and writes `accepted_working_view`. A case moved

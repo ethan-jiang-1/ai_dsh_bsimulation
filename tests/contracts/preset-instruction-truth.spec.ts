@@ -99,7 +99,8 @@ test('shipped skills, method-library, simulate/PEV order, critic inputs, and jou
   assert.match(journal, /Lead.*bsim|bsim.*Lead/i)
   assert.match(journal, /\bbottom\b/i)
   assert.doesNotMatch(owners, /\| `journal\.md` \| any role/i)
-  assert.match(owners, /\| `journal\.md` \|[^\n]*(?:Lead[^\n]*bsim|bsim[^\n]*Lead)/i)
+  assert.match(owners, /\| `journal\.md` \|[^\n]*bsim journal[^\n]*write-protected/i)
+  assert.doesNotMatch(owners, /\| `journal\.md` \|[^\n]*\bLead\b/i)
 
   const start = read('packages/bizsim-pack/presets/lead/skills/start/SKILL.md')
   const intake = read('packages/bizsim-pack/presets/lead/skills/intake/SKILL.md')

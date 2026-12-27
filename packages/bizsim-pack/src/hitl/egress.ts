@@ -181,7 +181,7 @@ export function askTimeoutDecision(toolName: string, args: unknown = {}): Policy
  * target path, the shell half asks whether a statement mutates `shellTarget`.
  * A new protected file therefore cannot ship guarding only one half.
  */
-interface ProtectedFile {
+export interface ProtectedFile {
   readonly rel: string
   readonly code: string
   readonly reason: string
@@ -191,7 +191,7 @@ interface ProtectedFile {
   readonly shellCode?: string
 }
 
-const PROTECTED_WRITE_FILES: readonly ProtectedFile[] = [
+export const PROTECTED_WRITE_FILES: readonly ProtectedFile[] = [
   {
     rel: 'human/ANSWERS.json',
     code: BIZSIM_ERROR_CODES.HITL_WRITE_DENIED,
@@ -216,7 +216,7 @@ const PROTECTED_WRITE_FILES: readonly ProtectedFile[] = [
     code: BIZSIM_ERROR_CODES.RESEARCH_PLAN_WRITE_DENIED,
     shellTarget: 'research\\/plan\\.json',
     reason: 'HITL write denied: research/plan.json is human-owned and cannot be written by agents; '
-      + 'record the batch with bsim research plan|approve',
+      + 'draft the batch with bsim research plan and ask the human to approve it',
   },
   {
     rel: 'decisions/DECISIONS.md',
@@ -524,7 +524,7 @@ const INTERPRETER_HEADS = new Set(['node', 'nodejs', 'deno', 'python', 'python3'
 /**
  * The case CLI's human-approval writer is closed to agents; other subcommands are governed.
  */
-function caseCliVerdict(args: readonly string[]): MutationVerdict {
+export function caseCliVerdict(args: readonly string[]): MutationVerdict {
   const sub = args.filter(arg => !arg.startsWith('-'))
   if (sub[0] === 'research' && sub[1] === 'approve') return 'write'
   // A research approval is a human decision with one writer: `bsim decide`
@@ -1407,7 +1407,7 @@ export function webEgressDecision(scope: unknown, toolName: string, args: unknow
     if (planRes.status === 'absent') {
       return denyPolicy(
         BIZSIM_ERROR_CODES.WEB_PLAN_ABSENT,
-        'web access denied: no approved research plan; run bsim research plan|approve first',
+        'web access denied: no approved research plan; draft one with bsim research plan and obtain human approval first',
       )
     }
     return denyPolicy(
@@ -1428,7 +1428,7 @@ export function webEgressDecision(scope: unknown, toolName: string, args: unknow
   if (!approval.approved) {
     return denyPolicy(
       BIZSIM_ERROR_CODES.WEB_PLAN_UNRECORDED,
-      `web access denied: research/plan.json claims approval but ${approval.reason}; run bsim research approve`,
+      `web access denied: research/plan.json claims approval but ${approval.reason}; ask the human to approve the plan`,
     )
   }
   const url = isRecord(args) && typeof args.url === 'string' ? args.url : null

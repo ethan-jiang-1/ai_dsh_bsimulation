@@ -17,6 +17,7 @@ import { REQUIRED_COLUMNS, BASIS_SECTIONS } from '../../packages/bizsim-pack/src
 import { GATES } from '../../packages/bizsim-pack/src/lib/check.ts'
 import { COMMANDS } from '../../packages/bizsim-pack/scripts/bsim/cli.mjs'
 import { BIZSIM_CASE_ENTRY_TOOL_NAME, BIZSIM_TYPED_TOOL_NAMES } from '../../packages/bizsim-pack/src/host/typed-tools.ts'
+import { PROTECTED_WRITE_FILES, caseCliVerdict } from '../../packages/bizsim-pack/src/hitl/egress.ts'
 import { parseDocument, findSection } from '../../packages/bizsim-pack/src/lib/document.ts'
 
 /**
@@ -43,7 +44,17 @@ const FORBIDDEN_WORKER_TOOLS = [
   'dsh-tool-subagent',
   'dsh-tool-subagent-control',
 ]
-const REPO_LEAK_RE = /\b(?:openspec\/|_backlog\/|vendor\/dsh\b|checks\/gates\/|packages\/bizsim-pack\/)/g
+const REPO_LEAK_RE = new RegExp(
+  [
+    String.raw`\b(?:openspec\/|_backlog\/|vendor\/dsh\b|checks\/gates\/|packages\/bizsim-pack\/)`,
+    String.raw`\b(?:R-\d{3}|T-\d{3}|BUG-\d+|D\d{2,3})\b`,
+    String.raw`\bcheck\.mjs\b`,
+    String.raw`\.\/bin\/bsim\s+init\b`,
+    String.raw`\bcomparisonSet\s*\(`,
+    String.raw`\bthe decision-brief spec\b`,
+  ].join('|'),
+  'g',
+)
 
 function walkMarkdown(dir: string): string[] {
   const out: string[] = []
@@ -254,8 +265,99 @@ test('all twelve skills and shipped scaffold manuals align with registered CLI c
   assert.deepEqual(auditCarrierText('Run ./bin/bsim check <run> --gate=bogus_gate --gate frame.bad').badGates, ['bogus_gate', 'frame.bad'])
   assert.deepEqual(auditCarrierText('Run ./bin/bsim bogus-cmd <run> && bin\\bsim.cmd check_bad <run>').badCommands, ['bogus-cmd', 'check_bad'])
   assert.deepEqual(auditCarrierText('See openspec/specs/agent/orchestration/spec.md').repoLeaks, ['openspec/'])
+  assert.deepEqual(auditCarrierText('Legal IDs: B-01 D-1 D-12 SRC-1 T+1 R&D').repoLeaks, [])
+  assert.deepEqual(
+    auditCarrierText('Leaks: (R-033) T-006 BUG-12 D89 check.mjs ./bin/bsim init comparisonSet(runDir) the decision-brief spec').repoLeaks,
+    ['R-033', 'T-006', 'BUG-12', 'D89', 'check.mjs', './bin/bsim init', 'comparisonSet(', 'the decision-brief spec'],
+  )
   assert.ok(auditCarrierText('./bin/bsim status .', { allowCli: false }).disallowedCli.includes('status'))
   assert.ok(auditCarrierText('node "$BSIM_PACK/scripts/bsim/cli.mjs" status .', { allowCli: false }).disallowedCli.includes('scripts/bsim/cli.mjs'))
+})
+
+function findPresetYamlLeaks(): string[] {
+  const leaks: string[] = []
+  for (const role of fs.readdirSync(PRESETS_DIR).sort()) {
+    const file = path.join(PRESETS_DIR, role, 'preset.patch.yml')
+    if (!fs.existsSync(file)) continue
+    const rel = path.relative(ROOT, file)
+    const found = [...new Set([...fs.readFileSync(file, 'utf8').matchAll(REPO_LEAK_RE)].map(m => m[0]))]
+    if (found.length > 0) leaks.push(`${rel}: ${found.join(', ')}`)
+  }
+  return leaks
+}
+
+function findTypedToolDenialLeaks(source: string): string[] {
+  const reasons = [...source.matchAll(/reason:\s*(['"`])((?:\\.|(?!\1)[\s\S])*?)\1/g)].map(m => m[2] ?? '')
+  return [...new Set(reasons.flatMap(r => [...r.matchAll(REPO_LEAK_RE)].map(m => m[0])))]
+}
+
+function findForbiddenEgressRecommendations(reasons: readonly string[]): string[] {
+  const hits: string[] = []
+  for (const reason of reasons) {
+    for (const match of reason.matchAll(/\bbsim\s+([a-z][a-z0-9_-]*)(?:\s+([a-z][a-z0-9_|-]*))?/gi)) {
+      const cmd = match[1] ?? ''
+      const subs = (match[2] ?? '').split('|').filter(Boolean)
+      const candidates = subs.length > 0 ? subs.map(sub => [cmd, sub]) : [[cmd]]
+      for (const args of candidates) {
+        if (caseCliVerdict(args) === 'write') hits.push(`bsim ${args.join(' ')} in "${reason}"`)
+      }
+    }
+  }
+  return hits
+}
+
+function extractTextFenceBlocks(markdown: string): string[] {
+  return [...markdown.matchAll(/```text[ \t]*\r?\n([\s\S]*?)```/g)].map(m => m[1] ?? '')
+}
+
+test('shipped preset YAML and typed-tool runtime denial reasons contain zero repo-internal symbol leaks', () => {
+  assert.deepEqual(findPresetYamlLeaks(), [])
+  const typedToolsSrc = readShipped('packages/bizsim-pack/src/host/typed-tools.ts')
+  assert.deepEqual(findTypedToolDenialLeaks(typedToolsSrc), [])
+  assert.deepEqual(findTypedToolDenialLeaks("return { reason: 'denied (R-014)' }"), ['R-014'])
+})
+
+test('OWNERS.md and egress denial messages agree with PROTECTED_WRITE_FILES and caseCliVerdict', () => {
+  const owners = readShipped('packages/bizsim-pack/scaffold/templates/run/reference/OWNERS.md')
+  const ownerViolations: string[] = []
+  for (const line of owners.split('\n')) {
+    if (!line.trim().startsWith('|')) continue
+    const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim())
+    const filesCell = cells[0] ?? ''
+    const ownerCell = cells[1] ?? ''
+    for (const item of PROTECTED_WRITE_FILES) {
+      if (filesCell.includes(`\`${item.rel}\``) && /\bLead\b/i.test(ownerCell)) {
+        ownerViolations.push(`${item.rel}: OWNERS.md assigns "${ownerCell}"`)
+      }
+    }
+  }
+  assert.deepEqual(ownerViolations, [], 'OWNERS.md must not claim direct Lead writes to protected files')
+
+  const egressSrc = readShipped('packages/bizsim-pack/src/hitl/egress.ts')
+  const denyReasons = [
+    ...PROTECTED_WRITE_FILES.map(item => item.reason),
+    ...[...egressSrc.matchAll(/denyPolicy\(\s*[^,]+,\s*(['"`])((?:\\.|(?!\1)[\s\S])*?)\1/g)].map(m => m[2] ?? ''),
+  ]
+  assert.deepEqual(findForbiddenEgressRecommendations(denyReasons), [])
+  assert.ok(findForbiddenEgressRecommendations(['run bsim research plan|approve first']).length >= 1)
+  assert.deepEqual(findForbiddenEgressRecommendations(['draft with bsim research plan and ask human']), [])
+})
+
+test('COMMUNICATION user-facing text templates omit internal jargon and unify ASCII Recommended', () => {
+  const jargonRe = /\b(?:H0|H1|H2|PEV|gate|schema|fixture)\b/i
+  for (const rel of [
+    'packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION-ZH.md',
+    'packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION-EN.md',
+  ]) {
+    const raw = readShipped(rel)
+    const blocks = extractTextFenceBlocks(raw)
+    assert.ok(blocks.length >= 3, `${rel} must contain user-facing text template blocks`)
+    for (const block of blocks) {
+      const hit = jargonRe.exec(block)
+      assert.equal(hit, null, `${rel} user-facing text block contains internal jargon "${hit?.[0]}"`)
+    }
+    assert.equal(raw.includes('（Recommended）'), false, `${rel} must use ASCII (Recommended), not full-width`)
+  }
 })
 
 test('lead carriers and pinned replay schemas enforce five-line phase briefs and single-card human checkpoints', () => {

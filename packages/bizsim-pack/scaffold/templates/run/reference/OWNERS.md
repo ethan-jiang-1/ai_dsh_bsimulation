@@ -14,11 +14,11 @@
 | `panel/verdicts/<lens>.json` | that panelist |
 | `pev/<lane>/iter-<n>/PLAN.md`, `EXECUTE.md`, `DISPOSITION.md` | Lead / Planner / Executor |
 | `pev/<lane>/iter-<n>/VALIDATE.md` | Validator |
-| `assessment/ASSESSMENT.md`, `assessment/DECISIONS.md` | Lead |
+| `assessment/ASSESSMENT.md`, `assessment/DECISIONS.md`, `assessment/DECISION.json` | Lead |
 | `candidates/C*/PLAN.md` | Lead |
 | `deliverables/FINAL.md` | Lead |
-| `decisions/DECISIONS.md` | Lead, after a human or operator decision |
-| `journal.md` | Lead and `bsim` only (append at bottom) |
+| `decisions/DECISIONS.md` | `bsim decide` only (human or operator decision; write-protected against direct agent edits) |
+| `journal.md` | `bsim journal` / `bsim` only (append-only; write-protected against direct agent edits) |
 | `README.md`, `reference/` | pack; copied at init; not authority |
 | `TRACE.md` | `bsim trace --write`; derived |
 

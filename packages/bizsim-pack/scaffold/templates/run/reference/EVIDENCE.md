@@ -8,7 +8,7 @@
 - ASSESSMENT and each candidate `PLAN.md` name `source_iteration` and
   `source_basis_digest`; PEV-A names the same, PEV-C names `plan_digest`. When
   `comparison_round >= 1`, the PEV gate checks every member in
-  `comparisonSet(runDir)` (and leaves `active_candidate` null for multi-member
+  the confirmed comparison set (and leaves `active_candidate` null for multi-member
   sets); only legacy single-candidate runs check `active_candidate` alone.
 - A D-* row has status (`draft|accepted|revised|rejected`), reviewer, and plan
   effect; accepted/revised cite a `DEC-*`/`human:<name>` reviewer and at least

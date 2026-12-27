@@ -117,7 +117,7 @@ test('validator preset/skill name validated_by, decide usage matches DECISION_TY
   }
 
   const evidence = fs.readFileSync(at('packages/bizsim-pack/scaffold/templates/run/reference/EVIDENCE.md'), 'utf8')
-  assert.match(evidence, /comparisonSet/)
+  assert.match(evidence, /confirmed comparison set/)
   assert.doesNotMatch(evidence, /checks only `active_candidate`/)
 
   const startSkill = fs.readFileSync(at('packages/bizsim-pack/presets/lead/skills/start/SKILL.md'), 'utf8')

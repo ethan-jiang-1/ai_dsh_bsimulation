@@ -12,7 +12,7 @@ import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.ts'
 import { createVendorDshWrapper, makeRunner, resolveInstalledDshBin } from './smoke-run.ts'
-import { readSurface, surfaceDiff, surfaceOf } from '../../tools/evidence/surface.ts'
+import { RESIDENT_SURFACE_BUDGETS, readSurface, surfaceDiff, surfaceOf } from '../../tools/evidence/surface.ts'
 import { assertSingleWriter } from './single-writer.ts'
 import { bootPayloadProblems } from './boot-page.ts'
 import { workspaceRouteProblems } from './boot-workspace.ts'
@@ -431,14 +431,14 @@ try {
   const hostVersion = dsh(['--version'], env).trim().replace(/^dsh\s+/, '')
   const surface = surfaceOf({ packRoot: installedRoot, configText: config, hostVersion })
   const leadBudget = (surface.sizes.presets as Record<string, { patchBytes: number }>).lead?.patchBytes ?? 0
-  if (leadBudget > 6200) {
-    throw new Error(`lead preset patchBytes (${leadBudget}) exceeds resident budget 6200`)
+  if (leadBudget > RESIDENT_SURFACE_BUDGETS.leadPatchBytes) {
+    throw new Error(`lead preset patchBytes (${leadBudget}) exceeds resident budget ${RESIDENT_SURFACE_BUDGETS.leadPatchBytes}`)
   }
-  if (surface.sizes.totals.patchBytes > 16500) {
-    throw new Error(`total preset patchBytes (${surface.sizes.totals.patchBytes}) exceeds resident budget 16500`)
+  if (surface.sizes.totals.patchBytes > RESIDENT_SURFACE_BUDGETS.totalPatchBytes) {
+    throw new Error(`total preset patchBytes (${surface.sizes.totals.patchBytes}) exceeds resident budget ${RESIDENT_SURFACE_BUDGETS.totalPatchBytes}`)
   }
-  if (surface.sizes.totals.skillCatalogBytes > 2200) {
-    throw new Error(`total skillCatalogBytes (${surface.sizes.totals.skillCatalogBytes}) exceeds resident budget 2200`)
+  if (surface.sizes.totals.skillCatalogBytes > RESIDENT_SURFACE_BUDGETS.skillCatalogBytes) {
+    throw new Error(`total skillCatalogBytes (${surface.sizes.totals.skillCatalogBytes}) exceeds resident budget ${RESIDENT_SURFACE_BUDGETS.skillCatalogBytes}`)
   }
   const surfaceFile = path.join(root, 'snapshots/surface/assembled.json')
   if (process.argv.includes('--record-surface')) {

@@ -18,7 +18,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { readSurface, surfaceDiff, surfaceOf, type Surface } from '../../tools/evidence/surface.ts'
+import { RESIDENT_SURFACE_BUDGETS, readSurface, surfaceDiff, surfaceOf, type Surface } from '../../tools/evidence/surface.ts'
 
 export const SURFACE_SNAPSHOT = 'snapshots/surface/assembled.json'
 
@@ -34,8 +34,7 @@ export const DEFAULT_SURFACE_THRESHOLD_BYTES = 4096
  */
 export const SURFACE_HOTSPOT_CEILINGS: Record<string, number> = {
   'AGENTS.md': 7900,
-  'packages/bizsim-pack/presets/lead/preset.patch.yml': 6800,
-  'packages/bizsim-pack/presets/lead/skills/basis/SKILL.md': 4730,
+  'packages/bizsim-pack/presets/lead/preset.patch.yml': RESIDENT_SURFACE_BUDGETS.leadPatchBytes,
   'packages/bizsim-pack/presets/lead/skills/start/SKILL.md': 6270,
   'packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md': 5720,
 }

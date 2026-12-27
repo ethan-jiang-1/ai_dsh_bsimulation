@@ -17,8 +17,8 @@ assumptions, branches, or backlog.
   `frame_run confirm`; then advance to `framed`. If a decision-critical fact
   needs public research, prepare the plan file outside the case and write it
   with `bsim research plan <run> --file <file>` (at H0 or once `B-*` ids exist
-  in `basis`, before `basis_authorize`), then record `research approve` after
-  human approval. Do not fetch before approval.
+  in `basis`, before `basis_authorize`), then ask the human to approve the plan
+  (agents never run `bsim research approve`). Do not fetch before approval.
 - Basis: record `basis_authorize approve --digest <bsim digest>`; then advance to
   `simulated`.
 - H1: record `review_route finalize|candidates|stop`; `stop` stays reviewed.
