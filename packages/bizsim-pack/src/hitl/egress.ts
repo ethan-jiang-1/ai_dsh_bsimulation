@@ -43,16 +43,6 @@ function denyPolicy(code: string, reason: string): PolicyDenyDecision {
   }
 }
 
-/**
- * The v2+ public-research guard.
- *
- * A run with a restricted/secret source denies all web. Otherwise:
- * - `web_search` is denied (v1 is fetch-only);
- * - `web_fetch` is denied after H1 (`reviewed` onward);
- * - `web_fetch` requires an approved `research/plan.json` and an exact URL.
- * A missing/malformed plan fails closed on a v2+ run. A legacy run or a session
- * without a run delegates. The event wiring stays thin in `src/index.ts`.
- */
 const SHELL_BARE_CLI = /^bsim(?:[ \t]+[^\u0000-\u0008\u000a-\u001f\u007f;&|`$<>]*)?$/
 const NODE_CLI_ALLOW =
   /^node[ \t]+((?![-])[A-Za-z0-9_.~/@:-]*\/scripts\/bsim\/cli\.mjs)(?:[ \t]+[^\u0000-\u0008\u000a-\u001f\u007f;&|`$<>]*)?$/
@@ -734,15 +724,6 @@ function findVerdict(args: readonly string[]): MutationVerdict {
   return args.some(arg => /^-(?:delete|exec|execdir|ok|okdir|fprint|fprint0|fprintf|fls)$/.test(arg)) ? 'unknown' : 'read'
 }
 
-/** True when one statement may write a protected path. */
-/**
- * True when a statement a matcher cannot resolve may still write somewhere.
- *
- * The shell fence reads strings, not a shell: an unexpanded glob or variable in
- * a write target (`> hum*\/ANSWERS.jso?`, `rm $f`) names no protected path until
- * the shell expands it. Only writes fail closed here, so ordinary reads with a
- * wildcard (`grep -n foo *.md`, `find . -name '*.md'`) stay allowed (BUG-752).
- */
 /** The literal text of an unresolvable token, with its expansion syntax removed. */
 function expansionProbe(word: string): string {
   return word.toLowerCase()
@@ -752,14 +733,6 @@ function expansionProbe(word: string): string {
     .replace(/[*?[\]{}]/g, '')
 }
 
-/**
- * True when a token the matcher cannot resolve could still name a protected file.
- *
- * A glob that keeps enough of the name (`hum` + `ANSWERS.jso`) still proves it
- * targets `ANSWERS.json`; `work/tmp-*`, `scripts/` plus `*.sh`, and `work/` keep nothing
- * protected, so ordinary local work is not refused. A target with no literal left
- * at all (`$D/$F`) is opaque and fails closed (BUG-752).
- */
 const SAFE_WORK_DIRS = new Set(['work', 'basis', 'assessment', 'scenarios', 'scripts'])
 
 function hasSafeUnexpandedDir(word: string): boolean {
@@ -772,6 +745,14 @@ function hasSafeUnexpandedDir(word: string): boolean {
   return SAFE_WORK_DIRS.has(firstDir.toLowerCase())
 }
 
+/**
+ * True when a token the matcher cannot resolve could still name a protected file.
+ *
+ * A glob that keeps enough of the name (`hum` + `ANSWERS.jso`) still proves it
+ * targets `ANSWERS.json`; `work/tmp-*`, `scripts/` plus `*.sh`, and `work/` keep nothing
+ * protected, so ordinary local work is not refused. A target with no literal left
+ * at all (`$D/$F`) is opaque and fails closed (BUG-752).
+ */
 function namesProtectedFragment(word: string): boolean {
   if (!/[*?[\]{}$]/.test(word)) return false
   if (hasSafeUnexpandedDir(word)) return false
@@ -789,6 +770,14 @@ function namesProtectedFragment(word: string): boolean {
   return basenames.some(name => name.startsWith(last) || name.endsWith(last) || last.startsWith(name.replace(/\.[^.]+$/, '')))
 }
 
+/**
+ * True when a statement a matcher cannot resolve may still write somewhere.
+ *
+ * The shell fence reads strings, not a shell: an unexpanded glob or variable in
+ * a write target (`> hum*\/ANSWERS.jso?`, `rm $f`) names no protected path until
+ * the shell expands it. Only writes fail closed here, so ordinary reads with a
+ * wildcard (`grep -n foo *.md`, `find . -name '*.md'`) stay allowed (BUG-752).
+ */
 function writesUnresolvableTarget(view: ShellStatementView): boolean {
   if (view.redirectTargets.some(target => namesProtectedFragment(target))) return true
   const { head, args, operands } = view
@@ -1017,6 +1006,7 @@ function interpreterStatementWrites(
   return statement.some(w => /^<<-?/.test(w)) && SCRIPT_WRITE_PRIMITIVE.test(facts.rawCommand)
 }
 
+/** True when one statement may write a protected path. */
 function statementMatchesProtectedPolicy(
   statement: readonly string[],
   curDir: string,
@@ -1319,7 +1309,16 @@ export function answersWriteDecision(
   return null
 }
 
-/** Decide whether a `web_fetch` or `web_search` call is permitted by run posture and `research/plan.json`. */
+/**
+ * The v2+ public-research guard.
+ *
+ * A run with a restricted/secret source denies all web. Otherwise:
+ * - `web_search` is denied (v1 is fetch-only);
+ * - `web_fetch` is denied after H1 (`reviewed` onward);
+ * - `web_fetch` requires an approved `research/plan.json` and an exact URL.
+ * A missing/malformed plan fails closed on a v2+ run. A legacy run or a session
+ * without a run delegates. The event wiring stays thin in `src/index.ts`.
+ */
 export function webEgressDecision(scope: unknown, toolName: string, args: unknown = {}): PolicyDenyDecision | null {
   if (!WEB_TOOLS.has(toolName)) return null
   const { run, cases, unreadable } = scopeOf(scope)

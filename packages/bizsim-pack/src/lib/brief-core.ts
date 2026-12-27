@@ -29,8 +29,8 @@ export interface DecisionBriefGuard {
 }
 
 /**
- * The validated, read-only brief view. It is the shared `ProjectionBrief`
- * contract; the parser in this module is the only producer of a trusted value.
+ * The read-only brief view contract (`ProjectionBrief`). Untrusted JSON inputs
+ * are validated at runtime by `validateBrief` and `adoptionGuardsOpen`.
  */
 export type DecisionBrief = ProjectionBrief
 
@@ -54,11 +54,15 @@ export interface ValidateBriefOptions {
  * conditions whose status is anything but satisfied. Empty for every other
  * recommendation or when all critical guards are satisfied.
  */
-export function adoptionGuardsOpen(brief: DecisionBrief | null | undefined): DecisionBriefGuard[] {
-  if (!brief || brief.call?.recommendation !== 'conditional_go') return []
-  // The brief comes from parsed JSON, so the declared type is a claim: read the
-  // array as unknown and prove each element before touching it (BUG-740).
-  const raw: unknown = brief.instrument?.validation?.conditions
+export function adoptionGuardsOpen(
+  brief: DecisionBrief | Readonly<Record<string, unknown>> | null | undefined,
+): DecisionBriefGuard[] {
+  if (!brief) return []
+  const call = isRecord(brief.call) ? brief.call : null
+  if (call?.recommendation !== 'conditional_go') return []
+  const instrument = isRecord(brief.instrument) ? brief.instrument : null
+  const validation = instrument && isRecord(instrument.validation) ? instrument.validation : null
+  const raw: unknown = validation ? validation.conditions : undefined
   if (raw !== undefined && raw !== null && !Array.isArray(raw)) {
     // A present container that is not a list is a malformed brief, not "no
     // guards": shrinking the guard set silently is the defect (BUG-740).

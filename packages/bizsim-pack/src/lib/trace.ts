@@ -296,7 +296,6 @@ function finalLine(runDir: string): string {
   }
 }
 
-/** Read-only facts behind the trace: state, the resolved log, its symptoms. */
 /** The last working directory a bounded tail of this log commits, or null. */
 function tailWorkingDirectory(log: string): string | null {
   const text = readSessionTailText(log)
@@ -318,6 +317,7 @@ function tailWorkingDirectory(log: string): string | null {
   return found
 }
 
+/** Read-only facts behind the trace: state, the resolved log, its symptoms. */
 export function traceFacts(runDir: string): TraceFactsResult {
   const state = readState(runDir)
   const lookup = state.session_id ? describeSessionLookup(state.session_id) : null

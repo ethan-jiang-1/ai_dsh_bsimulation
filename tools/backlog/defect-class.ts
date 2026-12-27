@@ -161,7 +161,6 @@ export function resolveClass(cardId: string, fmFamily: string | null | undefined
   return 'unmapped'
 }
 
-/** A repo-relative path that resolves to a regular file inside the repo. */
 /**
  * Split a class row's asset list (`a + b + c`) into its tokens. A class is
  * often defended by several files; the row has always written them ` + `-joined.
@@ -214,6 +213,7 @@ export function classAssetProblems(root: string, raw: string | null | undefined)
   return problems
 }
 
+/** A repo-relative path that resolves to a regular file inside the repo. */
 export function assetFileProblem(root: string, raw: string | null | undefined): string | null {
   const value = (raw ?? '').replaceAll('`', '').trim()
   if (!value) return 'is empty'

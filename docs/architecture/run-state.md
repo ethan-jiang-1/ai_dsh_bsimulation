@@ -47,12 +47,15 @@ A legacy run (no `run_schema_version` or below v3) skips these gates.
 ASSESSMENT and the active candidate `PLAN.md` carry `source_iteration` and
 `source_basis_digest`; PEV-A PLAN/VALIDATE carry the same; PEV-C carries
 `source_iteration` and `plan_digest`. A mismatch fails the assessment/PEV gate.
-The PEV gate checks `pev/a` plus only `candidates/<state.active_candidate>/pev/c`;
-a non-active lane is superseded and cannot block or satisfy. At `candidates`, no
-active candidate fails. `candidate_selection` is `select|build_alternatives|revise`;
-`candidate_disposition` is `adopt|revise|alternative|reject`; `select` needs a
-candidate directory, and a `decision_review` disposition applies to the active
-candidate (a non-candidate run records `none`).
+The PEV gate checks `pev/a` plus every member in the confirmed comparison set
+when `comparison_round >= 1` (leaving `active_candidate` null for multi-member
+sets); only legacy single-candidate runs check `candidates/<state.active_candidate>/pev/c`
+alone. A non-active lane is superseded and cannot block or satisfy. At
+`candidates`, no confirmed candidate selection fails. `candidate_selection` is
+`select|build_alternatives|revise`; `candidate_disposition` is
+`adopt|revise|alternative|reject`; `select` needs a candidate directory, and a
+`decision_review` disposition applies to the active candidate (a non-candidate
+run records `none`).
 
 For v5+, the D-ID register requires status, reviewer, and ready evidence;
 accepted/revised rows support settled conclusions. FINAL carries an

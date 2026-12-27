@@ -69,7 +69,6 @@ const declaration = (face: string): string => (
   `> 面：${face}。**装**：things。**不装**：others。规则 = [surface-contract](../docs/engineering/surfaces.md)。`
 )
 
-/** A move keeps the row's kind and (for a file) its name: dir → dir, file → same basename. */
 /** The one real row that changes its name: its product is the gate, not a moved module. */
 const RENAMED_TARGET = 'checks/gates/archive-status.ts'
 const PRESET_MOUNT_PREFIX = 'probes/session/preset-mount-probe.mjs'
@@ -90,6 +89,7 @@ const RETIRED_TO_VERIFY_FAST = new Map<string, string>([
   [CLIENT_GRAPH_BASELINE_PREFIX, 'checks/gates/verify-client-domain-graph.ts'],
   [MJS_LEGACY_BASELINE_PREFIX, 'checks/gates/language-discipline.ts'],
 ])
+/** A move keeps the row's kind and (for a file) its name: dir → dir, file → same basename. */
 const targetOf = (prefix: string): string => (prefix.endsWith('/')
   ? `probes/e2e/moved_${prefix.slice(0, -1).replaceAll('/', '_')}`
   : RETIRED_TARGETS[prefix]

@@ -39,8 +39,6 @@ file — do not silence the runner. An empty lane is a visible state and must na
 its owner. The entry lane has one tarball install; the client browser entry runs
 in CI on every code push and PR via `client-and-mutants` (`probes/e2e/dom-replay.ts`), while `dsh-page` runs on UI/build changes and dispatch.
 
-The test runner (`checks/test/run.ts`) is the single entry: it discovers the live tree via `discover()`, validates lane suffixes and spawn rules via `laneViolations()`, and enforces non-empty execution (`executedTests > 0`) and zero skips (`skip-is-red`) without needing a second suite-census ledger.
-
 A suite that starts a child process is an `e2e` suite even when it lives under
 `tests/lib/`. The directory names the subject; the suffix names the evidence.
 The reverse is part of the grammar: an `.e2e.ts` suite that never starts one is

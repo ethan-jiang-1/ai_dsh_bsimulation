@@ -13,8 +13,8 @@ import { errorMessage, repoRoot } from '../gates/lib.ts'
  *
  * That failure mode is expensive to read because it disguises itself as a
  * quality regression: suites crash on module resolution, coverage is never
- * collected, and the run reports `combined line coverage 7.00% is below 90%`
- * (run 48720831164). An environment gap is reported as a coverage verdict.
+ * collected, and the run reports `combined line coverage 7.00% is below 90%`.
+ * An environment gap is reported as a coverage verdict.
  *
  * This check runs before verify/coverage and names the missing entries, so the
  * same gap reads as what it is.

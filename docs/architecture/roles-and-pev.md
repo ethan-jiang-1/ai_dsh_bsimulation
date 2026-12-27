@@ -19,7 +19,7 @@ Otherwise it is a **skill or lens**, not a preset.
 
 | Preset | Owns | Does not | Tools |
 |---|---|---|---|
-| `lead` | entry/exit, H0/H1/H2, team assembly, synthesis, `present` | self-validate, decide business | fs, search, web, skill, todo, ask-user, goal, present, subagent, subagent-control (`send_message`, `list_agents`, `wait_agent`; `interrupt: false`), bash |
+| `lead` | entry/exit, H0/H1/H2, team assembly, synthesis, `present` | self-validate, decide business | fs, search, web, skill, todo, ask-user, goal, present, subagent, subagent-control (`send_message`, `list_agents`, `wait_agent`; `interrupt: false`), bash, `bizsim_enter_case`, `bizsim_state`, `bizsim_calc`, `bizsim_check` |
 | `analyst` | one domain lens per task (market/finance/ops), evidence | human decisions, final | fs, search, skill, todo |
 | `critic` | red team, evidence quality, kill criteria | ask user, present, delegate | fs, search, skill, todo |
 | `panelist` | one independent verdict per lens | ask user, present, delegate | fs, skill |
@@ -61,7 +61,8 @@ Two lanes, not one late node:
 Planner and Executor can be the Lead or `analyst` children. **Validator is
 always an independent `validator` child.** Repair path: `VALIDATE -> new PLAN
 -> new EXECUTE -> new VALIDATE`; the attempt cap is 3 total (`initial + two
-retries`). Exhausting PEV-A escalates to H1; exhausting PEV-C terminal-blocks
+retries`). Exhausting PEV-A writes `human_review_required` and hands off to
+`bsim block` / human `block_disposition`; exhausting PEV-C terminal-blocks
 the candidate route (refusing H2 and `FINAL`, handing off to `bsim block` /
 human disposition). No `main_agent_roles` self-validation mode.
 

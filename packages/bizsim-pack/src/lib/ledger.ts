@@ -125,7 +125,6 @@ export function appendJournal(runDir: string, actor: string, text: string): void
   })
 }
 
-/** Next free DEC-NNN, derived from the ledger through the artifact grammar. */
 /**
  * Raw ledger lines of one confirmed decision type from an archived iteration.
  *
@@ -198,6 +197,7 @@ function highestArchivedDecisionId(runDir: string): number {
   return highest
 }
 
+/** Next free DEC-NNN, derived from the ledger through the artifact grammar. */
 function nextDecisionId(runDir: string): string {
   let highest = highestArchivedDecisionId(runDir)
   for (const row of decisionRows(runDir)) {

@@ -731,10 +731,6 @@ export function tableRows(doc: ParsedDocument): TableRowEntry[] {
   return rows
 }
 
-/**
- * Rows of every table whose first cell matches `id`, with trimmed cells. Fails
- * closed on any grammar violation in the document's tables or headings.
- */
 /** The register table: the one whose header names `d-id`, else the first table. */
 export function registerTable(doc: ParsedDocument): DocumentTable | null {
   const tables = [...doc.documentTables, ...doc.sections.flatMap(section => section.tables)]
@@ -752,6 +748,10 @@ export function registerColumn(headers: readonly string[], ...names: readonly st
   return -1
 }
 
+/**
+ * Rows of every table whose first cell matches `id`, with trimmed cells. Fails
+ * closed on any grammar violation in the document's tables or headings.
+ */
 export function registerRows(doc: ParsedDocument, id: RegExp): string[][] {
   return tableRows(doc)
     .map(({ cells }) => cells.map(cell => cell.trim()))

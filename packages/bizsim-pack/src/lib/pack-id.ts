@@ -125,7 +125,7 @@ const ALWAYS_SHIPPED = ['package.json', 'README.md', 'LICENSE'] as const
  * later entries re-include), plus the manifest and the always-shipped README/LICENSE.
  * A walk, not a glob: `pnpm pack` ships dot-named entries and the identity must describe
  * the installed surface (BUG-118, BUG-125). Bare directory entries and `./` prefixes are
- * normalised so both `packIdentity` and `checks/terms.mjs` agree with the packager.
+ * normalised so both `packIdentity` and `checks/terms.ts` agree with the packager.
  */
 export function shippedFiles(root: string, manifest: Readonly<Record<string, unknown>>): Set<string> {
   const shipped = new Set<string>(ALWAYS_SHIPPED.filter(rel => fs.existsSync(path.join(root, rel))))

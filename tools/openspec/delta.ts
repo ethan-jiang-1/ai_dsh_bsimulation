@@ -1,10 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-/**
- * Count one change's delta blocks. The archive index and the active envelope
- * must agree on what a "requirement" is; one function keeps them from drifting.
- */
 /** One change's delta tallies, as the archive index and the envelope count them. */
 export interface DeltaCounts {
   added: number
@@ -14,6 +10,10 @@ export interface DeltaCounts {
   total: number
 }
 
+/**
+ * Count one change's delta blocks. The archive index and the active envelope
+ * must agree on what a "requirement" is; one function keeps them from drifting.
+ */
 export function deltaCounts(changeDir: string): DeltaCounts {
   const specsDir = path.join(changeDir, 'specs')
   const counts: DeltaCounts = { added: 0, modified: 0, removed: 0, renamed: 0, total: 0 }

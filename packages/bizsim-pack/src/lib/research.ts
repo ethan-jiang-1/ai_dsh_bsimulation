@@ -165,7 +165,6 @@ export function writePlan(runDir: string, plan: ResearchPlan): void {
   writeTransaction(runDir, planDocuments(plan))
 }
 
-/** Validate a draft `research/plan.json` object against schema rules. */
 /** The recorded human approval a plan names, or the reason to refuse. */
 export interface ResearchApproval {
   readonly approved: boolean
@@ -211,6 +210,7 @@ export function researchApprovalOf(runDir: string, plan: unknown): ResearchAppro
   return { approved: true, reason: '' }
 }
 
+/** Validate a draft `research/plan.json` object against schema rules. */
 export function validatePlan(plan: unknown): plan is ResearchPlan {
   if (!isRecord(plan)) throw new Error('research plan must be a JSON object')
   if (plan.schema !== 1) throw new Error('research plan schema must be 1')

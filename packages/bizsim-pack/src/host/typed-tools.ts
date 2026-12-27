@@ -814,11 +814,11 @@ function isVisibilityEvent(event: unknown): boolean {
 }
 
 /**
- * Register the three case-scoped Lead simulation typed tools (`bizsim_calc`,
- * `bizsim_state`, `bizsim_check`) through a structural per-Agent tool registry
- * (`ctx.tools.include` + `set(agent, names)`), keeping the monotonic `R-014`
- * role/case guard as the fail-closed fence. Returns an idempotent disposer for
- * clean fiber unload.
+ * Register the four Lead BizSim typed tools (`bizsim_calc`, `bizsim_state`,
+ * `bizsim_check`, and `bizsim_enter_case`) through a structural per-Agent tool
+ * registry (`ctx.tools.include` + `set(agent, names)`), keeping the monotonic
+ * `R-014` role/case guard as the fail-closed fence. Returns an idempotent
+ * disposer for clean fiber unload.
  */
 export function installBizSimTypedTools(
   ctx: BizSimToolsHostContext,

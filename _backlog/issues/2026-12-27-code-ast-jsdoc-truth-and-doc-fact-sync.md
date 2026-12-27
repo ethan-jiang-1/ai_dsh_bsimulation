@@ -87,3 +87,7 @@ type: Task
 - why_this_many: 单一静态质量与文档事实治理面（`skip_specs` + `x-conforms-to`，`seam: gate`），零运行时行为与模型快照变动。
 - not_split_because: 存量 12 处悬空 JSDoc、CoT/死 `.mjs` 注释与文档漂移必须与对应的 AST 门禁和 `doc-contract` 锁在同一 change 落地，否则先合门禁会立即报红。
 - landing_order: code-ast-jsdoc-truth-and-doc-fact-sync
+
+## 落地关联
+
+- change: `code-ast-jsdoc-truth-and-doc-fact-sync` (proposed)

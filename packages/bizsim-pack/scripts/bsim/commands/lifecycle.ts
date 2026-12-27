@@ -318,7 +318,7 @@ export const publish = {
     validateFlags(flags, publish.flags)
     const runDir = requireDir(positional[1])
     // A pack refusal is a publish refusal too: it must leave the same audit row
-    // as every other refusal (BUG-774, reviewer4 finding 5).
+    // as every other refusal (BUG-774).
     try {
       assertAgentPack(runDir)
     } catch (error) {

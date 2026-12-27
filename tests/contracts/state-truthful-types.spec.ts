@@ -19,6 +19,7 @@ import type { WorkspaceCasesRow } from '../../packages/bizsim-pack/src/shared/co
 import * as valueLib from '../../packages/bizsim-pack/src/lib/value.ts'
 import { getHostService } from '../../packages/bizsim-pack/src/host/host-services.ts'
 import { readAskInvalidation } from '../../packages/bizsim-pack/src/lib/ask-receipt.ts'
+import { adoptionGuardsOpen } from '../../packages/bizsim-pack/src/lib/brief-core.ts'
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.ts'
 import { freshRun, writeBasis } from '../helpers/run.ts'
 
@@ -184,4 +185,30 @@ test('readAskInvalidation fails closed to the discriminated never variant', () =
   } finally {
     fs.rmSync(runDir, { recursive: true, force: true })
   }
+})
+
+test('adoptionGuardsOpen accepts unvalidated JSON objects honestly and fails closed on malformed guards', () => {
+  const unvalidated: Readonly<Record<string, unknown>> = {
+    call: { recommendation: 'conditional_go' },
+    instrument: {
+      validation: {
+        conditions: [
+          { id: 'CG-1', severity: 'critical', status: 'open', text: 'Need proof' },
+          { id: 'CG-2', severity: 'critical', status: 'satisfied', text: 'Done' },
+        ],
+      },
+    },
+  }
+  const open = adoptionGuardsOpen(unvalidated)
+  assert.equal(open.length, 1)
+  assert.equal(open[0]?.id, 'CG-1')
+
+  assert.throws(
+    () => adoptionGuardsOpen({ call: { recommendation: 'conditional_go' }, instrument: { validation: { conditions: 'bad' } } }),
+    /must be an array/,
+  )
+  assert.throws(
+    () => adoptionGuardsOpen({ call: { recommendation: 'conditional_go' }, instrument: { validation: { conditions: [null] } } }),
+    /must contain objects/,
+  )
 })

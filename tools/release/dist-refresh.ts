@@ -2,6 +2,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { staleDistTarballs } from './dist-cleanup.ts'
 
+/** What a refused refresh reports: the validation errors, nothing removed, the artifact left in place. */
+export type RefreshDistResult =
+  | { ok: false; errors: string[]; removed: string[]; preserved: string | null }
+  | { ok: true; errors: string[]; removed: string[]; preserved: string }
+
 /**
  * Apply a validated artifact to `_dist/`.
  *
@@ -10,11 +15,6 @@ import { staleDistTarballs } from './dist-cleanup.ts'
  * re-cut. Only a validated artifact may replace the current tarball or remove
  * an older one.
  */
-/** What a refused refresh reports: the validation errors, nothing removed, the artifact left in place. */
-export type RefreshDistResult =
-  | { ok: false; errors: string[]; removed: string[]; preserved: string | null }
-  | { ok: true; errors: string[]; removed: string[]; preserved: string }
-
 export function refreshDist(
   { dist, stagedTarball, tarballName, packName, taggedProblems }: {
     dist: string

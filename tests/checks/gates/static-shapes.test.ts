@@ -2,7 +2,15 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { STRICT_FILES, checkStaticShapes, checkStaticShapesAsync, checkedFiles, productFiles } from '../../../checks/gates/static-shapes.ts'
+import {
+  STRICT_FILES,
+  checkStaticShapes,
+  checkStaticShapesAsync,
+  checkedFiles,
+  findStackedJsdocErrors,
+  findStaleCommentTokenErrors,
+  productFiles,
+} from '../../../checks/gates/static-shapes.ts'
 import { ROOT } from '../../helpers/run.ts'
 import { tempDir } from '../../helpers/paths.ts'
 
@@ -212,4 +220,65 @@ test('static-shapes rejects block-comment ts-ignore, ts-expect-error, and ts-noc
   assert.match(joined, /a\.ts/)
   assert.match(joined, /b\.ts/)
   assert.match(joined, /c\.ts/)
+})
+
+test('findStackedJsdocErrors catches displaced stacked JSDoc and exempts module headers and overloads', () => {
+  const root = tmp()
+  fs.mkdirSync(path.join(root, 'packages/bizsim-pack/src/lib'), { recursive: true })
+  fs.writeFileSync(
+    path.join(root, 'packages/bizsim-pack/src/lib/bad.ts'),
+    [
+      'export const a = 1',
+      '/** Displaced comment for removed helper. */',
+      '/** Real comment for b. */',
+      'export function b(): number { return a }',
+    ].join('\n'),
+  )
+  fs.writeFileSync(
+    path.join(root, 'packages/bizsim-pack/src/lib/no-blank-top.ts'),
+    [
+      '/** Module header without blank separator. */',
+      '/** Export comment. */',
+      'export const x = 1',
+    ].join('\n'),
+  )
+  fs.writeFileSync(
+    path.join(root, 'packages/bizsim-pack/src/lib/good.ts'),
+    [
+      '/** Module header separated by blank line. */',
+      '',
+      '/** Exported overload signature one. */',
+      'export function parse(v: string): string',
+      '/** Exported overload signature two. */',
+      'export function parse(v: number): number',
+      'export function parse(v: string | number): string | number { return v }',
+    ].join('\n'),
+  )
+  const errors = findStackedJsdocErrors(root)
+  assert.equal(errors.length, 2, errors.join('\n'))
+  assert.match(errors.join('\n'), /packages\/bizsim-pack\/src\/lib\/bad\.ts:2->3/)
+  assert.match(errors.join('\n'), /packages\/bizsim-pack\/src\/lib\/no-blank-top\.ts:1->2/)
+  assert.doesNotMatch(errors.join('\n'), /good\.ts/)
+})
+
+test('findStaleCommentTokenErrors flags ephemeral IDs and stale .mjs while sparing BUG-NNN and literals', () => {
+  const root = tmp()
+  fs.mkdirSync(path.join(root, 'packages/bizsim-pack/src/lib'), { recursive: true })
+  fs.writeFileSync(
+    path.join(root, 'packages/bizsim-pack/src/lib/sample.ts'),
+    [
+      '// Must keep guard (BUG-740, reviewer5).',
+      '/* Previous CI failed in run 49026865409 before checks/terms.mjs migrated. */',
+      '// Governed forwarders: scripts/bsim/cli.mjs and bin/bsim.mjs stay valid.',
+      "export const msg = 'reviewer5 run 49026865409 checks/terms.mjs'",
+    ].join('\n'),
+  )
+  const errors = findStaleCommentTokenErrors(root)
+  assert.equal(errors.length, 3, errors.join('\n'))
+  const joined = errors.join('\n')
+  assert.match(joined, /"reviewer5"/)
+  assert.match(joined, /"run 49026865409"/)
+  assert.match(joined, /"checks\/terms\.mjs"/)
+  assert.doesNotMatch(joined, /BUG-740/)
+  assert.doesNotMatch(joined, /cli\.mjs|bsim\.mjs/)
 })

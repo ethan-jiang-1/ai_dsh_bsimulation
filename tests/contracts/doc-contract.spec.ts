@@ -9,6 +9,7 @@ import { CANDIDATE_PEV_PATH } from '../../packages/bizsim-pack/src/lib/gates/pev
 import { CASE_MAP_PATHS } from '../../packages/bizsim-pack/src/lib/navigation.ts'
 import { FORMULAS } from '../../packages/bizsim-pack/src/lib/calc.ts'
 import { RUN_SCHEMA_VERSION, SUPPORTED_SCHEMA_MIN } from '../../packages/bizsim-pack/src/lib/state.ts'
+import { BIZSIM_CASE_ENTRY_TOOL_NAME, BIZSIM_TYPED_TOOL_NAMES } from '../../packages/bizsim-pack/src/host/typed-tools.ts'
 import { loadRejectedCorpus, MAX_DOMAIN_BYTES } from '../../checks/gates/rejected.ts'
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
@@ -551,4 +552,14 @@ test('architecture schema docs match SUPPORTED_SCHEMA_MIN and RUN_SCHEMA_VERSION
     /supports `v7\.\.v12`/,
     'docs/architecture/data-and-storage.md retains stale v7..v12 claim',
   )
+})
+
+test('roles-and-pev Lead tool table lists every registered BizSim Lead tool', () => {
+  const rolesDoc = read('docs/architecture/roles-and-pev.md')
+  const leadRow = rolesDoc.split('\n').find(line => line.trim().startsWith('| `lead` |'))
+  assert.ok(leadRow, 'docs/architecture/roles-and-pev.md missing lead roster row')
+  const toolsCell = cells(leadRow)[3] ?? ''
+  for (const toolName of [...BIZSIM_TYPED_TOOL_NAMES, BIZSIM_CASE_ENTRY_TOOL_NAME]) {
+    assert.ok(toolsCell.includes(toolName), `docs/architecture/roles-and-pev.md lead Tools cell omits ${toolName}`)
+  }
 })

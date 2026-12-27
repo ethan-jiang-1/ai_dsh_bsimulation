@@ -497,7 +497,6 @@ export function writeStateAtomic(runDir: string, state: RunState): void {
 
 export { lockWaitMs, withFileLock, withLock, type FileLockOptions }
 
-/** Mutate `state.json` under the run lock and refresh `CURRENT.md` transactionally. */
 /**
  * Commit one state mutation and the audit row it produces together.
  *
@@ -506,15 +505,6 @@ export { lockWaitMs, withFileLock, withLock, type FileLockOptions }
  * Both are two writes where the contract says one, so this runs inside the same
  * lock and the same `writeTransaction` (BUG-780).
  */
-export interface AuditAppend {
-  /** The run-relative append-only file. */
-  readonly file: string
-  /** The row this commit adds. */
-  readonly text: string
-  /** The skeleton an absent file is created with, inside the same commit. */
-  readonly header?: string | undefined
-}
-
 export function mutateStateWithAudit(
   runDir: string,
   mutate: (draft: RunState) => void,
@@ -564,6 +554,16 @@ export function mutateStateWithAudit(
   })
 }
 
+export interface AuditAppend {
+  /** The run-relative append-only file. */
+  readonly file: string
+  /** The row this commit adds. */
+  readonly text: string
+  /** The skeleton an absent file is created with, inside the same commit. */
+  readonly header?: string | undefined
+}
+
+/** Mutate `state.json` under the run lock and refresh `CURRENT.md` transactionally. */
 export function mutateState(runDir: string, mutate: (draft: RunState) => void, options: MutateStateOptions = {}): RunState {
   return mutateStateWithAudit(runDir, mutate, options)
 }

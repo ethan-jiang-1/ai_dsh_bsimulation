@@ -630,14 +630,6 @@ async function withChromeSession<T>(fn: (session: ChromeSession) => Promise<T>):
   }
 }
 
-/**
- * Mount the registered composer entry in real Chrome: real React, real effects,
- * the real `apply(ctx)` registration, and only `fetch` stubbed. A static render
- * cannot prove this — the label is derived after the settings read settles, so
- * the entry has to mount and re-render. The mutation this catches: give the
- * button a constant label and the entry keeps saying "settings" while the file
- * says `fast`.
- */
 /** The shared replay input: the surface CSS and the Chrome session's renderer. */
 interface ReplayOptions {
   css: string
@@ -675,6 +667,14 @@ interface ComposerMeasurePayload {
   pageErrors?: string[]
 }
 
+/**
+ * Mount the registered composer entry in real Chrome: real React, real effects,
+ * the real `apply(ctx)` registration, and only `fetch` stubbed. A static render
+ * cannot prove this — the label is derived after the settings read settles, so
+ * the entry has to mount and re-render. The mutation this catches: give the
+ * button a constant label and the entry keeps saying "settings" while the file
+ * says `fast`.
+ */
 async function settingsReplay({ css, expected, renderView }: ReplayOptions & { expected: unknown }): Promise<ReplayOutput> {
   const dir = path.dirname(out)
   const htmlFile = path.join(dir, `replay-settings-${active}.html`)
@@ -2074,7 +2074,7 @@ html, body, #root { margin: 0; padding: 0; width: 1280px; height: 900px; }
     var master = document.querySelector('.bsim-cases-master');
     if (!master) {
       // Longer than the outer wait (5s): a slow first render must reach the outer
-      // timeout, not be published as a hard failure from inside the page (reviewer5).
+      // timeout, not be published as a hard failure from inside the page.
       if (n < 400) return setTimeout(function () { measure(n + 1); }, 25);
       document.body.setAttribute('data-cases-long-token', JSON.stringify({ error: 'no .bsim-cases-master', pageErrors: pageErrors }));
       return;
@@ -2137,7 +2137,7 @@ html, body, #root { margin: 0; padding: 0; width: 1280px; height: 900px; }
     hasMetrics: Boolean(m && !m.error),
     // A zero-width or empty master satisfies `scrollWidth <= clientWidth`, and an
     // empty list leaves `openRight` at 0 — the empty/error Cases state renders
-    // exactly that, so both checks must require a measured surface (reviewer5).
+    // exactly that, so both checks must require a measured surface.
     zeroMasterOverflow: (masterClient ?? 0) > 100 && (masterScroll ?? Number.POSITIVE_INFINITY) <= (masterClient ?? 0) + 2,
     actionsInsideViewport: (buttonCount ?? 0) >= 1 && (openRight ?? 0) > 0
       && (masterRight ?? Number.NEGATIVE_INFINITY) > 0 && (openRight ?? 0) <= (masterRight ?? 0) + 2,

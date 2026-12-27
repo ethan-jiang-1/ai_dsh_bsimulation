@@ -57,7 +57,6 @@ const V8_BASE = [
 const PHASE_ORDER = ['intake', 'framed', 'basis', 'simulated', 'reviewed', 'candidates', 'validated', 'closed']
 const LONG_RUNS = ['stress_test', 'decision_review']
 
-/** The value of one `- <field>: <value>` compass line, or null. */
 /** The fence-aware view of a document, or the raw text when it cannot be parsed. */
 function visibleText(text: string): string {
   try {
@@ -68,6 +67,7 @@ function visibleText(text: string): string {
   }
 }
 
+/** The value of one `- <field>: <value>` compass line, or null. */
 function compassValue(text: string, field: string): string | null {
   // A fenced block is invisible to the grammar (G9): reading the raw lines let a
   // decoy inside a fence win the first match and shadow the visible line (BUG-758).

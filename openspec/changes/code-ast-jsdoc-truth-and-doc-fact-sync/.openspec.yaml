@@ -1,0 +1,7 @@
+schema: bizsim
+created: 2026-12-27
+skip_specs: true
+x-conforms-to:
+  - "artifacts/decision-brief::Current cases author DECISION.json as the sole brief source"
+  - "platform/host-runtime::The host half enforces egress, role isolation, and ParseGap fences monotonically via ctx.tools.guard()"
+x-schema-rev: 4

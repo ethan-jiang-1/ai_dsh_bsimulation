@@ -153,7 +153,7 @@ export function noUnknownCastProblems(
   )
   if (stale.length > 0) {
     for (const item of stale) {
-      errors.push(`verify-no-unknown-casts: stale baseline entry ${item}; run tsx checks/gates/verify-no-unknown-casts.ts --prune`)
+      errors.push(`verify-no-unknown-casts: stale baseline entry ${item} (the zero-debt baseline file is retired)`)
     }
   }
   return { errors, added, stale }

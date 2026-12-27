@@ -16,7 +16,7 @@ Every new file in this repository defaults to strict TypeScript / TSX / CSS Modu
 | **R3** | Test Suites (`tests/`) | Vitest 4 (`*.spec.ts`, `*.spec.tsx`, `*.e2e.ts`, `*.entry.ts`, `*.test.ts`) with `pool: 'forks'`, `--no-webstorage`, single-React `resolve.alias`, and `@vitest/coverage-v8` | `checks/test/lanes.ts`, `checks/quality/baseline-guard.ts` |
 | **R4** | Maintenance Scripts (`checks/`, `tools/`, `probes/`, `snapshots/`) | `.ts` executed via `tsx` / `node --import tsx/esm`; typechecked under root `tsconfig.scripts.json` | `tsc --noEmit -p tsconfig.scripts.json`, `language-discipline` |
 | **R5** | Oxlint + Pre-commit | `.oxlintrc.json` mirrors `vendor/dsh` (`categories.correctness: "off"`, `typeAware: true`, `sonarjs`, `@stylistic`, test-only relaxations, `react/rules-of-hooks` + `exhaustive-deps`, exact `packages/bizsim-pack/lib/**` ignore); `.oxlintrc.staged.json` runs on staged `.ts`/`.tsx` in `pre-commit` | `pnpm lint`, `pnpm lint:staged`, `tools/dev/hooks/pre-commit` |
-| **R6** | Structural Guards | `language-discipline`, `verify-no-unknown-casts` (AST fingerprint ratchet), `verify-plugin-entry-exports` (Loader surface only), `verify-client-domain-graph` (layering & cycles), `.jscpd.json` (`minTokens: 60`, `minLines: 6`), plus `verify-node-next-types` & `verify-export-jsdoc` (when `lib/` ships) | `pnpm verify`, `pnpm dup` |
+| **R6** | Structural Guards | `language-discipline`, `verify-no-unknown-casts` (AST fingerprint ratchet), `verify-plugin-entry-exports` (Loader surface only), `verify-client-domain-graph` (layering & cycles), `static-shapes` (AST stacked-JSDoc and closed ephemeral-token/stale-`.mjs` comment checks; never natural-language prose regexes per `R-062`), `.jscpd.json` (`minTokens: 60`, `minLines: 6`), plus `verify-node-next-types` & `verify-export-jsdoc` (when `lib/` ships) | `pnpm verify`, `pnpm dup` |
 | **R7** | Runtime Validation (`R-030`) | Trust static TypeScript inside typed in-process seams; treat all untrusted external inputs (CLI argv, disk JSON/Markdown, HTTP bodies, plugin `Config['~standard']`) as `unknown` and narrow via runtime validators | `checks/gates/document-only.ts`, runtime validator specs |
 | **R8** | Source vs Artifact Plane | In-repo development & Vitest read authoritative `<pack>/src/` directly; installed `dsh plugin add` runtime executes compiled JS artifacts in bare `node` without `tsx` | `vitest.config.ts`, `pack-install` |
 
@@ -44,8 +44,9 @@ When splitting large modules, split along independent mutable state machines or 
 
 ## 4. Tier A vs Tier B Coverage Boundary
 
-- **Tier A (Active Target)**: Full alignment with `vendor/dsh` TypeScript/TSX/CSS Modules, Vitest 4, `tsx` scripts, Oxlint type-aware + `sonarjs` + `@stylistic`, and structural gates while preserving BizSim's per-file uncovered-line and branch-floor ratchets (`checks/quality/coverage-baseline.json`, guarded by `checks/quality/baseline-guard.ts`).
-- **Tier B (Deferred Assessment)**: Closing all remaining per-file uncovered lines toward `vendor/dsh`'s `100%` per-file bar is audited and scoped separately after TypeScript migration eliminates defensive dead branches.
+- **Tier A (Active Target)**: Full alignment with `vendor/dsh` TypeScript/TSX/CSS Modules, Vitest 4, `tsx` scripts, Oxlint type-aware + `sonarjs` + `@stylistic`, and structural gates; `test:coverage` is disabled in CI/local pipelines per [R-053](../../openspec/rejected/repo.md#r-053), with behavioral defense carried by `test` + `test:mutants` + `checks/quality/baseline-guard.ts` (`coverage-baseline.json` stays only as a non-loosening ratchet for explicit `--coverage` runs).
+- **Tier B (Deferred Assessment)**: Closing remaining per-file uncovered lines toward `vendor/dsh`'s `100%` per-file bar is audited separately when coverage is explicitly re-enabled.
+- **Review-time prose truth**: Reuse `vendor/dsh`'s `dsh-prose-standard` and `dsh-trim-cot-leakage` skills during code review instead of maintaining a second prose style guide here ([R-062](../../openspec/rejected/repo.md#r-062)).
 
 ## See also
 

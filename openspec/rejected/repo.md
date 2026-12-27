@@ -61,7 +61,7 @@ from `openspec/specs/` by controlled rebaseline). Enforced by
 - **Seam**: `testing | gate`
 - **Rejected**: Pointing `docs/reference/spec-trace.md` `run-gates` rows or `checks/mutants/run.ts` suites at internal helper suites instead of public `runGate`/CLI seams; overlapping test suffixes (`.proc.test.mjs`, spawning subprocesses inside `.spec.mjs`); or letting `0`-test runs or skipped cases pass green.
 - **Why**: Internal helper tests stay green even when public CLI/gate wiring breaks; overlapping suffixes misclassify slow subprocess tests into fast unit lanes; silent skips mask dead suites.
-- **Instead**: Enforce non-overlapping lane suffixes (`.spec.mjs` in-process, `.e2e.mjs` subprocess, `.entry.mjs` real entry, `tests/checks/**/*.test.ts` policy tests), `executed_tests > 0`, skip-is-red, and public-seam proof checks (`seamProofErrors`).
+- **Instead**: Enforce non-overlapping lane suffixes (`.spec.ts` in-process, `.e2e.ts` subprocess, `.entry.ts` real entry, `tests/checks/**/*.test.ts` policy tests), `executed_tests > 0`, skip-is-red, and public-seam proof checks (`seamProofErrors`).
 - **Reopen when**: never: proof-seam and lane-grammar invariant (`CHARTER.md` §4, §11, `docs/engineering/testing.md`).
 - **Origin**: `2026-11-13-test-lane-grammar`, `2026-11-13-test-asset-naming`, `2026-11-14-closeout-proof-ratchet`, `2026-12-03-family-oracle-pilot` (Legacy: D127, D129, D133, D138)
 
@@ -120,6 +120,14 @@ from `openspec/specs/` by controlled rebaseline). Enforced by
 - **Instead**: Route `pre-push`, `verify:closeout`, and `pnpm closeout` through the single `tools/dev/lane-router.ts` SSOT with byte-digest receipts in `runtime/cache/closeout-receipts/` (bypassed on `CI`/`--no-cache`, `doc-maps` stamped only by `test:spec`/`test`/`test:coverage`/`assertDocMapsGreen`), isolate concurrent worktrees via `pnpm wt` and per-PID report staging, lock mutation runs only for baseline writes, classify non-guarded `tooling`/`docs` changes cleanly, sync machine-derivable Delivery Record fields via `pnpm closeout -- --sync-record`, and monitor soft budgets via `pnpm probe:closeout`.
 - **Reopen when**: never: tiered closeout, worktree isolation, and single-truth telemetry invariant (`docs/engineering/dev-loop.md`, `openspec/AGENTS.md`).
 - **Origin**: `2026-12-22-closeout-isolation-and-lock-fix`, `2026-12-22-closeout-tier-unification-and-receipts`, `2026-12-22-closeout-orchestrator-and-review-flow`, `2026-12-22-closeout-metabolism-and-budget-guard`
+
+### <a id="r-062"></a>R-062 — Free-form prose comment linters, wholesale `(BUG-NNN)` stripping, or unablated prompt-guardrail pruning
+- **Seam**: `gate | governance`
+- **Rejected**: Adding natural-language prose regex linters for code comments, adding a second prose comment style guide under `docs/`, stripping `HEAD`-resolvable `(BUG-NNN)` trace anchors, expanding `FORBIDDEN_SUPPRESSION` to zero-recurrence maintenance trees, or pruning shipped prompt/skill guardrails purely on static byte pressure without L3.5 `repeat >= 3` ablation.
+- **Why**: Escape archaeology showed 0 code-comment escapes vs 22+ model-visible drift escapes; prose-regex linters cause high false-positive churn (`R-050`), stripping `(BUG-NNN)` destroys git-ledger provenance (`ledger.json` + `pnpm backlog:history`), and unablated prompt cuts risk silent behavioral regressions (`R-054`).
+- **Instead**: Enforce only zero-false-positive AST stacked-JSDoc and closed ephemeral-token (`reviewer\d`, CI `run <id>`, stale `.mjs`) checks inside `checks/gates/static-shapes.ts`, use `vendor/dsh`'s `dsh-prose-standard` + `dsh-trim-cot-leakage` during code review, lock shipped prompt/fence parity in `tests/contracts/carrier-consistency.spec.ts`, and gate prompt slimming behind `T-034` + L3.5 `repeat >= 3` ablation.
+- **Reopen when**: `T-034` fires with L3.5 `repeat >= 3` ablation evidence (`Mb = 0`, zero core-redline regression) for prompt slimming; never for free-form prose comment regexes (`R-050`).
+- **Origin**: `code-ast-jsdoc-truth-and-doc-fact-sync`
 
 ## Superseded
 

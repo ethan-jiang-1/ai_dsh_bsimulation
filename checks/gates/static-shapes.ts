@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
 import { createRequire } from 'node:module'
+import ts from 'typescript'
 import { errorMessage, repoRoot, spawnCommandAsync } from './lib.ts'
 import { checkedFiles, productFiles, SOURCE_ROOTS } from './product-files.ts'
 
@@ -49,7 +50,7 @@ function collectTscErrors(result: SpawnSyncReturns<string>, prefix = ''): string
  * Both the synchronous and the asynchronous runner build their argv here, so the
  * `strictNullChecks` ratchet exists in exactly one place. M33 mutates that line
  * and asserts a single occurrence: duplicating the argv for the async twin made
- * the site appear twice and the mutant reported INVALID (run 49026865409).
+ * the site appear twice and the mutant reported INVALID.
  */
 function tscFileArgs(
   tsc: string,
@@ -182,6 +183,159 @@ function findSuppressionErrors(root: string, files: readonly string[]): string[]
   return errors
 }
 
+const COMMENT_ALL_ROOTS = ['packages/bizsim-pack/src', 'packages/bizsim-pack/scripts', 'checks', 'tools', 'probes', 'tests'] as const
+const COMMENT_NON_TEST_ROOTS = ['packages/bizsim-pack/src', 'packages/bizsim-pack/scripts', 'checks', 'tools', 'probes'] as const
+const COMMENT_SKIP_DIR_NAMES = new Set(['node_modules', '.git', 'dist', 'runtime', 'vendor'])
+const COMMENT_SKIP_REL_PREFIXES = ['packages/bizsim-pack/lib']
+const STALE_COMMENT_TOKEN = /\b(?:reviewer\d+|run\s+\d{9,}|[A-Za-z0-9_./-]+\.mjs)\b/g
+const ALLOWED_MJS_COMMENT_TOKENS = new Set([
+  'cli.mjs',
+  'scripts/bsim/cli.mjs',
+  'bsim.mjs',
+  'bin/bsim.mjs',
+  'scaffold/templates/run/bin/bsim.mjs',
+])
+const FILE_ALLOWED_MJS_COMMENT_TOKENS: Readonly<Record<string, ReadonlySet<string>>> = {
+  'checks/test/lanes.ts': new Set(['spec.mjs', 'a/b.e2e.mjs']),
+}
+
+function collectCommentTsFiles(root: string, roots: readonly string[]): string[] {
+  const out: string[] = []
+  const walk = (absDir: string): void => {
+    for (const entry of fs.readdirSync(absDir, { withFileTypes: true })) {
+      const full = path.join(absDir, entry.name)
+      const rel = path.relative(root, full).split(path.sep).join('/')
+      if (entry.isDirectory()) {
+        if (COMMENT_SKIP_DIR_NAMES.has(entry.name)) continue
+        if (COMMENT_SKIP_REL_PREFIXES.some(prefix => rel === prefix || rel.startsWith(`${prefix}/`))) continue
+        walk(full)
+      } else if (entry.isFile() && /\.(?:ts|tsx|mts|cts)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
+        out.push(rel)
+      }
+    }
+  }
+  for (const relRoot of roots) {
+    const absRoot = path.join(root, relRoot)
+    if (fs.existsSync(absRoot)) walk(absRoot)
+  }
+  return out.sort()
+}
+
+function isAllowedMjsCommentToken(rel: string, token: string): boolean {
+  if (ALLOWED_MJS_COMMENT_TOKENS.has(token)) return true
+  return FILE_ALLOWED_MJS_COMMENT_TOKENS[rel]?.has(token) ?? false
+}
+
+function forEachParsedSource(
+  root: string,
+  files: readonly string[] | undefined,
+  defaultRoots: readonly string[],
+  setParentNodes: boolean,
+  onSource: (rel: string, text: string, sf: ts.SourceFile) => void,
+): void {
+  const targets = files ?? collectCommentTsFiles(root, defaultRoots)
+  for (const rawRel of targets) {
+    const rel = rawRel.split(path.sep).join('/')
+    const abs = path.resolve(root, rel)
+    if (!fs.existsSync(abs)) continue
+    const text = fs.readFileSync(abs, 'utf8')
+    const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, setParentNodes)
+    onSource(rel, text, sf)
+  }
+}
+
+/**
+ * Detect consecutive stacked JSDoc blocks (`/** ... *\/`) attached to a single
+ * AST declaration (excluding a blank-line-separated module header + first export
+ * on the first non-import statement).
+ */
+export function findStackedJsdocErrors(root: string, files?: readonly string[]): string[] {
+  const errors: string[] = []
+  forEachParsedSource(root, files, COMMENT_ALL_ROOTS, true, (rel, text, sf) => {
+    const firstNonImport = sf.statements.find(stmt => !ts.isImportDeclaration(stmt))
+    const seen = new Set<number>()
+    const visit = (node: ts.Node): void => {
+      if (ts.isSourceFile(node)) {
+        ts.forEachChild(node, visit)
+        return
+      }
+      const fullStart = node.getFullStart()
+      const start = node.getStart(sf)
+      if (fullStart < start && !seen.has(start)) {
+        seen.add(start)
+        const ranges = (ts.getLeadingCommentRanges(text, fullStart) ?? [])
+          .filter(r => text.slice(r.pos, r.pos + 3) === '/**' && !text.slice(r.pos, r.end).startsWith('/***'))
+        if (ranges.length >= 2) {
+          const first = ranges[0]
+          const second = ranges[1]
+          const last = ranges[ranges.length - 1]
+          const isModuleHeader = node === firstNonImport
+            && ranges.length === 2
+            && first !== undefined
+            && second !== undefined
+            && /\n\s*\n/.test(text.slice(first.end, second.pos))
+          if (!isModuleHeader && first !== undefined && last !== undefined) {
+            const l1 = sf.getLineAndCharacterOfPosition(first.pos).line + 1
+            const l2 = sf.getLineAndCharacterOfPosition(last.pos).line + 1
+            const declLine = sf.getLineAndCharacterOfPosition(start).line + 1
+            errors.push(
+              `static-shapes: stacked JSDoc blocks at ${rel}:${l1}->${l2} (declaration L${declLine})`
+              + ' — relocate each displaced JSDoc to its owning symbol',
+            )
+          }
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(sf)
+  })
+  return errors
+}
+
+function collectAstCommentRanges(sf: ts.SourceFile, text: string): ts.CommentRange[] {
+  const seen = new Set<string>()
+  const ranges: ts.CommentRange[] = []
+  const add = (items: readonly ts.CommentRange[] | undefined): void => {
+    for (const item of items ?? []) {
+      const key = `${item.pos}:${item.end}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      ranges.push(item)
+    }
+  }
+  const visit = (node: ts.Node): void => {
+    add(ts.getLeadingCommentRanges(text, node.pos))
+    add(ts.getTrailingCommentRanges(text, node.end))
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return ranges.sort((a, b) => a.pos - b.pos)
+}
+
+/**
+ * Reject ephemeral review-turn / CI-run tokens and stale `.mjs` references
+ * inside real AST comments of non-test code roots. Resolvable `(BUG-NNN)`
+ * anchors and natural-language prose are intentionally never flagged.
+ */
+export function findStaleCommentTokenErrors(root: string, files?: readonly string[]): string[] {
+  const errors: string[] = []
+  forEachParsedSource(root, files, COMMENT_NON_TEST_ROOTS, false, (rel, text, sf) => {
+    for (const range of collectAstCommentRanges(sf, text)) {
+      const body = text.slice(range.pos, range.end)
+      const line = sf.getLineAndCharacterOfPosition(range.pos).line + 1
+      for (const match of body.matchAll(STALE_COMMENT_TOKEN)) {
+        const token = match[0]
+        if (token.endsWith('.mjs') && isAllowedMjsCommentToken(rel, token)) continue
+        errors.push(
+          `static-shapes: stale/ephemeral comment token "${token}" at ${rel}:${line}`
+          + ' — rewrite as a HEAD-verifiable invariant without session/CI IDs or retired .mjs names',
+        )
+      }
+    }
+  })
+  return errors
+}
+
 function isJsScript(rel: string): boolean {
   return /\.(?:mjs|js)$/.test(rel)
 }
@@ -204,7 +358,12 @@ function prepareStaticShapeRun(
   }
   const resolved = resolveTsc(tscPath)
   if (!resolved.ok || !resolved.tsc) return { ok: false, errors: resolved.errors }
-  return { ok: true, checked, tsc: resolved.tsc, errors: [...findSuppressionErrors(root, checked)] }
+  const errors = [...findSuppressionErrors(root, checked)]
+  if (files === undefined) {
+    errors.push(...findStackedJsdocErrors(root))
+    errors.push(...findStaleCommentTokenErrors(root))
+  }
+  return { ok: true, checked, tsc: resolved.tsc, errors }
 }
 
 /**

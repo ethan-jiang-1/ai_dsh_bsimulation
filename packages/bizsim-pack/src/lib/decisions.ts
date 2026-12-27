@@ -225,10 +225,8 @@ export function hasDecisionTypeAt(runDir: string, type: string, phases: readonly
 /**
  * The review route must match the transition target and the run type.
  *
- * This lived inline in `commands/lifecycle.mjs`, so the only way to test it was
- * to spawn the CLI, and `lib` already owns every other phase rule
- * (`isTransitionAllowed`, `phaseGates`). It is a pure function of the facts here:
- * hand it what you read, get back a reason or `null`.
+ * This pure function lives in `lib` alongside `isTransitionAllowed` and
+ * `phaseGates` so callers can test it without spawning the CLI.
  *
  * Returns `null` when the transition is allowed, or a message naming why not.
  */
