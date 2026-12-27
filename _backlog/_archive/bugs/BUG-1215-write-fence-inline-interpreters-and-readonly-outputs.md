@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-27
 severity: P1
 source: audit
 fix: write-fence-inline-interpreters-and-readonly-outputs
 family: host-tool-guard-boundary
+review: agent
+reviewed: 2026-12-27
+reviewer: subagent:0a9928d2-1c23-460d-b64a-0b63bda3a150
+review_note: Fixed inline/piped/bundled-flag interpreter bypasses and readonly output flags with default-deny allowlist (ac9cbc66); pnpm backlog:prove-red BUG-1215-write-fence-inline-interpreters-and-readonly-outputs verified RED (7281ms) -> GREEN.
 ---
 
 # BUG-1215: write-fence-inline-interpreters-and-readonly-outputs

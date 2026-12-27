@@ -15,18 +15,18 @@
 ## Delivery Record
 
 - 外部行为: Bound cases refuse arbitrary inline/stdin/heredoc/pipe/preload/discovery interpreter calls and `base64`/`uniq`/`less`/`more` writes targeting protected or role-owned case paths.
-- 影响面: `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/lib/shell.ts`, `packages/bizsim-pack/README.md`, `tests/hitl/bash-differential.e2e.ts`, `tests/hitl/write-fence-matrix.spec.ts`
+- 影响面: `_backlog/bugs/BUG-1215-write-fence-inline-interpreters-and-readonly-outputs.md`, `_backlog/bugs/README.md`, `packages/bizsim-pack/README.md`, `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/lib/shell.ts`, `tests/hitl/bash-differential.e2e.ts`, `tests/hitl/write-fence-matrix.spec.ts`
 - 验收面: L1
 - 证据等级: deterministic test
 - 失败类: shell write-fence bypass (static regex miss / missing read-only command output flags)
 - 选层理由: `tests/hitl/bash-differential.e2e.ts` runs real `/bin/bash -c` SHA-256 mutations alongside `answersWriteDecision` and `evaluateHostToolGuard`, the lowest seam that catches both parser and policy misses.
 - 台阶: 3
-- 实际跑了什么: `source tools/dev/env.sh && pnpm verify --strict-warnings` (32/32 PASS, report `runtime/reports/verify/2026-12-27T13-11-43-637Z.json`), `pnpm exec vitest run --config vitest.config.ts tests/hitl/bash-differential.e2e.ts` (14/14 passed; prior 2/2 files 50/50 passed; prior full `pnpm verify:closeout` on `6680759a` ran `pnpm test`: 396 files / 3758 tests PASS), `pnpm build:pack`
+- 实际跑了什么: `pnpm verify --strict-warnings` (PASS); `pnpm test:spec` (PASS); `pnpm test:e2e` (PASS); `pnpm test:checks` (PASS)
 - 证据坐标: `tests/hitl/bash-differential.e2e.ts` (`A40`–`A47`, `B14`–`B15`, `inline interpreters and readonly output flags fail closed across platforms`), `tests/hitl/write-fence-matrix.spec.ts`
 - 先红检查: `task-225`: `base64 -D -o state.json` and `python3 -c "print(1+1)"` returned `undefined` instead of `'deny'`
 - 未执行的检查: none
 - 删除项: Deleted `SCRIPT_WRITE_PRIMITIVE_SOURCE` / `SCRIPT_WRITE_PRIMITIVE` regex band-aid and duplicate `perl`/`ruby` `editorVerdict` branches in `egress.ts`.
-- 归属文件: `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/lib/shell.ts`, `packages/bizsim-pack/README.md`, `tests/hitl/bash-differential.e2e.ts`, `tests/hitl/write-fence-matrix.spec.ts`
+- 归属文件: `_backlog/bugs/BUG-1215-write-fence-inline-interpreters-and-readonly-outputs.md`, `_backlog/bugs/README.md`, `packages/bizsim-pack/README.md`, `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/lib/shell.ts`, `tests/hitl/bash-differential.e2e.ts`, `tests/hitl/write-fence-matrix.spec.ts`
 
 ## Deviation Register
 
