@@ -26,7 +26,7 @@
 - 失败类: rule drift / stale JSDoc / lying type / doc-code mismatch
 - 选层理由: 纯静态 AST、类型契约与文档一致性检查，在 `static-shapes`（`verify`）、`tests/checks/gates/` 与 `tests/contracts/` 层即可完整捕红，无需拉起浏览器或大模型
 - 台阶: n/a
-- 实际跑了什么: `pnpm vitest run` 定向 6 文件（155/155 PASS）+ `pnpm build:pack` + `pnpm verify:closeout`（`verify --strict-warnings` 32/32 PASS、`test:spec` 193/1962 PASS、`test:e2e` 77/713 PASS、`test:checks` 125/1075 PASS；report `runtime/reports/verify/2026-12-27T08-52-22-373Z.json`）+ `pnpm test:mutants --changed-since HEAD~1`（待 checkpoint commit 后实跑核验）
+- 实际跑了什么: `pnpm vitest run` 定向 6 文件（155/155 PASS）+ `pnpm build:pack` + `pnpm verify:closeout`（`verify --strict-warnings` 32/32 PASS、`test:spec` 193/1962 PASS、`test:e2e` 77/713 PASS、`test:checks` 125/1075 PASS；report `runtime/reports/verify/2026-12-27T08-52-22-373Z.json`）+ `pnpm test:mutants --changed-since HEAD~1`（22/22 KILLED）+ 独立评审复修 `collectAstCommentRanges` 后重跑 `static-shapes.test.ts` 与 `verify --strict-warnings`
 - 证据坐标: `checks/gates/static-shapes.ts`, `tests/checks/gates/static-shapes.test.ts`, `tests/contracts/state-truthful-types.spec.ts`, `tests/contracts/doc-contract.spec.ts`, `openspec/rejected/repo.md#r-062`, `openspec/triggers.md`
 - 先红检查: `doc-contract.spec.ts`（`roles-and-pev.md` omits `bizsim_calc`）与 live AST 扫描（STACKED=15 含 3 文件头误报修正前 / 12 真阳，STALE=6）在修复前均报红
 - 未执行的检查: none

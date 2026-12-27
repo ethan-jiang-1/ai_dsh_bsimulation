@@ -306,7 +306,7 @@ function collectAstCommentRanges(sf: ts.SourceFile, text: string): ts.CommentRan
   const visit = (node: ts.Node): void => {
     add(ts.getLeadingCommentRanges(text, node.pos))
     add(ts.getTrailingCommentRanges(text, node.end))
-    ts.forEachChild(node, visit)
+    for (const child of node.getChildren(sf)) visit(child)
   }
   visit(sf)
   return ranges.sort((a, b) => a.pos - b.pos)
@@ -319,7 +319,7 @@ function collectAstCommentRanges(sf: ts.SourceFile, text: string): ts.CommentRan
  */
 export function findStaleCommentTokenErrors(root: string, files?: readonly string[]): string[] {
   const errors: string[] = []
-  forEachParsedSource(root, files, COMMENT_NON_TEST_ROOTS, false, (rel, text, sf) => {
+  forEachParsedSource(root, files, COMMENT_NON_TEST_ROOTS, true, (rel, text, sf) => {
     for (const range of collectAstCommentRanges(sf, text)) {
       const body = text.slice(range.pos, range.end)
       const line = sf.getLineAndCharacterOfPosition(range.pos).line + 1

@@ -271,14 +271,25 @@ test('findStaleCommentTokenErrors flags ephemeral IDs and stale .mjs while spari
       '/* Previous CI failed in run 49026865409 before checks/terms.mjs migrated. */',
       '// Governed forwarders: scripts/bsim/cli.mjs and bin/bsim.mjs stay valid.',
       "export const msg = 'reviewer5 run 49026865409 checks/terms.mjs'",
+      'export function tailComment(): number {',
+      '  const value = 1',
+      '  return value',
+      '  // Trailing block comment (reviewer6)',
+      '}',
+      'export const obj = {',
+      '  a: 1,',
+      '  // Trailing object comment (run 49026865499)',
+      '}',
     ].join('\n'),
   )
   const errors = findStaleCommentTokenErrors(root)
-  assert.equal(errors.length, 3, errors.join('\n'))
+  assert.equal(errors.length, 5, errors.join('\n'))
   const joined = errors.join('\n')
   assert.match(joined, /"reviewer5"/)
   assert.match(joined, /"run 49026865409"/)
   assert.match(joined, /"checks\/terms\.mjs"/)
+  assert.match(joined, /"reviewer6"/)
+  assert.match(joined, /"run 49026865499"/)
   assert.doesNotMatch(joined, /BUG-740/)
   assert.doesNotMatch(joined, /cli\.mjs|bsim\.mjs/)
 })

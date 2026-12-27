@@ -30,7 +30,7 @@
 
 | Guard | 缺省 | malformed | 旧版本或旧身份 | 新身份 | 同 session & 新 session | 失败后重试 |
 |---|---|---|---|---|---|---|
-| `findStackedJsdocErrors` | 默认扫 6 根（排除构建产物 `packages/bizsim-pack/lib`），空目录不误绿 | 语法错误文件仍由 TS parser 容错解析不抛出 raw fs 异常 | 无 `import` 的文件顶 `firstNonImport` 双块带空行合法模块头豁免 | 中段/无空行双块 JSDoc、多块叠罗汉均判红；函数重载各自独立节点不误报 | 纯静态无状态，每次调用结果一致 | 修复归位后立刻转绿 |
+| `findStackedJsdocErrors` | 默认扫 6 根（排除构建产物 `packages/bizsim-pack/lib`），空目录不误绿 | 语法错误文件仍由 TS parser 容错解析不抛出 raw fs 异常 | 文件顶 `firstNonImport` 双块带空行合法模块头豁免 | 中段/无空行双块 JSDoc、多块叠罗汉均判红；函数重载各自独立节点不误报 | 纯静态无状态，每次调用结果一致 | 修复归位后立刻转绿 |
 | `findStaleCommentTokenErrors` | 默认扫 5 非测试根，仅查真实 AST 注释区间 | 字符串/正则字面量内出现令牌不误报 | `cli.mjs`、`bin/bsim.mjs` 及 `checks/test/lanes.ts` 历史发现别名按闭集豁免；`(BUG-NNN)` 永久放行 | 新增 `reviewer\d+`、`run \d{9,}` 或死 `.mjs` 引用立即判红 | 纯静态无状态 | 改写为现在时反事实不变量后立刻转绿 |
 
 | Governance guard | symlink | 不可读输入 |
