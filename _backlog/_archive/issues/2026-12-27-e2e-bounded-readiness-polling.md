@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-27
 type: Task
+review: agent
+reviewed: 2026-12-27
+reviewer: subagent:9403c6bb-e2cf-4e4a-88c9-58893342ff1e
+review_note: AC1: probes/e2e/cdp-harness.ts (waitForCondition/WaitTimeoutError/catchWaitTimeout) and tests/checks/e2e/wait-for-condition.test.ts PASS (10/10 files, 60/60 tests); AC2: probes/e2e/session.ts, probes/e2e/page-replay.ts, and probes/e2e/cockpit-shot.ts replaced blind sleeps, removed 7 embedded TS annotations, once-guarded clicks, and narrowed timeout catches (verified by pnpm test:page ok:true runtime/e2e/dom/report.json); AC3: AGENTS.md 6909B (<7600B), pnpm test:docs PASS (159/0 skipped), pnpm probe:surface-audit clean, and pnpm verify --strict-warnings PASS (32 gates) runtime/reports/verify/2026-12-27T15-54-16-910Z.json
 ---
 
 # Issue: e2e-bounded-readiness-polling
@@ -59,4 +63,4 @@ Audit #11 发现 `probes/e2e/{session,page-replay,cockpit-shot}.ts` 存在大量
 
 ## 落地关联
 
-- change: `e2e-bounded-readiness-polling` (proposed)
+- change: `e2e-bounded-readiness-polling` (archived 2026-12-27)
