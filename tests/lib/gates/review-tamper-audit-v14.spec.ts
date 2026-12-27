@@ -393,3 +393,185 @@ test('RunProjection exposes truthful has_deterministic_calc', () => {
   }), 'utf8')
   assert.equal(buildProjection(runDir).has_deterministic_calc, true)
 })
+
+function seedTraceRunWithChildren(runType: 'stress_test' | 'quick_review', schemaVersion: number) {
+  const runDir = freshRun({ type: runType })
+  const wsDir = path.dirname(path.dirname(runDir))
+  const home = makeHome()
+  const sid = `session-work-${runType.replaceAll('_', '-')}-v${schemaVersion}`
+  const ids = runType === 'quick_review'
+    ? {
+      analyst: 'aaaaaaaa-1111-4111-8111-111111111111',
+      critic: 'bbbbbbbb-2222-4222-8222-222222222222',
+    }
+    : {
+      analyst: '11111111-1111-4111-8111-111111111111',
+      critic: '22222222-2222-4222-8222-222222222222',
+      validator: '33333333-3333-4333-8333-333333333333',
+      p1: '44444444-4444-4444-8444-444444444444',
+      p2: '55555555-5555-4555-8555-555555555555',
+      p3: '66666666-6666-4666-8666-666666666666',
+    }
+  mutateState(runDir, (s) => {
+    s.session_id = sid
+    s.run_schema_version = schemaVersion
+    s.phase = runType === 'quick_review' ? 'simulated' : 'reviewed'
+    s.basis_digest = 'd'.repeat(64)
+  })
+  const runRecordPath = path.join(runDir, 'RUN_RECORD.md')
+  if (fs.existsSync(runRecordPath)) {
+    const rec = fs.readFileSync(runRecordPath, 'utf8')
+    fs.writeFileSync(runRecordPath, rec.replace(/run_schema_version:\s*\d+/, `run_schema_version: ${schemaVersion}`), 'utf8')
+  }
+  const allChildren = Object.values(ids)
+  writeLog(home, sid, leadBaseEvents(sid, wsDir, runDir, allChildren))
+  writeLog(home, ids.analyst, childEvents(ids.analyst, sid, wsDir, runDir, 'analyst'))
+  writeLog(home, ids.critic, childEvents(ids.critic, sid, wsDir, runDir, 'critic'))
+  if ('validator' in ids && ids.validator && ids.p1 && ids.p2 && ids.p3) {
+    writePevLane(runDir, 'pev/a', 1, 'pass')
+    seedPanelVerdicts(runDir)
+    writeLog(home, ids.validator, childEvents(ids.validator, sid, wsDir, runDir, 'validator'))
+    writeLog(home, ids.p1, childEvents(ids.p1, sid, wsDir, runDir, 'panelist', [
+      { type: 'tool/call', data: { name: 'write_file', input: { path: 'panel/verdicts/cfo.json', content: '{}' } } },
+    ]))
+    writeLog(home, ids.p2, childEvents(ids.p2, sid, wsDir, runDir, 'panelist', [
+      { type: 'tool/call', data: { name: 'write_file', input: { path: 'panel/verdicts/ops.json', content: '{}' } } },
+    ]))
+    writeLog(home, ids.p3, childEvents(ids.p3, sid, wsDir, runDir, 'panelist', [
+      { type: 'tool/call', data: { name: 'write_file', input: { path: 'panel/verdicts/board.json', content: '{}' } } },
+    ]))
+  }
+  return runDir
+}
+
+test('v14 checkTrace validates present non-template work/*.md while keeping absent work, templates, v13, and quick_review safe', () => {
+  const validFinance = [
+    '# Finance analysis',
+    '',
+    '## Conclusion',
+    '',
+    'Unit economics remain cash-positive under base assumptions.',
+    '',
+    '## Evidence',
+    '',
+    '- B-001 supports 42% gross margin.',
+    '',
+    '## Sensitivity and triggers',
+    '',
+    '- CAC increase above 20% breaches payback.',
+    '',
+    '## Gaps / to validate',
+    '',
+    '- Retention cohort past month 12.',
+  ].join('\n')
+
+  const validRedTeam = [
+    '# Red team',
+    '',
+    '## Failure modes',
+    '',
+    '| mode | trigger | early_signal | impact | mitigation | kill_criterion |',
+    '|---|---|---|---|---|---|',
+    '| CAC spike | paid mix > 60% | weekly CPL +25% | payback > 24m | cap spend | stop scaling |',
+    '',
+    '## Attacked assumptions',
+    '',
+    '| basis_ref | why it may fail | what would falsify it |',
+    '|---|---|---|',
+    '| B-001 | single-source quote | audited Q3 cohort sheet |',
+  ].join('\n')
+
+  const runDir = seedTraceRunWithChildren('stress_test', 14)
+  // Absent non-template work files (only init *.template.md files) pass on v14.
+  assert.equal(runGate(runDir, 'trace').ok, true, 'templates-only work/ must pass v14 checkTrace')
+
+  // Removing work/ entirely also passes on v14.
+  const workDir = path.join(runDir, 'work')
+  const savedTemplates = fs.existsSync(workDir)
+    ? fs.readdirSync(workDir).map(name => [name, fs.readFileSync(path.join(workDir, name), 'utf8')] as const)
+    : []
+  fs.rmSync(workDir, { recursive: true, force: true })
+  assert.equal(runGate(runDir, 'trace').ok, true, 'omitted work/ must pass v14 checkTrace')
+
+  fs.mkdirSync(workDir, { recursive: true })
+  for (const [name, content] of savedTemplates) {
+    fs.writeFileSync(path.join(workDir, name), content, 'utf8')
+  }
+
+  // Well-formed work/finance.md and work/red-team.md pass.
+  const financePath = path.join(workDir, 'finance.md')
+  const redTeamPath = path.join(workDir, 'red-team.md')
+  fs.writeFileSync(financePath, validFinance, 'utf8')
+  fs.writeFileSync(redTeamPath, validRedTeam, 'utf8')
+  assert.equal(runGate(runDir, 'trace').ok, true)
+
+  // Empty work/finance.md fails RED on v14.
+  fs.writeFileSync(financePath, '   \n', 'utf8')
+  const emptyRes = runGate(runDir, 'trace')
+  assert.equal(emptyRes.ok, false)
+  assert.match(emptyRes.errors.join('; '), /work\/finance\.md is empty/)
+
+  // Placeholder-only / missing B-* work/finance.md fails RED on v14.
+  fs.writeFileSync(financePath, '# Finance\n\n## Conclusion\n\nTBD\n\n## Evidence\n\n- B-* refs:\n', 'utf8')
+  const placeholderRes = runGate(runDir, 'trace')
+  assert.equal(placeholderRes.ok, false)
+  assert.match(placeholderRes.errors.join('; '), /placeholder-only/)
+  assert.match(placeholderRes.errors.join('; '), /does not cite any B-\*/)
+
+  // Copied blank red-team.template.md (header-only table) fails RED on v14.
+  fs.writeFileSync(financePath, validFinance, 'utf8')
+  fs.writeFileSync(
+    redTeamPath,
+    '# Red team\n\n## Failure modes\n\n| mode | trigger |\n|---|---|\n\n## Attacked assumptions\n\n| basis_ref | why |\n|---|---|\n',
+    'utf8',
+  )
+  const templateCopyRes = runGate(runDir, 'trace')
+  assert.equal(templateCopyRes.ok, false)
+  assert.match(templateCopyRes.errors.join('; '), /work\/red-team\.md section "failure modes" is empty or placeholder-only/)
+
+  // Header-only empty table under a descendant heading (### Summary inside ## Conclusion) fails RED on v14.
+  fs.writeFileSync(redTeamPath, validRedTeam, 'utf8')
+  fs.writeFileSync(
+    financePath,
+    [
+      '# Finance analysis',
+      '',
+      '## Conclusion',
+      '',
+      '### Summary',
+      '',
+      '| metric | value |',
+      '|---|---|',
+      '',
+      '## Evidence',
+      '',
+      '- B-001 supports 42% gross margin.',
+    ].join('\n'),
+    'utf8',
+  )
+  const nestedEmptyTableRes = runGate(runDir, 'trace')
+  assert.equal(nestedEmptyTableRes.ok, false)
+  assert.match(nestedEmptyTableRes.errors.join('; '), /work\/finance\.md section "conclusion" is empty or placeholder-only/)
+  fs.writeFileSync(financePath, validFinance, 'utf8')
+
+  // Non-regular entry (directory) at work/bad.md fails closed on v14.
+  fs.writeFileSync(redTeamPath, validRedTeam, 'utf8')
+  const badDir = path.join(workDir, 'bad.md')
+  fs.mkdirSync(badDir, { recursive: true })
+  const badDirRes = runGate(runDir, 'trace')
+  assert.equal(badDirRes.ok, false)
+  assert.match(badDirRes.errors.join('; '), /work\/bad\.md is a directory/)
+  fs.rmSync(badDir, { recursive: true, force: true })
+
+  // v13 is exempt even when work/finance.md is empty.
+  const v13Run = seedTraceRunWithChildren('stress_test', 13)
+  fs.mkdirSync(path.join(v13Run, 'work'), { recursive: true })
+  fs.writeFileSync(path.join(v13Run, 'work/finance.md'), '', 'utf8')
+  assert.equal(runGate(v13Run, 'trace').ok, true, 'v13 must remain exempt from v14 work/ presence check')
+
+  // quick_review v14 is exempt (safe).
+  const quickRun = seedTraceRunWithChildren('quick_review', 14)
+  fs.mkdirSync(path.join(quickRun, 'work'), { recursive: true })
+  fs.writeFileSync(path.join(quickRun, 'work/finance.md'), '', 'utf8')
+  assert.equal(runGate(quickRun, 'trace').ok, true, 'quick_review must remain exempt from full-review work/ presence check')
+})

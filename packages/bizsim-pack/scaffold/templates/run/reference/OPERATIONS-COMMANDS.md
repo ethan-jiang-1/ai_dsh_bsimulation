@@ -25,6 +25,7 @@ reads the project's `runs/`; the legacy `BSIM_CASES` path was removed in 0.3.0.
 ./bin/bsim decide <this-dir> --type <...> --option <...> [--candidate <id>] [--digest <64-hex>] [--owner human|operator] [--note <text>]
 ./bin/bsim session <this-dir> --id <sessionId>
 ./bin/bsim feedback <this-dir> --text <text> [--source human|system] [--disposition <state>] [--route <route>] [--evidence <ref>]
+./bin/bsim journal <this-dir> --text <text> [--actor <actor>]
 ./bin/bsim trace <this-dir> [--write] [--json] [--events] [--orphans] [--tail <n>]
 ./bin/bsim publish <this-dir>
 ./bin/bsim export <this-dir> [--out <file>] [--no-history] [--force] [--json]

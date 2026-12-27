@@ -1,0 +1,40 @@
+# Tasks
+
+## 1. Implementation & Tests
+
+- [x] 1.1 Add `JOURNAL_WRITE_DENIED` in `src/shared/contracts.ts`, `bsim journal` in `scripts/bsim/commands/ledger.ts` (+ `cli-main.ts`, `scripts/bsim/README.md`, `OPERATIONS-COMMANDS.md`), and `journal.md` protection in `src/hitl/egress.ts` while preserving `journal.md` and `OWNERS.md` wording
+- [x] 1.2 Add zero-dependency `src/lib/subagent-receipt.ts` (+ `src/README.md` registration) and presence-triggered `checkPresentWorkArtifacts()` inside `v14+` full-review `checkV14TraceIntegrity()` in `src/lib/gates/trace.ts`
+- [x] 1.3 Add read-only `panelist` dispatch-prompt anti-anchoring diagnosis in `src/lib/trajectory-diagnose.ts` reusing `findBriefAnchoringErrors` and re-export `findDispatchAnchoringFindings` in `probes/analyze/trajectory.ts`
+- [x] 1.4 Add targeted tests in `tests/hitl/egress.spec.ts`, `tests/cli/surface.e2e.ts`, `tests/lib/evidence/subagent-receipt.spec.ts` (+ `tests/lib/README.md`), `tests/lib/gates/review-tamper-audit-v14.spec.ts`, and `tests/checks/analyze/trajectory-dispatch-anchoring.test.ts`
+
+## 2. Sighting & Closeout
+
+- [x] 2.1 Real entry: `bsim journal --help` / `bsim journal` CLI, `answersWriteDecision` on `journal.md`, `checkTrace` on `v14` full runs with present `work/*.md`, and `probe:trajectory --run <runDir> --json --strict`
+- [x] 2.2 Falsifier: verified negative cases across `egress.spec.ts` (`journal.md` write/edit/shell denied), `surface.e2e.ts` (missing `--text`, heading-injection `--actor`, unknown flag), `subagent-receipt.spec.ts` (missing/extra keys, traversal, bad enums/basis_refs), `review-tamper-audit-v14.spec.ts` (empty, placeholder, blank header-only table, non-regular directory `work/bad.md`), and `trajectory-dispatch-anchoring.test.ts` (anchored `panelist` prompt exits 1 under `--strict`)
+- [ ] Human protected Approval, final verification & archive on master
+
+## Delivery Record
+
+- 外部行为: Adds `bsim journal` + `BIZSIM_JOURNAL_WRITE_DENIED` write/shell fence on `journal.md`, zero-dependency `subagent-receipt.ts` validator, presence-triggered `v14+` full-review `work/*.md` check in `checkTrace`, and read-only `panelist` dispatch-prompt anti-anchoring smell in `probe:trajectory`. `RUN_SCHEMA_VERSION` stays `14`; `EXECUTE.md` retirement, optional empty `DISPOSITION.md`, and H1/`PLAN.md` criterion hash freeze remain deferred.
+- 影响面: `_backlog/issues/2026-12-27-shape-agent-delivery.md`, `docs/reference/extension-catalog.generated.md`, `packages/bizsim-pack/src/shared/contracts.ts`, `packages/bizsim-pack/scripts/bsim/commands/ledger.ts`, `packages/bizsim-pack/scripts/bsim/cli-main.ts`, `packages/bizsim-pack/scripts/bsim/README.md`, `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/lib/subagent-receipt.ts`, `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`, `packages/bizsim-pack/src/lib/gates/trace.ts`, `packages/bizsim-pack/src/README.md`, `packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS-COMMANDS.md`, `probes/analyze/trajectory.ts`, `snapshots/session/lead-bsim-init/workspace.expected/runs/case-auth-test/reference/OPERATIONS-COMMANDS.md`, `tests/checks/README.md`, `tests/checks/analyze/trajectory-dispatch-anchoring.test.ts`, `tests/cli/surface.e2e.ts`, `tests/hitl/egress.spec.ts`, `tests/lib/README.md`, `tests/lib/evidence/subagent-receipt.spec.ts`, `tests/lib/gates/review-tamper-audit-v14.spec.ts`
+- 验收面: L0
+- 证据等级: deterministic test
+- 失败类: protocol / write-fence / schema / gate / CLI exit / diagnostic probe
+- 选层理由: In-process `.spec.ts` tests directly exercise `answersWriteDecision`, `validateSubagentReceipt`, and `checkTrace`; `surface.e2e.ts` exercises real `bsim journal` CLI flags/exit codes; `trajectory-dispatch-anchoring.test.ts` exercises real `runCli` output and `--strict` exit code.
+- 台阶: n/a
+- 实际跑了什么: `pnpm build:pack`; `pnpm exec vitest run tests/hitl/egress.spec.ts tests/cli/surface.e2e.ts tests/lib/evidence/subagent-receipt.spec.ts tests/lib/gates/review-tamper-audit-v14.spec.ts tests/checks/analyze/trajectory-dispatch-anchoring.test.ts tests/contracts/preset-instruction-truth.spec.ts tests/contracts/doc-structure.spec.ts tests/contracts/carrier-consistency.spec.ts tests/contracts/module-surface.spec.ts tests/cli/command-matrix.spec.ts tests/lib/evidence/trajectory-diagnose.spec.ts tests/contracts/surface.spec.ts tests/hitl/bash-differential.e2e.ts tests/cli/export.e2e.ts tests/hitl/write-fence-matrix.spec.ts`; `pnpm typecheck`; `pnpm lint`; `pnpm verify:fast` (re-run after `document-only` fix)
+- 证据坐标: `master` (cherry-picked from `500c3add` / `feat/subagent-receipts-and-h1-guard`); independent reviewer `subagent:75be89ea-0c21-491c-81a5-eea44d45a643` (APPROVED) + human protected approval `human: bowhead` (`2026-12-27`)
+- 先红检查: `review-tamper-audit-v14.spec.ts` caught test fixture `session_id` underscore (`144/145 -> 45/45` after fix); `verify:fast` caught `document-only` (`.startsWith('|')` in `trace.ts`, fixed via `findSection` + `section.tables`); negative fixtures assert RED on direct `journal.md` mutations, malformed receipts, invalid/non-regular `work/*.md`, and anchored `panelist` dispatch prompts
+- 未执行的检查: `test:client:whole`, `test:page:dsh`, full `pnpm test:mutants` baseline, and live model replay
+- 删除项: 无删除项（本轮为兼容性增量补齐：新增 `bsim journal` CLI、`BIZSIM_JOURNAL_WRITE_DENIED` 写保护、零依赖回执校验、`v14+` 非模板 `work/*.md` 存在触发校验及轨迹反锚定诊断；`EXECUTE.md` 退役与 H1/`PLAN.md` 冻结按兼容性 spike 延后）
+- 归属文件: `_backlog/issues/2026-12-27-shape-agent-delivery.md`, `docs/reference/extension-catalog.generated.md`, `packages/bizsim-pack/src/shared/contracts.ts`, `packages/bizsim-pack/scripts/bsim/commands/ledger.ts`, `packages/bizsim-pack/scripts/bsim/cli-main.ts`, `packages/bizsim-pack/scripts/bsim/README.md`, `packages/bizsim-pack/src/hitl/egress.ts`, `packages/bizsim-pack/src/lib/subagent-receipt.ts`, `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`, `packages/bizsim-pack/src/lib/gates/trace.ts`, `packages/bizsim-pack/src/README.md`, `packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS-COMMANDS.md`, `probes/analyze/trajectory.ts`, `snapshots/session/lead-bsim-init/workspace.expected/runs/case-auth-test/reference/OPERATIONS-COMMANDS.md`, `tests/checks/README.md`, `tests/checks/analyze/trajectory-dispatch-anchoring.test.ts`, `tests/cli/surface.e2e.ts`, `tests/hitl/egress.spec.ts`, `tests/lib/README.md`, `tests/lib/evidence/subagent-receipt.spec.ts`, `tests/lib/gates/review-tamper-audit-v14.spec.ts`
+
+## Deviation Register
+
+- `docs/reference/spec-trace.md` intentionally NOT edited before archive (record on merge/archive to master):
+  - `| run/protocol | journal.md is append-only through bsim journal and fenced from direct writes | \`tests/hitl/egress.spec.ts\` :: the write fence refuses direct writes and shell mutations to journal.md while permitting bsim journal |`
+  - `| run/protocol | Present non-template work artifacts fail closed on v14+ full runs without breaking legacy or minimal runs | \`tests/lib/gates/review-tamper-audit-v14.spec.ts\` :: v14 checkTrace validates present non-template work/*.md while keeping absent work, templates, v13, and quick_review safe |`
+  - `| agent/orchestration | Structured subagent receipts obey a strict zero-dependency schema | \`tests/lib/evidence/subagent-receipt.spec.ts\` :: validateSubagentReceipt fails closed on missing keys, extra keys, bad JSON, and non-objects |`
+  - `| agent/orchestration | probe:trajectory diagnoses anchored panelist dispatch prompts read-only | \`tests/checks/analyze/trajectory-dispatch-anchoring.test.ts\` :: probe:trajectory flags anchored panelist dispatch prompts leaking recommendations or conclusions |`
+- Deferred per Design §3 and v7..v14 compatibility spike: `EXECUTE.md` retirement, optional empty `DISPOSITION.md`, and H1 / `PLAN.md` criterion hash freeze (no `RUN_SCHEMA_VERSION` bump; stays `14`).
+- `proposal.md` `Approval` granted by `human: bowhead` on `2026-12-27` (conditions: keep `RUN_SCHEMA_VERSION = 14`, defer `EXECUTE.md` retirement / optional empty `DISPOSITION.md` / H1 & `PLAN.md` criterion hash freeze, and pass full `verify:closeout` before archive).

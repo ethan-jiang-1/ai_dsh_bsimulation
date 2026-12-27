@@ -9,7 +9,7 @@ always named after the verb**. This table is that mapping.
 
 | Module | Verbs |
 |---|---|
-| `ledger.ts` | block, decide, feedback, session, trace |
+| `ledger.ts` | block, decide, feedback, journal, session, trace |
 | `lifecycle.ts` | advance, init, publish, status |
 | `archive.ts` | archive, purge, restore |
 | `runs.ts` | digest, index, list |

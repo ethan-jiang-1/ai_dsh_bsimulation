@@ -16,6 +16,7 @@ import {
   diagnoseRun,
   formatDiagnosisReport,
 } from '../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts'
+export { findBriefAnchoringErrors as findDispatchAnchoringFindings } from '../../packages/bizsim-pack/src/lib/gates/panel.ts'
 
 const USAGE = 'usage: node probes/analyze/trajectory.ts (--run <runDir> | --zip <export.zip>) [--home <dshHome>] [--json] [--strict]\n'
 const VALUE_FLAGS = new Set(['--run', '--zip', '--home'])

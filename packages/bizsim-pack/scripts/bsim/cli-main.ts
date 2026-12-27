@@ -10,7 +10,7 @@ import { calc } from './commands/calc.ts'
 import { check } from './commands/check.ts'
 import { diff } from './commands/diff.ts'
 import { advance, init, publish, status } from './commands/lifecycle.ts'
-import { decide, block, feedback, session, trace } from './commands/ledger.ts'
+import { decide, block, feedback, journal, session, trace } from './commands/ledger.ts'
 import { research } from './commands/research.ts'
 import { digest, index, list } from './commands/runs.ts'
 import { clean } from './commands/clean.ts'
@@ -57,6 +57,7 @@ export const COMMANDS: Readonly<Record<string, CliCommand>> = {
   research,
   session,
   feedback,
+  journal,
   trace,
   publish,
   'accept-pack': acceptPack,

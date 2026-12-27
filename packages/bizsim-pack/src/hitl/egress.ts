@@ -216,6 +216,12 @@ const PROTECTED_WRITE_FILES: readonly ProtectedFile[] = [
     reason: 'HITL write denied: human/FEEDBACK.md is governed and cannot be written by agents; use bsim block or bsim feedback',
   },
   {
+    rel: 'journal.md',
+    code: BIZSIM_ERROR_CODES.JOURNAL_WRITE_DENIED,
+    shellTarget: '(?:^|[\\s=<>|;&(])journal\\.md(?:$|[\\s=<>|;&)])',
+    reason: 'journal write denied: journal.md is an append-only ledger and cannot be written by agents; use bsim journal',
+  },
+  {
     rel: 'research/plan.json',
     code: BIZSIM_ERROR_CODES.RESEARCH_PLAN_WRITE_DENIED,
     shellTarget: 'research\\/plan\\.json',

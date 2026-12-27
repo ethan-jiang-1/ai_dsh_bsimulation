@@ -1120,3 +1120,33 @@ test('common read-only text commands are allowed on protected case files', () =>
     assert.equal(answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir })?.kind, 'deny', command)
   }
 })
+
+test('the write fence refuses direct writes and shell mutations to journal.md while permitting bsim journal', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  assert.deepEqual(
+    answersWriteDecision(runDir, 'write', { file_path: path.join(runDir, 'journal.md'), content: 'forged\n' })?.info,
+    { name: 'BizSimPolicyError', code: 'BIZSIM_JOURNAL_WRITE_DENIED' },
+  )
+  assert.deepEqual(
+    answersWriteDecision(runDir, 'edit', { file_path: 'journal.md', old_string: 'a', new_string: 'b' }, { cwd: runDir })?.info,
+    { name: 'BizSimPolicyError', code: 'BIZSIM_JOURNAL_WRITE_DENIED' },
+  )
+  for (const command of [
+    'echo "forged" >> journal.md',
+    'echo "forged" > ./journal.md',
+    `sed -i 's/a/b/' ${path.join(runDir, 'journal.md')}`,
+    'cp /tmp/fake.md journal.md',
+  ]) {
+    assert.deepEqual(
+      answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir })?.info,
+      { name: 'BizSimPolicyError', code: 'BIZSIM_JOURNAL_WRITE_DENIED' },
+      command,
+    )
+  }
+  // Boundary: the governed CLI writer and read-only inspection stay legal.
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'bsim journal . --text "phase note"' }, { cwd: runDir }), null)
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: './bin/bsim journal . --actor lead --text "updated journal.md"' }, { cwd: runDir }), null)
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'tail -20 journal.md' }, { cwd: runDir }), null)
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'cat journal.md' }, { cwd: runDir }), null)
+})

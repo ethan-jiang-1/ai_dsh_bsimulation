@@ -1,5 +1,7 @@
 import path from 'node:path'
 import { verifyRecordedHumanDecisions } from '../ask-receipt.ts'
+import { GrammarError, findSection, isPlaceholderText, parseDocument, unfencedText } from '../document.ts'
+import { sectionBody } from '../md.ts'
 import { canonicalPath } from '../paths.ts'
 import { caseFiles } from '../read.ts'
 import {
@@ -83,6 +85,86 @@ function hasAnyPevLane(runDir: string, files: ReturnType<typeof caseFiles>): boo
   return false
 }
 
+function workSectionHasContent(doc: ReturnType<typeof parseDocument>, sectionName: string): boolean {
+  const section = findSection(doc, sectionName)
+  if (!section) return false
+  const coveredTables = [
+    ...section.tables,
+    ...doc.sections
+      .filter(entry => entry.start >= section.bodyStart && entry.start < section.bodyEnd)
+      .flatMap(entry => entry.tables),
+  ]
+  if (coveredTables.some(table => table.data.some(row => row.some(cell => !isPlaceholderText(cell))))) {
+    return true
+  }
+  const headingLines = new Set(doc.sections.map(entry => entry.start))
+  for (let i = section.bodyStart; i < section.bodyEnd; i += 1) {
+    if (doc.fences[i] || doc.comments[i] || headingLines.has(i)) continue
+    const inTable = coveredTables.some(table => i >= table.startLine && i < table.endLine)
+    if (inTable) continue
+    const line = (doc.visible[i] ?? '').trim()
+    if (line !== '' && !isPlaceholderText(line)) return true
+  }
+  return false
+}
+
+function checkPresentWorkArtifacts(
+  runDir: string,
+  files: ReturnType<typeof caseFiles>,
+  errors: string[],
+): void {
+  const workDir = path.join(runDir, 'work')
+  if (files.kind(workDir) !== 'dir') return
+  const entries = files.list(workDir).sort()
+  for (const name of entries) {
+    const lower = name.toLowerCase()
+    if (!lower.endsWith('.md') || lower.endsWith('.template.md')) continue
+    const rel = `work/${name}`
+    const fullPath = path.join(workDir, name)
+    const kind = files.kind(fullPath)
+    if (kind !== 'file') {
+      errors.push(`${rel} is ${kind === 'dir' ? 'a directory' : 'unreadable or non-file'}, not a regular file`)
+      continue
+    }
+    let raw: string
+    try {
+      raw = files.read(fullPath)
+    } catch (error) {
+      errors.push(`${rel}: ${errorMessageOf(error)}`)
+      continue
+    }
+    if (raw.trim() === '') {
+      errors.push(`${rel} is empty`)
+      continue
+    }
+    try {
+      const doc = parseDocument(raw)
+      const unfenced = unfencedText(doc)
+      const requiredSections = lower === 'red-team.md'
+        ? ['failure modes', 'attacked assumptions']
+        : ['conclusion', 'evidence']
+      for (const sectionName of requiredSections) {
+        if (findSection(doc, sectionName) === null) {
+          errors.push(`${rel} is missing required section "${sectionName}"`)
+        } else if (!workSectionHasContent(doc, sectionName)) {
+          errors.push(`${rel} section "${sectionName}" is empty or placeholder-only`)
+        }
+      }
+      if (!/\bB-\d+\b/.test(unfenced)) {
+        errors.push(`${rel} does not cite any B-* Basis reference`)
+      } else if (lower !== 'red-team.md') {
+        const evidenceBody = sectionBody(raw, 'evidence')
+        if (evidenceBody !== null && !/\bB-\d+\b/.test(evidenceBody)) {
+          errors.push(`${rel} section "evidence" does not cite any B-* Basis reference`)
+        }
+      }
+    } catch (error) {
+      if (error instanceof GrammarError) errors.push(`${rel}: ${error.message}`)
+      else throw error
+    }
+  }
+}
+
 function checkV14TraceIntegrity(
   runDir: string,
   state: RunState,
@@ -93,6 +175,7 @@ function checkV14TraceIntegrity(
   errors.push(...verifyRecordedHumanDecisions(runDir, state))
   const fullReview = state.run_type === 'decision_review' || state.run_type === 'stress_test'
   if (!fullReview) return
+  checkPresentWorkArtifacts(runDir, files, errors)
 
   const verdictsDir = path.join(runDir, 'panel/verdicts')
   const verdictFiles = files.exists(verdictsDir)

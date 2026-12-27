@@ -16,6 +16,7 @@ import {
   argPathsOf,
 } from '../host/trace-log.ts'
 import { GrammarError, parseDocument, tableRows } from './document.ts'
+import { findBriefAnchoringErrors } from './gates/panel.ts'
 import { crc32 } from './ingest-zip.ts'
 import { packRoot } from './paths.ts'
 import { caseFiles } from './read.ts'
@@ -993,6 +994,38 @@ function detectSessionSmells(session: AnalyzedSession, smells: DiagnosticSmell[]
   detectToolDescLanguageDrift(session, fishing.language, smells)
 }
 
+function detectPanelistDispatchAnchoring(lead: AnalyzedSession | null, smells: DiagnosticSmell[]): void {
+  if (!lead) return
+  for (const call of lead.calls) {
+    if (call.name !== 'panelist') continue
+    const prompt = typeof call.args.prompt === 'string' ? call.args.prompt : ''
+    if (!prompt.trim()) continue
+    let findings: string[]
+    try {
+      findings = findBriefAnchoringErrors(prompt)
+    } catch (error) {
+      if (!(error instanceof GrammarError)) throw error
+      smells.push({
+        kind: 'panelist-dispatch-anchoring-unparsed',
+        sessionId: lead.sessionId,
+        role: call.name,
+        tool: call.name,
+        detail: `panelist dispatch prompt could not be parsed for anti-anchoring (${error.message})`,
+      })
+      continue
+    }
+    for (const finding of findings) {
+      smells.push({
+        kind: 'panelist-dispatch-anchoring',
+        sessionId: lead.sessionId,
+        role: call.name,
+        tool: call.name,
+        detail: finding.replace(/^brief\.md:\s*/, 'panelist dispatch prompt: '),
+      })
+    }
+  }
+}
+
 function detectToolContractMismatches(lead: AnalyzedSession | null, children: readonly AnalyzedSession[], smells: DiagnosticSmell[]): void {
   if (!lead || children.length === 0) return
   const childrenByRole = new Map<string, AnalyzedSession[]>()
@@ -1255,6 +1288,7 @@ function buildReport({
   const all = lead ? [lead, ...children] : [...children]
   const smells: DiagnosticSmell[] = []
   for (const s of all) detectSessionSmells(s, smells, fishing)
+  detectPanelistDispatchAnchoring(lead, smells)
   detectToolContractMismatches(lead, children, smells)
   return {
     schema: 'bizsim-trajectory-diagnosis/1',

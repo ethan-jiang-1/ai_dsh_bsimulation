@@ -64,6 +64,7 @@
 | `index` | — | 0 |
 | `ingest` | — | 1 |
 | `init` | — | 0 |
+| `journal` | — | 1 |
 | `list` | — | 0 |
 | `migrate-case` | — | 2 |
 | `pack` | — | 1 |

@@ -1,5 +1,5 @@
 import { optionalText, requireDir, requireText, statusOf, validateFlags, type CliCommand } from '../args.ts'
-import { appendDecision, appendFeedback, feedbackAppend, journalAppend } from '../../../src/lib/ledger.ts'
+import { appendDecision, appendFeedback, appendJournal, feedbackAppend, journalAppend } from '../../../src/lib/ledger.ts'
 import { withGuardedCaseLock } from '../../../src/lib/state.ts'
 import { writeTransaction } from '../../../src/lib/write.ts'
 import { attachSession, findWorkspaceSessions, traceEvents, traceFacts, traceRun, writeTrace } from '../../../src/lib/trace.ts'
@@ -121,6 +121,29 @@ export const feedback = {
       evidence: optionalText(flags, 'evidence', ''),
     }))
     process.stdout.write(row)
+    return 0
+  },
+} satisfies CliCommand
+
+/** CLI command for `bsim journal <runDir> --text <text> [--actor <actor>]`. */
+export const journal = {
+  usage: 'bsim journal <runDir> --text <text> [--actor <actor>]',
+  positionalMax: 1,
+  flags: {
+    text: { type: 'string', allowFlagLike: true },
+    actor: { type: 'string' },
+  },
+  run({ positional, flags }) {
+    validateFlags(flags, journal.flags)
+    const runDir = requireDir(positional[1])
+    assertAgentPack(runDir)
+    const actor = optionalText(flags, 'actor', 'lead').trim()
+    if (!/^[A-Za-z0-9._-]+$/.test(actor)) {
+      throw new Error(`invalid --actor: ${actor} (expected [A-Za-z0-9._-]+)`)
+    }
+    const text = requireText(flags, 'text')
+    appendJournal(runDir, actor, text)
+    process.stdout.write(`journal entry appended by ${actor}\n`)
     return 0
   },
 } satisfies CliCommand

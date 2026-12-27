@@ -76,3 +76,4 @@ agent-facing 的「杠杆」和「护栏」没有一套硬契约：
 
 - change: `agent-projection-levers` (archived 2026-12-27)
 - change: `agent-surface-budget` (archived 2026-12-27)
+- change: `subagent-receipts-and-h1-guard` (proposed)

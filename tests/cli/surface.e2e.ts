@@ -69,7 +69,7 @@ function simulatedStressRun() {
 test('help lists every command', () => {
   const { status, stdout } = bsim(['--help'])
   assert.equal(status, 0)
-  for (const name of ['init', 'status', 'check', 'brief', 'diff', 'advance', 'decide', 'session', 'feedback', 'trace', 'publish']) {
+  for (const name of ['init', 'status', 'check', 'brief', 'diff', 'advance', 'decide', 'session', 'feedback', 'journal', 'trace', 'publish']) {
     assert.match(stdout, new RegExp(`bsim ${name} `))
   }
   assert.match(stdout, /bsim setup \[--home <dir>\]/)
@@ -652,4 +652,31 @@ test('bsim session refuses a session marked as a read-only view', async () => {
   assert.notEqual(res.status, 0, 'bsim session must refuse a view-marked session')
   assert.match(res.stderr, /read-only view/i)
   assert.equal(readState(runDir).session_id, null, 'state.session_id must remain unset')
+})
+
+test('bsim journal appends under lock and rejects missing text, invalid actor, and unknown flags', async () => {
+  const runDir = tempRun()
+  const okDefault = await runCliInProcess(['journal', runDir, '--text', 'intake summary'])
+  assert.equal(okDefault.status, 0, okDefault.stderr)
+  assert.match(okDefault.stdout, /appended by lead/)
+
+  const okCustom = await runCliInProcess(['journal', runDir, '--actor', 'analyst_1', '--text', '--flag-like note'])
+  assert.equal(okCustom.status, 0, okCustom.stderr)
+  assert.match(okCustom.stdout, /appended by analyst_1/)
+
+  const body = fs.readFileSync(path.join(runDir, 'journal.md'), 'utf8')
+  assert.match(body, /## .+ · lead\n\nintake summary\n/)
+  assert.match(body, /## .+ · analyst_1\n\n--flag-like note\n/)
+
+  const missingText = await runCliInProcess(['journal', runDir])
+  assert.equal(missingText.status, 2)
+  assert.match(missingText.stderr, /--text/)
+
+  const badActor = await runCliInProcess(['journal', runDir, '--actor', 'lead\n## forged', '--text', 'hi'])
+  assert.equal(badActor.status, 2)
+  assert.match(badActor.stderr, /invalid --actor/)
+
+  const badFlag = await runCliInProcess(['journal', runDir, '--text', 'hi', '--bogus'])
+  assert.equal(badFlag.status, 2)
+  assert.match(badFlag.stderr, /unknown flag/i)
 })
