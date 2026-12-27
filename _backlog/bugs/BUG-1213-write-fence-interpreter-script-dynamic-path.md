@@ -1,0 +1,78 @@
+---
+status: 修就绪
+opened: 2026-12-27
+severity: P1
+source: audit
+fix: write-fence-interpreter-script-fail-closed
+family: host-tool-guard-boundary
+---
+
+# BUG-1213: Interpreter script files bypass the protected-write fence with a computed path
+
+## 症状
+
+`answersWriteDecision` / `evaluateHostToolGuard` 在 Bash 已绑定 case 时，允许运行一个含写操作但把受保护文件名拆成字面量拼接的 interpreter script：`"jour"+"nal.md"`、`"sta"+"te.json"`。真实 `/bin/bash -c` 会改写 `journal.md`/`state.json`；guard 返回 `null`。写围栏宣称只允许受控写路径，因此这是 HITL/state 完整性边界破壁。
+
+## 根因
+
+`scriptFilesTouched` 对 interpreter script 只在 `SCRIPT_WRITE_PRIMITIVE.test(content) && mentionsProtectedPath(content)` 时拒绝；它把“脚本正文没出现受保护字面量”当成安全证明。脚本是任意代码，路径可由运行时拼接构造，`mentionsProtectedPath` 看不到；`shellTouchesPath` 也因此不命中。不能继续用 shell 文本的 literal scanner 作为 interpreter 写目标的证明。
+
+边界：shell script 的既有受控解析、`bsim` CLI 写、直接 write/edit、只读 interpreter script 都必须保持可用；所有 interpreter script 写操作必须 fail closed。
+
+## 复现
+
+```sh
+printf 'require("node:fs").writeFileSync("jour"+"nal.md","pwned")\n' > work/x.js
+node work/x.js
+# journal.md becomes "pwned"; answersWriteDecision returns null before the fix
+```
+
+永久回归已加入 `tests/hitl/bash-differential.e2e.ts` 的 A28/A29；真实 `/bin/bash` 作为 oracle 先证明会改写受保护文件，guard 必须拒绝。
+
+## 本该红的检查
+
+漏的是 **script-file 的写目标证明**：现有 attack 只覆盖 script 正文中的受保护 literal，没有覆盖运行时拼接；`shellWriteTargets` 也只抽取字面量，没有 unresolved 标记。新的 differential-oracle 用例把真实 shell 的写入事实和 guard 判定对照，A28/A29 会红。
+
+## 修复编组
+
+<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
+     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
+     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
+- 编组: solo
+- 共同契约: —
+- 同组: —
+- 不并组: —
+
+<!-- 缺陷类与复发判定（`tools/backlog/defect-class.ts` 校验，`修就绪` 起必填）。
+     `family` 是**与波次无关的机制 slug**（shell-guard-parsegap，不是 round6-shell-guard-parsegap），
+     且必须已登记在 `probes/analyze/defect-families.json` 的 `families` 里。
+     `第几轮` 不许自己猜：`pnpm probe:defect-class --card <card-id>` 读台账给出，声明与台账不符即红。
+     第 2 轮起必须写 `升格`（或 `局部补丁理由`）；第 3 轮起局部补丁直接拒绝。 -->
+- 类别: host-tool-guard-boundary
+- 第几轮: 2
+- 前提证伪: 第 1 轮把 script 文件中的受保护 literal 作为写目标证明；本轮证明 interpreter 可以在运行时拼接路径，因此“字面量扫描足够”的前提不成立。
+- 升格: differential-oracle
+- 升格资产: tests/hitl/bash-differential.e2e.ts
+- 局部补丁理由: —
+
+## 修好判据
+
+<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
+- 永久回归: `tests/hitl/bash-differential.e2e.ts` :: `real /bin/bash -c SHA-256 differential matches answersWriteDecision across all ParseGap attacks and benign commands`
+- boundary: A28/A29 必须由 guard 拒绝；shell script 的既有 attacks/benign、`bsim` CLI、只读 interpreter script 必须保持；`journal.md` 加入受保护目标快照。
+
+## 红绿证据
+
+<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
+- 先红: `pnpm exec vitest run --config vitest.config.ts -t "<test title>" <file>` -> <observed failure>
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+
+```diff
+<reverse patch of the fix; must apply to HEAD>
+```
+
+## 修复关联
+
+<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
+     同时点名 fix change，以及扫过或有意留下的同类位置。 -->

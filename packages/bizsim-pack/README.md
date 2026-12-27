@@ -300,6 +300,11 @@ inventory is `bsim doctor --data [--json]`.
   profile when it is missing, but writes no profile row and leaves an existing
   profile patch byte-identical. `bsim clean --home <dir> [--profile <p>] --yes`
   removes only this record.
+- **Agent write boundary**: the host tool guard refuses protected case writes
+  through shell syntax. An interpreter script file (`node`, `python`, `perl`,
+  `ruby`, …) that contains any write primitive is refused fail-closed because
+  its target can be built at runtime; use `bsim` or the direct file tools for
+  governed writes.
 - **Session**: `state.json#session_id` links the case to the DSH session. The
   raw log stays under `$DSH_HOME/sessions`; it is never copied into the case.
   A mounted host half writes a one-row `logs/present.jsonl` receipt; `publish`

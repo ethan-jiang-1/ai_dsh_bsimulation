@@ -1,0 +1,69 @@
+# Proposal: write-fence-interpreter-script-fail-closed
+
+## Why
+
+The host tool guard lets a bound case run an interpreter script file that contains a write primitive when the script text does not contain a protected filename as a contiguous literal. A narrow command can build the filename at runtime (`"jour"+"nal.md"`, `"sta"+"te.json"`), bypassing `answersWriteDecision` / `evaluateHostToolGuard` and writing `journal.md` or `state.json`. This is the D4 audit finding: an interpreter script is arbitrary code, so its write target cannot be proven safe by a shell-literal scan.
+
+## 可观察断言
+
+- 入口: a bound-case Lead `bash` tool call through `answersWriteDecision` / `evaluateHostToolGuard` (`node work/x.js`, `python3 work/x.py`).
+- 看到: an interpreter script file containing a write primitive is denied before execution, including runtime-built paths; a read-only interpreter script and the governed `bsim` CLI still pass.
+- 反例: remove the fail-closed branch and run `printf 'require("node:fs").writeFileSync("jour"+"nal.md","pwned")\n' > work/x.js; node work/x.js`; the differential test must go red.
+
+## What Changes
+
+- `scriptFilesTouched` in `src/hitl/egress.ts` fails closed on every interpreter script file with a `SCRIPT_WRITE_PRIMITIVE`; the existing governed `bin/bsim` interpreter skip remains.
+- Add A28/A29 to the real `/bin/bash` differential oracle: Node and Python script files with concatenated `journal.md` / `state.json` paths; add `journal.md` to the protected-target snapshot and B14 read-only interpreter script as a negative control.
+- Add the `platform/host-runtime` spec delta and a README note describing the fail-closed interpreter-script boundary.
+- 明确不做：不改 shell script 的既有受控解析，不放宽受保护目标，不引入新的脚本解释器或依赖。
+
+## Capabilities
+
+### New Capabilities
+
+- none
+
+### Modified Capabilities
+
+- `platform/host-runtime`: interpreter script files with write primitives fail closed at the monotonic host guard boundary.
+
+## Impact
+
+- Owner files:
+  - `packages/bizsim-pack/src/hitl/egress.ts`
+  - `tests/hitl/bash-differential.e2e.ts`
+  - `packages/bizsim-pack/README.md`
+  - `openspec/specs/platform/host-runtime/spec.md`
+- Compatibility: shell-script and direct-tool writes are unchanged; interpreter scripts that need to write must use `bsim` or the file tools. Read-only interpreter scripts remain allowed.
+- Acceptance: targeted HITL tests and the full checks lane, typecheck, and the D4 differential oracle.
+
+## Decomposition
+
+- source_issue: `BUG-1213-write-fence-interpreter-script-dynamic-path`
+- change_count: 1
+- this_change: none
+- carried_issues: none
+- why_this_many: direct: one audit finding at the host tool-guard boundary.
+- not_split_because: the script predicate, differential oracle, and host-runtime spec are one contract family.
+- landing_order: none
+
+## Change Focus
+
+- primary owner: `packages/bizsim-pack/src/hitl/egress.ts`
+- seam: protocol
+- bounded question: Can a bound-case interpreter script with a write primitive bypass the protected-write fence through a runtime-built target?
+- adjacent contracts: shell-script ParseGap, `bsim` governed writes, direct write/edit tools, read-only interpreter scripts
+- evidence seam: `tests/hitl/bash-differential.e2e.ts`
+- not in scope: shell-script parser redesign, vendor/dsh edits, new sandbox
+- triggered policies: none
+
+## Approval
+
+- none: not a protected surface
+
+## Routing
+
+- class: contract
+- single home: `packages/bizsim-pack/src/hitl/egress.ts`
+- discovery entry: `answersWriteDecision`, `evaluateHostToolGuard`, `pnpm test:checks`
+- earliest capture layer: `tests/hitl/bash-differential.e2e.ts` (real `/bin/bash` differential)

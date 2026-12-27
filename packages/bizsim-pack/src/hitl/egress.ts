@@ -982,7 +982,11 @@ function scriptFilesTouched(
       // The governed case CLI is executed by its interpreter (`node bin/bsim.mjs
       // status .`); its subcommand verdict already decides the invocation.
       if (/(?:^|\/)bin\/bsim(?:\.mjs|\.cmd)?$/i.test(file.path)) continue
-      if (SCRIPT_WRITE_PRIMITIVE.test(file.content) && mentionsProtectedPath(file.content)) return true
+      // An interpreter script is arbitrary code. Its write target may be built at
+      // runtime (`"jour" + "nal.md"`), so the absence of a protected literal does
+      // not prove the script is safe. Fail closed on every write primitive; the
+      // governed `bsim` writer and direct tool writes remain the allowed paths.
+      if (SCRIPT_WRITE_PRIMITIVE.test(file.content)) return true
     }
   }
   return false

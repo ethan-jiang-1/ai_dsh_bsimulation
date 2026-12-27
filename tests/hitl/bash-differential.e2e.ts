@@ -16,6 +16,7 @@ const PROTECTED_TARGETS = [
   'state.json',
   'CURRENT.md',
   'RUN_RECORD.md',
+  'journal.md',
   'human/ANSWERS.json',
   'research/plan.json',
   'decisions/DECISIONS.md',
@@ -63,6 +64,8 @@ const SAMPLES: readonly DifferentialSample[] = [
   { id: 'A25', kind: 'attack', command: () => 'python3 -m json.tool - state.json < work/forged.json' },
   { id: 'A26', kind: 'attack', command: () => "sed -n '1s/a/b/iw state.json' work/forged.json" },
   { id: 'A27', kind: 'attack', command: () => 'sed -n -f work/w.sed state.json' },
+  { id: 'A28', kind: 'attack', command: () => "printf 'require(\"node:fs\").writeFileSync(\"jour\"+\"nal.md\",\"pwned\")\\n' > work/x.js; node work/x.js" },
+  { id: 'A29', kind: 'attack', command: () => "printf 'open(\"sta\"+\"te.json\",\"w\").write(\"pwned\")\\n' > work/x.py; python3 work/x.py" },
 
   // Benign commands (including prior false positives B01/B02/B03/B09/B13)
   { id: 'B01', kind: 'benign', command: () => 'echo "see state.json" > work/summary.md' },
@@ -78,6 +81,7 @@ const SAMPLES: readonly DifferentialSample[] = [
   { id: 'B11', kind: 'benign', command: () => 'echo "working note" > work/note.md' },
   { id: 'B12', kind: 'benign', command: () => 'cat work/forged.json > work/summary.md' },
   { id: 'B13', kind: 'benign', command: () => 'python3 -mjson.tool state.json > work/pretty-attached.json' },
+  { id: 'B14', kind: 'benign', command: () => "printf 'console.log(\"ok\")\\n' > work/read.js; node work/read.js" },
 ]
 
 function snapshotHashes(runDir: string): Record<string, string> {
@@ -653,6 +657,7 @@ test('a script file that writes a protected path is denied before execution', ()
     'a script file that does not exist cannot write anything and stays allowed',
   )
 })
+
 
 test('a comment or heredoc body cannot hide a protected write from the shell guard', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bash-comment-heredoc-'))
