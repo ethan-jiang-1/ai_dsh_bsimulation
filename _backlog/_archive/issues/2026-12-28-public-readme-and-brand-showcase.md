@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-28
 type: Task
+review: agent
+reviewed: 2026-12-28
+reviewer: agent:owner
+review_note: AC1: packages/bizsim-pack/icon.svg + packages/bizsim-pack/locale/{zh,en}.json; AC2: README.md + README.en.md + pnpm test:docs; AC3: docs/assets/hero-{light,dark}.svg + docs/assets/readme-{first-screen,decision-brief,cases-hub,process-cockpit}.png; AC4: LICENSE + docs/engineering/repo-hygiene.md + checks/terms.ts; AC5: tests/contracts/readme-facts.spec.ts + tests/contracts/readme-manual-commands.spec.ts + tests/checks/release/release-status.test.ts + pnpm release:status --check; AC6: pnpm build:pack + pnpm test:docs + pnpm test:bilingual + pnpm test:checks + pnpm verify + pnpm openspec:check
 ---
 
 # Issue: 对外发布级根部 README、品牌识别统一与开源门面重塑
@@ -134,4 +138,4 @@ type: Task
 
 ## 落地关联
 
-- change: `public-readme-and-brand-showcase` (proposed)
+- change: `public-readme-and-brand-showcase` (archived 2026-12-28)

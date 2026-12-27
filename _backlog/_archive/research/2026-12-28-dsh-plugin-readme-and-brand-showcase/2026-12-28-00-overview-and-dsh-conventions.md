@@ -27,28 +27,28 @@ intent: 提供五种主流 README 风格的横向速查对比表，以及不挑�
 
 ## 三、不挑风格的 DSH 生态 7 条共性底线
 
-以下规律来自本仓只读宿主文档（[vendor/dsh/README.md](../../../vendor/dsh/README.md)、[publish.zh.md](../../../vendor/dsh/docs/user/develop/basic/publish.zh.md)、[adding-a-plugin-preview.zh.md](../../../vendor/dsh/docs/cookbook/adding-a-plugin-preview.zh.md)、[plugin-market.zh.md](../../../vendor/dsh/docs/user/guide/plugin-market.zh.md)）及生态高频实践，任何风格都建议守住：
+以下规律来自本仓只读宿主文档（[vendor/dsh/README.md](../../../../vendor/dsh/README.md)、[publish.zh.md](../../../../vendor/dsh/docs/user/develop/basic/publish.zh.md)、[adding-a-plugin-preview.zh.md](../../../../vendor/dsh/docs/cookbook/adding-a-plugin-preview.zh.md)、[plugin-market.zh.md](../../../../vendor/dsh/docs/user/guide/plugin-market.zh.md)）及生态高频实践，任何风格都建议守住：
 
 1. **非官方社区声明与不 fork 立场**：独立插件/发行版应在首屏显式说明 *"Unofficial community project... Overlay, not a fork"*，避免被误认为官方 DeepSeek 产品，也第一时间立住与上游的清晰边界。
 2. **兼容性前置（`engines.dsh` / Node / pnpm）**：在安装命令之前或紧贴处标注支持的 DSH 版本范围（本仓当前 `>=0.3.0-rc.4 <0.4.0-0`）与 Node/pnpm 要求，防止用户照抄命令后才在启动时报错。
 3. **终端用户安装 vs 源码贡献者开发彻底分流**：
    - 前半区只讲「怎么装进我的 DSH」（npm 包 / 本地或 Release tarball / 应用内 Plugins 页 + 安装后验证、重启 profile 与 `Cmd/Ctrl + Shift + R` 硬刷新提醒）；
    - 后半区（或 `<details>` 折叠）才放 `git clone`、submodule、`pnpm install`、测试与构建命令；
-   - **特别注意 `github:` 直装门槛**（据 [publish.zh.md](../../../vendor/dsh/docs/user/develop/basic/publish.zh.md)）：git 安装拉取的是源码而非构建产物，需要自包含 `prepare` 脚本及 pnpm `allowBuilds` 授权；若不想增加安装摩擦，应分发预构建 tarball 或 npm 包。
+   - **特别注意 `github:` 直装门槛**（据 [publish.zh.md](../../../../vendor/dsh/docs/user/develop/basic/publish.zh.md)）：git 安装拉取的是源码而非构建产物，需要自包含 `prepare` 脚本及 pnpm `allowBuilds` 授权；若不想增加安装摩擦，应分发预构建 tarball 或 npm 包。
 4. **品牌与视觉标识单一真源**：
    - 产品展示名、npm 包名与仓库 slug 允许职责解耦，但包图标 `packages/bizsim-pack/icon.svg`、客户端 `BizSimMark`、README Hero 与 Social Preview 应同源同母题，杜绝两套图形打架；
-   - 若计划对接 DSH 插件市场索引（据 [plugin-market.zh.md](../../../vendor/dsh/docs/user/guide/plugin-market.zh.md)）：`icon` 支持相对路径文件或不超过 **32 KiB** 的内联 `data:` URL；
-   - 若计划提供 DSH 官方插件详情页配图（据 [adding-a-plugin-preview.zh.md](../../../vendor/dsh/docs/cookbook/adding-a-plugin-preview.zh.md)）：固定 `640×300`（32:15）的 `preview.svg` + `preview.zh.svg`（放在插件包 `docs/` 下），自包含无 `<text>`/脚本/样式表/外链（文字转路径），中英双图合计 ≤ 1 MiB，同一张图兼容明暗主题。
+   - 若计划对接 DSH 插件市场索引（据 [plugin-market.zh.md](../../../../vendor/dsh/docs/user/guide/plugin-market.zh.md)）：`icon` 支持相对路径文件或不超过 **32 KiB** 的内联 `data:` URL；
+   - 若计划提供 DSH 官方插件详情页配图（据 [adding-a-plugin-preview.zh.md](../../../../vendor/dsh/docs/cookbook/adding-a-plugin-preview.zh.md)）：固定 `640×300`（32:15）的 `preview.svg` + `preview.zh.svg`（放在插件包 `docs/` 下），自包含无 `<text>`/脚本/样式表/外链（文字转路径），中英双图合计 ≤ 1 MiB，同一张图兼容明暗主题。
 5. **徽章克制纪律**：只留 4–5 枚高信号徽章（DSH 兼容版本、版本/Release、CI 状态、License、双语入口），不堆凑数徽章墙。
 6. **双语与开源发现标配**：
    - **双语策略三选一**：
      - 英文主 `README.md` + 中文 `README.zh.md`：对齐 DSH 上游与本仓现有根部 README 契约测试，最利于国际访客与自动索引；
      - 中文主 `README.md` + 英文 `README.en.md`：更贴合中文默认受众，首屏中文亲和力最强（需同步迁移现有英文断言测试）；
      - 单页上下双语（`English | 中文` 锚点）：零跨文件同步漏改风险，仅适合篇幅很短的轻量插件。
-   - **仓根 `LICENSE`**（让 GitHub 右侧栏自动亮 License 标）、GitHub Topics 加 **`dsh-plugin`**（据 [vendor/dsh/README.md](../../../vendor/dsh/README.md)），并保持 `package.json` 的 `description`、`icon`、`homepage`、`repository` 与 `engines.dsh` 准确。
+   - **仓根 `LICENSE`**（让 GitHub 右侧栏自动亮 License 标）、GitHub Topics 加 **`dsh-plugin`**（据 [vendor/dsh/README.md](../../../../vendor/dsh/README.md)），并保持 `package.json` 的 `description`、`icon`、`homepage`、`repository` 与 `engines.dsh` 准确。
 7. **Monorepo / Bundle 仓库的双 README（或三方文档）分工**：
    - **仓根 `README.md`（及双语副本）**：面向陌生访客、潜在用户与生态目录，负责「看懂价值 → 建立信任 → 快速上手 → 找文档」；
-   - **分发包内 [packages/bizsim-pack/README.md](../../../packages/bizsim-pack/README.md)**：随 tarball / npm 分发的自闭装包契约（守住 `## Known Limitations and Deferred Work` 等既有门禁）；
+   - **分发包内 [packages/bizsim-pack/README.md](../../../../packages/bizsim-pack/README.md)**：随 tarball / npm 分发的自闭装包契约（守住 `## Known Limitations and Deferred Work` 等既有门禁）；
    - **生成手册 `_dist/安装手册.md`**：由 `pnpm export-dist` 衍生的带 SHA-256 与基线溯源的接收方安装手册。
 
 ## 四、跨仓 5 分钟选型决策树

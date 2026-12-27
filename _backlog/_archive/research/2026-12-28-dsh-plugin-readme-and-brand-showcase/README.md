@@ -13,7 +13,7 @@ review_note: Settled Style A+C+B with Chinese primary README.md + English README
 > 消费者：[2026-12-28-public-readme-and-brand-showcase.md](../../issues/2026-12-28-public-readme-and-brand-showcase.md)
 > 产出的卡：[2026-12-28-public-readme-and-brand-showcase.md](../../issues/2026-12-28-public-readme-and-brand-showcase.md)
 > 结论：已定案采用「风格 A 为骨 + 风格 C 为魂 + 风格 B 补安装防坑」及中文主 `README.md` + 英文 `README.en.md` 双语结构，统一指南针 `BizSimMark` 母题至 `icon.svg` 与双语 `locale/*.json`，复用既有 `docs/assets/` 并全面对齐 10 道仓库门禁与 `R-012` 发布不可变约束，交由 [2026-12-28-public-readme-and-brand-showcase.md](../../issues/2026-12-28-public-readme-and-brand-showcase.md) 落地。
-> 归档：—
+> 归档：2026-12-28
 
 ## 材料
 
