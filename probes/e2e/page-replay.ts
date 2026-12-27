@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url'
 import WebSocket from 'ws'
 import { errorMessage } from '../../checks/gates/lib.ts'
 import { e2eSandboxPaths, ensureE2eHome, ensureE2eSandbox } from '../../tools/dev/lib/e2e-sandbox.ts'
+import { waitForCondition } from './cdp-harness.ts'
 import {
   decisionSurfaceError,
   probePrerequisiteError,
@@ -44,7 +45,6 @@ import {
   readTextOrNull,
   resolveChromeBin,
   resolveProbePorts,
-  sleep,
   stopGroup,
   waitForCdpHttp,
   waitForTokenUrl,
@@ -228,26 +228,37 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 900, height: 1600, deviceScaleFactor: 1, mobile: false })
   report.viewport = { width: 900, height: 1600 }
   await send('Page.navigate', { url })
-  const started = Date.now()
-  let mounted = false
-  while (Date.now() - started < 30000) {
-    mounted = Boolean(await evaluate('Boolean(document.querySelector(\'[contenteditable="true"][data-composer-input]\'))'))
-    if (mounted) break
-    // A fresh home opens the onboarding/login dialog before the composer.
-    await evaluate(`(() => {
-      const hit = [...document.querySelectorAll('button')].find((item) => /^(Close|关闭|✕|×)$/i.test((item.getAttribute('aria-label') || item.innerText || '').trim()));
-      if (hit) { hit.click(); return true; }
-      return false;
-    })()`)
-    await sleep(400)
-  }
+  const mounted = await waitForCondition({
+    label: 'composer mount',
+    timeoutMs: 30000,
+    pollMs: 100,
+    check: async () => {
+      const ok = Boolean(await evaluate('Boolean(document.querySelector(\'[contenteditable="true"][data-composer-input]\'))'))
+      if (ok) return true
+      // A fresh home opens the onboarding/login dialog before the composer.
+      await evaluate(`(() => {
+        const hit = [...document.querySelectorAll('button')].find((item) => /^(Close|关闭|✕|×)$/i.test((item.getAttribute('aria-label') || item.innerText || '').trim()));
+        if (hit) { hit.click(); return true; }
+        return false;
+      })()`)
+      return false
+    },
+  }).catch(() => false)
   if (!mounted) throw new Error('composer did not mount; is the Web client built? see tools/dev/README.md, or pass --dsh-bin <installed dsh> --no-overlays')
-  await evaluate(`(() => {
+  const clickedContinue = Boolean(await evaluate(`(() => {
     const button = [...document.querySelectorAll('button')].find((item) => /^(继续|Continue)$/.test((item.innerText || '').trim()));
-    if (button) button.click();
+    if (!button) return false;
+    button.click();
     return true;
-  })()`)
-  await sleep(800)
+  })()`))
+  if (clickedContinue) {
+    await waitForCondition({
+      label: 'preview notice dismissal',
+      timeoutMs: 5000,
+      pollMs: 50,
+      check: async () => Boolean(await evaluate('![...document.querySelectorAll(\'button\')].some((item) => /^(继续|Continue)$/.test((item.innerText || \'\').trim()))')),
+    }).catch(() => undefined)
+  }
   report.lang = readTextOrNull(await evaluate('document.documentElement.lang'))
 
   const readChip = `(() => {
@@ -267,26 +278,43 @@ try {
       trigger.click();
       return true;
     })()`))
-    if (opened) await sleep(500)
-    const selectionRecord = opened ? readRecord(await evaluate(`(() => {
-      const target = ${JSON.stringify(expectedBase)};
-      const nodes = [...document.querySelectorAll('[role="menuitem"], [role="menu"] button, button')];
-      const labels = [...new Set(nodes.map((node) => (node.innerText || '').trim()).filter(Boolean))];
-      const hit = nodes.find((node) => (node.innerText || '').trim() === target);
-      if (!hit) return { clicked: false, candidates: labels.slice(0, 30) };
-      hit.click();
-      return { clicked: true };
-    })()`)) : null
-    const selectionClicked = selectionRecord?.clicked === true
+    let selectionCandidates: string[] = []
+    const selectionClicked = opened
+      ? await waitForCondition({
+        label: `workspace menu entry "${expectedBase}"`,
+        timeoutMs: 5000,
+        pollMs: 50,
+        check: async () => {
+          const rec = readRecord(await evaluate(`(() => {
+            const target = ${JSON.stringify(expectedBase)};
+            const nodes = [...document.querySelectorAll('[role="menuitem"], [role="menu"] button, button')];
+            const labels = [...new Set(nodes.map((node) => (node.innerText || '').trim()).filter(Boolean))];
+            const hit = nodes.find((node) => (node.innerText || '').trim() === target);
+            if (!hit) return { clicked: false, candidates: labels.slice(0, 30) };
+            hit.click();
+            return { clicked: true };
+          })()`))
+          selectionCandidates = readStringArray(rec?.candidates)
+          return rec?.clicked === true ? true : false
+        },
+      }).catch(() => false)
+      : false
     report.workspaceSelection = {
       attempted: true,
       clicked: selectionClicked,
-      candidates: readStringArray(selectionRecord?.candidates),
+      candidates: selectionCandidates,
     }
     if (!selectionClicked) throw new Error(`${chipError}; the workspace picker did not list ${expectedBase}`)
-    await sleep(900)
-    const afterChip = await evaluate(readChip)
-    report.workspace = readTextOrNull(afterChip)
+    const afterChip = await waitForCondition({
+      label: `workspace chip "${expectedBase}"`,
+      timeoutMs: 5000,
+      pollMs: 50,
+      check: async () => {
+        const text = readTextOrNull(await evaluate(readChip))
+        return workspaceChipError(workspace, text) ? false : text
+      },
+    }).catch(async () => readTextOrNull(await evaluate(readChip)))
+    report.workspace = afterChip
     const after = workspaceChipError(workspace, report.workspace)
     if (after) throw new Error(after)
   }
@@ -297,7 +325,12 @@ try {
   // active (the R-020 workspace-bound live shape), for a fixture that cannot carry an agent.
   if (!skipSessionClick) {
     await evaluate('(() => { const b = [...document.querySelectorAll(\'button\')].find((x) => [\'Search sessions\', \'搜索会话\'].includes(x.getAttribute(\'aria-label\'))); if (b) b.click(); return true; })()')
-    await sleep(1000)
+    await waitForCondition({
+      label: 'sidebar session treeitems',
+      timeoutMs: 5000,
+      pollMs: 80,
+      check: async () => Boolean(await evaluate('document.querySelectorAll(\'[role="treeitem"]\').length > 0')),
+    }).catch(() => undefined)
     report.sidebarLabels = readStringArray(await evaluate('(() => [...document.querySelectorAll(\'[role="treeitem"]\')].map((row) => (row.innerText || \'\').trim()).filter(Boolean).slice(0, 40))()'))
     const openedSession = readRecord(await evaluate(`(() => {
       const target = ${JSON.stringify(sessionTitle)};
@@ -310,7 +343,12 @@ try {
     })()`))
     report.sessionClicked = openedSession?.clicked === true
     if (!report.sessionClicked) throw new Error(`session ${JSON.stringify(sessionTitle)} not found; sidebar labels: ${JSON.stringify(readStringArray(openedSession?.labels))}`)
-    await sleep(1800)
+    await waitForCondition({
+      label: 'session view readiness',
+      timeoutMs: 5000,
+      pollMs: 80,
+      check: async () => Boolean(await evaluate('Boolean(document.querySelector(\'[data-sidebar-right-tab], [contenteditable="true"][data-composer-input]\'))')),
+    }).catch(() => undefined)
   } else {
     report.sessionClicked = true
   }
@@ -330,7 +368,12 @@ try {
     })()`))
     report.newSession = { clicked: created?.clicked === true, labels: readStringArray(created?.labels) }
     if (created?.clicked !== true) throw new Error(`--new-session could not find the button; visible labels: ${JSON.stringify(report.newSession.labels)}`)
-    await sleep(2500)
+    await waitForCondition({
+      label: 'new session composer ready',
+      timeoutMs: 8000,
+      pollMs: 80,
+      check: async () => Boolean(await evaluate('Boolean(document.querySelector(\'[contenteditable="true"][data-composer-input]\'))')),
+    }).catch(() => undefined)
   }
 
   // A workspace-bound page session (R-020) is created on the project and binds the run as its
@@ -360,7 +403,14 @@ try {
     return true;
   })()`))
   report.rightSidebarOpened = openedRight
-  if (openedRight) await sleep(800)
+  if (openedRight) {
+    await waitForCondition({
+      label: 'right sidebar opened',
+      timeoutMs: 5000,
+      pollMs: 50,
+      check: async () => Boolean(await evaluate('Boolean(document.querySelector(\'[data-sidebar-right-tab], [aria-label="收起右侧边栏"], [aria-label="Collapse right sidebar"]\'))')),
+    }).catch(() => undefined)
+  }
   const clickedBizSim = Boolean(await evaluate(`(() => {
     const nodes = [...document.querySelectorAll('[role="tab"], button, a')];
     const hit = nodes.find((node) => /BizSim Cockpit|商业决策简报|Decision Brief/.test((node.innerText || '').trim()) || /BizSim/.test(node.getAttribute('aria-label') || ''));
@@ -369,29 +419,39 @@ try {
     return true;
   })()`))
   report.bizsimClicked = clickedBizSim
-  if (clickedBizSim) await sleep(1200)
+  if (clickedBizSim) {
+    await waitForCondition({
+      label: 'BizSim tab shell mounted',
+      timeoutMs: 5000,
+      pollMs: 50,
+      check: async () => Boolean(await evaluate(`Boolean(document.querySelector(${JSON.stringify(DECISION_SURFACE_SELECTOR)}) || document.querySelector('.bsim-state'))`)),
+    }).catch(() => undefined)
+  }
 
   // The BizSim tab body already renders the authored brief document. Prefer
   // it when it carries the expectation; the Decision sub-view is a second
   // renderer of the same projection and is not present on every host layout.
-  let directText: string | null = null
-  let directState: string | null = null
-  for (let attempt = 0; attempt < 8 && !directText; attempt += 1) {
-    await sleep(800)
-    directText = readTextOrNull(await evaluate(`(() => {
-      const doc = [...document.querySelectorAll(${JSON.stringify(DECISION_SURFACE_SELECTOR)})]
-        .find((node) => node.getClientRects().length > 0);
-      return doc ? doc.innerText : null;
-    })()`))
-    if (!directText) {
-      directState = readTextOrNull(await evaluate(`(() => {
+  let lastDirectState: string | null = null
+  const directText = await waitForCondition<string>({
+    label: 'direct decision brief surface',
+    timeoutMs: 6400,
+    pollMs: 100,
+    check: async () => {
+      const foundDirect = readTextOrNull(await evaluate(`(() => {
+        const doc = [...document.querySelectorAll(${JSON.stringify(DECISION_SURFACE_SELECTOR)})]
+          .find((node) => node.getClientRects().length > 0);
+        return doc ? doc.innerText : null;
+      })()`))
+      if (foundDirect) return foundDirect
+      lastDirectState = readTextOrNull(await evaluate(`(() => {
         const state = [...document.querySelectorAll('.bsim-state')].find((node) => node.getClientRects().length > 0);
         return state ? state.innerText : null;
       })()`))
-    }
-  }
+      return false
+    },
+  }).catch(() => null)
   report.directDocument = Boolean(directText)
-  report.directState = directState
+  report.directState = lastDirectState
   const expectTokens = expect.split('|').map(s => s.trim()).filter(Boolean)
   const matchesExpect = (txt: string | null | undefined): boolean => Boolean(txt && expectTokens.some(tok => txt.includes(tok)))
   const directHit = matchesExpect(directText)
@@ -413,31 +473,42 @@ try {
     )
   }
 
-  const deadline = Date.now() + timeoutMs
-  let surface: DecisionSurfaceFinding = { kind: 'none', text: '' }
-  let problem: string | null = null
-  while (Date.now() < deadline) {
-    await sleep(500)
-    // Read only the Decision surface. `document.body.innerText` also contains
-    // the sidebar, chat history, and the legacy notice, so it cannot prove the
-    // authored brief rendered.
-    const surfaceRecord = readRecord(await evaluate(`(() => {
-      const visible = (node) => node.getClientRects().length > 0;
-      const doc = [...document.querySelectorAll(${JSON.stringify(DECISION_SURFACE_SELECTOR)})].find(visible);
-      if (doc) return { kind: 'document', text: doc.innerText };
-      const states = [...document.querySelectorAll('.bsim-state')].filter(visible);
-      if (states.length) return { kind: 'state', text: states.map((node) => node.innerText).join('\\n') };
-      return { kind: 'none', text: '' };
-    })()`))
-    const kind = surfaceRecord?.kind
-    surface = {
-      kind: kind === 'document' || kind === 'state' ? kind : 'none',
-      text: typeof surfaceRecord?.text === 'string' ? surfaceRecord.text : '',
-    }
-    problem = decisionSurfaceError(surface)
-    if (problem) break
-    if (matchesExpect(surface.text)) { report.found = true; break }
-  }
+  let lastSurface: DecisionSurfaceFinding = { kind: 'none', text: '' }
+  const settledSurface = await waitForCondition<{
+    readonly surface: DecisionSurfaceFinding
+    readonly problem: string | null
+    readonly found: boolean
+  }>({
+    label: `decision surface matching ${JSON.stringify(expect)}`,
+    timeoutMs,
+    pollMs: 120,
+    check: async () => {
+      // Read only the Decision surface. `document.body.innerText` also contains
+      // the sidebar, chat history, and the legacy notice, so it cannot prove the
+      // authored brief rendered.
+      const surfaceRecord = readRecord(await evaluate(`(() => {
+        const visible = (node) => node.getClientRects().length > 0;
+        const doc = [...document.querySelectorAll(${JSON.stringify(DECISION_SURFACE_SELECTOR)})].find(visible);
+        if (doc) return { kind: 'document', text: doc.innerText };
+        const states = [...document.querySelectorAll('.bsim-state')].filter(visible);
+        if (states.length) return { kind: 'state', text: states.map((node) => node.innerText).join('\\n') };
+        return { kind: 'none', text: '' };
+      })()`))
+      const kind = surfaceRecord?.kind
+      const nextSurface: DecisionSurfaceFinding = {
+        kind: kind === 'document' || kind === 'state' ? kind : 'none',
+        text: typeof surfaceRecord?.text === 'string' ? surfaceRecord.text : '',
+      }
+      lastSurface = nextSurface
+      const nextProblem = decisionSurfaceError(nextSurface)
+      if (nextProblem) return { surface: nextSurface, problem: nextProblem, found: false }
+      if (matchesExpect(nextSurface.text)) return { surface: nextSurface, problem: null, found: true }
+      return false
+    },
+  }).catch(() => ({ surface: lastSurface, problem: null as string | null, found: false }))
+  const surface = settledSurface.surface
+  const problem = settledSurface.problem
+  if (settledSurface.found) report.found = true
   report.surface = surface.kind
   if (problem) throw new Error(problem)
   if (surface.kind === 'none') {
@@ -503,7 +574,12 @@ try {
       return false;
     })()`))
     if (report.dialogDismissed) {
-      await sleep(400)
+      await waitForCondition({
+        label: 'onboarding dialog dismissed',
+        timeoutMs: 3000,
+        pollMs: 50,
+        check: async () => Boolean(await evaluate('![...document.querySelectorAll(\'[role="dialog"], dialog\')].some((node) => /Get started|开始使用|Add API Key|添加 API/.test(node.innerText || \'\'))')),
+      }).catch(() => undefined)
       report.briefVisibleAfterDismiss = await briefVisible()
       if (report.briefVisibleAfterDismiss) captured = await fullPageShot()
     }
@@ -547,80 +623,98 @@ try {
     throw new Error('neither data-dockkit-add-tab nor an open Start/BizSim right-sidebar tab was found; the BizSim guide entry is unreachable')
   }
   if (tabMode !== 'bizsim-open') {
-    let guideClicked = false
-    for (let attempt = 0; attempt < 8 && !guideClicked; attempt += 1) {
-      await sleep(500)
-      const guideHit = readRecord(await evaluate(`(() => {
-        const target = /^(BizSim Cockpit|商业决策简报|Decision Brief|BizSim)$/;
-        const minLeft = window.innerWidth * 0.35;
-        const nodes = [...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="option"], [role="treeitem"]')];
-        const hit = nodes.find((node) => {
-          const rect = node.getBoundingClientRect();
-          if (rect.width === 0 || rect.left <= minLeft) return false;
-          const firstLine = (node.innerText || '').trim().split('\\n')[0].trim();
-          return target.test(firstLine);
-        });
-        if (!hit) return { clicked: false };
-        hit.click();
-        return { clicked: true };
-      })()`))
-      guideClicked = guideHit?.clicked === true
-    }
+    const guideClicked = await waitForCondition({
+      label: 'BizSim entry in right-sidebar guide',
+      timeoutMs: 4000,
+      pollMs: 60,
+      check: async () => {
+        const guideHit = readRecord(await evaluate(`(() => {
+          const target = /^(BizSim Cockpit|商业决策简报|Decision Brief|BizSim)$/;
+          const minLeft = window.innerWidth * 0.35;
+          const nodes = [...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="option"], [role="treeitem"]')];
+          const hit = nodes.find((node) => {
+            const rect = node.getBoundingClientRect();
+            if (rect.width === 0 || rect.left <= minLeft) return false;
+            const firstLine = (node.innerText || '').trim().split('\\n')[0].trim();
+            return target.test(firstLine);
+          });
+          if (!hit) return { clicked: false };
+          hit.click();
+          return { clicked: true };
+        })()`))
+        return guideHit?.clicked === true ? true : false
+      },
+    }).catch(() => false)
     if (!guideClicked) {
       const labels = await evaluate('(() => [...new Set([...document.querySelectorAll(\'button, [role="button"], [role="menuitem"], [role="option"]\')].map((node) => (node.innerText || \'\').trim()).filter(Boolean))].slice(0, 40))()')
       throw new Error(`the guide did not list a BizSim entry; visible entries: ${JSON.stringify(labels)}`)
     }
   }
 
-  let bizsimChip: string | null = null
-  let segmentedTabs = false
-  for (let attempt = 0; attempt < 8 && (!bizsimChip || !segmentedTabs); attempt += 1) {
-    await sleep(400)
-    const hubProbe = readRecord(await evaluate(`(() => {
-      const chip = [...document.querySelectorAll('[data-sidebar-right-tab]')]
-        .find((node) => /^BizSim$/.test((node.innerText || '').trim()));
-      const tabs = document.querySelector('.bsim-segmented, [data-bizsim-shell="cockpit"] [role="tablist"]');
-      return { chip: chip ? (chip.innerText || '').trim() : null, segmented: Boolean(tabs) };
-    })()`))
-    if (!bizsimChip) bizsimChip = readTextOrNull(hubProbe?.chip)
-    segmentedTabs = segmentedTabs || hubProbe?.segmented === true
-  }
+  let lastChip: string | null = null
+  let lastSegmented = false
+  const hubState = await waitForCondition<{ readonly chip: string | null; readonly segmented: boolean }>({
+    label: 'BizSim tab chip and segmented tabs',
+    timeoutMs: 3200,
+    pollMs: 60,
+    check: async () => {
+      const hubProbe = readRecord(await evaluate(`(() => {
+        const chip = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+          .find((node) => /^BizSim$/.test((node.innerText || '').trim()));
+        const tabs = document.querySelector('.bsim-segmented, [data-bizsim-shell="cockpit"] [role="tablist"]');
+        return { chip: chip ? (chip.innerText || '').trim() : null, segmented: Boolean(tabs) };
+      })()`))
+      const chip = lastChip ?? readTextOrNull(hubProbe?.chip)
+      const segmented = lastSegmented || hubProbe?.segmented === true
+      lastChip = chip
+      lastSegmented = segmented
+      return chip && segmented ? { chip, segmented } : false
+    },
+  }).catch(() => ({ chip: lastChip, segmented: lastSegmented }))
+  const bizsimChip = hubState.chip
+  const segmentedTabs = hubState.segmented
 
-  let casesClicked = false
-  for (let attempt = 0; attempt < 6 && !casesClicked; attempt += 1) {
-    await sleep(400)
-    const casesHit = readRecord(await evaluate(`(() => {
-      const target = /^(案件|Cases)$/;
-      const nodes = [...document.querySelectorAll('button, [role="button"], a')];
-      const hit = nodes.find((node) => target.test((node.innerText || node.getAttribute('aria-label') || '').trim()));
-      if (!hit) return { clicked: false };
-      hit.click();
-      return { clicked: true };
-    })()`))
-    casesClicked = casesHit?.clicked === true
-  }
+  const casesClicked = await waitForCondition({
+    label: 'Cases sidebar entry',
+    timeoutMs: 2400,
+    pollMs: 60,
+    check: async () => {
+      const casesHit = readRecord(await evaluate(`(() => {
+        const target = /^(案件|Cases)$/;
+        const nodes = [...document.querySelectorAll('button, [role="button"], a')];
+        const hit = nodes.find((node) => target.test((node.innerText || node.getAttribute('aria-label') || '').trim()));
+        if (!hit) return { clicked: false };
+        hit.click();
+        return { clicked: true };
+      })()`))
+      return casesHit?.clicked === true ? true : false
+    },
+  }).catch(() => false)
   if (!casesClicked) {
     const labels = await evaluate('(() => [...new Set([...document.querySelectorAll(\'button, [role="button"]\')].map((node) => (node.innerText || node.getAttribute(\'aria-label\') || \'\').trim()).filter(Boolean))].slice(0, 40))()')
     throw new Error(`the left sidebar did not list a Cases entry; visible controls: ${JSON.stringify(labels)}`)
   }
   report.startClicked = true
 
-  let startMarker: string | null = null
-  for (let attempt = 0; attempt < 8 && !startMarker; attempt += 1) {
-    await sleep(500)
-    const probe = readRecord(await evaluate(`(() => {
-      const visible = (node) => node.getClientRects().length > 0;
-      const card = [...document.querySelectorAll('.bsim-case')].find(visible);
-      const hint = [...document.querySelectorAll('.bsim-note')].find(visible);
-      const detail = [...document.querySelectorAll('.bsim-cases-detail')].find(visible);
-      return {
-        marker: card ? card.innerText.slice(0, 200)
-          : (hint && /^(开始一个新推演|Start a new run)/.test((hint.innerText || '').trim()) ? hint.innerText.slice(0, 200)
-            : (detail ? detail.innerText.slice(0, 200) : null)),
-      };
-    })()`))
-    if (!startMarker) startMarker = readTextOrNull(probe?.marker)
-  }
+  const startMarker = await waitForCondition<string>({
+    label: 'Cases hub content marker',
+    timeoutMs: 4000,
+    pollMs: 60,
+    check: async () => {
+      const probe = readRecord(await evaluate(`(() => {
+        const visible = (node) => node.getClientRects().length > 0;
+        const card = [...document.querySelectorAll('.bsim-case')].find(visible);
+        const hint = [...document.querySelectorAll('.bsim-note')].find(visible);
+        const detail = [...document.querySelectorAll('.bsim-cases-detail')].find(visible);
+        return {
+          marker: card ? card.innerText.slice(0, 200)
+            : (hint && /^(开始一个新推演|Start a new run)/.test((hint.innerText || '').trim()) ? hint.innerText.slice(0, 200)
+              : (detail ? detail.innerText.slice(0, 200) : null)),
+        };
+      })()`))
+      return readTextOrNull(probe?.marker) ?? false
+    },
+  }).catch(() => null)
   report.startTab = bizsimChip
   report.startSegmented = segmentedTabs
   report.startMarker = startMarker

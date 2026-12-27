@@ -33,6 +33,7 @@ import WebSocket from 'ws'
 import { errorMessage, formatScalar } from '../../checks/gates/lib.ts'
 import { resolveSessionLog, summarizeSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.ts'
 import { e2eSandboxPaths, ensureE2eHome, ensureE2eSandbox } from '../../tools/dev/lib/e2e-sandbox.ts'
+import { waitForCondition } from './cdp-harness.ts'
 import { probePrerequisiteError, workspaceArgError, workspaceChipError } from './preflight.ts'
 import { formatFailureTimeline, writeProbeReport } from './report.ts'
 import {
@@ -45,7 +46,6 @@ import {
   readStringArray,
   resolveChromeBin,
   resolveProbePorts,
-  sleep,
   stopGroup,
   waitForCdpHttp,
   waitForTokenUrl,
@@ -283,40 +283,58 @@ try {
   await send('Runtime.enable')
   await send('Page.navigate', { url })
 
-  const started = Date.now()
-  let composerReady = false
-  while (Date.now() - started < 30000) {
-    composerReady = Boolean(await evaluate('Boolean(document.querySelector(\'[contenteditable="true"][data-composer-input]\'))'))
-    if (composerReady) break
-    await sleep(400)
+  const composerSelector = '[contenteditable="true"][data-composer-input]'
+  const waitComposer = async (label: string, waitMs: number): Promise<boolean> => {
+    try {
+      return await waitForCondition({
+        label,
+        timeoutMs: waitMs,
+        pollMs: 100,
+        check: async () => Boolean(await evaluate(`Boolean(document.querySelector(${JSON.stringify(composerSelector)}))`)),
+      })
+    } catch {
+      return false
+    }
   }
+  let composerReady = await waitComposer('composer mount', 30000)
   // A disabled composer usually means no workspace is selected yet. The page
   // renders the workspace picker on the seat; pick the requested workspace in
   // the page (its own hint says to select it there), then wait again.
   if (!composerReady && workspace) {
     const wanted = path.basename(workspace)
     log(`composer idle; selecting workspace "${wanted}" in the page`)
-    const picked = await evaluate(`(async () => {
-      const wanted = ${JSON.stringify(wanted)};
+    const openedPicker = Boolean(await evaluate(`(() => {
       const clickables = [...document.querySelectorAll('button, [role=button], label, div, span')]
         .filter((el) => /选择工作区|Select workspace/i.test((el.textContent || '').slice(0, 30)));
-      if (clickables.length === 0) return 'no-picker';
+      if (clickables.length === 0) return false;
       clickables[0].click();
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      const items = [...document.querySelectorAll('[role=menuitem], [role=option], li, div')]
-        .filter((el) => el.childElementCount === 0 && (el.textContent || '').trim() === wanted);
-      if (items.length === 0) return 'no-item';
-      items[items.length - 1].click();
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-      return 'picked';
-    })()`)
-    log(`workspace pick: ${typeof picked === 'string' ? picked : formatScalar(picked)}`)
-    const retryStart = Date.now()
-    while (Date.now() - retryStart < 20000) {
-      composerReady = Boolean(await evaluate('Boolean(document.querySelector(\'[contenteditable="true"][data-composer-input]\'))'))
-      if (composerReady) break
-      await sleep(400)
+      return true;
+    })()`))
+    let picked = 'no-picker'
+    if (openedPicker) {
+      try {
+        picked = await waitForCondition({
+          label: `workspace item "${wanted}"`,
+          timeoutMs: 5000,
+          pollMs: 80,
+          check: async () => {
+            const clicked = Boolean(await evaluate(`(() => {
+              const wanted = ${JSON.stringify(wanted)};
+              const items = [...document.querySelectorAll('[role=menuitem], [role=option], li, div')]
+                .filter((el) => el.childElementCount === 0 && (el.textContent || '').trim() === wanted);
+              if (items.length === 0) return false;
+              items[items.length - 1].click();
+              return true;
+            })()`))
+            return clicked ? 'picked' : false
+          },
+        })
+      } catch {
+        picked = 'no-item'
+      }
     }
+    log(`workspace pick: ${picked}`)
+    composerReady = await waitComposer('composer mount after workspace pick', 20000)
   }
   if (!composerReady) throw new Error('composer did not mount; is the Web client built? see tools/dev/README.md, or pass --dsh-bin <installed dsh> --no-overlays')
 
@@ -332,7 +350,14 @@ try {
     button.click();
     return true;
   })()`))
-  if (dismissed) await sleep(800)
+  if (dismissed) {
+    await waitForCondition({
+      label: 'preview notice dismissal',
+      timeoutMs: 5000,
+      pollMs: 50,
+      check: async () => Boolean(await evaluate('![...document.querySelectorAll(\'button\')].some((item) => /^(继续|Continue)$/.test((item.innerText || \'\').trim()))')),
+    }).catch(() => undefined)
+  }
 
   // The header controls are native buttons without stable test ids. When
   // `ui-agent-preset` is disabled (default in `cordis.patch.yml`, where
@@ -359,20 +384,39 @@ try {
       return true;
     })()`))
     if (opened) {
-      await sleep(500)
-      const chosenRecord = readRecord(await evaluate(`(() => {
-        const nodes = [...document.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="option"], button')];
-        const labels = [...new Set(nodes.map((item) => (item.innerText || '').trim()).filter(Boolean))];
-        const hit = nodes.find((item) => /^BizSim Lead/i.test((item.innerText || '').trim()));
-        if (!hit) return { clicked: false, labels };
-        hit.click();
-        return { clicked: true };
-      })()`))
-      const chosenLabels = readStringArray(chosenRecord?.labels)
-      if (chosenRecord?.clicked !== true) throw new Error(`Lead preset not found in the new-task seat; candidates: ${JSON.stringify(chosenLabels.slice(0, 30))}`)
-      await sleep(700)
-      const updatedSeat = readRecord(await evaluate(readPresetSeat))
-      report.presetSeat = typeof updatedSeat?.label === 'string' ? updatedSeat.label : null
+      let chosenLabels: string[] = []
+      const clickedLead = await waitForCondition({
+        label: 'BizSim Lead preset menu option',
+        timeoutMs: 5000,
+        pollMs: 50,
+        check: async () => {
+          const rec = readRecord(await evaluate(`(() => {
+            const nodes = [...document.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="option"], button')];
+            const labels = [...new Set(nodes.map((item) => (item.innerText || '').trim()).filter(Boolean))];
+            const hit = nodes.find((item) => /^BizSim Lead/i.test((item.innerText || '').trim()));
+            if (!hit) return { clicked: false, labels };
+            hit.click();
+            return { clicked: true };
+          })()`))
+          chosenLabels = readStringArray(rec?.labels)
+          return rec?.clicked === true ? true : false
+        },
+      }).catch(() => false)
+      if (!clickedLead) throw new Error(`Lead preset not found in the new-task seat; candidates: ${JSON.stringify(chosenLabels.slice(0, 30))}`)
+      const updatedLabel = await waitForCondition({
+        label: 'preset seat chip updated to Lead',
+        timeoutMs: 5000,
+        pollMs: 50,
+        check: async () => {
+          const updatedSeat = readRecord(await evaluate(readPresetSeat))
+          const label = typeof updatedSeat?.label === 'string' ? updatedSeat.label : null
+          return label && /Lead/i.test(label) ? label : false
+        },
+      }).catch(async () => {
+        const updatedSeat = readRecord(await evaluate(readPresetSeat))
+        return typeof updatedSeat?.label === 'string' ? updatedSeat.label : null
+      })
+      report.presetSeat = updatedLabel
     }
   }
   const workspacePickerSelector = '[aria-label="Choose workspace"], [aria-label="选择工作区"]'
@@ -399,22 +443,31 @@ try {
       trigger.click();
       return true;
     })()`))
-    if (opened) await sleep(500)
-    const selectionRecord = opened
-      ? readRecord(await evaluate(`(() => {
-      const target = ${JSON.stringify(expected)};
-      const nodes = [...document.querySelectorAll('[role="menuitem"], [role="menu"] button, button')];
-      const labels = [...new Set(nodes.map((node) => (node.innerText || '').trim()).filter(Boolean))];
-      const hit = nodes.find((node) => (node.innerText || '').trim() === target);
-      if (!hit) return { clicked: false, candidates: labels.slice(0, 30) };
-      hit.click();
-      return { clicked: true };
-    })()`))
-      : null
+    let selectionCandidates: string[] = []
+    const selectionClicked = opened
+      ? await waitForCondition({
+        label: `workspace menu entry "${expected}"`,
+        timeoutMs: 5000,
+        pollMs: 50,
+        check: async () => {
+          const rec = readRecord(await evaluate(`(() => {
+            const target = ${JSON.stringify(expected)};
+            const nodes = [...document.querySelectorAll('[role="menuitem"], [role="menu"] button, button')];
+            const labels = [...new Set(nodes.map((node) => (node.innerText || '').trim()).filter(Boolean))];
+            const hit = nodes.find((node) => (node.innerText || '').trim() === target);
+            if (!hit) return { clicked: false, candidates: labels.slice(0, 30) };
+            hit.click();
+            return { clicked: true };
+          })()`))
+          selectionCandidates = readStringArray(rec?.candidates)
+          return rec?.clicked === true ? true : false
+        },
+      }).catch(() => false)
+      : false
     const selection: PickerSelection = {
       attempted: true,
-      clicked: selectionRecord?.clicked === true,
-      candidates: readStringArray(selectionRecord?.candidates),
+      clicked: selectionClicked,
+      candidates: selectionCandidates,
     }
     report.workspaceSelection = { attempted: true, clicked: selection.clicked, candidates: selection.candidates }
     if (!selection.clicked) {
@@ -422,9 +475,20 @@ try {
       report.provenance = `${chipError}; the workspace picker did not list ${expected}`
       throw new Error(report.provenance)
     }
-    await sleep(900)
-    const afterChip = await evaluate(readWorkspaceChip)
-    report.workspace = typeof afterChip === 'string' ? afterChip : null
+    const afterChip = await waitForCondition({
+      label: `workspace chip "${expected}"`,
+      timeoutMs: 5000,
+      pollMs: 50,
+      check: async () => {
+        const value = await evaluate(readWorkspaceChip)
+        const text = typeof value === 'string' ? value : null
+        return workspaceChipError(workspace, text) ? false : text
+      },
+    }).catch(async () => {
+      const value = await evaluate(readWorkspaceChip)
+      return typeof value === 'string' ? value : null
+    })
+    report.workspace = afterChip
     const after = workspaceChipError(workspace, report.workspace)
     if (after) {
       report.provenance = after
@@ -434,22 +498,37 @@ try {
   }
   if (sessionTitle) {
     await evaluate('(() => { const b = [...document.querySelectorAll(\'button\')].find((x) => [\'Search sessions\', \'搜索会话\'].includes(x.getAttribute(\'aria-label\'))); if (b) b.click(); return true; })()')
-    await sleep(900)
-    const openedRecord = readRecord(await evaluate(`(() => {
-      const target = ${JSON.stringify(sessionTitle)};
-      const rows = [...document.querySelectorAll('[role="treeitem"]')];
-      const hit = rows.find((row) => (row.innerText || '').includes(target));
-      if (!hit) return { clicked: false, labels: rows.map((row) => (row.innerText || '').trim()).filter(Boolean).slice(0, 40) };
-      hit.click();
-      return { clicked: true };
-    })()`))
+    let sessionLabels: string[] = []
+    const sessionClicked = await waitForCondition({
+      label: `session row "${sessionTitle}"`,
+      timeoutMs: 5000,
+      pollMs: 80,
+      check: async () => {
+        const rec = readRecord(await evaluate(`(() => {
+          const target = ${JSON.stringify(sessionTitle)};
+          const rows = [...document.querySelectorAll('[role="treeitem"]')];
+          const labels = rows.map((row) => (row.innerText || '').trim()).filter(Boolean).slice(0, 40);
+          const hit = rows.find((row) => (row.innerText || '').includes(target));
+          if (!hit) return { clicked: false, labels };
+          hit.click();
+          return { clicked: true };
+        })()`))
+        sessionLabels = readStringArray(rec?.labels)
+        return rec?.clicked === true ? true : false
+      },
+    }).catch(() => false)
     const sessionOpened: SessionSelection = {
-      clicked: openedRecord?.clicked === true,
-      labels: readStringArray(openedRecord?.labels),
+      clicked: sessionClicked,
+      labels: sessionLabels,
     }
     report.sessionOpened = sessionOpened
     if (!sessionOpened.clicked) throw new Error(`session ${JSON.stringify(sessionTitle)} not found; sidebar labels: ${JSON.stringify(sessionOpened.labels)}`)
-    await sleep(1500)
+    await waitForCondition({
+      label: 'selected session composer mount',
+      timeoutMs: 5000,
+      pollMs: 80,
+      check: async () => Boolean(await evaluate(`Boolean(document.querySelector(${JSON.stringify(composerSelector)}))`)),
+    }).catch(() => undefined)
   }
   if (!report.presetSeat) log('preset seat not read; continuing with the session log as provenance')
 
@@ -464,9 +543,13 @@ try {
     attempt += 1
     await evaluate('(() => { const el = document.querySelector(\'[contenteditable="true"][data-composer-input]\'); el.click(); el.focus(); })()')
     await send('Input.insertText', { text: prompt })
-    await sleep(300)
+    const enabled = await waitForCondition({
+      label: 'send button enabled after prompt input',
+      timeoutMs: 3000,
+      pollMs: 50,
+      check: async () => Boolean(await evaluate('!document.querySelector(\'button[aria-label="发送消息"], button[aria-label="Send message"]\').disabled')),
+    }).catch(() => false)
     const composerText = await evaluate('document.querySelector(\'[contenteditable="true"][data-composer-input]\').innerText')
-    const enabled = Boolean(await evaluate('!document.querySelector(\'button[aria-label="发送消息"], button[aria-label="Send message"]\').disabled'))
     if (!enabled) {
       const buttons = await evaluate('[...document.querySelectorAll(\'button\')].map((item) => ({ label: item.getAttribute(\'aria-label\'), disabled: item.disabled, ariaDisabled: item.getAttribute(\'aria-disabled\'), text: (item.innerText || \'\').trim().slice(0, 40) })).filter((item) => item.label || item.text)')
       const modal = await evaluate('(() => { const b=[...document.querySelectorAll(\'button\')].find((x)=>/^(继续|Continue)$/.test((x.innerText||\'\').trim())); if(!b) return null; const root=b.closest(\'[role=dialog],dialog,section,div\'); return { button:b.outerHTML, parent:root?root.outerHTML:null, body:document.body.innerText.slice(0,2000) }; })()')
@@ -477,25 +560,27 @@ try {
     sentAt = Date.now()
     await evaluate('document.querySelector(\'button[aria-label="发送消息"], button[aria-label="Send message"]\').click()')
 
-    const turnStart = Date.now()
-    let marker = false
-    let failure: string | null = null
-    while (Date.now() - turnStart < timeoutMs) {
-      await sleep(1500)
-      const bodyText = await evaluate('document.body.innerText')
-      text = typeof bodyText === 'string' ? bodyText : formatScalar(bodyText)
-      // The prompt itself carries the expected token, so "present" is not
-      // enough: a completed turn adds a completion/usage marker and the answer.
-      if (text.includes(expect) && completionCount(text) > usageBefore) { marker = true; break }
-      const failed = text.match(/This turn failed([\s\S]{0,300})/)
-      if (failed) {
-        failure = (failed[1] ?? '').split('\n').filter(Boolean).slice(0, 3).join(' ')
-        break
-      }
-    }
-    if (marker) break
+    const turnResult = await waitForCondition<{ readonly marker: boolean; readonly failure: string | null; readonly text: string }>({
+      label: `turn completion marker "${expect}"`,
+      timeoutMs,
+      pollMs: 250,
+      check: async () => {
+        const bodyText = await evaluate('document.body.innerText')
+        text = typeof bodyText === 'string' ? bodyText : formatScalar(bodyText)
+        // The prompt itself carries the expected token, so "present" is not
+        // enough: a completed turn adds a completion/usage marker and the answer.
+        if (text.includes(expect) && completionCount(text) > usageBefore) return { marker: true, failure: null, text }
+        const failed = text.match(/This turn failed([\s\S]{0,300})/)
+        if (failed) {
+          return { marker: false, failure: (failed[1] ?? '').split('\n').filter(Boolean).slice(0, 3).join(' '), text }
+        }
+        return false
+      },
+    }).catch(() => ({ marker: false, failure: null as string | null, text }))
+    text = turnResult.text
+    if (turnResult.marker) break
 
-    const missingMatch = failure ? /working-directory: directory does not exist: "([^"]+)"/.exec(failure) : null
+    const missingMatch = turnResult.failure ? /working-directory: directory does not exist: "([^"]+)"/.exec(turnResult.failure) : null
     if (missingMatch && attempt === 1) {
       const missing = missingMatch[1] ?? ''
       log(`workspace missing (${missing}); creating it and retrying once`)
@@ -503,7 +588,7 @@ try {
       failureText = null
       continue
     }
-    failureText = failure ?? 'no answer before timeout'
+    failureText = turnResult.failure ?? 'no answer before timeout'
     break
   }
 

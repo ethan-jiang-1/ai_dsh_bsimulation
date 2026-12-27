@@ -22,6 +22,54 @@ import { connectPage, parseSetCookies, readNumber, readRecord, sleep, type CdpPa
 
 export { allocateFreePort, resolveChromeBin }
 
+/** Options for bounded asynchronous condition polling in E2E probes. */
+export interface WaitForConditionOptions<T> {
+  readonly label: string
+  readonly check: () => Promise<T | null | undefined | false> | T | null | undefined | false
+  readonly timeoutMs: number
+  readonly pollMs?: number | undefined
+  readonly retryOnThrow?: boolean | undefined
+  readonly diagnostics?: (() => Promise<string> | string) | undefined
+}
+
+/**
+ * Poll `check()` immediately and then every `pollMs` (default 50ms, min 10ms)
+ * until it returns a non-false, non-nullish value or `timeoutMs` elapses.
+ * Throws an actionable timeout error including `label`, `timeoutMs`, last error
+ * (when `retryOnThrow: true`), and safely captured `diagnostics?.()`.
+ */
+export async function waitForCondition<T>(opts: WaitForConditionOptions<T>): Promise<T> {
+  const pollMs = Math.max(10, opts.pollMs ?? 50)
+  const deadline = Date.now() + Math.max(0, opts.timeoutMs)
+  let lastError: unknown = null
+  let hasError = false
+  for (;;) {
+    try {
+      const value = await opts.check()
+      if (value !== false && value !== null && value !== undefined) return value
+    } catch (error) {
+      if (!opts.retryOnThrow) throw error
+      lastError = error
+      hasError = true
+    }
+    const remaining = deadline - Date.now()
+    if (remaining <= 0) break
+    await sleep(Math.min(pollMs, remaining))
+  }
+  let diag = ''
+  if (opts.diagnostics) {
+    try {
+      diag = await opts.diagnostics()
+    } catch (diagErr) {
+      diag = `diagnostics failed: ${diagErr instanceof Error ? diagErr.message : String(diagErr)}`
+    }
+  }
+  const parts = [`Timed out waiting for ${opts.label} after ${opts.timeoutMs}ms`]
+  if (hasError) parts.push(`lastError=${lastError instanceof Error ? lastError.message : String(lastError)}`)
+  if (diag) parts.push(`diagnostics=${diag}`)
+  throw new Error(parts.join(' | '))
+}
+
 
 /** A rectangle as a browser reports it. */
 export interface OracleRect {
@@ -427,7 +475,8 @@ export async function launchHeadlessChrome({
         )
         if (!ok) throw new Error(`page did not mount within ${waitMs}ms`)
         if (dismissNotice) {
-          await sleep(200)
+          // One bounded settle frame for late-mounted preview notice buttons before final dismiss check.
+          await sleep(100)
           await dismissPreviewNotice()
         }
       }
