@@ -95,6 +95,7 @@
 | `slot` | `conversation.hero.options` | `packages/bizsim-pack/src/client/contract/enhancements.tsx` |
 | `slot` | `conversation.input.dock` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `conversation.input.left` | `packages/bizsim-pack/src/client/registration.tsx` |
+| `slot` | `conversation.input.placeholder` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `conversation.session.header.utilities` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `conversation.view` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `main` | `packages/bizsim-pack/src/client/registration.tsx` |
