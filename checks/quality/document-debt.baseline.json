@@ -2,7 +2,7 @@
   "format": 1,
   "maxPackLintAllow": 42,
   "errorSwallowCeilings": {
-    "emptyCatch": 59,
+    "emptyCatch": 45,
     "catchContinue": 6,
     "catchStringSentinel": 7,
     "dotCatchSwallow": 10,

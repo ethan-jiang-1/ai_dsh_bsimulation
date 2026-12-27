@@ -407,3 +407,100 @@ test('host plugin provides ctx.bizsim service on a real Cordis Context and unreg
   await remount.dispose()
   assert.equal(ctx.get('bizsim'), undefined)
 })
+
+test('host plugin clears admitConnection on connection disposal, fails closed with 401, and recovers on re-provide', async () => {
+  type TestReq = {
+    method?: string
+    url?: string
+    [Symbol.asyncIterator](): AsyncGenerator<Buffer, void, unknown>
+  }
+  type TestRes = { writeHead: (status: number, headers?: Record<string, string>) => void; end: (body?: string) => void }
+  type TestRouteDef = { path: string; handler: (req: TestReq, res: TestRes) => unknown }
+
+  const ctx = new CordisContext()
+  const routes = new Map<string, TestRouteDef>()
+  const serviceCtx = ctx as { provide: (name: string, val: unknown) => void }
+  serviceCtx.provide('webServer', {
+    register: (def: TestRouteDef) => {
+      routes.set(def.path, def)
+      return () => { routes.delete(def.path) }
+    },
+  })
+
+  let activeCalls = 0
+  let staleCalls = 0
+  const connectionProvider = (tag: 'first' | 'second') => ({
+    apply: (child: Context) => {
+      const p = child as { provide: (name: string, val: unknown) => void }
+      p.provide('connection', {
+        admit: () => {
+          if (tag === 'first') activeCalls += 1
+          return { peer: { id: tag } }
+        },
+      })
+      p.provide('connection.authentication', {})
+    },
+  })
+
+  const staleProvider = {
+    apply: (child: Context) => {
+      const p = child as { provide: (name: string, val: unknown) => void }
+      p.provide('connection', {
+        admit: () => {
+          staleCalls += 1
+          return { peer: { id: 'stale' } }
+        },
+      })
+      p.provide('connection.authentication', {})
+    },
+  }
+
+  const hostFiber = ctx.plugin({ apply: applyHost })
+  const connFiber1 = ctx.plugin(staleProvider)
+  await hostFiber.await()
+  await connFiber1.await()
+
+  const callSettingsPost = async (body = '{}') => {
+    const entry = routes.get('/bizsim/run-settings')
+    assert.ok(entry, 'run-settings route must be registered')
+    const out = { status: 0, raw: '' }
+    const req: TestReq = {
+      method: 'POST',
+      url: '/bizsim/run-settings',
+      async *[Symbol.asyncIterator]() {
+        yield Buffer.from(body)
+      },
+    }
+    const res: TestRes = {
+      writeHead: (status: number) => { out.status = status },
+      end: (payload = '') => { out.raw = payload },
+    }
+    await entry.handler(req, res)
+    return out
+  }
+
+  // While connection is provided, POST passes auth and reaches payload validation (400 invalid-settings-payload).
+  const before = await callSettingsPost('{}')
+  assert.equal(before.status, 400, before.raw)
+  assert.match(before.raw, /invalid-settings-payload/)
+  assert.equal(staleCalls, 1)
+
+  // Disposing connection clears admitConnection; write route fails closed with 401 and never invokes stale closure.
+  await connFiber1.dispose()
+  const whileDisposed = await callSettingsPost('{}')
+  assert.equal(whileDisposed.status, 401, whileDisposed.raw)
+  assert.match(whileDisposed.raw, /"code":"unauthorized"/)
+  assert.equal(staleCalls, 1, 'disposed connection closure must never be called again')
+
+  // Re-providing connection re-runs connectionChild.effect and restores admission.
+  const connFiber2 = ctx.plugin(connectionProvider('first'))
+  await connFiber2.await()
+  const after = await callSettingsPost('{}')
+  assert.equal(after.status, 400, after.raw)
+  assert.match(after.raw, /invalid-settings-payload/)
+  assert.equal(activeCalls, 1)
+  assert.equal(staleCalls, 1)
+
+  await connFiber2.dispose()
+  await hostFiber.dispose()
+})

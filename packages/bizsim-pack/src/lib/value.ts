@@ -23,6 +23,11 @@ export function errorCodeOf(error: unknown): string | undefined {
     : undefined
 }
 
+/** Create an Error carrying a stable machine-readable `.code` without changing its message. */
+export function codedError(code: string, message: string): Error & { code: string } {
+  return Object.assign(new Error(message), { code })
+}
+
 /** Extract a human-readable error message from an unknown thrown value. */
 export function errorMessageOf(error: unknown): string {
   return error instanceof Error ? error.message : asText(error)

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { isRenderableRun } from './read.ts'
 import { canonicalPath, dshHomeRoots, insidePath, RUN_SET_MARKER } from './paths.ts'
-import { errorCodeOf } from './value.ts'
+import { codedError, errorCodeOf } from './value.ts'
 
 export type ResolvedTargetSource = 'argument' | 'env' | 'setup' | 'ancestor'
 
@@ -62,7 +62,7 @@ export function qualifiesAsWorkspace(dir: string): boolean {
 
 /** A typed refusal: `code` is what the routes and doctor report. */
 function runSetRefusal(code: string, message: string): Error & { code: string } {
-  return Object.assign(new Error(message), { code })
+  return codedError(code, message)
 }
 
 /**
@@ -121,7 +121,10 @@ function assertNotInsideRunBundle(resolved: string, shown: string = resolved): v
   let ancestor = path.dirname(canonicalPath(resolved))
   for (;;) {
     if (fs.existsSync(path.join(ancestor, 'state.json'))) {
-      throw new Error(`workspace ${shown} is inside an existing run bundle (${ancestor}); choose a project directory outside it`)
+      throw codedError(
+        'workspace-in-run-bundle',
+        `workspace ${shown} is inside an existing run bundle (${ancestor}); choose a project directory outside it`,
+      )
     }
     const parent = path.dirname(ancestor)
     if (parent === ancestor) break
@@ -135,10 +138,14 @@ function refuseRunSet(resolved: string, shown: string = resolved): void {
   if (isRenderableRun(canonical)) {
     const parent = path.dirname(canonical)
     const project = path.basename(parent) === 'runs' ? path.dirname(parent) : parent
-    throw new Error(`workspace ${shown} is a run bundle, not a project directory; pass ${project} as the workspace`)
+    throw codedError(
+      'run-bundle-as-workspace',
+      `workspace ${shown} is a run bundle, not a project directory; pass ${project} as the workspace`,
+    )
   }
   if (qualifiesAsRunSet(canonical) && !qualifiesAsWorkspace(canonical)) {
-    throw new Error(
+    throw codedError(
+      'run-set-as-workspace',
       `workspace ${shown} is a run set, not a project directory; pass ${path.dirname(resolved)}`,
     )
   }
@@ -156,9 +163,9 @@ export function workspaceOfInput(
   try {
     stat = fs.statSync(resolved)
   } catch {
-    throw new Error(`workspace ${value} does not exist; create it first or pass an existing directory`)
+    throw codedError('workspace-missing', `workspace ${value} does not exist; create it first or pass an existing directory`)
   }
-  if (!stat.isDirectory()) throw new Error(`workspace ${value} is not a directory`)
+  if (!stat.isDirectory()) throw codedError('workspace-not-directory', `workspace ${value} is not a directory`)
   // Keep the caller's spelling in the answer: a read path must not rewrite the
   // directory a user typed. The run-set path is validated before `refuseRunSet`
   // reads it, so even that predicate cannot follow a link.
@@ -173,9 +180,17 @@ function requireDirectory(value: string, label: string): string {
   try {
     stat = fs.statSync(resolved)
   } catch {
-    throw new Error(`${label} ${value} does not exist; create it first or pass an existing directory`)
+    throw codedError(
+      label === 'workspace' ? 'workspace-missing' : 'target-missing',
+      `${label} ${value} does not exist; create it first or pass an existing directory`,
+    )
   }
-  if (!stat.isDirectory()) throw new Error(`${label} ${value} is not a directory`)
+  if (!stat.isDirectory()) {
+    throw codedError(
+      label === 'workspace' ? 'workspace-not-directory' : 'target-not-directory',
+      `${label} ${value} is not a directory`,
+    )
+  }
   return resolved
 }
 
@@ -221,7 +236,7 @@ export function resolveTarget({
 /** The pack/home/DSH-root refusals, shared by existing and to-be-created paths. */
 function refuseProtected(target: string, { packRoot, home }: WorkspaceBoundaryOptions): void {
   if (packRoot && insidePath(packRoot, target)) {
-    throw new Error(`workspace ${target} is inside the pack (${packRoot}); choose a project directory outside it`)
+    throw codedError('workspace-in-pack', `workspace ${target} is inside the pack (${packRoot}); choose a project directory outside it`)
   }
   const homes: string[] = []
   if (home) homes.push(path.resolve(home))
@@ -230,10 +245,10 @@ function refuseProtected(target: string, { packRoot, home }: WorkspaceBoundaryOp
   }
   for (const homeRoot of homes) {
     if (insidePath(homeRoot, target)) {
-      throw new Error(`workspace ${target} is inside the DSH home (${homeRoot}); choose a project directory outside it`)
+      throw codedError('workspace-in-home', `workspace ${target} is inside the DSH home (${homeRoot}); choose a project directory outside it`)
     }
     if (insidePath(target, homeRoot)) {
-      throw new Error(`DSH home ${homeRoot} is inside the workspace (${target}); choose a project directory outside it`)
+      throw codedError('workspace-in-home', `DSH home ${homeRoot} is inside the workspace (${target}); choose a project directory outside it`)
     }
     for (const [label, guarded] of [
       ['profiles tree', path.join(homeRoot, 'profiles')],
@@ -242,7 +257,10 @@ function refuseProtected(target: string, { packRoot, home }: WorkspaceBoundaryOp
       ['workspace documents', path.join(homeRoot, 'workspace-documents')],
     ] as const) {
       if (insidePath(guarded, target)) {
-        throw new Error(`workspace ${target} is inside the ${label} (${guarded}); choose a project directory outside it`)
+        throw codedError(
+          'workspace-in-protected-root',
+          `workspace ${target} is inside the ${label} (${guarded}); choose a project directory outside it`,
+        )
       }
     }
   }
@@ -253,7 +271,7 @@ function refuseProtected(target: string, { packRoot, home }: WorkspaceBoundaryOp
  */
 export function assertWorkspaceBoundary(target: string, { packRoot, home }: WorkspaceBoundaryOptions = {}): string {
   if (path.dirname(target) === target) {
-    throw new Error(`workspace ${target} is the filesystem root; choose a project directory`)
+    throw codedError('workspace-root', `workspace ${target} is the filesystem root; choose a project directory`)
   }
   assertNotInsideRunBundle(target)
   refuseProtected(target, { packRoot, home })
@@ -281,12 +299,13 @@ export function assertWorkspace(dir: string, { packRoot, home, create = false }:
     return target
   }
   if (path.dirname(target) === target) {
-    throw new Error(`workspace ${target} is the filesystem root; choose a project directory`)
+    throw codedError('workspace-root', `workspace ${target} is the filesystem root; choose a project directory`)
   }
   if (fs.existsSync(path.join(target, 'state.json'))) {
     const parent = path.dirname(target)
     const project = path.basename(parent) === 'runs' ? path.dirname(parent) : parent
-    throw new Error(
+    throw codedError(
+      'run-bundle-as-workspace',
       `workspace ${target} is a run bundle, not a project directory; pass ${project} as the workspace`,
     )
   }

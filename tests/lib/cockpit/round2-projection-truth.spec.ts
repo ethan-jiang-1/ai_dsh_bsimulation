@@ -184,5 +184,10 @@ test('present.jsonl receiptCount ignores corrupt and non-FINAL lines', () => {
     path.join(runDir, 'logs/present.jsonl'),
     'not json\n{"foo":"bar"}\n\n{"session_id":"other","path":"basis/BASIS.md"}\n',
   )
-  assert.equal(buildProjection(runDir).publish.receiptCount, 0)
+  const projection = buildProjection(runDir)
+  assert.equal(projection.publish.receiptCount, 0)
+  assert.ok(
+    projection.errors.some(line => line.includes('logs/present.jsonl: ignored 1 corrupt JSONL line(s)')),
+    `expected corrupt JSONL line to be reported in projection.errors: ${JSON.stringify(projection.errors)}`,
+  )
 })

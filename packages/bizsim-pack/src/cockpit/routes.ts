@@ -47,7 +47,7 @@ import {
 } from '../lib/workspace.ts'
 import { LOCALE_VALUES, readRunSettingsResult, writeRunSettings } from '../lib/run-settings.ts'
 import { ingestToInbox } from '../lib/ingest.ts'
-import { asText, errorCodeOf, errorMessageOf, isRecord } from '../lib/value.ts'
+import { asText, codedError, errorCodeOf, errorMessageOf, isRecord } from '../lib/value.ts'
 
 /** Raw-body ceiling for the bounded cases request. */
 const MAX_CASE_BODY_BYTES = 256 * 1024
@@ -697,6 +697,45 @@ function redactCockpitFsError(code: string | undefined, rawMessage: string): str
   return null
 }
 
+const NEW_CASE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  'symlink-runs': 'symlinked runs directory is refused',
+  'runs-not-directory': 'runs path is not a directory',
+  'case-exists': 'case already exists for that slug',
+  'workspace-in-home': 'workspace is inside the DSH home; choose a project directory outside it',
+  'run-bundle-as-workspace': 'workspace is a run bundle, not a project directory',
+  'run-set-as-workspace': 'workspace is a run set, not a project directory',
+  'workspace-missing': 'workspace is unavailable or protected',
+  'workspace-not-directory': 'workspace is unavailable or protected',
+  'workspace-in-pack': 'workspace is unavailable or protected',
+  'workspace-in-protected-root': 'workspace is unavailable or protected',
+  'workspace-in-run-bundle': 'workspace is unavailable or protected',
+  'workspace-root': 'workspace is unavailable or protected',
+}
+
+const WORKSPACE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  'workspace-required': 'workspace is unavailable; create it first or pass an existing directory',
+  'workspace-not-absolute': 'workspace must be an absolute path',
+  'run-bundle-as-workspace': 'workspace is a run bundle, not a project directory',
+  'run-set-as-workspace': 'workspace is a run set, not a project directory',
+  'workspace-missing': 'workspace is unavailable; create it first or pass an existing directory',
+  'workspace-not-directory': 'workspace is unavailable; create it first or pass an existing directory',
+  'workspace-in-pack': 'workspace is unavailable; create it first or pass an existing directory',
+  'workspace-in-home': 'workspace is unavailable; create it first or pass an existing directory',
+  'workspace-in-protected-root': 'workspace is unavailable; create it first or pass an existing directory',
+  'workspace-in-run-bundle': 'workspace is unavailable; create it first or pass an existing directory',
+  'workspace-root': 'workspace is unavailable; create it first or pass an existing directory',
+}
+
+const ACCEPT_PACK_ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  'pack-already-matched': 'case already matches the running pack',
+  'pack-already-accepted': 'case already accepted the running pack',
+  'unsupported-schema': 'case schema version is outside this pack\'s supported range',
+}
+
+function mappedMessage(table: Readonly<Record<string, string>>, code: string | undefined): string | undefined {
+  return code !== undefined && Object.prototype.hasOwnProperty.call(table, code) ? table[code] : undefined
+}
+
 function newCaseRoute(
   ctx: CockpitRouteContext,
   defaultWorkspaceConfig?: CockpitDefaultWorkspaceConfig,
@@ -726,21 +765,7 @@ function newCaseRoute(
       const rawMessage = errorMessageOf(error)
       emitHostTrace(ctx, 'bizsim:cockpit', 'warn', { kind: 'cockpit.cases.new', code, message: rawMessage })
       const fsError = redactCockpitFsError(code, rawMessage)
-      const portable = fsError ?? (code === 'symlink-runs'
-        ? 'symlinked runs directory is refused'
-        : code === 'runs-not-directory'
-          ? 'runs path is not a directory'
-          : /already exists/i.test(rawMessage)
-            ? 'case already exists for that slug'
-            : /inside the DSH home/i.test(rawMessage)
-              ? 'workspace is inside the DSH home; choose a project directory outside it'
-              : /run bundle, not a project directory/i.test(rawMessage)
-                ? 'workspace is a run bundle, not a project directory'
-                : /run set, not a project directory/i.test(rawMessage)
-                  ? 'workspace is a run set, not a project directory'
-                  : /workspace/i.test(rawMessage) && /(?:does not exist|not a directory|inside|root|protected)/i.test(rawMessage)
-                    ? 'workspace is unavailable or protected'
-                    : rawMessage)
+      const portable = fsError ?? mappedMessage(NEW_CASE_ERROR_MESSAGES, code) ?? rawMessage
       send(res, 400, code !== undefined ? { error: portable, code } : { error: portable })
     }
   }
@@ -789,9 +814,9 @@ function workspaceOfRequest(
   defaultWorkspaceConfig?: CockpitDefaultWorkspaceConfig,
 ): string {
   const raw = payload?.workspace ?? url.searchParams.get('workspace')
-  if (typeof raw !== 'string' || raw.trim() === '') throw new Error('workspace is required')
+  if (typeof raw !== 'string' || raw.trim() === '') throw codedError('workspace-required', 'workspace is required')
   const trimmed = raw.trim()
-  if (!path.isAbsolute(trimmed)) throw new Error('workspace must be an absolute path')
+  if (!path.isAbsolute(trimmed)) throw codedError('workspace-not-absolute', 'workspace must be an absolute path')
   const { home } = resolveHostHomeAndProfile(ctx, {
     home: defaultWorkspaceConfig?.home,
     env: defaultWorkspaceConfig?.env ?? process.env,
@@ -838,10 +863,12 @@ function runSettingsRoute(
         }
         send(res, 200, { settings: result.settings })
       } catch (error) {
+        const code = errorCodeOf(error)
         const message = errorMessageOf(error)
-        emitHostTrace(ctx, 'bizsim:cockpit', 'warn', { kind: 'cockpit.run-settings', message })
+        emitHostTrace(ctx, 'bizsim:cockpit', 'warn', { kind: 'cockpit.run-settings', code, message })
         send(res, 400, {
-          error: /absolute/i.test(message) ? message : 'workspace is unavailable; create it first or pass an existing directory',
+          error: mappedMessage(WORKSPACE_ERROR_MESSAGES, code)
+            ?? 'workspace is unavailable; create it first or pass an existing directory',
           code: 'invalid-workspace',
         })
       }
@@ -905,15 +932,9 @@ function runSettingsRoute(
         })
         return
       }
-      if (!code && /workspace/i.test(rawMessage)) {
-        const portable = /run bundle, not a project directory/i.test(rawMessage)
-          ? 'workspace is a run bundle, not a project directory'
-          : /run set, not a project directory/i.test(rawMessage)
-            ? 'workspace is a run set, not a project directory'
-            : /absolute/i.test(rawMessage)
-              ? rawMessage
-              : 'workspace is unavailable; create it first or pass an existing directory'
-        send(res, 400, { error: portable, code: 'invalid-workspace' })
+      const workspaceError = mappedMessage(WORKSPACE_ERROR_MESSAGES, code)
+      if (workspaceError !== undefined) {
+        send(res, 400, { error: workspaceError, code: 'invalid-workspace' })
         return
       }
       const fsError = redactCockpitFsError(code, rawMessage)
@@ -1183,12 +1204,12 @@ function intakeImportRoute(
     try {
       workspace = workspaceOfRequest(ctx, url, payload, defaultWorkspaceConfig)
     } catch (error) {
+      const code = errorCodeOf(error)
       const rawMessage = errorMessageOf(error)
-      emitHostTrace(ctx, 'bizsim:cockpit', 'warn', { kind: 'cockpit.intake.import', message: rawMessage })
+      emitHostTrace(ctx, 'bizsim:cockpit', 'warn', { kind: 'cockpit.intake.import', code, message: rawMessage })
       send(res, 400, {
-        error: /absolute/i.test(rawMessage)
-          ? rawMessage
-          : 'workspace is unavailable; create it first or pass an existing directory',
+        error: mappedMessage(WORKSPACE_ERROR_MESSAGES, code)
+          ?? 'workspace is unavailable; create it first or pass an existing directory',
         code: 'invalid-workspace',
       })
       return
@@ -1277,18 +1298,14 @@ function acceptPackRoute(
         },
       })
     } catch (error) {
+      const code = errorCodeOf(error)
       const rawMessage = errorMessageOf(error)
       emitHostTrace(ctx ?? { get: () => undefined }, 'bizsim:cockpit', 'warn', {
         kind: 'cockpit.accept-pack',
+        code,
         message: rawMessage,
       })
-      const portable = /already matches/i.test(rawMessage)
-        ? 'case already matches the running pack'
-        : /already accepted/i.test(rawMessage)
-          ? 'case already accepted the running pack'
-          : /supported range/i.test(rawMessage)
-            ? 'case schema version is outside this pack\'s supported range'
-            : 'pack acceptance was refused'
+      const portable = mappedMessage(ACCEPT_PACK_ERROR_MESSAGES, code) ?? 'pack acceptance was refused'
       send(res, 400, { error: portable, code: 'accept-pack-refused' })
     }
   }

@@ -17,7 +17,14 @@ import {
 } from './present-receipt.ts'
 import { describeSessionLookup, findSessionEvent, SUPPORTED_GENERATIONS, type SessionEventRecord } from './session-log.ts'
 import { checkPev } from './gates/pev.ts'
-import { effectiveStateSchemaVersion, mutateStateWithAudit, readState, type RunState } from './state.ts'
+import {
+  effectiveStateSchemaVersion,
+  isBlockedRunState,
+  isClosedRunState,
+  mutateStateWithAudit,
+  readState,
+  type RunState,
+} from './state.ts'
 import { traceSummaryDocument } from './trace.ts'
 import { assertNever } from '../shared/contracts.ts'
 import { asText, errorMessageOf, isRecord } from './value.ts'
@@ -286,11 +293,11 @@ export function publishRun(runDir: string): RunState {
   assertAgentPack(runDir)
   const state = readState(runDir)
   if (state.status === 'accepted_working_view') fail(runDir, 'cannot publish: run is already accepted_working_view (published)')
-  if (state.status === 'blocked' || state.status === 'superseded') {
+  if (isBlockedRunState(state)) {
     fail(runDir, `cannot publish: status is ${state.status}; resolve or start a new run`)
   }
-  if (state.phase !== 'closed') fail(runDir, `cannot publish: phase is ${state.phase}, expected closed`)
-  if (state.status !== 'closed_unpublished') {
+  if (!isClosedRunState(state)) {
+    if (state.phase !== 'closed') fail(runDir, `cannot publish: phase is ${state.phase}, expected closed`)
     fail(runDir, `cannot publish: status is ${state.status}, expected closed_unpublished`)
   }
   let final: ReturnType<typeof finalFile>

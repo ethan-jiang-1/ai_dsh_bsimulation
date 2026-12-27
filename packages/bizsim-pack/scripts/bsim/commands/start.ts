@@ -15,7 +15,7 @@ import {
   setupProfiles,
 } from '../env.ts'
 import { assertWorkspace } from '../workspace.ts'
-import { errorMessageOf } from '../../../src/lib/value.ts'
+import { errorCodeOf, errorMessageOf } from '../../../src/lib/value.ts'
 
 function resolveStartWorkspace({
   explicit,
@@ -116,8 +116,10 @@ export const start = {
       process.on(signal, () => {
         try {
           child.kill(signal)
-        } catch {
-          /* the child may have exited already */
+        } catch (error) {
+          if (errorCodeOf(error) !== 'ESRCH') {
+            process.stderr.write(`bsim: signal ${signal} failed: ${errorMessageOf(error)}\n`)
+          }
         }
       })
     }

@@ -21,7 +21,7 @@ import { writeRunCli, writeRunMd, writeRunRecord } from '../../../src/lib/init.t
 import { scanFences } from '../../../src/lib/document.ts'
 import { sectionBody } from '../../../src/lib/md.ts'
 import { declaredRecordVersion } from '../../../src/lib/gates/record.ts'
-import { caseFiles } from '../../../src/lib/read.ts'
+import { caseFiles, isArtifactReadError } from '../../../src/lib/read.ts'
 import { nowIso, readState, writeCurrent, writeStateAtomic } from '../../../src/lib/state.ts'
 import { writeAtomic } from '../../../src/lib/write.ts'
 
@@ -38,8 +38,9 @@ function sourceQuestion(runDir: string): string {
       const body = sectionBody(files.read('RUN.md'), 'Decision question')
       if (body) return body.replace(/\s+/g, ' ').trim()
     }
-  } catch {
-    // Fall back to the confirmation-aware reader for a malformed source.
+  } catch (error) {
+    // Fall back to the confirmation-aware reader for an unreadable source file.
+    if (!isArtifactReadError(error)) throw error
   }
   return readQuestion(runDir)
 }

@@ -15,7 +15,7 @@ import { compareAgentPack } from '../lib/pack-id.ts'
 import { findPresentReceipt } from '../lib/present-receipt.ts'
 import { caseFiles, isArtifactReadError, readJsonObject } from '../lib/read.ts'
 import { researchApprovalOf } from '../lib/research.ts'
-import { effectiveStateSchemaVersion, simulationMethodOf, type RunState } from '../lib/state.ts'
+import { effectiveStateSchemaVersion, isClosedRunState, simulationMethodOf, type RunState } from '../lib/state.ts'
 import { fsFailureClauseOf, isRecord } from '../lib/value.ts'
 import {
   buildMaterialsReadability,
@@ -208,6 +208,7 @@ function collectPublishState(
   const receiptFile = path.join(runDir, 'logs/present.jsonl')
   try {
     if (files.exists(receiptFile)) {
+      let corruptLines = 0
       const lines = files.read(receiptFile).split('\n').filter(line => line.trim() !== '')
       for (const line of lines) {
         try {
@@ -219,8 +220,12 @@ function collectPublishState(
             receiptCount += 1
           }
         } catch {
-          // Ignore corrupt JSONL lines in receipt count.
+          // Count corrupt JSONL lines and report once per file after the scan.
+          corruptLines += 1
         }
+      }
+      if (corruptLines > 0) {
+        noteContentError(errors, `logs/present.jsonl: ignored ${corruptLines} corrupt JSONL line(s)`)
       }
       const sessionId = typeof state.session_id === 'string' && state.session_id.trim() !== '' ? state.session_id : null
       if (sessionId !== null) {
@@ -231,8 +236,9 @@ function collectPublishState(
     recordReadFailure(errors, 'logs/present.jsonl', error)
   }
   const status = typeof state.status === 'string' ? state.status : ''
-  const closedUnpublished = state.phase === 'closed' && status === 'closed_unpublished'
-  const acceptedWorkingView = state.phase === 'closed' && status === 'accepted_working_view'
+  const closed = isClosedRunState(state)
+  const closedUnpublished = closed && state.status === 'closed_unpublished'
+  const acceptedWorkingView = closed && state.status === 'accepted_working_view'
   const finalIsFile = finalInfo.exists && !errors.readErrors.some(line => /^deliverables\/FINAL\.md:/.test(line))
   const verified = finalReceipt && finalIsFile
   return acceptedWorkingView

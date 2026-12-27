@@ -110,8 +110,11 @@ function resolveDoctorWorkspace(requestedWorkspace: unknown): {
       if (fs.statSync(root).isDirectory()) {
         return { workspace: root, runSet: path.join(root, 'runs'), error: null }
       }
-    } catch {
-      /* fall through to the refusal */
+    } catch (statError) {
+      const statCode = errorCodeOf(statError)
+      if (statCode !== 'ENOENT' && statCode !== 'ENOTDIR') {
+        return { workspace: null, runSet: null, error: `${errorMessageOf(statError)} (${statCode ?? 'stat-failed'})` }
+      }
     }
     return { workspace: null, runSet: null, error: errorMessageOf(error) }
   }

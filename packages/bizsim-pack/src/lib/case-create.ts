@@ -12,7 +12,7 @@ import {
 } from './case-ops.ts'
 import { RUN_SET_MARKER, packRoot } from './paths.ts'
 import { RUN_TYPES } from './state.ts'
-import { errorCodeOf } from './value.ts'
+import { codedError, errorCodeOf } from './value.ts'
 import { runSetDir } from './workspace.ts'
 
 /**
@@ -139,7 +139,7 @@ export function runWithNewCaseReservation(
       ownsMarker = true
     } catch (error) {
       if (errorCodeOf(error) !== 'EEXIST') throw error
-      if (markerOwnerAlive(claimMarker)) throw new Error(`case already exists: ${runDir}`)
+      if (markerOwnerAlive(claimMarker)) throw codedError('case-exists', `case already exists: ${runDir}`)
       removePathForce(claimMarker)
       writeExclusiveFile(claimMarker, `${process.pid}\n`, 0o600)
       ownsMarker = true
@@ -149,9 +149,9 @@ export function runWithNewCaseReservation(
     } catch (error) {
       if (errorCodeOf(error) !== 'EEXIST') throw error
       if (lstatOrNull(runDir)?.isSymbolicLink()) {
-        throw new Error(`refusing to create case through symlinked directory: ${runDir}`)
+        throw codedError('symlink-case-dir', `refusing to create case through symlinked directory: ${runDir}`)
       }
-      if (listDirNames(runDir).length > 0) throw new Error(`case already exists: ${runDir}`)
+      if (listDirNames(runDir).length > 0) throw codedError('case-exists', `case already exists: ${runDir}`)
     }
 
     staging = createStagingDir(root, '.new-')

@@ -415,15 +415,20 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
     // Connection's `admit` reads its nested authentication service; Cordis
     // permits that read only from a Context that injected both services.
     child.inject?.(['connection', 'connection.authentication'], (connectionChild) => {
-      admitConnection = (request) => {
-        const raw = hostService(connectionChild, 'connection')
-        if (!isRecord(raw)) throw new Error('connection service cannot admit requests')
-        const connection = raw as { readonly admit?: (request: CockpitRouteRequest) => unknown }
-        if (typeof connection.admit !== 'function') {
-          throw new Error('connection service cannot admit requests')
+      connectionChild.effect(() => {
+        admitConnection = (request) => {
+          const raw = hostService(connectionChild, 'connection')
+          if (!isRecord(raw)) throw new Error('connection service cannot admit requests')
+          const connection = raw as { readonly admit?: (request: CockpitRouteRequest) => unknown }
+          if (typeof connection.admit !== 'function') {
+            throw new Error('connection service cannot admit requests')
+          }
+          return connection.admit(request)
         }
-        return connection.admit(request)
-      }
+        return () => {
+          admitConnection = undefined
+        }
+      }, 'bizsim: connection admission')
     })
     child.effect(
       () => registerCockpitRoutes(child, {

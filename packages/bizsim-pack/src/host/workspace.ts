@@ -206,8 +206,9 @@ export function resolveRunForSession(
     for (const candidate of runs) {
       try {
         if (sessionOwnerOf(candidate) === sessionId) return { run: candidate, source: 'owner' }
-      } catch {
+      } catch (error) {
         // An unreadable sibling bundle cannot match ownership; keep scanning.
+        logHost(ctx, 'warn', `skipping unreadable sibling run ${path.basename(candidate)} (${errorMessageOf(error)})`)
       }
     }
   }
@@ -470,8 +471,9 @@ export function markHostResetSession(ctx: unknown, sessionId: unknown): void {
   if (file === null) return
   try {
     writeKernelFileAtomic(file, `${JSON.stringify({ schema: 1, mode: 'reset', session_id: sessionId, marked_at: new Date().toISOString() })}\n`, 0o600)
-  } catch {
+  } catch (error) {
     // Memory fallback keeps active-session reset intact when state dir is unwritable.
+    logHost(ctx as HostLoggerContext, 'warn', `reset mark not written (${errorCodeOf(error) ?? errorMessageOf(error)})`)
   }
 }
 
@@ -483,8 +485,9 @@ export function clearHostResetSession(ctx: unknown, sessionId: unknown): void {
   if (file === null) return
   try {
     removePathForce(file)
-  } catch {
+  } catch (error) {
     // Best-effort mark cleanup.
+    logHost(ctx as HostLoggerContext, 'warn', `reset mark not cleared (${errorCodeOf(error) ?? errorMessageOf(error)})`)
   }
 }
 
@@ -851,8 +854,9 @@ async function enterDormantSession(
     if (mode === 'bind') {
       try {
         refreshCaseCliShims(targetRun)
-      } catch {
+      } catch (error) {
         // Best-effort shim refresh never blocks dormant session re-entry.
+        logHost(ctx, 'warn', `shim refresh skipped for ${path.basename(targetRun)} (${errorMessageOf(error)})`)
       }
     }
     const retired = mode === 'view' ? await retireViewersBestEffort(ctx, workspace, sessionId, candidates, activeSessions) : []
@@ -875,8 +879,9 @@ async function resolveLegacyRunCandidate(
         return summary.workingDirectory
       }
     }
-  } catch {
+  } catch (error) {
     // Fall through to persisted sessionQuery check.
+    logHost(ctx, 'warn', `legacy session log lookup failed for ${sessionId} (${errorMessageOf(error)})`)
   }
   const observed = await observeSessionSafely(ctx, sessionId)
   if (!observed) return null
@@ -915,8 +920,9 @@ export async function rehydrateLegacySessionDirectory(
   try {
     const current = typeof service.get === 'function' ? service.get(session) : null
     if (typeof current === 'string' && isRunDir(current)) return { rehydrated: false }
-  } catch {
+  } catch (error) {
     // Probe failure falls through cleanly.
+    logHost(ctx, 'warn', `workingDirectory probe failed for ${sessionId} (${errorMessageOf(error)})`)
   }
 
   const legacyRaw = await resolveLegacyRunCandidate(ctx, sessionId, workspace)
@@ -1025,8 +1031,9 @@ export async function enterSession(
   if (mode === 'bind') {
     try {
       refreshCaseCliShims(run)
-    } catch {
+    } catch (error) {
       // Best-effort shim refresh must never block entering a case.
+      logHost(ctx, 'warn', `shim refresh skipped for ${path.basename(run)} (${errorMessageOf(error)})`)
     }
   }
   const retired = mode === 'view' ? await retireViewersBestEffort(ctx, workspace, sessionId, candidates, activeSessions) : []
@@ -1048,8 +1055,9 @@ export function effectiveWorkingDirOf(ctx: HostWorkspaceContext | null | undefin
     const service = getHostService(ctx, 'workingDirectory')
     const fromService = service && typeof service.get === 'function' ? service.get(session) : null
     if (typeof fromService === 'string' && fromService.trim() !== '') return fromService
-  } catch {
+  } catch (error) {
     // Fall through to header.cwd when optional workingDirectory service throws.
+    logHost(ctx, 'warn', `workingDirectory.get failed (${errorMessageOf(error)})`)
   }
   const header = isRecord(session.header) ? session.header : null
   return header && typeof header.cwd === 'string' && header.cwd.trim() !== ''
@@ -1071,8 +1079,9 @@ export function sessionDirectoryOf(ctx: HostWorkspaceContext | null | undefined,
   try {
     service = getHostService(ctx, 'workingDirectory')
     fromService = service && typeof service.get === 'function' ? service.get(session) : null
-  } catch {
+  } catch (error) {
     // Fall through cleanly if the optional service throws.
+    logHost(ctx, 'warn', `workingDirectory.get failed (${errorMessageOf(error)})`)
   }
   const header = isRecord(session.header) ? session.header : null
   const headerCwd = typeof header?.cwd === 'string' && header.cwd.trim() !== '' ? header.cwd : null
@@ -1090,7 +1099,10 @@ export function sessionDirectoryOf(ctx: HostWorkspaceContext | null | undefined,
   try {
     const resolved = resolveRunForSession(session, { ctx, workingDirectory: service })
     if (typeof resolved.run === 'string') return resolved.run
-  } catch { /* no run: the host consumer must not treat the project as a run */ }
+  } catch (error) {
+    /* no run: the host consumer must not treat the project as a run */
+    logHost(ctx, 'warn', `session run resolution failed (${errorMessageOf(error)})`)
+  }
   return null
 }
 

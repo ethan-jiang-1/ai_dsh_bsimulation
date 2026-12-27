@@ -15,7 +15,7 @@ import {
   withLock,
   type RunState,
 } from './state.ts'
-import { errorCodeOf } from './value.ts'
+import { codedError, errorCodeOf } from './value.ts'
 import { readRunSetEntries, runSetDir } from './workspace.ts'
 
 const COMPAT_FALLBACK_MARKER = 'COMPAT_FALLBACK_VERBS'
@@ -105,16 +105,18 @@ export function acceptPackForRun(runDir: string): RunState {
     const state = readState(runDir)
     const version = effectiveStateSchemaVersion(runDir, state)
     if (!isSupportedSchema(version)) {
-      throw new Error(unsupportedSchemaError(version))
+      throw codedError('unsupported-schema', unsupportedSchemaError(version))
     }
     const comparison = compareAgentPack(state.agent_pack, current, state.pack_accept)
     if (comparison.status === 'match') {
-      throw new Error(
+      throw codedError(
+        'pack-already-matched',
         `case already matches ${current.name}@${current.version} (${current.digest.slice(0, 12)}); nothing to accept`,
       )
     }
     if (comparison.status === 'accepted') {
-      throw new Error(
+      throw codedError(
+        'pack-already-accepted',
         `case already accepted ${current.name}@${current.version} (${current.digest.slice(0, 12)}); nothing to accept`,
       )
     }

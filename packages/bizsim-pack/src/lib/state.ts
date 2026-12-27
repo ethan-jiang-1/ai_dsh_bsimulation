@@ -60,6 +60,48 @@ export const RUN_SCHEMA_VERSION = 14
 
 export const STATUSES = RUN_STATUSES
 
+export type PostBasisPhase = 'simulated' | 'reviewed' | 'candidates' | 'validated' | 'closed'
+
+const POST_BASIS_PHASES: ReadonlySet<RunPhase> = new Set<PostBasisPhase>([
+  'simulated',
+  'reviewed',
+  'candidates',
+  'validated',
+  'closed',
+])
+
+export type PostBasisRunState = RunState & {
+  readonly phase: PostBasisPhase
+  readonly basis_digest: string
+}
+
+export type ClosedRunState = RunState & {
+  readonly phase: 'closed'
+  readonly status: 'closed_unpublished' | 'accepted_working_view'
+}
+
+export type BlockedRunState = RunState & {
+  readonly status: 'blocked' | 'superseded'
+}
+
+/** True once a run has moved past `basis` with a non-empty recorded `basis_digest`. */
+export function isPostBasisRunState(state: RunState): state is PostBasisRunState {
+  return POST_BASIS_PHASES.has(state.phase)
+    && typeof state.basis_digest === 'string'
+    && state.basis_digest.trim() !== ''
+}
+
+/** True when a run is in `closed` phase with a publishable or published status. */
+export function isClosedRunState(state: RunState): state is ClosedRunState {
+  return state.phase === 'closed'
+    && (state.status === 'closed_unpublished' || state.status === 'accepted_working_view')
+}
+
+/** True when a run is blocked or superseded and cannot proceed or publish. */
+export function isBlockedRunState(state: RunState): state is BlockedRunState {
+  return state.status === 'blocked' || state.status === 'superseded'
+}
+
 export interface AgentPackState {
   readonly name: string
   readonly version: string

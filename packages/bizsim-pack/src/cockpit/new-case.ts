@@ -5,7 +5,7 @@ import { isDshDefaultWorkspace } from '../host/default-workspace.ts'
 import { assertWorkspace } from '../lib/workspace.ts'
 import { packRoot } from '../lib/paths.ts'
 import { readState } from '../lib/state.ts'
-import { asText } from '../lib/value.ts'
+import { asText, codedError } from '../lib/value.ts'
 import {
   assertCaseSlug,
   assertRunType,
@@ -81,19 +81,19 @@ export function createCase(
   assertCaseSlug(finalSlug)
   validateRunMdQuestion(question, normalizedRunType)
   if (typeof workspace !== 'string' || workspace.trim() === '') {
-    throw new Error('workspace is required; pass the user project directory')
+    throw codedError('workspace-required', 'workspace is required; pass the user project directory')
   }
   const trimmedWorkspace = workspace.trim()
   if (!path.isAbsolute(trimmedWorkspace)) {
-    throw new Error('workspace must be an absolute path')
+    throw codedError('workspace-not-absolute', 'workspace must be an absolute path')
   }
   const explicitHome = typeof home === 'string' && home.trim() !== '' ? home.trim() : ''
   const rawHome = explicitHome || (process.env.DSH_HOME || process.env.BSIM_HOME || '').trim()
   const resolvedHome = rawHome === '' ? undefined : path.resolve(rawHome)
   if (isDshDefaultWorkspace(trimmedWorkspace, resolvedHome)) {
-    throw Object.assign(
-      new Error('DSH default workspace does not store BizSim cases; switch to a BizSim workspace first'),
-      { code: 'dsh-default-workspace' },
+    throw codedError(
+      'dsh-default-workspace',
+      'DSH default workspace does not store BizSim cases; switch to a BizSim workspace first',
     )
   }
   const resolved = assertWorkspace(path.resolve(trimmedWorkspace), {

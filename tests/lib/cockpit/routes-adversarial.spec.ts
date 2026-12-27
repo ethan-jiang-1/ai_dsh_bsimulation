@@ -6,6 +6,11 @@ import { Readable } from 'node:stream'
 import { registerCockpitRoutes, type CockpitRouteContext, type CockpitRouteRequest, type CockpitRouteResponse, type RegisterCockpitRoutesOptions } from '../../../packages/bizsim-pack/src/cockpit/routes.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { writeRunSetMarker } from '../../../packages/bizsim-pack/src/lib/case-create.ts'
+import { createCase } from '../../../packages/bizsim-pack/src/cockpit/new-case.ts'
+import { acceptPackForRun } from '../../../packages/bizsim-pack/src/lib/pack-accept.ts'
+import { assertWorkspace } from '../../../packages/bizsim-pack/src/lib/workspace.ts'
+import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { errorCodeOf } from '../../../packages/bizsim-pack/src/lib/value.ts'
 import { BP, tempDir } from '../../helpers/paths.ts'
 
 type RouteHandler = (req: CockpitRouteRequest, res: CockpitRouteResponse) => void | Promise<void>
@@ -1133,4 +1138,110 @@ test('POST JSON routes reject arrays, primitives, and null with 400 expected a J
     const emptyObj = await callRoute(routes, endpoint, { method: 'POST', body: '{}' })
     assert.notEqual(emptyObj.json?.error, 'expected a JSON object', `${endpoint} body={} must pass JSON-object validation`)
   }
+})
+
+test('domain refusals carry stable .code values and routes map them without regex message coupling', async () => {
+  const { root, project, runs, runDir } = makeProject()
+  const home = path.join(root, 'dsh-home')
+  fs.mkdirSync(home, { recursive: true })
+  const missingDir = path.join(root, 'does-not-exist')
+  const regularFile = path.join(root, 'plain.txt')
+  fs.writeFileSync(regularFile, 'hi\n', 'utf8')
+  const insideHome = path.join(home, 'nested')
+  fs.mkdirSync(insideHome, { recursive: true })
+
+  // Direct domain .code contract checks (messages preserved verbatim).
+  const checkCode = (fn: () => unknown, expectedCode: string, expectedMessage: RegExp) => {
+    let caught: unknown
+    try { fn() } catch (error) { caught = error }
+    assert.ok(caught instanceof Error, `expected Error with code ${expectedCode}`)
+    assert.equal(errorCodeOf(caught), expectedCode)
+    assert.match(caught.message, expectedMessage)
+  }
+
+  checkCode(() => createCase({ question: 'q', bpText: 'bp', slug: 'alpha', workspace: '' }), 'workspace-required', /workspace is required/)
+  checkCode(() => createCase({ question: 'q', bpText: 'bp', slug: 'alpha', workspace: 'relative/path' }), 'workspace-not-absolute', /absolute path/)
+  checkCode(() => createCase({ question: 'q', bpText: 'bp', slug: 'alpha', workspace: project, home }), 'case-exists', /already exists/)
+  checkCode(() => assertWorkspace(runDir, { home }), 'run-bundle-as-workspace', /run bundle, not a project directory/)
+  checkCode(() => assertWorkspace(runs, { home }), 'run-set-as-workspace', /run set, not a project directory/)
+  checkCode(() => assertWorkspace(missingDir, { home }), 'workspace-missing', /does not exist/)
+  checkCode(() => assertWorkspace(regularFile, { home }), 'workspace-not-directory', /not a directory/)
+  checkCode(() => assertWorkspace(insideHome, { home }), 'workspace-in-home', /inside the DSH home/)
+  checkCode(() => assertWorkspace(path.parse(root).root, { home }), 'workspace-root', /filesystem root/)
+  checkCode(() => acceptPackForRun(runDir), 'pack-already-matched', /already matches/)
+
+  const oldSchemaRun = path.join(runs, 'case-old-schema')
+  initRun({ runDir: oldSchemaRun, bpPath: BP, runType: 'decision_review' })
+  mutateState(oldSchemaRun, (draft) => { draft.run_schema_version = 1 })
+  checkCode(() => acceptPackForRun(oldSchemaRun), 'unsupported-schema', /supported range/)
+
+  const { routes } = makeRouter({ connection: { admit: () => ({ peer: {} }) } })
+
+  // /bizsim/cases/new maps case-exists, run-bundle-as-workspace, run-set-as-workspace, workspace-in-home.
+  const dupCase = await callRoute(routes, '/bizsim/cases/new', {
+    method: 'POST',
+    body: { question: 'q', slug: 'alpha', bpText: 'bp', workspace: project },
+  })
+  assert.equal(dupCase.status, 400)
+  assert.equal(dupCase.json?.code, 'case-exists')
+  assert.equal(dupCase.json?.error, 'case already exists for that slug')
+
+  const bundleCase = await callRoute(routes, '/bizsim/cases/new', {
+    method: 'POST',
+    body: { question: 'q', slug: 'beta', bpText: 'bp', workspace: runDir },
+  })
+  assert.equal(bundleCase.status, 400)
+  assert.equal(bundleCase.json?.code, 'run-bundle-as-workspace')
+  assert.equal(bundleCase.json?.error, 'workspace is a run bundle, not a project directory')
+
+  const setCase = await callRoute(routes, '/bizsim/cases/new', {
+    method: 'POST',
+    body: { question: 'q', slug: 'gamma', bpText: 'bp', workspace: runs },
+  })
+  assert.equal(setCase.status, 400)
+  assert.equal(setCase.json?.code, 'run-set-as-workspace')
+  assert.equal(setCase.json?.error, 'workspace is a run set, not a project directory')
+
+  // /bizsim/run-settings preserves public code invalid-workspace while mapping workspace-not-absolute & run-bundle.
+  const relSettings = await callRoute(routes, '/bizsim/run-settings', {
+    method: 'GET',
+    query: 'workspace=relative/dir',
+  })
+  assert.equal(relSettings.status, 400)
+  assert.equal(relSettings.json?.code, 'invalid-workspace')
+  assert.equal(relSettings.json?.error, 'workspace must be an absolute path')
+
+  const bundleSettings = await callRoute(routes, '/bizsim/run-settings', {
+    method: 'POST',
+    body: { workspace: runDir, settings: { locale: 'en' } },
+  })
+  assert.equal(bundleSettings.status, 400)
+  assert.equal(bundleSettings.json?.code, 'invalid-workspace')
+  assert.equal(bundleSettings.json?.error, 'workspace is a run bundle, not a project directory')
+
+  // /bizsim/intake/import maps workspace-not-absolute cleanly.
+  const relIntake = await callRoute(routes, '/bizsim/intake/import', {
+    method: 'POST',
+    body: { workspace: 'relative/dir', sourcePath: regularFile },
+  })
+  assert.equal(relIntake.status, 400)
+  assert.equal(relIntake.json?.code, 'invalid-workspace')
+  assert.equal(relIntake.json?.error, 'workspace must be an absolute path')
+
+  // /bizsim/case/accept-pack preserves public code accept-pack-refused while mapping internal codes.
+  const matched = await callRoute(routes, '/bizsim/case/accept-pack', {
+    method: 'POST',
+    body: { run: runDir },
+  })
+  assert.equal(matched.status, 400)
+  assert.equal(matched.json?.code, 'accept-pack-refused')
+  assert.equal(matched.json?.error, 'case already matches the running pack')
+
+  const badSchema = await callRoute(routes, '/bizsim/case/accept-pack', {
+    method: 'POST',
+    body: { run: oldSchemaRun },
+  })
+  assert.equal(badSchema.status, 400)
+  assert.equal(badSchema.json?.code, 'accept-pack-refused')
+  assert.equal(badSchema.json?.error, 'case schema version is outside this pack\'s supported range')
 })
