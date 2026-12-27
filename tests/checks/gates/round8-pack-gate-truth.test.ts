@@ -131,3 +131,65 @@ test('accepts an order-independent block scalar header (|2-) before config and a
   assert.equal(zeroIndentList.ok, false)
   assert.match(zeroIndentList.errors.join('; '), /preset-standard.*order/)
 })
+
+test('checkPack enforces bundled specimen RUN_SCHEMA_VERSION parity and gate validity (Pass -> Fail -> Pass)', () => {
+  const tmp = makeFixture()
+  const specimensDir = path.join(tmp, 'packages/bizsim-pack/specimens')
+  const statePath = path.join(specimensDir, 'cafe-payback/state.json')
+  const originalState = fs.readFileSync(statePath, 'utf8')
+  const parsed = JSON.parse(originalState) as { run_schema_version: number; session_id: string | null }
+  try {
+    // 1. Pass on clean current-schema specimen fixture.
+    const clean = checkPack(tmp)
+    assert.equal(
+      clean.errors.some(error => /specimen/i.test(error)),
+      false,
+      `clean fixture must pass specimen checks: ${clean.errors.join('; ')}`,
+    )
+
+    // 2. Fail on downgraded coherent v12 specimen (all 14 gates pass, version check catches drift).
+    const recordPath = path.join(specimensDir, 'cafe-payback/RUN_RECORD.md')
+    const currentPath = path.join(specimensDir, 'cafe-payback/CURRENT.md')
+    const originalRecord = fs.readFileSync(recordPath, 'utf8')
+    const originalCurrent = fs.readFileSync(currentPath, 'utf8')
+    fs.writeFileSync(statePath, `${JSON.stringify({ ...parsed, run_schema_version: 12 }, null, 2)}\n`)
+    fs.writeFileSync(recordPath, originalRecord.replace('| run_schema_version | 14 |', '| run_schema_version | 12 |'))
+    fs.writeFileSync(currentPath, originalCurrent.replace('- schema: 14', '- schema: 12'))
+    const downgraded = checkPack(tmp)
+    assert.equal(downgraded.ok, false)
+    assert.match(downgraded.errors.join('; '), /specimen cafe-payback run_schema_version is 12, expected current RUN_SCHEMA_VERSION/)
+
+    // 3. Fail on leaked non-null session_id.
+    fs.writeFileSync(recordPath, originalRecord)
+    fs.writeFileSync(currentPath, originalCurrent)
+    fs.writeFileSync(statePath, `${JSON.stringify({ ...parsed, session_id: 'session-leak' }, null, 2)}\n`)
+    const leaked = checkPack(tmp)
+    assert.equal(leaked.ok, false)
+    assert.match(leaked.errors.join('; '), /specimen cafe-payback.*session_id/)
+
+    // 4. Restore -> Pass again.
+    fs.writeFileSync(statePath, originalState)
+    const restored = checkPack(tmp)
+    assert.equal(
+      restored.errors.some(error => /specimen/i.test(error)),
+      false,
+      `restored fixture must pass specimen checks: ${restored.errors.join('; ')}`,
+    )
+
+    // 5. Fail on symlinked specimens/ directory.
+    const backup = path.join(tmp, 'specimens-backup')
+    fs.renameSync(specimensDir, backup)
+    fs.symlinkSync(backup, specimensDir)
+    const symlinked = checkPack(tmp)
+    assert.equal(symlinked.ok, false)
+    assert.match(symlinked.errors.join('; '), /specimens\/ must not be a symlink/)
+
+    // 6. Fail on missing specimens/ directory.
+    fs.unlinkSync(specimensDir)
+    const missing = checkPack(tmp)
+    assert.equal(missing.ok, false)
+    assert.match(missing.errors.join('; '), /specimens\/ missing or unreadable/)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})

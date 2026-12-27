@@ -20,13 +20,17 @@ intent: 盘点各类运行例子、随包样本与兼容夹具的 schema/pack �
 - **既有硬边界**：[R-028](../../../openspec/rejected/run.md#r-028) 禁止静默原地自动迁移或破坏历史案件审计性；[triggers.md](../../../openspec/triggers.md) 中的 `T-011`、`T-018`、`T-028` 分别控制重开、清理与 schema 基线巡检。
 - **防漂移缺口**：目前缺少「提升 `RUN_SCHEMA_VERSION` 或发布时校核随包标杆样本版本」的约束，导致 `v14` 时代新建的随包样本停留在 `v12`。
 
-## 3. 待共同琢磨的 4 个核心决策问题
+## 3. 已定性结论（Q1–Q4，2026-12-27）
 
-1. **Q1 例子分级与版本定位**：四类资产（随包标杆样本 `specimens/`、开发演示库、回归旧版兼容夹具、用户真实历史案件）分别该「强制追最新 schema」「按需拷贝升级」还是「刻意冻结旧版」？
-2. **Q2 今后输出格式与版本治理计划**：`state.json`、`DECISION.json`、`FINAL.md`、`scenarios/` 在后续迭代中如何管理破坏性/增量变更？是否区分「内部门禁 schema 版本」与「对外交付物/示例格式版本」并明确兼容窗口？
-3. **Q3 存量例子的升级路径与边界**：对于 `v11 → v14` / `v12 → v14`，哪些结构字段适合做显式拷贝升级（扩展 `migrate-case` 或新建升版命令），哪些新增语义门禁字段（如 `v13` `gaps[].basis_ref` / `scenarios[]`、`v14` `basis_refs` / `bp_only`）无法机械捏造、必须重跑或人工补齐？本地演示库 6 个 `v11` 案子怎么处置？
-4. **Q4 防止未来再次掉队的机制**：每次 bump `RUN_SCHEMA_VERSION` 时，如何用门禁或发布清单保证随包示例与文档同步更新，不再出现版本倒挂？
+1. **Q1 四类资产分级定位**：
+   - 随包标杆样本（`packages/bizsim-pack/specimens/*`）：必须追平当前 `RUN_SCHEMA_VERSION`（`v14`），保持 `session_id: null` 并通过全部 14 项 `SPECIMEN_GATES`。
+   - 仓库兼容夹具（`tests/fixtures/legacy-homes/v7-case`、`tests/fixtures/consistency-known-bad`）：刻意冻结在 `v7`/`v11`，用于证明 `SUPPORTED_SCHEMA_MIN = 7` 与 `R-028`。
+   - 仓库录制会话快照（`snapshots/session/lead-bsim-init`）：随当前 `RUN_SCHEMA_VERSION` 演进。
+   - 本地 gitignored `runtime/` 运行例子（`runtime/default-bsim-workspace/runs/` 6× `v11`、`runtime/workspaces/e2e-sandbox/fixtures/` `v8`/`v11`）及用户真实历史案件：严禁静默原地自动迁移（`R-028`）。
+2. **Q2 三层版本治理**：`run_schema_version`（`v7..v14`）为硬兼容单元（退场由 `T-028` 门控）；结构化子 schema（`decision-brief/1`、`bizsim-studio/1`、`method_version: 1`）在向后兼容增量字段上保持主版本不变，破坏性变更时同步提升 `run_schema_version`；`agent_pack`（`version` + `behaviorDigest` + `assetsDigest`）维持正交（经 `bsim accept-pack` 确认）。
+3. **Q3 存量例子升级路径与边界**：`bsim migrate-case` 保持诚实 copy-forward（刷新 `run_id`/`agent_pack`、清空 `session_id`、保留原 `run_schema_version`），绝不伪造语义证据（如 `v13` `crossCheck` 引用或 `v14` verdict `basis_refs`/回执）；旧案实质性升级需从原始 BP 重开 `v14` 新案。`packages/bizsim-pack/specimens/cafe-payback` 已具备完整 `v13`+`v14` 内容（在临时副本将 `run_schema_version` 升至 `14` 并重算 `CURRENT.md` 后实测全部 14 项门禁与 `crossCheckBrief` 全绿）。
+4. **Q4 防漂移门禁（零新增门禁）**：在既有 `checks/gates/pack.ts`（`checkPackStatic`）中直接复用 `RUN_SCHEMA_VERSION` 与 `resolveBundledSpecimen` 强制校验所有随包标杆样本版本等于 `RUN_SCHEMA_VERSION` 且通过 14 项门禁（`GATE_LIST` 维持 `32`），并在 `tests/contracts/doc-contract.spec.ts` 增加架构文档 `SUPPORTED_SCHEMA_MIN..RUN_SCHEMA_VERSION` 一致性断言。
 
 ## 4. 下一步
 
-与 Owner 逐一对齐 Q1–Q4，收束结论后拆成明确的 issue / OpenSpec change；本研究题本身不授权直接改代码或动存量案件。
+已定性并产出 issue：[2026-12-27-specimen-schema-parity-and-version-governance](../../issues/2026-12-27-specimen-schema-parity-and-version-governance.md)，经 OpenSpec change `specimen-schema-parity-and-version-governance` 落地并同步归档。

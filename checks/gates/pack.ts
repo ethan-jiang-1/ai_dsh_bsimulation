@@ -4,6 +4,8 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { collectVendorExperimentalPackages, errorMessage, errorStderrOrMessage, exists, rangeIncludesVersion, spawnCommandAsync, toRootPackageName } from './lib.ts'
 import { readPlatformModules } from '../../tools/build/client.ts'
+import { resolveBundledSpecimen } from '../../packages/bizsim-pack/src/cockpit/specimen.ts'
+import { RUN_SCHEMA_VERSION } from '../../packages/bizsim-pack/src/lib/state.ts'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const BUILD_CLIENT_SCRIPT = path.join(REPO_ROOT, 'tools/build/client.ts')
@@ -714,7 +716,53 @@ function checkPackStatic(root: string): {
       }
     }
   }
+  checkBundledSpecimens(pack, errors)
   return { errors, checkClientBundle, earlyReturn: false }
+}
+
+function checkBundledSpecimens(pack: string, errors: string[]): void {
+  const specimensRoot = path.join(pack, 'specimens')
+  let rootStat: fs.Stats
+  try {
+    rootStat = fs.lstatSync(specimensRoot)
+  } catch (err) {
+    errors.push(`specimens/ missing or unreadable: ${errorMessage(err)}`)
+    return
+  }
+  if (rootStat.isSymbolicLink()) {
+    errors.push('specimens/ must not be a symlink')
+    return
+  }
+  if (!rootStat.isDirectory()) {
+    errors.push('specimens/ must be a directory')
+    return
+  }
+  let entries: string[]
+  try {
+    entries = fs.readdirSync(specimensRoot, { withFileTypes: true })
+      .filter(entry => !entry.name.startsWith('.') && (entry.isDirectory() || entry.isSymbolicLink()))
+      .map(entry => entry.name)
+      .sort()
+  } catch (err) {
+    errors.push(`specimens/ unreadable: ${errorMessage(err)}`)
+    return
+  }
+  if (entries.length === 0) {
+    errors.push('specimens/ has no bundled specimen')
+    return
+  }
+  for (const id of entries) {
+    const res = resolveBundledSpecimen(id, { specimensRoot })
+    if (!res.ok) {
+      errors.push(`specimen ${id}: ${res.error}`)
+      continue
+    }
+    if (res.state.run_schema_version !== RUN_SCHEMA_VERSION) {
+      errors.push(
+        `specimen ${id} run_schema_version is ${String(res.state.run_schema_version)}, expected current RUN_SCHEMA_VERSION (${RUN_SCHEMA_VERSION})`,
+      )
+    }
+  }
 }
 
 export function checkPack(root: string): { ok: boolean; errors: string[] } {

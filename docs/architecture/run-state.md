@@ -133,7 +133,7 @@ the table.
   "run_id": "string",
   "run_type": "quick_review | stress_test | decision_review",
   "language": "zh | en (absent = zh)",
-  "run_schema_version": "9 | 10 | 11 | 12",
+  "run_schema_version": "7..14 (current: 14)",
   "simulation": "{ method, method_version } (absent on v7..v11 -> what-if v1)",
   "basis_digest_version": "1 | 2 (absent = 1)",
   "created_with": "dsh-bizsim-pack@0.1.0",
@@ -223,8 +223,8 @@ init. `structure` requires the current phase's set (with `quick_review` /
 long-run exceptions) and keeps its state/record/freeze/FINAL checks. A v7 run
 keeps the old 19-file list; there is no migration.
 
-For v9+, the same on-demand init applies; `RUN_SCHEMA_VERSION` is now `12` (v11 adds `## Run posture` in `frame/GOAL.md`, and v12 adds `simulation: { method, method_version }` while reading v7..v11 omissions as `what-if` v1 without migration). A v9
-to v12 case authors `assessment/DECISION.json`; `structure` requires it at `simulated`+ (the
+For v9+, the same on-demand init applies; `RUN_SCHEMA_VERSION` is now `14` (v11 adds `## Run posture` in `frame/GOAL.md`, v12 adds `simulation: { method, method_version }` while reading v7..v11 omissions as `what-if` v1 without migration, v13 enforces four-way brief cross-check links such as `gaps[].basis_ref` and `change[].metric_id`, and v14 adds anti-anchoring, human ask-receipt, and present-work guards). A v9
+to v14 case authors `assessment/DECISION.json`; `structure` requires it at `simulated`+ (the
 same set as ASSESSMENT), and the `brief` gate checks it at `reviewed`/`closed`.
 `bsim brief <run> [--write]` renders the marked `## Decision brief` region and
 records its digest; the v9+ FINAL replaces `## One-minute summary` with that
@@ -252,7 +252,7 @@ question and next action.
 
 A run without `run_schema_version` is **legacy**. A v9 run has no
 `agent_pack`; the pack gate reports it as `unpinned`, not PASS. A v10+ run
-requires the pack identity. The pack gate supports `v7..v12`; a same-schema
+requires the pack identity. The pack gate supports `v7..v14`; a same-schema
 digest difference is refused until `bsim accept-pack <case>` records the current
 identity in `state.pack_accept`, and an unsupported schema stays fail-closed.
 `bsim migrate-case <old> <new>` copies a case forward; the old directory is

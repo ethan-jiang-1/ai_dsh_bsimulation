@@ -5,7 +5,7 @@
 | field | value |
 |---|---|
 | run_id | specimen-cafe-payback |
-| run_schema_version | 12 |
+| run_schema_version | 14 |
 | created_with | dsh-bizsim-pack@0.7.3 |
 | created_at | 2026-12-26T00:00:00.000Z |
 | run_type | stress_test |

@@ -12,7 +12,7 @@ import { crossCheckBrief } from '../../../packages/bizsim-pack/src/lib/brief-cro
 import { readBrief } from '../../../packages/bizsim-pack/src/lib/brief.ts'
 import { runWhatIfCalc } from '../../../packages/bizsim-pack/src/lib/methods/what-if.ts'
 import { packRoot } from '../../../packages/bizsim-pack/src/lib/paths.ts'
-import { readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { readState, RUN_SCHEMA_VERSION } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { isRecord } from '../../../packages/bizsim-pack/src/lib/value.ts'
 import { ROOT, tempDir } from '../../helpers/paths.ts'
 
@@ -80,6 +80,7 @@ test('bundled cafe-payback specimen passes all 14 content/protocol gates and mat
   assert.equal(fs.existsSync(SPECIMEN_DIR), true, 'packages/bizsim-pack/specimens/cafe-payback must exist')
   const gateResult = runGates(SPECIMEN_DIR, SPECIMEN_GATES)
   assert.equal(gateResult.ok, true, `specimen failed gates:\n${gateResult.errors.join('\n')}`)
+  assert.equal(readState(SPECIMEN_DIR).run_schema_version, RUN_SCHEMA_VERSION, 'cafe-payback must track current RUN_SCHEMA_VERSION')
 
   const calc = runWhatIfCalc(SPECIMEN_DIR, { write: false })
   const byId = new Map(calc.outputs.map(row => [row.metric_id, row.value]))
@@ -137,7 +138,7 @@ test('existing projection and final routes serve cafe-payback read-only with red
   assert.equal(posture.evidence, 'bp_only')
   assert.equal(posture.output, 'brief')
 
-  // Verify v13 cross-check link parity on cafe-payback brief (gaps[].basis_ref, change[].metric_id).
+  // Verify cross-check link parity on cafe-payback brief using the specimen's own state (no synthetic override).
   const loadedBrief = readBrief(SPECIMEN_DIR)
   assert.ok(loadedBrief.brief)
   assert.deepEqual(
@@ -148,9 +149,10 @@ test('existing projection and final routes serve cafe-payback read-only with red
     (loadedBrief.brief.change ?? []).map(c => c.metric_id),
     ['M-NET', 'M-PAYBACK'],
   )
-  const v13SimState = { ...readState(SPECIMEN_DIR), run_schema_version: 13 }
-  const crossCheck = crossCheckBrief(SPECIMEN_DIR, loadedBrief.brief, v13SimState)
-  assert.equal(crossCheck.ok, true, `cafe-payback must pass v13 crossCheckBrief: ${crossCheck.errors.join('; ')}`)
+  const specimenState = readState(SPECIMEN_DIR)
+  assert.equal(specimenState.run_schema_version, RUN_SCHEMA_VERSION)
+  const crossCheck = crossCheckBrief(SPECIMEN_DIR, loadedBrief.brief, specimenState)
+  assert.equal(crossCheck.ok, true, `cafe-payback must pass crossCheckBrief: ${crossCheck.errors.join('; ')}`)
 
   const proc = await call('/bizsim/projection', '/bizsim/projection?specimen=cafe-payback&detail=process')
   assert.equal(proc.status, 200, proc.body)

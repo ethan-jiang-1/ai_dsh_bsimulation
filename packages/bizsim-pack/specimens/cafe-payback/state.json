@@ -1,7 +1,7 @@
 {
   "run_id": "specimen-cafe-payback",
   "run_type": "stress_test",
-  "run_schema_version": 12,
+  "run_schema_version": 14,
   "phase": "closed",
   "status": "closed_unpublished",
   "iteration": 1,

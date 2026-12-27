@@ -8,6 +8,7 @@ import { FINAL_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/final.t
 import { CANDIDATE_PEV_PATH } from '../../packages/bizsim-pack/src/lib/gates/pev.ts'
 import { CASE_MAP_PATHS } from '../../packages/bizsim-pack/src/lib/navigation.ts'
 import { FORMULAS } from '../../packages/bizsim-pack/src/lib/calc.ts'
+import { RUN_SCHEMA_VERSION, SUPPORTED_SCHEMA_MIN } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { loadRejectedCorpus, MAX_DOMAIN_BYTES } from '../../checks/gates/rejected.ts'
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
@@ -516,4 +517,38 @@ test('backlog workflow defaults remain in the owner docs', () => {
     const text = read(rel)
     for (const needle of needles) assert.ok(text.includes(needle), `${rel} lost the workflow default: ${needle}`)
   }
+})
+
+test('architecture schema docs match SUPPORTED_SCHEMA_MIN and RUN_SCHEMA_VERSION', () => {
+  const range = `v${SUPPORTED_SCHEMA_MIN}..v${RUN_SCHEMA_VERSION}`
+  const runState = read('docs/architecture/run-state.md')
+  assert.ok(
+    runState.includes(`\`RUN_SCHEMA_VERSION\` is now \`${RUN_SCHEMA_VERSION}\``),
+    `docs/architecture/run-state.md must state RUN_SCHEMA_VERSION is now ${RUN_SCHEMA_VERSION}`,
+  )
+  assert.ok(
+    runState.includes(`supports \`${range}\``),
+    `docs/architecture/run-state.md must state supports ${range}`,
+  )
+  assert.doesNotMatch(
+    runState,
+    /`RUN_SCHEMA_VERSION` is now `12`|supports `v7\.\.v12`|"run_schema_version": "9 \| 10 \| 11 \| 12"/,
+    'docs/architecture/run-state.md retains stale v12 schema claims',
+  )
+
+  const dataStorage = read('docs/architecture/data-and-storage.md')
+  assert.ok(
+    dataStorage.includes(`supports \`${range}\``),
+    `docs/architecture/data-and-storage.md must state supports ${range}`,
+  )
+  assert.ok(
+    dataStorage.includes(`RUN_SCHEMA_VERSION = ${RUN_SCHEMA_VERSION}`)
+      && dataStorage.includes(`SUPPORTED_SCHEMA_MIN = ${SUPPORTED_SCHEMA_MIN}`),
+    'docs/architecture/data-and-storage.md must state current RUN_SCHEMA_VERSION and SUPPORTED_SCHEMA_MIN constants',
+  )
+  assert.doesNotMatch(
+    dataStorage,
+    /supports `v7\.\.v12`/,
+    'docs/architecture/data-and-storage.md retains stale v7..v12 claim',
+  )
 })

@@ -572,7 +572,7 @@ test('deriveTrustProof derives 4 real gate-backed proofs and keeps specimen offl
     specimen: { id: 'cafe-payback', readonly: true as const },
     session: 'unlinked',
     has_deterministic_calc: true,
-    run: { id: 'specimen-cafe-payback', type: 'stress_test', phase: 'closed', schema: 12 },
+    run: { id: 'specimen-cafe-payback', type: 'stress_test', phase: 'closed', schema: 14 },
     reliability: {
       evidence: { state: 'gaps', total: 9, usable: 6, conditional: 1, missing: 2, conflicting: 0 },
       panel: { state: 'ok', seats: 3, distribution: { support: 1, conditional: 1, oppose: 1 } },
