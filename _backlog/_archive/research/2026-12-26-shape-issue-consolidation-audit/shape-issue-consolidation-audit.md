@@ -7,7 +7,7 @@ intent: 回答 7 张推敲中 issue 的最小合理分组、为什么不能压�
 
 > 基线 `810e8ca3`（2026-12-26）。逐条证据见 [2026-12-26-compat-recheck-ledger.md](2026-12-26-compat-recheck-ledger.md)。
 > 本轮只研究：没改任何 issue 卡、没改产品源、没开 change；等 owner 拍板后才 promote。
-> 相关：[02 研究](../2026-12-26-deep-modules-and-layout-borrowing/README.md)；05 研究已归档：[shape-data-and-evals-borrowing](../../_archive/research/2026-12-26-shape-data-and-evals-borrowing/README.md)。
+> 相关：[02 研究](../2026-12-26-deep-modules-and-layout-borrowing/README.md)；05 研究已归档：[shape-data-and-evals-borrowing](../2026-12-26-shape-data-and-evals-borrowing/README.md)。
 > **2026-12-27 更新**：owner 已批准 7→3，旧 7 张卡已 `已结` 归档并合并成 3 张新 issue；三份 design 已写完（见同目录 `2026-12-27-shape-*-design.md`）。仍未开 change。
 
 ## 0. 结论（先看这 5 行）

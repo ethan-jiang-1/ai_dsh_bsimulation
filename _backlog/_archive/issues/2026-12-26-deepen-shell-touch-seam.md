@@ -11,7 +11,7 @@ review_note: 2026-12-27 合并关闭：整张内容进 2026-12-27-shape-runtime-
 
 
 > 2026-12-27 合并进 [`2026-12-27-shape-runtime-contracts`](../../issues/2026-12-27-shape-runtime-contracts.md)；本卡保留原文，仅作重定向。
-> 来源研究：[2026-12-26-deep-modules-and-layout-borrowing](../../research/2026-12-26-deep-modules-and-layout-borrowing/README.md) → [hotspot walk 候选 1（Strong）](../../research/2026-12-26-deep-modules-and-layout-borrowing/2026-12-26-hotspot-walk.md)。状态 `推敲中`：候选已定性，公开 interface 尚未由人拍板。
+> 来源研究：[2026-12-26-deep-modules-and-layout-borrowing](../research/2026-12-26-deep-modules-and-layout-borrowing/README.md) → [hotspot walk 候选 1（Strong）](../research/2026-12-26-deep-modules-and-layout-borrowing/2026-12-26-hotspot-walk.md)。状态 `推敲中`：候选已定性，公开 interface 尚未由人拍板。
 
 ## 问题与期望结果
 

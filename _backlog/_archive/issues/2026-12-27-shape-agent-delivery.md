@@ -1,13 +1,17 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-27
 type: Feature
+review: user
+reviewed: 2026-12-27
+reviewer: human:bowhead
+review_note: AC1: packages/bizsim-pack/scripts/bsim/commands/check.ts + tests/cli/check-json-hints.e2e.ts + tests/cli/projection-levers.e2e.ts (agent-projection-levers); AC2: checks/gates/surface-source.ts + packages/bizsim-pack/scaffold/templates/run/reference/{COMMUNICATION,OPERATIONS}*.md + tests/checks/gates/surface-source.test.ts (agent-surface-budget); AC3: packages/bizsim-pack/src/lib/subagent-receipt.ts + packages/bizsim-pack/src/lib/gates/trace.ts + packages/bizsim-pack/scripts/bsim/commands/ledger.ts + packages/bizsim-pack/src/hitl/egress.ts + tests/lib/evidence/subagent-receipt.spec.ts + tests/lib/gates/review-tamper-audit-v14.spec.ts + tests/hitl/egress.spec.ts (subagent-receipts-and-h1-guard); AC4: _backlog/_archive/research/2026-12-26-shape-issue-consolidation-audit/2026-12-26-compat-recheck-ledger.md + human:bowhead protected approval 2026-12-27 + independent review subagent:75be89ea-0c21-491c-81a5-eea44d45a643 (subagent-receipts-and-h1-guard)
 ---
 
 # Issue: Agent 交付面：bsim 杠杆与提示、surface 预算，子代理回执、journal 与 H1 护栏
 
 > 2026-12-27 合并自 2 张 `推敲中` 旧卡（已归档，见 `## 吸收`）：
-> [w3a](../_archive/issues/2026-12-26-shape-w3a-bsim-levers-cli-hints-and-surface-split.md)、[w3b](../_archive/issues/2026-12-26-shape-w3b-subagent-receipts-journal-and-h1-freeze.md)。
+> [w3a](./2026-12-26-shape-w3a-bsim-levers-cli-hints-and-surface-split.md)、[w3b](./2026-12-26-shape-w3b-subagent-receipts-journal-and-h1-freeze.md)。
 > 研究：[2026-12-26-shape-issue-consolidation-audit](../research/2026-12-26-shape-issue-consolidation-audit/README.md) · Design：[agent-delivery design](../research/2026-12-26-shape-issue-consolidation-audit/2026-12-27-shape-agent-delivery-design.md)。
 
 ## 问题与期望结果
@@ -69,11 +73,11 @@ agent-facing 的「杠杆」和「护栏」没有一套硬契约：
 
 ## 吸收
 
-- [2026-12-26-shape-w3a-bsim-levers-cli-hints-and-surface-split](../_archive/issues/2026-12-26-shape-w3a-bsim-levers-cli-hints-and-surface-split.md) — bsim 杠杆、CLI hints、surface 门禁、文档拆分
-- [2026-12-26-shape-w3b-subagent-receipts-journal-and-h1-freeze](../_archive/issues/2026-12-26-shape-w3b-subagent-receipts-journal-and-h1-freeze.md) — 子代理回执/work 门禁、journal 写保护、H1 冻结/EXECUTE 退役
+- [2026-12-26-shape-w3a-bsim-levers-cli-hints-and-surface-split](./2026-12-26-shape-w3a-bsim-levers-cli-hints-and-surface-split.md) — bsim 杠杆、CLI hints、surface 门禁、文档拆分
+- [2026-12-26-shape-w3b-subagent-receipts-journal-and-h1-freeze](./2026-12-26-shape-w3b-subagent-receipts-journal-and-h1-freeze.md) — 子代理回执/work 门禁、journal 写保护、H1 冻结/EXECUTE 退役
 
 ## 落地关联
 
 - change: `agent-projection-levers` (archived 2026-12-27)
 - change: `agent-surface-budget` (archived 2026-12-27)
-- change: `subagent-receipts-and-h1-guard` (proposed)
+- change: `subagent-receipts-and-h1-guard` (archived 2026-12-27)

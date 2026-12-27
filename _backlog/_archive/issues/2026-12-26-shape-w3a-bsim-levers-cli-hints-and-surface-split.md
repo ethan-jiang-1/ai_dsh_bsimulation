@@ -8,7 +8,7 @@ review_note: 2026-12-27 合并关闭：整张内容进 2026-12-27-shape-agent-de
 ---
 
 # Issue: Wave 3A: bsim 投影脚本杠杆、CLI hints 对称、surface 红线合门禁与长文档拆分
-> 2026-12-27 合并进 [`2026-12-27-shape-agent-delivery`](../../issues/2026-12-27-shape-agent-delivery.md)；本卡保留原文，仅作重定向。
+> 2026-12-27 合并进 [`2026-12-27-shape-agent-delivery`](./2026-12-27-shape-agent-delivery.md)；本卡保留原文，仅作重定向。
 
 
 ## 问题与期望结果

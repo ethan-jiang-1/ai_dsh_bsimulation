@@ -26,6 +26,8 @@ block instead of scanning the whole table.
 | agent/orchestration | The Lead opens every simulation with a kickoff briefing before the first decision card | `tests/contracts/kickoff-briefing.spec.ts` :: the start skill opens with a human sentence and a kickoff briefing before the H0 card |
 | agent/orchestration | Lead simulation inner-loop typed tools complement shell gates without crossing role isolation | `tests/lib/host/host-typed-tools.spec.ts` :: multi-period-cashflow case executes in real AgentLoop turn via Lead typed tools without touching state.json |
 | agent/orchestration | Deterministic bsim projection and scaffold levers automate copy-bound artifacts | `tests/cli/projection-levers.e2e.ts` :: lever 1: bsim basis --seed-sources seeds SRC-1 and manifest blind spots idempotently while preserving prose |
+| agent/orchestration | Structured subagent receipts obey a strict zero-dependency schema | `tests/lib/evidence/subagent-receipt.spec.ts` :: validateSubagentReceipt fails closed on missing keys, extra keys, bad JSON, and non-objects |
+| agent/orchestration | probe:trajectory diagnoses anchored panelist dispatch prompts read-only | `tests/checks/analyze/trajectory-dispatch-anchoring.test.ts` :: probe:trajectory flags anchored panelist dispatch prompts leaking recommendations or conclusions |
 | artifacts/assessment | D-ID rows declare settlement | `tests/lib/gates/did-settlement.e2e.ts` :: a settled D-ID needs evidence_ready and a real reviewer |
 | artifacts/assessment | Only settled D-IDs support a conclusion | `tests/lib/gates/did-settlement.e2e.ts` :: a draft D-ID in the core conclusion fails |
 | artifacts/basis | Every run owns one Basis ledger | `tests/lib/run/run.spec.ts` :: init creates a structurally valid run |
@@ -183,6 +185,8 @@ block instead of scanning the whole table.
 | run/protocol | A run declares a closed-enum run posture | `tests/lib/gates/frame-binding.spec.ts` :: a v11 frame without a posture table fails |
 | run/protocol | Receipt appends serialize under the case lock against rerun invalidation | `tests/lib/run/write-path-atomicity.e2e.ts` :: present and ask receipt appends serialize under the case lock against concurrent rerun invalidation |
 | run/protocol | Retry circuit breaker fingerprints case state by content rather than mtime | `tests/lib/run/write-path-atomicity.e2e.ts` :: retry-breaker fingerprints state.json by content hash rather than mtimeMs |
+| run/protocol | journal.md is append-only through bsim journal and fenced from direct writes | `tests/hitl/egress.spec.ts` :: the write fence refuses direct writes and shell mutations to journal.md while permitting bsim journal |
+| run/protocol | Present non-template work artifacts fail closed on v14+ full runs without breaking legacy or minimal runs | `tests/lib/gates/review-tamper-audit-v14.spec.ts` :: v14 checkTrace validates present non-template work/*.md while keeping absent work, templates, v13, and quick_review safe |
 
 The sole-writer row proves a **detectable inconsistent edit**, not authorship: a
 coherent edit that also repairs `CURRENT.md` and the digests is not

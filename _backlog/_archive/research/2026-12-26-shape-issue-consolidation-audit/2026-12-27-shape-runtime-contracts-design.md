@@ -5,7 +5,7 @@ intent: shape-runtime-contracts spine 的完整 change 设计：4 个 change 的
 
 # Shape runtime contracts — 设计（4 个 change）
 
-> 对应 issue：[2026-12-27-shape-runtime-contracts](../../_archive/issues/2026-12-27-shape-runtime-contracts.md)。
+> 对应 issue：[2026-12-27-shape-runtime-contracts](../../issues/2026-12-27-shape-runtime-contracts.md)。
 > 本设计合并了旧 `w1a`、`w1b` 与 `shell seam` 的内容（原卡在 `_backlog/_archive/issues/`）。
 > **状态：设计完成，未开 change、未写代码。** 下一步由 owner 点头后 `待落地` → `openspec:new`，一次一个 active change。
 > 2026-12-26 复查已撤掉三个旧断言：`<v7` 不是死分支（移出范围）、`isSupportedSchemaVersion('abc')` 不可达（不修）、`.json() as` 是 12 处（不是 14）。

@@ -8,7 +8,7 @@ review_note: 2026-12-27 合并关闭：整张内容进 2026-12-27-shape-agent-de
 ---
 
 # Issue: Wave 3B: 子代理结构化回执与 work 门禁、bsim journal 写保护及 H1 冻结/EXECUTE.md 兼容性评估
-> 2026-12-27 合并进 [`2026-12-27-shape-agent-delivery`](../../issues/2026-12-27-shape-agent-delivery.md)；本卡保留原文，仅作重定向。
+> 2026-12-27 合并进 [`2026-12-27-shape-agent-delivery`](./2026-12-27-shape-agent-delivery.md)；本卡保留原文，仅作重定向。
 
 
 ## 问题与期望结果

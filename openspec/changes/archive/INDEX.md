@@ -89,6 +89,7 @@
 | [2026-12-27-repo-test-debt-and-mutants](2026-12-27-repo-test-debt-and-mutants/proposal.md) | 2026-12-27 | — | 0 | 0 | 0 | Repo-side evidence tooling for `2026-12-27-shape-evidence-harness` still has three concrete blind spots: 1. `checks/gates/document-only.ts` does not … | — |
 | [2026-12-27-shell-touch-seam](2026-12-27-shell-touch-seam/proposal.md) | 2026-12-27 | — | 0 | 0 | 0 | `packages/bizsim-pack/src/lib/shell.ts` previously exported 29 symbols (25 runtime values + 4 interfaces), and `packages/bizsim-pack/src/hitl/egress.… | — |
 | [2026-12-27-state-truthful-types](2026-12-27-state-truthful-types/proposal.md) | 2026-12-27 | — | 0 | 0 | 0 | The runtime-state types still hide their real shape: `cockpit/projection.ts` hangs a `gate` partner list on a `string[]` expando, the rerun invalidat… | — |
+| [2026-12-27-subagent-receipts-and-h1-guard](2026-12-27-subagent-receipts-and-h1-guard/proposal.md) | 2026-12-27 | agent/orchestration, run/protocol | 4 | 0 | 0 | The final slice (3/3) of `2026-12-27-shape-agent-delivery` closes three proven-compatible gaps without bumping `RUN_SCHEMA_VERSION` or breaking histo… | — |
 | [2026-12-27-write-path-atomicity](2026-12-27-write-path-atomicity/proposal.md) | 2026-12-27 | run/lifecycle, run/protocol | 3 | 1 | 0 | After `cockpit-contract-truth` locked `_run-settings.json` and `state-truthful-types` tightened runtime state types, four concurrent/atomicity write-… | — |
 
 ## Sealed epochs

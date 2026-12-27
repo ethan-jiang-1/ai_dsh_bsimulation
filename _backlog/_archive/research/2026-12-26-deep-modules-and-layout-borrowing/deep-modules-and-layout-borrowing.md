@@ -31,25 +31,25 @@ intent: 对照 pstack 02-deep-modules-and-layout 六份正文，回答本仓能�
 | `repo-navigation-and-rules.md` | 机械 vs 判断、反 Cache、1 跳指针 | 本仓已落地，且更硬 |
 | `hotspot-architecture-scan.md` | git log 热点 → fresh context → 候选只读报告 | **本轮执行了一次**（§5） |
 
-**去重**：已归档的 [2026-12-07-agent-progressive-disclosure-and-modularity](../../_archive/research/2026-12-07-agent-progressive-disclosure-and-modularity/README.md) 已经合流过 `codebase-design` 词表，并落地了 client 域分层、dom-replay 拆分和文档预算。本轮不重讲它；只补 02 相对那轮的增量：**目录/导入机械边界、导航规则落位、hotspot 巡检、Design It Twice**。另外 [shape-data-and-evals-borrowing](../../_archive/research/2026-12-26-shape-data-and-evals-borrowing/README.md) 的 `GATE_LIST <= 32` 冻结是它自己的待拍板建议，不是一份已注册的合同——这里只当风险参照，不当禁令。
+**去重**：已归档的 [2026-12-07-agent-progressive-disclosure-and-modularity](../2026-12-07-agent-progressive-disclosure-and-modularity/README.md) 已经合流过 `codebase-design` 词表，并落地了 client 域分层、dom-replay 拆分和文档预算。本轮不重讲它；只补 02 相对那轮的增量：**目录/导入机械边界、导航规则落位、hotspot 巡检、Design It Twice**。另外 [shape-data-and-evals-borrowing](../2026-12-26-shape-data-and-evals-borrowing/README.md) 的 `GATE_LIST <= 32` 冻结是它自己的待拍板建议，不是一份已注册的合同——这里只当风险参照，不当禁令。
 
 ## 2. 本仓已经更强、不要重造
 
 | 02 的主张 | 本仓已有什么 | 为什么更强 |
 |---|---|---|
-| 机械边界一定要有确定性检查 | [`verify-client-domain-graph.ts`](../../../checks/gates/verify-client-domain-graph.ts)（:143-247）：`contract/` ← `<domain>/` ← assembly，零 sibling 跨引、零环、零债（删 baseline 文件也算错） | 不是口头约定；`client/README` 是它的地图 |
-| Interface 要小、要有明确 surface | [`tests/contracts/module-surface.spec.ts`](../../../tests/contracts/module-surface.spec.ts)：11 pin 7 个 module 的导出面；`verify-plugin-entry-exports` 把 Loader 入口钉死；`export-jsdoc` | 每次加导出都是一次显式 diff |
-| 不用行数阈值控制膨胀 | [`code-discipline.md`](../../../docs/engineering/code-discipline.md)：33-43；complexity 棘轮、jscpd、client graph | 比「拆成小文件」更接近 02 自己的反伪架构 |
+| 机械边界一定要有确定性检查 | [`verify-client-domain-graph.ts`](../../../../checks/gates/verify-client-domain-graph.ts)（:143-247）：`contract/` ← `<domain>/` ← assembly，零 sibling 跨引、零环、零债（删 baseline 文件也算错） | 不是口头约定；`client/README` 是它的地图 |
+| Interface 要小、要有明确 surface | [`tests/contracts/module-surface.spec.ts`](../../../../tests/contracts/module-surface.spec.ts)：11 pin 7 个 module 的导出面；`verify-plugin-entry-exports` 把 Loader 入口钉死；`export-jsdoc` | 每次加导出都是一次显式 diff |
+| 不用行数阈值控制膨胀 | [`code-discipline.md`](../../../../docs/engineering/code-discipline.md)：33-43；complexity 棘轮、jscpd、client graph | 比「拆成小文件」更接近 02 自己的反伪架构 |
 | 规则要有产物，不要散文 | 32 道 `GATE_LIST`；`checks/quality/gate-red-proofs.json` 每个 gate 命名一条会变红的测试；`baseline-guard` 防静默放松 | 「Pass→Fail→Pass 证咬合」在本仓是台账+变异体 |
 | 文档要指针化、别抄目录树 | `AGENTS.md:5-17` 七行入口链；每篇 `docs/` 开头都有 `Read when`；`doc-maps`（17 张地图）双向对齐；`surface` / `docs-links` | 地图会自己烂的同事实已被门禁拦住 |
-| 有预算的常驻上下文 | [`process.ts`](../../../checks/gates/process.ts)：128-142：AGENTS 100 行预算（现 54 非空行）、`_backlog/AGENTS.md` 55（现 53）、openspec 60（现 56） | 预算比「应该更短」可执行 |
-| 单事实源、多上下文词表 | `CONTEXT-MAP` 三个上下文 + [`docs/glossary.md`](../../../docs/glossary.md) + `terms` gate；`openspec/specs/` 权威 | 比 02 的 GLOSSARY 多一套退休词登记 |
+| 有预算的常驻上下文 | [`process.ts`](../../../../checks/gates/process.ts)：128-142：AGENTS 100 行预算（现 54 非空行）、`_backlog/AGENTS.md` 55（现 53）、openspec 60（现 56） | 预算比「应该更短」可执行 |
+| 单事实源、多上下文词表 | `CONTEXT-MAP` 三个上下文 + [`docs/glossary.md`](../../../../docs/glossary.md) + `terms` gate；`openspec/specs/` 权威 | 比 02 的 GLOSSARY 多一套退休词登记 |
 
 **本轮顺手做的 5 个导航体检**（全部通过，无一需要动作）：全部 `docs/**` 首屏 `Read when` 都在；全仓 Markdown 的本地链接扫（临时脚本）无孤儿；`AGENTS.md` 里出现的 `pnpm` 命令 14 个，13 个能在 `package.json#scripts` 找到同名脚本，`pnpm install` 是内建命令；无 `export *` barrel；`src/index.ts` 无任何源码 import（只有注释提到），不存在「深 import 绕过入口」。详见 [evidence ledger §4](2026-12-26-repo-evidence-ledger.md)。
 
 ## 3. 一个仅存在于文字里的「公开入口」：`brief.ts`
 
-[`src/lib/brief.ts`](../../../packages/bizsim-pack/src/lib/brief.ts)：1-2 的注释说它是 "Public brief surface; ... a caller keeps one import"，33 行、6 段 re-export。但复跑 [`brief-facade-imports.mjs`](candidates/brief-facade-imports.mjs) 实测：
+[`src/lib/brief.ts`](../../../../packages/bizsim-pack/src/lib/brief.ts)：1-2 的注释说它是 "Public brief surface; ... a caller keeps one import"，33 行、6 段 re-export。但复跑 [`brief-facade-imports.mjs`](candidates/brief-facade-imports.mjs) 实测：
 
 - import facade 的文件共 12 个，其中非测试 4 个：`cockpit/cases.ts`、`lib/pack.ts`、`probes/eval/fixtures.ts`、`scripts/bsim/commands/brief.ts`；
 - 另有非测试文件直接 import `brief-core.ts`（8 个）、`brief-readiness.ts`（3）、`brief-render.ts`（1）、`brief-crosscheck.ts`（1）；测试也绕过 facade 直接取内部（`brief-core` 的 17 个 importer 里只有 8 个非测试）。
@@ -60,7 +60,7 @@ intent: 对照 pstack 02-deep-modules-and-layout 六份正文，回答本仓能�
 
 ### 4.1 `modules-root` + 路径深度定公私 + 5 条 import 规则
 
-原文假定：一个 `<modules-root>/<module>/index.ts + lib/` 的目录约定，外部与测试只能穿根入口。本仓是**单一 publish unit**（[overview「Repo shape」](../../../docs/architecture/overview.md)：102-105：「Do not pre-split」）、**文件即 module**：`src/lib/*.ts` 的 exported function 就是 interface，测试直接 import 文件接口（不是某个包的私有子目录）。强行 adopt 会先改出一个 `modules-root` 的壳，再处理一层无必要的 `lib/` 私有目录；**额外结构不产生 depth**（02 自己的第一法）。
+原文假定：一个 `<modules-root>/<module>/index.ts + lib/` 的目录约定，外部与测试只能穿根入口。本仓是**单一 publish unit**（[overview「Repo shape」](../../../../docs/architecture/overview.md)：102-105：「Do not pre-split」）、**文件即 module**：`src/lib/*.ts` 的 exported function 就是 interface，测试直接 import 文件接口（不是某个包的私有子目录）。强行 adopt 会先改出一个 `modules-root` 的壳，再处理一层无必要的 `lib/` 私有目录；**额外结构不产生 depth**（02 自己的第一法）。
 
 **实验否决了「顺手加 no-circular」**：`import-graph-scan.mjs` 跑出 163 个源文件 / 944 条 value-only 静态边，强连通块 **3 个**（37 files、2、2）；把 `import type` 算上是 **40/2/2**（1,015 边）。最大的块几乎把所有 `lib` 门禁和 `state.ts`/`navigation.ts` 串成一团。顶层目录亦有 4 条天然逆向边（下 §5 E1）。这个 before 状态不能挂零债门禁；要上，得先把 40 文件解耦，这是一个新问题，不是 02 读物能顺手做的。
 
@@ -97,7 +97,7 @@ intent: 对照 pstack 02-deep-modules-and-layout 六份正文，回答本仓能�
 
 1. **研究定性**：本页结论 + `已定性`。没有要立即做的机械改动。
 2. **不新加第 33 道门禁**：全仓 no-circular / 顶层分层的行为在证明「有净收益、有 before 方案」之前不启；已用 E1 给出 red 的规模。
-3. **唯一候选行动**：候选 1 已先立为 2026-12-26-deepen-shell-touch-seam，2026-12-27 并入 [2026-12-27-shape-runtime-contracts](../../_archive/issues/2026-12-27-shape-runtime-contracts.md)。design 见 [shape-runtime-contracts design](../2026-12-26-shape-issue-consolidation-audit/2026-12-27-shape-runtime-contracts-design.md)；它已定（包括 shell seam 的 interface 建议），等 owner 点头后 `待落地` → `openspec:new`。
+3. **唯一候选行动**：候选 1 已先立为 2026-12-26-deepen-shell-touch-seam，2026-12-27 并入 [2026-12-27-shape-runtime-contracts](../../issues/2026-12-27-shape-runtime-contracts.md)。design 见 [shape-runtime-contracts design](../2026-12-26-shape-issue-consolidation-audit/2026-12-27-shape-runtime-contracts-design.md)；它已定（包括 shell seam 的 interface 建议），等 owner 点头后 `待落地` → `openspec:new`。
 4. **顺带可立的小卡**：把 `brief.ts` 的「public surface」要么变成被机械检验的唯一入口、要么删掉这个说法；以及修正 `lib → host/cockpit` 4 条层反向边（这两个都还没到待落地）。
 
 ## 7. 要人拍板

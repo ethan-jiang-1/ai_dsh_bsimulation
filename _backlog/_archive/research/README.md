@@ -21,6 +21,13 @@
 改为题名目录：单材料题的目录名与材料名同 stem——stem 就是这轮研究的档案标识，改名会丢引用。
 唯一例外是 `bizsim-harness-gap/`，它本来就没有日期前缀，保留原名。
 
+## 新归档（2）
+
+| 题名 | 问题 | 材料 | 历史消费者 | 归档 |
+|---|---|---|---|---|
+| [2026-12-26-shape-issue-consolidation-audit/](2026-12-26-shape-issue-consolidation-audit/README.md) · 7 张推敲中 issue 如何压成尽量少、且不违背 capability / review 边界的 issue 结构？哪些「死代码/死分支」说法经复查不成立、哪些改动会破坏 v7..v14 兼容？ | 7 张推敲中 issue 如何压成尽量少、且不违背 capability / review 边界的 issue 结构？哪些「死代码/死分支」说法经复查不成立、哪些改动会破坏 v7..v14 兼容？ | 5 份 | 用户委托（2026-12-26） | 2026-12-27 |
+| [2026-12-26-deep-modules-and-layout-borrowing/](2026-12-26-deep-modules-and-layout-borrowing/README.md) · 对照 02-deep-modules-and-layout（深模块词表与深化 × 目录/导入机械边界 × 文档导航与规则落位 × 热点只读巡检 × Design It Twice），本仓哪些已落地、哪些触碰禁区、哪些经实验成立的缺口值得立卡，应如何借？ | 对照 02-deep-modules-and-layout（深模块词表与深化 × 目录/导入机械边界 × 文档导航与规则落位 × 热点只读巡检 × Design It Twice），本仓哪些已落地、哪些触碰禁区、哪些经实验成立的缺口值得立卡，应如何借？ | 4 份 | 用户委托（2026-12-26） | 2026-12-27 |
+
 ## 蓝图与审计（0）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
