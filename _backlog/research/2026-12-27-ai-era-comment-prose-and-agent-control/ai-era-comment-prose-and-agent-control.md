@@ -1,6 +1,6 @@
 ---
 topic: ai-era-comment-prose-and-agent-control
-intent: 经独立红蓝对抗、源码逐行复核、逃逸历史考古、ACH 证伪与事前验尸打磨后的主分析文档（v2）：回答 AI 时代坏注释毒理、七大流派对标（含 DSH 与 pstack）、本仓三层实证现状、动手前验真方法论与分级收敛结论；仍为调研中，不授权实现
+intent: 经独立红蓝对抗、源码逐行复核、逃逸历史考古、ACH 证伪与事前验尸打磨后的主分析文档（v2）：回答 AI 时代坏注释毒理、七大流派对标（含 DSH 与 pstack）、本仓三层实证现状、动手前验真方法论与分级收敛结论；已定性并产出两张待落地 Issue（不直接授权实现）
 ---
 
 # AI 编码时代的“坏注释”、反影子散文哲学与 Agent 控制流派对标（v2 · 对抗裁决版）
@@ -9,8 +9,8 @@ intent: 经独立红蓝对抗、源码逐行复核、逃逸历史考古、ACH �
 > 配套证据材料：
 > - 实测基线、AST 标定与逃逸历史考古见 [2026-12-27-repo-three-plane-audit.md](2026-12-27-repo-three-plane-audit.md)；
 > - 独立红蓝对抗逐条裁决、ACH 证伪矩阵、事前验尸与动手前验真门槛见 [2026-12-27-red-blue-adjudication-and-validation.md](2026-12-27-red-blue-adjudication-and-validation.md)。
-> 输入触发源：`/Users/bowhead/pstack/_faq_on_digested/08_why-no-comments/answer.md` + 2024–2026 低质量注释与 Agent 控制研究 + `vendor/dsh` 源码实读。
-> 本轮性质：只读调研与对抗打磨（`调研中`），未修改任何产品代码、测试、`openspec/` 或 `docs/`，未立 issue/change。
+> 输入触发源：`~/pstack/_faq_on_digested/08_why-no-comments/answer.md` + 2024–2026 低质量注释与 Agent 控制研究 + `vendor/dsh` 源码实读。
+> 本轮性质：已完成只读调研与对抗打磨，研究题已定性并产出两张 `待落地` Issue（[2026-12-27-agent-surface-truth-and-leak-guard](../../issues/2026-12-27-agent-surface-truth-and-leak-guard.md)、[2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync](../../issues/2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync.md)）；本材料仍不直接授权代码改动，未修改产品代码、测试、`openspec/` 或 `docs/`。
 
 ---
 
@@ -109,11 +109,11 @@ intent: 经独立红蓝对抗、源码逐行复核、逃逸历史考古、ACH �
 
 ---
 
-## 5. 待用户拍板的决策点（进入定性或立卡前）
+## 5. 定性与立卡落点（已转出两张 `待落地` Issue）
 
-1. **是否认可上述四轨分流**（特别是把 Track 0 永久驳回、把 Track 3 与确定性修复彻底拆开并锁死 L3.5 消融门槛）？
-2. **动手节奏选择**：
-   - **选项 1（最稳健零模型风险起步）**：只先立 **Track 1B（Plane 1 悬空 JSDoc + `brief-core` 撒谎类型 + AST 零误报检查）**，完全不碰运行态提示词和 `lead-short` 录像；
-   - **选项 2（优先止血历史逃逸最高发的 Plane 2）**：立 **Track 1A（6 处活体矛盾 + 6 处发版外泄 + 闭集防线 + 预算单源）**，并在动手前先跑一次只读影响评估确认 `lead/preset.patch.yml:21` 是否触碰 `snapshots/session/lead-short/`；
-   - **选项 3（暂不立卡，先定性归档）**：把这 3 份研究材料作为审阅标准定性归档，等下次自然触碰对应文件或触发 `T-028`/`T-034` 时再按图施工。
-3. **是否需要再补一轮专项实证**（例如对 `lead-short` 录像依赖做精确排查，或对 `gate-hints.ts` 跑一次离线只读覆盖率抽查）再做最终定性？
+上述四轨分流与 `PM-1..PM-4` 标定已完成收口，并按 [issues-to-openspec](../../../openspec/methods/issues-to-openspec.md) 与 `R-049` 拆分为两张边界独立的 `待落地` Issue（Track 0 永久驳回，Track 3 锁入带 key L3.5 `repeat >= 3` 对照消融前置门槛，暂不立卡）：
+
+1. **Track 1A（Plane 2 活体矛盾 + 闭集防泄漏 + 预算单源）**：[2026-12-27-agent-surface-truth-and-leak-guard](../../issues/2026-12-27-agent-surface-truth-and-leak-guard.md)（`agent/orchestration`, `platform/host-runtime`，建议顺序 #2）。
+2. **Track 1B + Track 2（Plane 1 AST 悬空 JSDoc / `brief-core` 撒谎类型 / 封闭令牌与死 `.mjs` 锁 + Plane 3 硬事实对齐）**：[2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync](../../issues/2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync.md)（`skip_specs` + `x-conforms-to`，`seam: gate`，建议顺序 #1，零模型与录像风险）。
+
+待两张 Issue 均落地并归档后，按研究棚规则在同一 closeout sweep 中通过 `pnpm research:archive` 归档本目录。

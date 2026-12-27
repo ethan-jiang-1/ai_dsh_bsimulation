@@ -1,14 +1,18 @@
 ---
-status: 调研中
+status: 已定性
 opened: 2026-12-27
+review: agent
+reviewed: 2026-12-27
+reviewer: subagent:a5ebefae
+review_note: 两路独立只读红蓝对抗（蓝方 subagent:a5ebefae + 绿方 subagent:cfade4cd）+ 全仓 805 文件 AST 标定 + 800+ 历史逃逸考古 + ACH/Pre-Mortem 裁决收口，产出 2 张待落地 Issue（2026-12-27-agent-surface-truth-and-leak-guard 与 2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync）；Track 0 永久驳回，Track 3 锁入 L3.5 repeat>=3 消融前置门槛
 ---
 
 # AI 编码时代的坏注释、反影子散文哲学与 Agent 控制流派对标：对照 pstack 08_why-no-comments、AI 时代低质量注释研究与主流 Agent 控制流派（含 DSH），本仓传统代码、智能体提示词/配置与流程文档三层现状如何，应汲取什么、警惕什么？
 
 > 问题：对照 pstack 08_why-no-comments、AI 时代低质量注释研究与主流 Agent 控制流派（含 DSH），本仓传统代码、智能体提示词/配置与流程文档三层现状如何，应汲取什么、警惕什么？
-> 消费者：用户委托（2026-12-27）
-> 产出的卡：—
-> 结论：—
+> 消费者：用户委托（2026-12-27） · [2026-12-27-agent-surface-truth-and-leak-guard](../../issues/2026-12-27-agent-surface-truth-and-leak-guard.md) · [2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync](../../issues/2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync.md)
+> 产出的卡：[2026-12-27-agent-surface-truth-and-leak-guard](../../issues/2026-12-27-agent-surface-truth-and-leak-guard.md) · [2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync](../../issues/2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync.md)
+> 结论：历史逃逸考古证实 Plane 1 传统代码注释逃逸为 0 起、Plane 2 运行态提示词/手册脱节逃逸为 22+ 起，ACH 矩阵中 H1（确定性精准手术 + 零误报闭集锁）以 0 反证胜出；已拆分为两张 `待落地` Issue 推进存量修复与机械防复发（Track 0 永久驳回，Track 3 锁入 L3.5 `repeat >= 3` 对照消融前置门槛）。
 > 归档：—
 
 ## 材料
