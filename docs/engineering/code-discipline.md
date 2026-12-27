@@ -20,6 +20,13 @@ Every new file in this repository defaults to strict TypeScript / TSX / CSS Modu
 | **R7** | Runtime Validation (`R-030`) | Trust static TypeScript inside typed in-process seams; treat all untrusted external inputs (CLI argv, disk JSON/Markdown, HTTP bodies, plugin `Config['~standard']`) as `unknown` and narrow via runtime validators | `checks/gates/document-only.ts`, runtime validator specs |
 | **R8** | Source vs Artifact Plane | In-repo development & Vitest read authoritative `<pack>/src/` directly; installed `dsh plugin add` runtime executes compiled JS artifacts in bare `node` without `tsx` | `vitest.config.ts`, `pack-install` |
 
+### Comment & Prose Truth (Write-Time & Review-Time, `R-062`)
+
+1. **Do not narrate code**: skip comments that restate what identifiers or control flow already say.
+2. **Fix the type/structure instead of writing a confession**: if a comment apologizes for a lying type or workaround, tighten the type/boundary (`R7`) and delete the confession.
+3. **Present-tense invariants only**: document only non-obvious invariants, host/external quirks, or negative-space decisions verifiable at `HEAD` (keep `(BUG-NNN)` trace tags); never write `used to ... now ...` change narration, session/reviewer IDs, or stale `.mjs` names (`static-shapes` enforces the structural/token subset mechanically).
+4. **Review authority**: apply `vendor/dsh`'s [`dsh-prose-standard`](../../vendor/dsh/.agents/skills/dsh-prose-standard/SKILL.md) and [`dsh-trim-cot-leakage`](../../vendor/dsh/.agents/skills/dsh-trim-cot-leakage/SKILL.md) (wired into `pnpm closeout -- --review-packet`) instead of maintaining a second prose guide here ([R-062](../../openspec/rejected/repo.md#r-062)).
+
 ## 2. Closed-Set Exceptions (`checks/gates/language-discipline.ts`)
 
 **Zero new `.mjs`/`.js` files are permitted anywhere in the repository** outside the closed baseline enforced by `checks/gates/language-discipline.ts` (the retired Phase 4 transitional lists are void: reviving a `legacy` entry is red):
@@ -46,7 +53,6 @@ When splitting large modules, split along independent mutable state machines or 
 
 - **Tier A (Active Target)**: Full alignment with `vendor/dsh` TypeScript/TSX/CSS Modules, Vitest 4, `tsx` scripts, Oxlint type-aware + `sonarjs` + `@stylistic`, and structural gates; `test:coverage` is disabled in CI/local pipelines per [R-053](../../openspec/rejected/repo.md#r-053), with behavioral defense carried by `test` + `test:mutants` + `checks/quality/baseline-guard.ts` (`coverage-baseline.json` stays only as a non-loosening ratchet for explicit `--coverage` runs).
 - **Tier B (Deferred Assessment)**: Closing remaining per-file uncovered lines toward `vendor/dsh`'s `100%` per-file bar is audited separately when coverage is explicitly re-enabled.
-- **Review-time prose truth**: Reuse `vendor/dsh`'s `dsh-prose-standard` and `dsh-trim-cot-leakage` skills during code review instead of maintaining a second prose style guide here ([R-062](../../openspec/rejected/repo.md#r-062)).
 
 ## See also
 

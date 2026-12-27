@@ -387,6 +387,9 @@ export function renderReviewPacket(
     '- [ ] Falsify every Guard Decision Table cell (if present) before reading green tests',
     '- [ ] Zero assertion loss, zero baseline relaxation, `vendor/dsh/` untouched',
     '- [ ] Carried bug cards (if any) keep per-card `backlog:prove-red` RED/GREEN notes (`R-050`)',
+    '- [ ] New/edited comments pass `dsh-prose-standard` & `dsh-trim-cot-leakage`'
+      + ' (no code narration, type-confession comments, or `used to ... now ...` change narration;'
+      + ' keep `HEAD`-verifiable invariants & `(BUG-NNN)` traces, `R-062`)',
     '- [ ] Report blockers only, ending with `VERDICT: APPROVED` or `VERDICT: CHANGES REQUESTED`',
     '',
   ]

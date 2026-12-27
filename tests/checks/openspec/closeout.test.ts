@@ -372,6 +372,7 @@ test('closeout CLI helpers support --status, --sync-record preservation, --revie
     assert.match(packetBefore, /## Guard Decision Table/)
     assert.match(packetBefore, /`verify:fast`: HIT/)
     assert.match(packetBefore, /Blocker-Only Review Checklist/)
+    assert.match(packetBefore, /dsh-prose-standard.*dsh-trim-cot-leakage/)
 
     const synced = syncDeliveryRecord(root, 'chg-one', { base: null, env: cleanEnv })
     assert.equal(synced.updated, true)
