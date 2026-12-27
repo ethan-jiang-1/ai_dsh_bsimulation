@@ -200,6 +200,7 @@ test('the client registers one unified BizSim tab, left-sidebar Cases hub, and c
     'conversation.session.header.utilities',
     'conversation.input.dock',
     'conversation.input.dock',
+    'conversation.input.placeholder',
     'tool.call.toolview',
     'tool.call.toolview',
     'tool.call.toolview',

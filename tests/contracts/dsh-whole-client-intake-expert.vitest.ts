@@ -10,7 +10,7 @@ import { resetStore } from '../../packages/bizsim-pack/src/client/contract/store
 import type { ComposerBlockState, SessionSummary, SessionsSnapshot } from '../../packages/bizsim-pack/src/client/contract/types.ts'
 import { markViewSession } from '../../packages/bizsim-pack/src/client/contract/viewer-lock.ts'
 import { ExpertToolCard } from '../../packages/bizsim-pack/src/client/expert/tool-views.tsx'
-import { HeroOptionsEntry, QuickstartDock, resetQuickstartState } from '../../packages/bizsim-pack/src/client/intake/quickstart.tsx'
+import { ComposerPlaceholder, HeroOptionsEntry, QuickstartDock, resetQuickstartState } from '../../packages/bizsim-pack/src/client/intake/quickstart.tsx'
 import {
   createTestInputShell,
   installWholeClientTestHooks,
@@ -308,6 +308,57 @@ describe('Whole-Client DSH Web + BizSim intake, QuickstartDock, HeroOptionsEntry
       )
       await waitForCondition(() => (mountEl.textContent ?? '').includes(t('intake.cue.excelWarn')), 2000, 'standalone excel warns')
       expect(mountEl.textContent ?? '').toContain(t('intake.cue.excelWarn'))
+    } finally {
+      cleanup()
+      resetQuickstartState()
+      resetIntakeState()
+    }
+  })
+
+  it('QuickstartDock idea card switches ComposerPlaceholder copy in zh/en without calling setDraft', async () => {
+    resetQuickstartState()
+    resetIntakeState()
+    const { mountEl, root, cleanup } = mountDomContainer()
+    try {
+      for (const dict of [ZH, EN] as const) {
+        resetQuickstartState()
+        resetIntakeState()
+        const t = (key: string) => dict[key] ?? key
+        const drafts: string[] = []
+        root.render(
+          React.createElement(
+            React.Fragment,
+            null,
+            React.createElement(ComposerPlaceholder, { t, sessionId: 'sess-idea-ph', matched: 'sess-idea-ph' }),
+            React.createElement(QuickstartDock, {
+              t,
+              sessionId: 'sess-idea-ph',
+              session: { id: 'sess-idea-ph', cwd: '/ws/project-a', blank: true, projectionValues: { agentPreset: 'lead' } },
+              hostDefaultPreset: 'lead',
+              input: { draft: '' },
+              inputActions: { setDraft: (v) => { drafts.push(v) } },
+              onImportFolder: () => {},
+            }),
+          ),
+        )
+        await waitForCondition(
+          () => Boolean(mountEl.querySelector('[data-bizsim-placeholder="default"]')),
+          2000,
+          'default placeholder renders',
+        )
+        expect(mountEl.querySelector('[data-bizsim-placeholder]')?.textContent).toBe(t('intake.placeholder.blank'))
+        const ideaBtn = [...mountEl.querySelectorAll('button')].find(b => b.textContent?.includes(t('intake.v7.ideaTitle')))
+        expect(ideaBtn).toBeTruthy()
+        ideaBtn?.click()
+        await waitForCondition(
+          () => Boolean(mountEl.querySelector('[data-bizsim-placeholder="idea"]')),
+          2000,
+          'idea placeholder switches after click',
+        )
+        expect(drafts).toEqual([])
+        expect(mountEl.querySelector('[data-bizsim-placeholder]')?.textContent).toBe(t('intake.placeholder.idea'))
+        expect(ideaBtn?.getAttribute('aria-pressed')).toBe('true')
+      }
     } finally {
       cleanup()
       resetQuickstartState()

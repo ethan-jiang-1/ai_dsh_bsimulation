@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-26
 severity: P1
 source: runtime
-fix: none
-family: none
+fix: composer-placeholder-no-prefill
+family: host-contract-assumption
 ---
 
 # BUG-1202: 空白推演输入框必须为空或仅用浅色 placeholder，不得替用户预填正文
@@ -21,9 +21,13 @@ family: none
 
 ## 根因
 
-<!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号；
-     说出哪些相邻路径必须不受影响（boundary），以及什么观察能证伪它；
-     先查 `pnpm openspec:rejected --domain <domain>`，避免修法复活已拒绝路线。 -->
+- **Trigger**：打开 DSH 原生输入框的空白 Lead 会话，或在 `QuickstartDock`（`packages/bizsim-pack/src/client/intake/quickstart.tsx`）点击第二张卡「只有一个商业想法」/ "Just a business idea"。
+- **Mechanism**：
+  1. `QuickstartDock` 在点击第二张卡时调用 `props.inputActions?.setDraft?.(tr(t, 'intake.draft.noDoc'))`，向输入框写入真实可编辑正文，而不是保持输入框为空并仅展示浅色占位提示。
+  2. `packages/bizsim-pack/src/client/registration.tsx` 未注册 DSH 原生 `conversation.input.placeholder` chain 槽位（`vendor/dsh/packages/client/ui-conversation/src/client/contract/slots.ts`），导致空白 Lead 输入框回落到 DSH 宿主默认工程文案。
+  3. 经全仓及 `runtime/harness-home/` 检索，BizSim 零处包含「小老板」字面量；DSH 只读 `vendor/dsh/packages/client/ui-conversation/src/client/input/hub.ts`（`readConversationDraft`）会从浏览器 `localStorage` 恢复按会话持久化的草稿，移除空白态 `setDraft` 预填可确保 BizSim 不再播种会跨刷新残留的可编辑草稿。
+- **Boundary**：非 Lead 会话（如 `ptc`）、非空白会话、已绑定案件会话及只读 viewer 会话必须在 `conversation.input.placeholder` 的 `select` 中返回 `null`，保留宿主默认提示；文件夹导入（`importFolderForSession`）继续仅通过 `insertText(refLine, span)` 插入工作区相对路径；活跃/已结案件的草稿引导按钮（`Brief`、`WhatIfLab`、`CashflowLab`）及 `GuidePage` / `cafe-payback` 只读标杆预览不受影响。
+- **Falsifier**：回滚修复（恢复 `quickstart.tsx` 中的 `setDraft(tr(t, 'intake.draft.noDoc'))` 并移除 `conversation.input.placeholder` 注册）会使永久回归测试产生断言失败红灯。
 
 ## 复现
 
@@ -32,35 +36,22 @@ family: none
 
 ## 本该红的检查
 
-<!-- P0/P1：这次漏掉了哪条检查面（空间/执行/类型/入口/断言/可见性），为什么它没红；
-     没有就写 `none: this is a new face`。 -->
+断言面与入口面：`tests/contracts/cockpit-expert-onboarding.spec.ts` 原先断言点击第二张卡后 `setDraft` 写入 `intake.draft.noDoc`，且 `tests/contracts/dsh-client-contracts.spec.ts` 只检验已注册槽位存在于 `SlotMap` 而未断言空白 Lead 必须注册 `conversation.input.placeholder`，导致空白框预填正文与宿主工程 placeholder 回落未标红。
 
 ## 修复编组
 
-<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
-     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
-     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
-
-<!-- 缺陷类与复发判定（`tools/backlog/defect-class.ts` 校验，`修就绪` 起必填）。
-     `family` 是**与波次无关的机制 slug**（shell-guard-parsegap，不是 round6-shell-guard-parsegap），
-     且必须已登记在 `probes/analyze/defect-families.json` 的 `families` 里。
-     `第几轮` 不许自己猜：`pnpm probe:defect-class --card <card-id>` 读台账给出，声明与台账不符即红。
-     第 2 轮起必须写 `升格`（或 `局部补丁理由`）；第 3 轮起局部补丁直接拒绝。 -->
-- 类别: <family slug>
-- 第几轮: <n>
-- 前提证伪: <required from round 2: the observation that falsifies the previous premise>
-- 升格: <none | input-space-matrix | fault-matrix | pbt | differential-oracle | mutant | single-owner>
-- 升格资产: <path; required unless 升格 is none>
-- 局部补丁理由: <why this round cannot delete the duplicated fact; required when 升格 is none>
+- 编组: solo
+- 不并组: 活跃缺陷池仅有 BUG-1202 一张卡
+- 类别: host-contract-assumption
+- 第几轮: 4
+- 前提证伪: 此前假定空白引导卡只需不自动提交并通过 `setDraft` 写入可编辑草稿，但未对接 DSH 原生 `conversation.input.placeholder` 槽位，导致输入框被预填可编辑正文且空态回落为宿主工程文案。
+- 升格: single-owner
+- 升格资产: tests/contracts/cockpit-intake-concierge.spec.ts
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/contracts/cockpit-intake-concierge.spec.ts :: BUG-1202: blank Lead registers conversation.input.placeholder and idea card guides via placeholder without calling setDraft
+- 边界: 非 Lead / 非空白 / 已绑案件 / 只读 viewer 会话的 `conversation.input.placeholder` `select` 均返回 `null`；文件夹导入继续调用 `insertText`；活跃案件 `WhatIfLab` / `Brief` / `CashflowLab` 草稿引导按钮保持不变。
 
 ## 红绿证据
 

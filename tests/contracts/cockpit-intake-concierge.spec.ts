@@ -14,7 +14,8 @@ import { CaseProgressDock } from '../../packages/bizsim-pack/src/client/ambient/
 import { briefNotReady } from '../../packages/bizsim-pack/src/client/decision/brief-not-ready.tsx'
 import { ImportFolderEntry, getIntakeState, importFolderForSession, resetIntakeState } from '../../packages/bizsim-pack/src/client/contract/intake-actions.tsx'
 import { chooseProject } from '../../packages/bizsim-pack/src/client/contract/actions.ts'
-import { entry as storeEntry, resetStore } from '../../packages/bizsim-pack/src/client/contract/store.ts'
+import { entry as storeEntry, resetStore, store } from '../../packages/bizsim-pack/src/client/contract/store.ts'
+import { markViewSession } from '../../packages/bizsim-pack/src/client/contract/viewer-lock.ts'
 import type { ClientPluginContext, InputActions, InputSnapshot, Translator } from '../../packages/bizsim-pack/src/client/contract/types.ts'
 import type { ProjectionData } from '../../packages/bizsim-pack/src/shared/contracts.ts'
 import { isRecord } from '../../packages/bizsim-pack/src/lib/value.ts'
@@ -41,6 +42,7 @@ interface MockPrimitiveProps {
   size?: number | undefined
   'aria-label'?: string | undefined
   'aria-expanded'?: boolean | undefined
+  'aria-pressed'?: boolean | undefined
   onClick?: (() => void) | undefined
 }
 
@@ -62,6 +64,7 @@ const mockButton = (props: MockPrimitiveProps): ReactNode => createElement(
     role: props.role,
     'aria-label': props['aria-label'],
     'aria-expanded': props['aria-expanded'],
+    'aria-pressed': props['aria-pressed'],
     onClick: props.onClick,
   },
   props.children,
@@ -1574,6 +1577,123 @@ test('CaseDocActions compact menu surfaces copied, failed, and empty feedback af
     if (hadWindow) Reflect.set(globalThis, 'window', origWindow)
     else Reflect.deleteProperty(globalThis, 'window')
     runtime.dispose()
+    resetStore()
+  }
+})
+
+test('BUG-1202: blank Lead registers conversation.input.placeholder and idea card guides via placeholder without calling setDraft', () => {
+  resetStore()
+  resetIntakeState()
+  resetQuickstartState()
+  markViewSession('s-viewed', true)
+  const runtime = hooksRuntime()
+  try {
+    createClient(runtime.React, { Button: mockButton, Tag: mockTag })
+    let activeDict: Record<string, string> = ZH
+    const activeT: Translator = key => activeDict[key] ?? key
+    const disposers: Array<() => void> = []
+    const placeholderRegs: Array<{ meta: Record<string, unknown>; comp: unknown }> = []
+    const sessionsById: Record<string, Record<string, unknown>> = {
+      's-blank-lead': { id: 's-blank-lead', cwd: '/ws/bizsim', blank: true, projectionValues: { agentPreset: 'lead' } },
+      's-non-lead': { id: 's-non-lead', cwd: '/ws/bizsim', blank: true, projectionValues: { agentPreset: 'ptc' } },
+      's-non-blank': { id: 's-non-blank', cwd: '/ws/bizsim', blank: false, projectionValues: { agentPreset: 'lead' } },
+      's-bound': { id: 's-bound', cwd: '/ws/bizsim', blank: true, projectionValues: { agentPreset: 'lead' } },
+      's-viewed': { id: 's-viewed', cwd: '/ws/bizsim', blank: true, projectionValues: { agentPreset: 'lead' } },
+    }
+    store['session:s-bound'] = {
+      started: true,
+      seq: { value: 0 },
+      loading: false,
+      data: { run: { id: 'case-x', path: '/ws/bizsim/runs/case-x' } },
+      error: null,
+      failure: null,
+      listeners: [],
+      timer: null,
+    }
+    const ctx: ClientPluginContext = {
+      locale: {
+        bind: () => activeT,
+        register: () => () => {},
+      },
+      effect: (fn) => {
+        const cleanup = fn()
+        if (typeof cleanup === 'function') disposers.push(cleanup)
+      },
+      slots: {
+        inject: (_name, fn) => fn(),
+        register: (meta, comp) => {
+          if (meta.name === 'conversation.input.placeholder') {
+            placeholderRegs.push({ meta, comp })
+          }
+          return () => {}
+        },
+      },
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: { openTab: () => {} },
+      sessions: {
+        list: {
+          getSnapshot: () => ({ byId: sessionsById }),
+        },
+      },
+    }
+
+    apply(ctx)
+
+    assert.ok(placeholderRegs.length > 0, 'apply() must register conversation.input.placeholder')
+    const latestReg = placeholderRegs[placeholderRegs.length - 1]
+    assert.ok(latestReg && typeof latestReg.meta.select === 'function', 'conversation.input.placeholder must declare select')
+    const select = latestReg.meta.select as (owner: { sessionId: string }) => unknown
+    assert.ok(select({ sessionId: 's-blank-lead' }), 'blank Lead session must match placeholder slot')
+    assert.equal(select({ sessionId: 's-non-lead' }), null, 'non-Lead session must decline placeholder slot')
+    assert.equal(select({ sessionId: 's-non-blank' }), null, 'non-blank session must decline placeholder slot')
+    assert.equal(select({ sessionId: 's-bound' }), null, 'bound-case session must decline placeholder slot')
+    assert.equal(select({ sessionId: 's-viewed' }), null, 'read-only viewer session must decline placeholder slot')
+
+    const PlaceholderComp = latestReg.comp as (props?: Record<string, unknown>) => unknown
+    activeDict = ZH
+    const zhDefaultText = textOf(renderFull(runtime.render(PlaceholderComp, { sessionId: 's-blank-lead', matched: 's-blank-lead' })))
+    assert.ok(zhDefaultText.trim().length > 0, 'zh blank placeholder must be non-empty')
+    assert.doesNotMatch(zhDefaultText, /描述你想要构建的内容/)
+    activeDict = EN
+    const enDefaultText = textOf(renderFull(runtime.render(PlaceholderComp, { sessionId: 's-blank-lead', matched: 's-blank-lead' })))
+    assert.ok(enDefaultText.trim().length > 0, 'en blank placeholder must be non-empty')
+    assert.doesNotMatch(enDefaultText, /Describe what you want to build/i)
+
+    activeDict = ZH
+    const drafts: string[] = []
+    let submits = 0
+    const inputActions: InputActions = {
+      setDraft: (value) => { drafts.push(value) },
+      submit: () => { submits += 1 },
+    }
+    const dockProps = {
+      t: activeT,
+      sessionId: 's-blank-lead',
+      session: { id: 's-blank-lead', cwd: '/ws/bizsim', blank: true, projectionValues: { agentPreset: 'lead' } },
+      input: { draft: '' },
+      inputActions,
+      onImportFolder: () => {},
+    }
+    const initialDock = renderFull(runtime.render(QuickstartDock, dockProps))
+    const ideaBtn = findAll(initialDock, n => n.type === 'button' && /只有一个商业想法/.test(textOf(n)))[0]
+    assert.ok(ideaBtn, 'QuickstartDock renders idea-only card')
+    ideaBtn.props?.onClick?.()
+    assert.equal(drafts.length, 0, 'clicking idea card must not call setDraft')
+    assert.equal(submits, 0, 'clicking idea card must not submit')
+
+    const zhIdeaText = textOf(renderFull(runtime.render(PlaceholderComp, { sessionId: 's-blank-lead', matched: 's-blank-lead' })))
+    assert.ok(zhIdeaText.trim().length > 0 && zhIdeaText !== zhDefaultText, 'clicking idea card must switch placeholder guidance')
+    const activeDock = renderFull(runtime.render(QuickstartDock, dockProps))
+    assert.match(textOf(activeDock), /3 个问题|直接发送/)
+    const activeIdeaBtn = findAll(activeDock, n => n.type === 'button' && /只有一个商业想法/.test(textOf(n)))[0]
+    assert.equal(activeIdeaBtn?.props?.['aria-pressed'], true, 'active idea card exposes aria-pressed=true')
+
+    disposers.reverse().forEach((fn) => { fn() })
+  } finally {
+    markViewSession('s-viewed', false)
+    runtime.dispose()
+    resetQuickstartState()
+    resetIntakeState()
     resetStore()
   }
 })

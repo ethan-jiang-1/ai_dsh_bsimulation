@@ -50,7 +50,10 @@ export interface RemoteAgentPresetsLike {
   } | undefined
 }
 
+export type ComposerPlaceholderMode = 'default' | 'idea'
+
 const intakeBySession = new Map<string, IntakeState>()
+const composerPlaceholderModeBySession = new Map<string, ComposerPlaceholderMode>()
 let intakeListeners: (() => void)[] = []
 let heroLeadOwner = ''
 let heroLeadState: boolean | null = null
@@ -70,6 +73,7 @@ function notify(list: readonly (() => void)[]): void {
 export function resetIntakeState(): void {
   bump(hostDefaultGeneration)
   intakeBySession.clear()
+  composerPlaceholderModeBySession.clear()
   intakeListeners = []
   heroLeadOwner = ''
   heroLeadState = null
@@ -187,6 +191,24 @@ export function clearIntakeState(sessionId?: string | null): void {
 export function useIntakeState(sessionId?: string | null): IntakeState | null {
   useListenerTick(() => intakeListeners, (next) => { intakeListeners = next })
   return getIntakeState(sessionId)
+}
+
+export function getComposerPlaceholderMode(sessionId?: string | null): ComposerPlaceholderMode {
+  return sessionId ? (composerPlaceholderModeBySession.get(sessionId) ?? 'default') : 'default'
+}
+
+export function setComposerPlaceholderMode(sessionId: string | null | undefined, mode: ComposerPlaceholderMode): void {
+  if (!sessionId) return
+  const current = composerPlaceholderModeBySession.get(sessionId) ?? 'default'
+  if (current === mode) return
+  if (mode === 'default') composerPlaceholderModeBySession.delete(sessionId)
+  else composerPlaceholderModeBySession.set(sessionId, mode)
+  notify(intakeListeners)
+}
+
+export function useComposerPlaceholderMode(sessionId?: string | null): ComposerPlaceholderMode {
+  useListenerTick(() => intakeListeners, (next) => { intakeListeners = next })
+  return getComposerPlaceholderMode(sessionId)
 }
 
 export function isDshDefaultWorkspacePath(cwd?: string | null): boolean {
@@ -406,6 +428,33 @@ export function resolveLeadAgentPreset(opts: {
   if (opts.hostDefaultPreset !== undefined) return opts.hostDefaultPreset === 'lead'
   const remote = opts.remote ?? (typeof opts.resolveRemote === 'function' ? opts.resolveRemote() : null)
   return readHostDefaultPreset(remote) === 'lead'
+}
+
+export function selectBlankLeadPlaceholder(opts: {
+  sessionId: string
+  session?: SessionSummary | null | undefined
+  view?: ProjectionViewState | null | undefined
+  hostDefaultPreset?: string | undefined
+  remote?: RemoteAgentPresetsLike | undefined
+  resolveRemote?: (() => RemoteAgentPresetsLike | undefined) | undefined
+}): string | null {
+  if (!opts.sessionId || !opts.session) return null
+  const allowIntake = canShowBlankIntake({
+    sid: opts.sessionId,
+    propSession: opts.session,
+    hookSession: opts.session,
+    cwd: opts.session.cwd,
+    view: opts.view,
+  })
+  if (!allowIntake) return null
+  const isLead = resolveLeadAgentPreset({
+    propSession: opts.session,
+    hookSession: opts.session,
+    hostDefaultPreset: opts.hostDefaultPreset,
+    remote: opts.remote,
+    resolveRemote: opts.resolveRemote,
+  })
+  return isLead ? opts.sessionId : null
 }
 
 export function useSessionBlankMeta(props: {

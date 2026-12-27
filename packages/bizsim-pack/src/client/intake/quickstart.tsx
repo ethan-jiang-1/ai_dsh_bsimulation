@@ -13,10 +13,12 @@ import {
   isGatingIngestNotice,
   resetIntakeState,
   resolveLeadAgentPreset,
+  setComposerPlaceholderMode,
   setHeroLeadActive,
   setIntakeError,
   setOptionalRemote,
   setQuickstartGuideActive,
+  useComposerPlaceholderMode,
   useIntakeState,
   usePresetViewSubscriptions,
   useSessionBlankMeta,
@@ -218,6 +220,7 @@ function renderCueBanner(props: {
   excelWarn: boolean
   hasDoc: boolean
   hasDraft: boolean
+  ideaActive: boolean
 }): ReactElement | null {
   const { t, intake, sid, isDefaultWs, defaultWsName } = props
   if (intake && (intake.status === 'picking' || intake.status === 'importing')) {
@@ -283,7 +286,25 @@ function renderCueBanner(props: {
   if (props.hasDraft && !props.hasDoc) {
     return <div className="bsim-intake-cue"><span>{tr(t, 'intake.cue.ideaOnly')}</span></div>
   }
+  if (!props.hasDraft && !props.hasDoc && props.ideaActive) {
+    return <div className="bsim-intake-cue"><span>{tr(t, 'intake.cue.ideaOnly')}</span></div>
+  }
   return null
+}
+
+export function ComposerPlaceholder(props: {
+  t?: Translator | undefined
+  sessionId?: string | undefined
+  matched?: string | undefined
+}): ReactElement {
+  const t: Translator = props.t ?? (k => k)
+  const sid = props.sessionId || props.matched || ''
+  const mode = useComposerPlaceholderMode(sid)
+  return (
+    <span className="bsim-composer-placeholder" data-bizsim-placeholder={mode}>
+      {tr(t, mode === 'idea' ? 'intake.placeholder.idea' : 'intake.placeholder.blank')}
+    </span>
+  )
 }
 
 export function QuickstartDock(props: {
@@ -324,6 +345,8 @@ export function QuickstartDock(props: {
     : null
 
   const intake = useIntakeState(sid)
+  const placeholderMode = useComposerPlaceholderMode(sid)
+  const ideaActive = placeholderMode === 'idea'
   const isDefaultWs = isDshDefaultWorkspacePath(cwd)
   const defaultWsName = useDefaultWorkspaceName(isDefaultWs)
 
@@ -399,6 +422,7 @@ export function QuickstartDock(props: {
     excelWarn,
     hasDoc: isLead ? hasDoc : false,
     hasDraft: isLead ? (hasDraft && !RESUME_CASE_DRAFT_RE.test(draft)) : false,
+    ideaActive: isLead ? ideaActive : false,
   })
 
   if (!cueNode && !showEmptyGuide) return null
@@ -457,8 +481,9 @@ export function QuickstartDock(props: {
               : null}
             <button
               type="button"
-              className="bsim-v7-card"
-              onClick={() => { props.inputActions?.setDraft?.(tr(t, 'intake.draft.noDoc')) }}
+              className={ideaActive ? 'bsim-v7-card bsim-v7-card--active' : 'bsim-v7-card'}
+              aria-pressed={ideaActive}
+              onClick={() => { setComposerPlaceholderMode(sid, ideaActive ? 'default' : 'idea') }}
             >
               <span className="bsim-v7-card-title">{tr(t, 'intake.v7.ideaTitle')}</span>
               <span className="bsim-v7-card-desc">{tr(t, 'intake.v7.ideaDesc')}</span>

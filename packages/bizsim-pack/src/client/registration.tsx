@@ -20,11 +20,19 @@ import { openCaseDocument } from './contract/dsh-primitives.tsx'
 import { installHeadlessLocaleSync, mountEnhancements } from './contract/enhancements.tsx'
 import { openCockpitTab } from './contract/format.ts'
 import { BizSimHeroMark } from './contract/helpers.tsx'
-import { ImportFolderEntry, importFolderForSession, resetIntakeState, type ImportFolderOptions } from './contract/intake-actions.tsx'
+import {
+  ImportFolderEntry,
+  importFolderForSession,
+  resetIntakeState,
+  selectBlankLeadPlaceholder,
+  subscribeHostDefaultPreset,
+  type ImportFolderOptions,
+} from './contract/intake-actions.tsx'
 import { chipNode } from './contract/primitives.tsx'
 import { resetSettings } from './contract/settings.ts'
 import { injectSurfaceStyles } from './contract/shell.tsx'
-import { resetStore } from './contract/store.ts'
+import { cwdKey, onStoreData, resetStore, store } from './contract/store.ts'
+import { subscribeViewSessions } from './contract/viewer-lock.ts'
 import type { ClientPluginContext } from './contract/types.ts'
 import { Brief } from './decision/brief.tsx'
 import { briefNotReady, isUnreadableBrief } from './decision/brief-not-ready.tsx'
@@ -32,13 +40,14 @@ import { DecisionView } from './decision/decision-studio.tsx'
 import { renderFullDossier } from './decision/dossier-sections.tsx'
 import { CaseDocActions } from './doc-actions/doc-actions.tsx'
 import { registerExpertToolViews, registerTypedToolViews } from './expert/tool-views.tsx'
-import { HeroOptionsEntry, QuickstartDock, resetQuickstartState } from './intake/quickstart.tsx'
+import { ComposerPlaceholder, HeroOptionsEntry, QuickstartDock, resetQuickstartState } from './intake/quickstart.tsx'
 import { createGuide, GuideFooter, GuidePage, GUIDE_ID } from './intake/guide.tsx'
 import { ProcessTab } from './process/process.tsx'
 import { SettingsEntry, SettingsTab } from './settings/settings.tsx'
 
 export function apply(ctx: ClientPluginContext): void {
   const t = ctx.locale.bind(NS)
+  let tearingDown = false
   const guide = createGuide(() => (typeof ctx.get === 'function' ? ctx.get('layout') : ctx.layout) as ClientPluginContext['layout'])
   const workspaces = ctx.workspaces ?? (typeof ctx.get === 'function' ? (ctx.get('workspaces') as ClientPluginContext['workspaces']) : undefined)
   const openSelected = (workspaceId: string, runPath: string, options?: Record<string, unknown>): Promise<unknown> => (
@@ -94,6 +103,7 @@ export function apply(ctx: ClientPluginContext): void {
     const disposeComposerLock = installReadOnlyViewerComposerLock(ctx, t)
     const disposeLocaleSync = installHeadlessLocaleSync(ctx, localeId)
     return () => {
+      tearingDown = true
       if (typeof disposeLocaleSync === 'function') disposeLocaleSync()
       if (typeof disposeComposerLock === 'function') disposeComposerLock()
       if (typeof disposeGuard === 'function') disposeGuard()
@@ -384,6 +394,45 @@ export function apply(ctx: ClientPluginContext): void {
       />
     ))
   )), 'bizsim: quickstart dock')
+
+  ctx.effect(() => ctx.slots.inject('conversation.input.placeholder', () => {
+    const registerPlaceholder = (): (() => void) => ctx.slots.register({
+      name: 'conversation.input.placeholder',
+      priority: -1,
+      locale: NS,
+      select: (owner: { sessionId?: string }) => {
+        const sid = typeof owner.sessionId === 'string' ? owner.sessionId : ''
+        if (!sid) return null
+        const list = ctx.sessions?.list && typeof ctx.sessions.list.getSnapshot === 'function'
+          ? ctx.sessions.list.getSnapshot()
+          : null
+        const session = list?.byId?.[sid] ?? null
+        const key = cwdKey({ sessionId: sid, cwd: session?.cwd }, session?.cwd ?? '')
+        const view = key ? (store[key] ?? null) : null
+        return selectBlankLeadPlaceholder({
+          sessionId: sid,
+          session,
+          view,
+          resolveRemote: resolveHostRemote,
+        })
+      },
+    }, (props: Record<string, unknown>) => <ComposerPlaceholder {...props} t={t} />)
+    let dispose = registerPlaceholder()
+    const refresh = (): void => {
+      if (tearingDown) return
+      dispose()
+      dispose = registerPlaceholder()
+    }
+    const unsubPreset = subscribeHostDefaultPreset(refresh)
+    const unsubView = subscribeViewSessions(refresh)
+    const unsubData = onStoreData(refresh)
+    return () => {
+      unsubData()
+      unsubView()
+      unsubPreset()
+      dispose()
+    }
+  }), 'bizsim: composer placeholder')
 
   registerExpertToolViews(ctx, { ns: NS, t, openResource, openDocument })
   registerTypedToolViews(ctx, { ns: NS, t })

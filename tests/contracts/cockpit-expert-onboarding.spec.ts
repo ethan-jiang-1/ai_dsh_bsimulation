@@ -489,7 +489,7 @@ test('ExpertToolCard resolves DSH 0.2.2 short-name receipts and block.meta.name 
   assert.match(opened[1]?.addr ?? '', /^dsh-resource:\/\/subagentchat\/session\/sess-uuid-critic-2\?.*mode=one-shot/)
 })
 
-test('QuickstartDock enforces 4-guard isolation (Lead/default Lead, blank, no case, empty draft) and only sets draft', async () => {
+test('QuickstartDock enforces 4-guard isolation (Lead/default Lead, blank, no case, empty draft) and guides via placeholder without prefilling draft', async () => {
   resetQuickstartState()
   resetStore()
   const runtime = hooksRuntime()
@@ -512,7 +512,7 @@ test('QuickstartDock enforces 4-guard isolation (Lead/default Lead, blank, no ca
   })
   assert.equal(ptcTree, null)
 
-  // Explicit Lead + blank + empty draft -> renders dismiss + 2 draft-only actions (noDoc, sample) when optional callbacks omitted
+  // Explicit Lead + blank + empty draft -> renders dismiss + 2 actions (idea toggle, sample) when optional callbacks omitted
   const leadTree = renderFull(runtime.render(QuickstartDock, {
     t,
     sessionId: 's-lead',
@@ -521,11 +521,19 @@ test('QuickstartDock enforces 4-guard isolation (Lead/default Lead, blank, no ca
     inputActions,
   }))
   const btns = findAll(leadTree, n => n.type === 'button')
-  assert.equal(btns.length, 3) // dismiss + noDoc + sample
+  assert.equal(btns.length, 3) // dismiss + idea toggle + sample
   btns[1]?.props?.onClick?.()
-  assert.equal(drafts.length, 1)
-  assert.match(drafts[0] ?? '', /^intake\.draft\./)
+  assert.equal(drafts.length, 0, 'idea card must not prefill draft via setDraft')
   assert.equal(submits, 0)
+  const ideaActiveTree = renderFull(runtime.render(QuickstartDock, {
+    t,
+    sessionId: 's-lead',
+    session: { id: 's-lead', blank: true, projectionValues: { agentPreset: 'lead' } },
+    input: { draft: '' },
+    inputActions,
+  }))
+  assert.match(textOf(ideaActiveTree), /intake\.cue\.ideaOnly/)
+  assert.equal(findAll(ideaActiveTree, n => n.type === 'button')[1]?.props?.['aria-pressed'], true)
 
   // Dismiss hides dock for this session
   btns[0]?.props?.onClick?.()
