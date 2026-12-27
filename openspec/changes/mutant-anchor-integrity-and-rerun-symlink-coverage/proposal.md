@@ -14,7 +14,7 @@
 
 - 修复 `checks/mutants/run.ts` 中 4 处失效锚点：`M29`（扩大 `finalFile(run)` 前缀唯一命中 `finalRoute` catch）、`M43`（迁移目标文件至 `packages/bizsim-pack/src/client/contract/trust-proof.ts`）、`M57`（补 `setActiveScenarioId(null)`）、`M75`（补后续 `const active = clearIfStateChanged(...)` 上下文）。
 - 在 `checks/mutants/run.ts` 导出 `mutantAnchorErrors(mutants, root)` 并在 `main()` 建 worktree 前 fail-fast 校验；将其接入 `checks/gates/release.ts`（当 `root` 含 `checks/mutants/run.ts` 时校验，合成夹具无该文件则跳过，零新增 `GATE_LIST` 门禁）。
-- 在 `tests/lib/run/failure-rerun.e2e.ts` 新增无 `basis/basis.json` 与 `basis/sources.json` 的 `history/` 符号链接拒绝回归（击杀 `M23`）。
+- 在 `tests/lib/run/failure-rerun.e2e.ts` 新增无 `basis/basis.json`、`basis/sources.json` 且 `history` 指向案件内 `history-real` 的符号链接拒绝回归（穿透 `snapshotFiles` 与 `archivedDecisionLines` 双重遮蔽，直接击杀 `M23`）。
 - 在 `tests/checks/quality/mutants.test.ts` 新增 `fault-matrix` 锚点唯一性与 `release` 门禁故障注入测试。
 - 明确不做：不改 `vendor/dsh/`；不放宽/删除任何 curated mutant 或 `checks/mutants/baseline.json`；不在本次重录 `baseline.json`（保留至发版 `--strict-release`）。
 

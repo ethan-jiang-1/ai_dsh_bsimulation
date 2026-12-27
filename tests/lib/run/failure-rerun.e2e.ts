@@ -139,18 +139,18 @@ test('rerun refuses a symlinked history directory without writing outside the ca
   assert.equal(fs.existsSync(missingOutsideHistory), false)
 })
 
-test('rerun refuses a symlinked history directory even without basis snapshot files', () => {
+test('rerun refuses a symlinked history directory even without basis snapshot files', async () => {
   const runDir = atSimulated()
   fs.rmSync(path.join(runDir, 'basis/basis.json'), { force: true })
   fs.rmSync(path.join(runDir, 'basis/sources.json'), { force: true })
-  const outside = path.join(path.dirname(runDir), 'outside-history-no-snapshots')
-  fs.mkdirSync(outside, { recursive: true })
-  fs.symlinkSync(outside, path.join(runDir, 'history'), 'dir')
+  const aliasTarget = path.join(runDir, 'history-real')
+  fs.mkdirSync(aliasTarget, { recursive: true })
+  fs.symlinkSync(aliasTarget, path.join(runDir, 'history'), 'dir')
 
-  const result = bsim(['rerun', runDir, '--reason', 'escape test without snapshots'])
+  const result = await runCliInProcess(['rerun', runDir, '--reason', 'in-case symlink without snapshots'])
   assert.equal(result.status, 2)
   assert.match(result.stderr, /G18|symlink/i)
-  assert.deepEqual(fs.readdirSync(outside), [])
+  assert.deepEqual(fs.readdirSync(aliasTarget), [])
 })
 
 test('rerun leaves all iteration directories intact when history target already collides', async () => {

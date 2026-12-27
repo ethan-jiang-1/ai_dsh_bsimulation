@@ -3,7 +3,7 @@
 ## 1. RED — 复现失配锚点与 `M23` 盲区
 
 - [x] 1.1 在 `tests/checks/quality/mutants.test.ts` 新增 `every curated mutant anchor resolves uniquely in its target file` 与 `release gate rejects broken mutant anchors when checks/mutants/run.ts exists in root`（不新增顶层导入）
-- [x] 1.2 在 `tests/lib/run/failure-rerun.e2e.ts` 新增无 `basis` 快照文件的 `history/` 符号链接拒绝用例并确认 RED（针对 `M23`/`M29`/`M43`/`M57`/`M75`）
+- [x] 1.2 在 `tests/lib/run/failure-rerun.e2e.ts` 新增无 `basis` 快照且 `history` 指向案件内 `history-real` 的符号链接拒绝用例（击杀 `M23`）并确认 `M29`/`M43`/`M57`/`M75` 先红
 
 ## 2. GREEN — 修复 5 条变异缺陷并前移静态锚点校验
 

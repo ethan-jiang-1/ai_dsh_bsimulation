@@ -23,7 +23,7 @@ family: runner-gate-selection-gap
 
 ## 根因
 
-- **`M23` 存活（`rotateRunIterationDirs` in `packages/bizsim-pack/src/lib/write.ts` & `tests/lib/run/failure-rerun.e2e.ts`）**：`7228e3ab` 为 `rotateRunIterationDirs` 新增了 `options.snapshotFiles` 校验（`rerun.ts` 传入 `basis/basis.json` 与 `basis/sources.json`，对 `${historyRel}/${rel}` 调用 `assertRealPath`）。`tests/lib/run/failure-rerun.e2e.ts` 的 `atSimulated()` 夹具已自带这两个快照文件，删掉主防护 `assertRealPath(runDir, historyRel, ...)` 后仍被后续快照校验遮蔽而变红；一旦快照文件缺失（`ENOENT` 跳过快照循环），主校验缺失会导致符号链接 `history/` 逃逸出案件目录。
+- **`M23` 存活（`rotateRunIterationDirs` in `packages/bizsim-pack/src/lib/write.ts`、`archivedDecisionLines` in `packages/bizsim-pack/src/lib/ledger.ts` & `tests/lib/run/failure-rerun.e2e.ts`）**：存在**双重遮蔽**：① `7228e3ab` 新增的 `options.snapshotFiles` 校验（`basis/basis.json`、`basis/sources.json`）在快照存在时拦截 `${historyRel}/${rel}`；② 即使移除这两个快照文件，随后执行的 `archivedDecisionLines` 调用 `caseFiles(runDir).exists`（`assertContainedPath(..., { rejectSymlinks: false })`）仍会在 `rotateRunIterationDirs` **已经向案件外写出 `outside/iter-0`** 之后拦截越界符号链接并触发 `rotation.undo()` 回滚，同时对**案件内符号链接**（如 `history -> <runDir>/history-real`）直接放行。因此删掉主防护 `assertRealPath(runDir, historyRel, ...)` 时，现有越界夹具仍返回 `status: 2` 且 `outside: []`，而案件内符号链接与直接调用 `rotateRunIterationDirs` 均失去防护。
 - **`M29` 失效（`packages/bizsim-pack/src/cockpit/routes.ts`）**：结构化导出回退分支新增了第二处完全相同的 `GrammarError`（`RULE.SYMLINK || RULE.CONTAINMENT`）catch，使 `M29` 的字面 `from` 匹配到两处（`found 2`）。
 - **`M43` 失效（`packages/bizsim-pack/src/client/decision/charts.tsx` → `packages/bizsim-pack/src/client/contract/trust-proof.ts`）**：`0cfdb518` 将 `parseEffect` 抽离至 `trust-proof.ts`，但 `checks/mutants/run.ts` 仍指向 `charts.tsx`（`found 0`）。
 - **`M57` 失效（`packages/bizsim-pack/src/client/decision/studio-labs.tsx`）**：`9258ddd5` 在 `runPathRef` 重置分支内插入了 `setActiveScenarioId(null)`，使旧 `from` 片段失配（`found 0`）。
@@ -56,7 +56,7 @@ pnpm test:mutants
 
 - 类别: runner-gate-selection-gap
 - 第几轮: 5
-- 前提证伪: 此前假设仅检查 suiteConfigErrors（验证 suite 文件存在）并靠 release/CI 全量变异测试足以守护 curated mutants；实测 0f4607eb/0cfdb518/9258ddd5/9fca3b3c 四次源码重构在不改动 checks/mutants/run.ts 时即令 M29/M43/M57/M75 静默退化为 INVALID，且 7228e3ab 新增的 snapshotFiles 校验在 basis 快照存在时遮蔽了 M23 主校验。
+- 前提证伪: 此前假设仅检查 suiteConfigErrors（验证 suite 文件存在）并靠 release/CI 全量变异测试足以守护 curated mutants，且最初误以为仅 snapshotFiles 遮蔽了 M23；实测 0f4607eb/0cfdb518/9258ddd5/9fca3b3c 四次重构令 M29/M43/M57/M75 静默退化为 INVALID，且 M23 实为 snapshotFiles 与 archivedDecisionLines（assertContainedPath 无 rejectSymlinks + rotation.undo()）双重遮蔽，必须用移除 basis 快照且指向案件内的符号链接隔离主校验。
 - 升格: fault-matrix
 - 升格资产: tests/checks/quality/mutants.test.ts
 - 局部补丁理由: <not applicable; escalated to fault-matrix>
@@ -64,7 +64,7 @@ pnpm test:mutants
 ## 修好判据
 
 - 永久回归: tests/checks/quality/mutants.test.ts :: every curated mutant anchor resolves uniquely in its target file
-- 边界回归: `tests/lib/run/failure-rerun.e2e.ts :: rerun refuses a symlinked history directory even without basis snapshot files`（击杀 `M23`）；`tests/checks/quality/mutants.test.ts :: release gate rejects broken mutant anchors when checks/mutants/run.ts exists in root`；`pnpm test:mutants` 全量返回 `89/89 killed`（`0 SURVIVED`, `0 INVALID`）。
+- 边界回归: `tests/lib/run/failure-rerun.e2e.ts :: rerun refuses a symlinked history directory even without basis snapshot files`（无 `basis` 快照 + 案件内 `history -> history-real` 符号链接，唯一命中 `M23` 主校验）；`tests/checks/quality/mutants.test.ts :: release gate rejects broken mutant anchors when checks/mutants/run.ts exists in root`；`pnpm test:mutants` 全量返回 `89/89 killed`（`0 SURVIVED`, `0 INVALID`）。
 
 ## 红绿证据
 

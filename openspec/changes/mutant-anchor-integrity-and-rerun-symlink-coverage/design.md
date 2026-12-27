@@ -21,7 +21,7 @@
 1. **复用 `applyMutantSource` 作为唯一锚点判定函数**：`mutantAnchorErrors` 不重复手写字符串计数逻辑，直接调用既有 `applyMutantSource` 检查 `from`（及可选 `alsoFrom`）唯一命中。
 2. **仅在存在 `checks/mutants/run.ts` 的根目录触发 `checkRelease` 锚点校验**：真实仓库（`verify:fast` / `verify` / `pre-push` / `CI`）必然存在该文件，每次 `<10ms` 执行全量锚点检查；`tests/checks/release/*.test.ts` 与 `mutants.test.ts` 构建的合成夹具根目录不含 `checks/mutants/run.ts`，不会产生误报。
 3. **测试文件不新增 `mutantAnchorErrors` 顶层导入**：`tests/checks/quality/mutants.test.ts` 仅复用既有 `MUTANTS`、`applyMutantSource`、`checkRelease`，确保 `backlog:prove-red` 反向回退 `checks/mutants/run.ts` 和 `checks/gates/release.ts` 时触发真断言 RED 而非 ESM `SyntaxError`。
-4. **`M23` 保留主校验并补无快照夹具**：不改 `packages/bizsim-pack/src/lib/write.ts`，仅在 `tests/lib/run/failure-rerun.e2e.ts` 移除 `basis/basis.json` 与 `basis/sources.json` 后验证 `bsim rerun` 拒绝符号链接 `history/`。
+4. **`M23` 保留主校验并用“无快照 + 案件内符号链接”穿透双重遮蔽**：`write.ts` 的 `options.snapshotFiles` 与 `ledger.ts` 的 `archivedDecisionLines`（`caseFiles(runDir).exists` 使用无 `rejectSymlinks` 的 `assertContainedPath`，在越界写入后触发 `rotation.undo()` 回滚，但放行案件内符号链接）共同遮蔽了 `M23`。不改 `packages/bizsim-pack/src/lib/write.ts`，在 `tests/lib/run/failure-rerun.e2e.ts` 中删除 `basis/basis.json` 与 `basis/sources.json` 并将 `history` 指向案件内 `history-real`，使 `M23` 处的 `assertRealPath` 成为唯一防线。
 
 ## Guard Decision Table
 
