@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
 import { init } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts'
 import { statusOf } from '../../packages/bizsim-pack/scripts/bsim/args.ts'
 import { deriveCompass, nextAction } from '../../packages/bizsim-pack/src/lib/navigation.ts'
@@ -286,19 +287,132 @@ function findPresetYamlLeaks(): string[] {
   return leaks
 }
 
+function collectLocalStrings(scope: ts.Node): Map<string, ts.Expression> {
+  const locals = new Map<string, ts.Expression>()
+  const visit = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      locals.set(node.name.text, node.initializer)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(scope)
+  return locals
+}
+
+function collectStringExprFragments(
+  expr: ts.Expression,
+  locals: ReadonlyMap<string, ts.Expression>,
+  seen: ReadonlySet<string> = new Set(),
+): string[] {
+  if (ts.isParenthesizedExpression(expr) || ts.isAsExpression(expr) || ts.isNonNullExpression(expr) || ts.isSatisfiesExpression(expr)) {
+    return collectStringExprFragments(expr.expression, locals, seen)
+  }
+  if (ts.isStringLiteralLike(expr)) return [expr.text]
+  if (ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    const left = collectStringExprFragments(expr.left, locals, seen)
+    const right = collectStringExprFragments(expr.right, locals, seen)
+    return left.flatMap(l => right.map(r => l + r))
+  }
+  if (ts.isTemplateExpression(expr)) {
+    let acc = [expr.head.text]
+    for (const span of expr.templateSpans) {
+      const inner = collectStringExprFragments(span.expression, locals, seen)
+      const pieces = inner.length > 0 ? inner : ['']
+      acc = acc.flatMap(prefix => pieces.map(mid => prefix + mid + span.literal.text))
+    }
+    return acc
+  }
+  if (ts.isConditionalExpression(expr)) {
+    return [
+      ...collectStringExprFragments(expr.whenTrue, locals, seen),
+      ...collectStringExprFragments(expr.whenFalse, locals, seen),
+    ]
+  }
+  if (ts.isIdentifier(expr) && locals.has(expr.text) && !seen.has(expr.text)) {
+    const nextSeen = new Set(seen)
+    nextSeen.add(expr.text)
+    const init = locals.get(expr.text)
+    return init ? collectStringExprFragments(init, locals, nextSeen) : ['']
+  }
+  return ['']
+}
+
 function findTypedToolDenialLeaks(source: string): string[] {
-  const reasons = [...source.matchAll(/reason:\s*(['"`])((?:\\.|(?!\1)[\s\S])*?)\1/g)].map(m => m[2] ?? '')
-  return [...new Set(reasons.flatMap(r => [...r.matchAll(REPO_LEAK_RE)].map(m => m[0])))]
+  const sf = ts.createSourceFile('typed-tools.ts', source, ts.ScriptTarget.Latest, true)
+  const locals = collectLocalStrings(sf)
+  const hits: string[] = []
+  const visit = (node: ts.Node): void => {
+    if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && node.name.text === 'reason') {
+      const scope = ts.findAncestor(node, n => ts.isFunctionLike(n)) ?? sf
+      const scopeLocals = new Map([...locals, ...collectLocalStrings(scope)])
+      for (const text of collectStringExprFragments(node.initializer, scopeLocals)) {
+        for (const m of text.matchAll(REPO_LEAK_RE)) hits.push(m[0])
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return [...new Set(hits)]
+}
+
+function extractEgressDenyReasons(source: string): string[] {
+  const sf = ts.createSourceFile('egress.ts', source, ts.ScriptTarget.Latest, true)
+  const moduleLocals = collectLocalStrings(sf)
+  const reasons: string[] = []
+  const pushExpr = (expr: ts.Expression, scope: ts.Node): void => {
+    const scopeLocals = new Map([...moduleLocals, ...collectLocalStrings(scope)])
+    reasons.push(...collectStringExprFragments(expr, scopeLocals).filter(Boolean))
+  }
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'denyPolicy' && node.arguments[1]) {
+      const scope = ts.findAncestor(node, n => ts.isFunctionLike(n)) ?? sf
+      pushExpr(node.arguments[1], scope)
+    }
+    if (ts.isFunctionDeclaration(node) && node.name?.text === 'shellMutationOf') {
+      const visitFn = (inner: ts.Node): void => {
+        if (ts.isPropertyAssignment(inner) && ts.isIdentifier(inner.name) && inner.name.text === 'reason') {
+          pushExpr(inner.initializer, node)
+        }
+        ts.forEachChild(inner, visitFn)
+      }
+      visitFn(node)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return reasons
+}
+
+const PROSE_STOP_WORDS = new Set([
+  'and', 'or', 'then', 'first', 'not', 'to', 'before', 'after', 'when', 'if',
+  'is', 'are', 'for', 'on', 'with', 'by', 'instead', 'ask', 'only', 'via',
+  'because', 'in', 'of', 'from', 'that', 'this',
+])
+
+function expandArgAlternatives(tokens: readonly string[]): string[][] {
+  let combos: string[][] = [[]]
+  for (const token of tokens) {
+    if (/^<[^>]+>$/.test(token)) continue
+    const options = token.includes('|') ? token.split('|').filter(Boolean) : [token]
+    if (options.length === 0) continue
+    combos = combos.flatMap(prefix => options.map(opt => [...prefix, opt])).slice(0, 32)
+  }
+  return combos
 }
 
 function findForbiddenEgressRecommendations(reasons: readonly string[]): string[] {
   const hits: string[] = []
   for (const reason of reasons) {
-    for (const match of reason.matchAll(/\bbsim\s+([a-z][a-z0-9_-]*)(?:\s+([a-z][a-z0-9_|-]*))?/gi)) {
-      const cmd = match[1] ?? ''
-      const subs = (match[2] ?? '').split('|').filter(Boolean)
-      const candidates = subs.length > 0 ? subs.map(sub => [cmd, sub]) : [[cmd]]
-      for (const args of candidates) {
+    for (const match of reason.matchAll(/\bbsim(?:\.mjs)?\s+([^;,.\n\r"')\]}]+)/gi)) {
+      const rawTokens = (match[1] ?? '').trim().split(/\s+/)
+      const cmdTokens: string[] = []
+      for (const tok of rawTokens) {
+        if (PROSE_STOP_WORDS.has(tok.toLowerCase())) break
+        if (/^(?:--?[a-z][a-z0-9_=-]*|<[^>]+>|[a-z][a-z0-9_|=-]*)$/i.test(tok)) cmdTokens.push(tok)
+        else break
+      }
+      if (cmdTokens.length === 0) continue
+      for (const args of expandArgAlternatives(cmdTokens)) {
         if (caseCliVerdict(args) === 'write') hits.push(`bsim ${args.join(' ')} in "${reason}"`)
       }
     }
@@ -307,14 +421,19 @@ function findForbiddenEgressRecommendations(reasons: readonly string[]): string[
 }
 
 function extractTextFenceBlocks(markdown: string): string[] {
-  return [...markdown.matchAll(/```text[ \t]*\r?\n([\s\S]*?)```/g)].map(m => m[1] ?? '')
+  return [...markdown.matchAll(/^[ \t]*(`{3,})[ \t]*text[ \t]*\r?\n([\s\S]*?)^[ \t]*\1[ \t]*$/gim)].map(m => m[2] ?? '')
 }
+
+const NON_ASCII_RECOMMENDED_RE = /（Recommended[）)]|\(Recommended）/
 
 test('shipped preset YAML and typed-tool runtime denial reasons contain zero repo-internal symbol leaks', () => {
   assert.deepEqual(findPresetYamlLeaks(), [])
   const typedToolsSrc = readShipped('packages/bizsim-pack/src/host/typed-tools.ts')
   assert.deepEqual(findTypedToolDenialLeaks(typedToolsSrc), [])
   assert.deepEqual(findTypedToolDenialLeaks("return { reason: 'denied (R-014)' }"), ['R-014'])
+  assert.deepEqual(findTypedToolDenialLeaks("return { reason: 'denied: ' + '(R-014)' }"), ['R-014'])
+  assert.deepEqual(findTypedToolDenialLeaks("const msg = 'denied (R-014)'; return { reason: msg }"), ['R-014'])
+  assert.deepEqual(findTypedToolDenialLeaks('return { reason: `denied ${`foo`} (R-014)` }'), ['R-014'])
 })
 
 test('OWNERS.md and egress denial messages agree with PROTECTED_WRITE_FILES and caseCliVerdict', () => {
@@ -336,28 +455,42 @@ test('OWNERS.md and egress denial messages agree with PROTECTED_WRITE_FILES and 
   const egressSrc = readShipped('packages/bizsim-pack/src/hitl/egress.ts')
   const denyReasons = [
     ...PROTECTED_WRITE_FILES.map(item => item.reason),
-    ...[...egressSrc.matchAll(/denyPolicy\(\s*[^,]+,\s*(['"`])((?:\\.|(?!\1)[\s\S])*?)\1/g)].map(m => m[2] ?? ''),
+    ...extractEgressDenyReasons(egressSrc),
   ]
   assert.deepEqual(findForbiddenEgressRecommendations(denyReasons), [])
+  assert.ok(findForbiddenEgressRecommendations(extractEgressDenyReasons("denyPolicy('X', 'a; ' + 'run bsim research approve')")).length >= 1)
+  assert.ok(findForbiddenEgressRecommendations(extractEgressDenyReasons("function shellMutationOf() { return { code: 'X', reason: 'run bsim decide --type research_approve' } }")).length >= 1)
   assert.ok(findForbiddenEgressRecommendations(['run bsim research plan|approve first']).length >= 1)
+  assert.ok(findForbiddenEgressRecommendations(['run bsim decide --type research_approve']).length >= 1)
+  assert.ok(findForbiddenEgressRecommendations(['run bsim decide --type=research_approve']).length >= 1)
+  assert.ok(findForbiddenEgressRecommendations(['run bsim research <run> approve']).length >= 1)
   assert.deepEqual(findForbiddenEgressRecommendations(['draft with bsim research plan and ask human']), [])
+  assert.deepEqual(findForbiddenEgressRecommendations(['an agent may run bsim research plan, not approve']), [])
 })
 
 test('COMMUNICATION user-facing text templates omit internal jargon and unify ASCII Recommended', () => {
   const jargonRe = /\b(?:H0|H1|H2|PEV|gate|schema|fixture)\b/i
-  for (const rel of [
-    'packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION-ZH.md',
-    'packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION-EN.md',
-  ]) {
+  const targets: readonly (readonly [string, number])[] = [
+    ['packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md', 1],
+    ['packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION-RULES.md', 2],
+    ['packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION-ZH.md', 3],
+    ['packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION-EN.md', 3],
+  ]
+  for (const [rel, minBlocks] of targets) {
     const raw = readShipped(rel)
     const blocks = extractTextFenceBlocks(raw)
-    assert.ok(blocks.length >= 3, `${rel} must contain user-facing text template blocks`)
+    assert.ok(blocks.length >= minBlocks, `${rel} must contain at least ${minBlocks} user-facing text template block(s)`)
     for (const block of blocks) {
       const hit = jargonRe.exec(block)
       assert.equal(hit, null, `${rel} user-facing text block contains internal jargon "${hit?.[0]}"`)
     }
-    assert.equal(raw.includes('（Recommended）'), false, `${rel} must use ASCII (Recommended), not full-width`)
+    assert.equal(NON_ASCII_RECOMMENDED_RE.test(raw), false, `${rel} must use ASCII (Recommended), not full/mixed-width parens`)
   }
+  assert.deepEqual(extractTextFenceBlocks('``` text\nhello\n```'), ['hello\n'])
+  assert.deepEqual(extractTextFenceBlocks('```TEXT\r\nhello\r\n```'), ['hello\r\n'])
+  assert.equal(NON_ASCII_RECOMMENDED_RE.test('opt （Recommended)'), true)
+  assert.equal(NON_ASCII_RECOMMENDED_RE.test('opt (Recommended）'), true)
+  assert.equal(NON_ASCII_RECOMMENDED_RE.test('opt (Recommended)'), false)
 })
 
 test('lead carriers and pinned replay schemas enforce five-line phase briefs and single-card human checkpoints', () => {
