@@ -276,7 +276,7 @@ test('ask-receipt covers invalidation marker faults and non-file guards', async 
     mutateState(runDir, (s) => { s.session_id = 'session-ask' })
     const { verifyHumanDecisionProof } = await import('../../../packages/bizsim-pack/src/lib/ask-receipt.ts')
     const proof = verifyHumanDecisionProof(runDir, readState(runDir), { type: 'basis_authorize', callId: 'c-new' })
-    assert.ok(proof)
+    assert.equal(proof.ok, false)
     const oldProof = verifyHumanDecisionProof(runDir, readState(runDir), { type: 'basis_authorize', callId: 'c-old' })
     assert.equal(oldProof.ok, false)
     // Exercise corrupt invalidation marker (`never`) path during proof scan
@@ -290,7 +290,7 @@ test('ask-receipt covers invalidation marker faults and non-file guards', async 
       iteration: 1,
     }))
     const sinceProof = verifyHumanDecisionProof(runDir, readState(runDir), { type: 'basis_authorize', callId: 'c-new' })
-    assert.ok(sinceProof)
+    assert.equal(sinceProof.ok, false)
   } finally {
     if (prevHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = prevHome

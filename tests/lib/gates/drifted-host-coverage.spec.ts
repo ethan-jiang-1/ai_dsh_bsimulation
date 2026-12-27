@@ -124,24 +124,24 @@ test('shell covers backtick quotes, cp --target-directory, curl --output=, find 
   const findScan = scanShellWriteTargets('find work -delete', base)
   assert.ok(findScan.unresolved.includes('<find-delete>'))
   assert.deepEqual(lessOutputTargets(['-Owork/log.txt']), ['work/log.txt'])
-  assert.ok(shellWriteTargets('echo "${UNCLOSED', base).length >= 0)
-  shellWriteTargets('f=$(printf "%s\\n" work/a.txt); echo hi > "$f"', base)
-  shellWriteTargets('f=$(printf "%d" 1); echo hi > "$f"', base)
+  assert.deepEqual(shellWriteTargets('echo "${UNCLOSED', base), [])
+  assert.ok(shellWriteTargets('f=$(printf "%s\\n" work/a.txt); echo hi > "$f"', base).some(p => p.endsWith('work/a.txt')))
+  assert.ok(shellWriteTargets('f=$(printf "%d" 1); echo hi > "$f"', base).some(p => p.includes('$(printf')))
   assert.equal(shellTouchesPath('sed --file=work/s.sed input.txt', { cwd: base, matches: () => true }), true)
-  assert.equal(typeof shellTouchesPath('bash <(echo hi)', { cwd: base, matches: () => false }), 'boolean')
-  assert.ok(Array.isArray(shellWriteTargets('sed --file=work/s.sed state.json', base)))
-  assert.ok(Array.isArray(shellWriteTargets('sed -fwork/s.sed state.json', base)))
-  assert.ok(Array.isArray(shellWriteTargets('bash <(echo hi)', base)))
-  assert.ok(Array.isArray(shellWriteTargets('echo "${a\\b', base)))
-  assert.ok(Array.isArray(shellWriteTargets('node -r work/preload.js -e "1"', base)))
-  assert.ok(Array.isArray(shellWriteTargets('node --require=work/preload.js -e "1"', base)))
-  assert.ok(Array.isArray(shellWriteTargets('node -rwork/preload.js -e "1"', base)))
+  assert.equal(shellTouchesPath('bash <(echo hi)', { cwd: base, matches: () => false }), true)
+  assert.deepEqual(scanShellWriteTargets('sed --file=work/s.sed state.json', base), { targets: [], unresolved: [] })
+  assert.deepEqual(scanShellWriteTargets('sed -fwork/s.sed state.json', base), { targets: [], unresolved: [] })
+  assert.ok(scanShellWriteTargets('bash <(echo hi)', base).unresolved.includes('<process-substitution>'))
+  assert.deepEqual(shellWriteTargets('echo "${a\\b', base), [])
+  assert.deepEqual(scanShellWriteTargets('node -r work/preload.js -e "1"', base), { targets: [], unresolved: [] })
+  assert.deepEqual(scanShellWriteTargets('node --require=work/preload.js -e "1"', base), { targets: [], unresolved: [] })
+  assert.deepEqual(scanShellWriteTargets('node -rwork/preload.js -e "1"', base), { targets: [], unresolved: [] })
   const unreadableScript = path.join(base, 'work/unreadable.sh')
   fs.mkdirSync(path.dirname(unreadableScript), { recursive: true })
   fs.writeFileSync(unreadableScript, 'echo hi > state.json\n', 'utf8')
   fs.chmodSync(unreadableScript, 0o000)
   try {
-    assert.ok(Array.isArray(shellWriteTargets('bash work/unreadable.sh', base)))
+    assert.ok(scanShellWriteTargets('bash work/unreadable.sh', base).unresolved.some(u => u.includes('unreadable.sh')))
   } finally {
     fs.chmodSync(unreadableScript, 0o600)
   }
@@ -342,7 +342,7 @@ test('retry-breaker readGateStreakHint covers same-error trip and varying-error 
   emitCheckFail(['e1'])
   emitCheckFail(['e1'])
   const sameHint = readGateStreakHint(tracker, 'session-brk', 'basis', ['e1'])
-  assert.ok(sameHint === null || /same errors|retry/i.test(sameHint))
+  assert.match(sameHint ?? '', /same errors/i)
   // Mutate state.json so activeTrippedGate clears stale streak, hit unreadable state.json, and hit MAX_TRACKED_SESSIONS eviction
   let guardFn: ((exec: unknown) => unknown) | null = null
   const guardCtx = {
@@ -353,16 +353,17 @@ test('retry-breaker readGateStreakHint covers same-error trip and varying-error 
     },
   }
   const disposeGuard = installRetryCircuitBreakerGuard(guardCtx, tracker)
+  assert.ok(guardFn !== null, 'expected retry breaker guard to be registered')
   emitCheckFail(['e1'])
   emitCheckFail(['e1'])
   mutateState(runDir, (s) => { s.iteration = 2 })
-  if (guardFn) {
-    (guardFn as (exec: unknown) => unknown)({ name: 'write', agent, arguments: { file_path: 'work/a.md', content: 'x' } })
-  }
+  const guardAfterAdvance = (guardFn as (exec: unknown) => unknown)({ name: 'write', agent, arguments: { file_path: 'work/a.md', content: 'x' } })
+  assert.equal(guardAfterAdvance, undefined)
   const statePath = path.join(runDir, 'state.json')
   fs.chmodSync(statePath, 0o000)
   try {
     emitCheckFail(['e-unreadable'])
+    assert.equal(tracker.gateStreaks.get('session-brk')?.get('basis')?.totalCount, 1)
   } finally {
     fs.chmodSync(statePath, 0o600)
   }
@@ -373,6 +374,7 @@ test('retry-breaker readGateStreakHint covers same-error trip and varying-error 
       fn({ name: 'bizsim_check', agent: a, arguments: { gate: 'basis' } }, { isError: false, content: [{ type: 'text', text: JSON.stringify({ ok: false, gate: 'basis', errors: ['err'] }) }] })
     }
   }
+  assert.ok(tracker.gateStreaks.size <= 512, `expected bounded session map <= 512, got ${tracker.gateStreaks.size}`)
   disposeGuard()
   dispose()
 })
@@ -385,8 +387,8 @@ test('gates/trace, publish, write, ledger, and case-anchor cover error paths', (
   writeFile(runDir, 'work/broken.md', '# Broken\n```unclosed\n')
   fs.mkdirSync(path.join(runDir, 'work/dir-artifact.md'), { recursive: true })
   const unreadableWork = writeFile(runDir, 'work/unreadable.md', '# Secret\n')
-  fs.chmodSync(unreadableWork, 0o000)
   mutateState(runDir, (s) => { s.session_id = 'session-missing-log' })
+  fs.chmodSync(unreadableWork, 0o000)
   try {
     const trace = checkTrace(runDir)
     assert.equal(trace.ok, false)
@@ -516,11 +518,11 @@ test('gates/trace, publish, write, ledger, and case-anchor cover error paths', (
   fs.mkdirSync(trChildDir, { recursive: true })
   const trChildLog = path.join(trChildDir, 'session.v4.jsonl')
   fs.writeFileSync(trChildLog, JSON.stringify({ type: 'session', id: 'session-tr-child-missing', formatVersion: 4, createdAt: tNow, cwd: path.dirname(path.dirname(trRun)), agentPreset: 'analyst', origin: 'subagent', delegationDepth: 1 }) + '\n', 'utf8')
-  fs.chmodSync(trChildLog, 0o000)
   mutateState(trRun, (s) => { s.session_id = 'session-tr-lead' })
   const prevTrHome = process.env.DSH_HOME
   const trLeadLog = path.join(trLeadDir, 'session.v4.jsonl')
   process.env.DSH_HOME = trHome
+  fs.chmodSync(trChildLog, 0o000)
   try {
     assert.equal(checkTrace(trRun).ok, false)
     fs.chmodSync(trLeadLog, 0o000)
@@ -623,9 +625,11 @@ test('trajectory-diagnose covers find, grep -e/-f, redirects, and DSH_HOME attac
   process.env.DSH_HOME = dshHome
   try {
     const st = readState(runDir)
-    verifyHumanDecisionProof(runDir, { ...st, session_id: 'session-ask-proof' }, { type: 'basis_authorize', callId: 'q1' })
+    const proofQ1 = verifyHumanDecisionProof(runDir, { ...st, session_id: 'session-ask-proof' }, { type: 'basis_authorize', callId: 'q1' })
+    assert.equal(proofQ1.ok, true)
     fs.chmodSync(askLogFile, 0o000)
-    verifyHumanDecisionProof(runDir, { ...st, session_id: 'session-ask-proof' }, { type: 'basis_authorize', callId: null })
+    const proofNull = verifyHumanDecisionProof(runDir, { ...st, session_id: 'session-ask-proof' }, { type: 'basis_authorize', callId: null })
+    assert.equal(proofNull.ok, false)
   } finally {
     fs.chmodSync(askLogFile, 0o600)
     if (prevAskHome === undefined) delete process.env.DSH_HOME
@@ -799,14 +803,17 @@ test('setup-record, studio, ingest, and pack cover remaining validation and fall
     })
     return out
   }
-  await callRoute('/bizsim/projection', `/bizsim/projection?run=${encodeURIComponent(runDir)}&detail=process`)
-  await callRoute('/bizsim/projection', `/bizsim/projection?run=${encodeURIComponent(path.join(root, 'a'.repeat(300), 'case-x'))}`)
+  const procOk = await callRoute('/bizsim/projection', `/bizsim/projection?run=${encodeURIComponent(runDir)}&detail=process`)
+  assert.equal(procOk?.status, 200)
+  const longPathRes = await callRoute('/bizsim/projection', `/bizsim/projection?run=${encodeURIComponent(path.join(root, 'a'.repeat(300), 'case-x'))}`)
+  assert.equal(longPathRes?.status, 404)
   const eaccesParent = path.join(root, 'no-access-dir')
   const eaccesRun = path.join(eaccesParent, 'case-x')
   fs.mkdirSync(eaccesRun, { recursive: true })
   fs.chmodSync(eaccesParent, 0o000)
   try {
-    await callRoute('/bizsim/projection', `/bizsim/projection?run=${encodeURIComponent(eaccesRun)}`)
+    const eaccesRes = await callRoute('/bizsim/projection', `/bizsim/projection?run=${encodeURIComponent(eaccesRun)}`)
+    assert.equal(eaccesRes?.status, 404)
   } finally {
     fs.chmodSync(eaccesParent, 0o700)
   }
@@ -815,12 +822,16 @@ test('setup-record, studio, ingest, and pack cover remaining validation and fall
   assert.match(procSpec?.body ?? '', /validation|invalid-specimen/)
   const studioSpec = await callRoute('/bizsim/projection', '/bizsim/projection?specimen=bad-one&detail=studio')
   assert.equal(studioSpec?.status, 400)
-  await callRoute('/bizsim/projection', '/bizsim/projection?run=bad%00run')
+  const nulRes = await callRoute('/bizsim/projection', '/bizsim/projection?run=bad%00run')
+  assert.equal(nulRes?.status, 400)
+  assert.match(nulRes?.body ?? '', /invalid-run/)
   writeFile(runDir, 'deliverables/FINAL.md', '# Final\n')
   const decForClean = path.join(runDir, 'assessment/DECISION.json')
   fs.chmodSync(decForClean, 0o000)
   try {
-    await callRoute('/bizsim/final', `/bizsim/final?run=${encodeURIComponent(runDir)}&format=clean`)
+    const cleanRes = await callRoute('/bizsim/final', `/bizsim/final?run=${encodeURIComponent(runDir)}&format=clean`)
+    assert.equal(cleanRes?.status, 200)
+    assert.match(cleanRes?.body ?? '', /# Final/)
   } finally {
     fs.chmodSync(decForClean, 0o600)
   }
