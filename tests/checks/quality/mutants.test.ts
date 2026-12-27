@@ -418,3 +418,50 @@ test('curated mutants cover presets, probes/eval, src/shared, and whole-client s
   assert.ok(MUTANTS.some(m => m.file.startsWith('packages/bizsim-pack/src/shared/')))
   assert.ok(MUTANTS.some(m => m.file.startsWith('packages/bizsim-pack/src/client/') && /dsh-whole-client-.*\.vitest\.ts$/.test(m.suite)))
 })
+
+test('every curated mutant anchor resolves uniquely in its target file', () => {
+  const anchorErrors: string[] = []
+  for (const mutant of MUTANTS) {
+    const abs = path.join(ROOT, mutant.file)
+    let source: string
+    try {
+      source = fs.readFileSync(abs, 'utf8')
+    } catch {
+      anchorErrors.push(`${mutant.id}: unreadable target file ${mutant.file}`)
+      continue
+    }
+    const applied = applyMutantSource(source, mutant)
+    if (applied.error !== null) anchorErrors.push(`${mutant.id}: ${applied.error}`)
+  }
+  assert.deepEqual(anchorErrors, [], `broken curated mutant anchor(s):\n${anchorErrors.join('\n')}`)
+})
+
+test('release gate rejects broken mutant anchors when checks/mutants/run.ts exists in root', () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mutants-release-anchor-'))
+  try {
+    fs.mkdirSync(path.join(tmpRoot, 'packages/bizsim-pack'), { recursive: true })
+    fs.writeFileSync(path.join(tmpRoot, 'package.json'), JSON.stringify({ version: '0.7.3' }))
+    fs.writeFileSync(
+      path.join(tmpRoot, 'packages/bizsim-pack/package.json'),
+      JSON.stringify({ name: 'dsh-bizsim-pack', version: '0.7.3', files: ['package.json'] }),
+    )
+
+    const withoutRunner = checkRelease(tmpRoot)
+    assert.equal(
+      withoutRunner.errors.some(error => error.startsWith('mutants anchor:')),
+      false,
+      'synthetic fixture roots without checks/mutants/run.ts must not trigger mutant anchor errors',
+    )
+
+    fs.mkdirSync(path.join(tmpRoot, 'checks/mutants'), { recursive: true })
+    fs.writeFileSync(path.join(tmpRoot, 'checks/mutants/run.ts'), '// marker\n')
+    const withBrokenAnchors = checkRelease(tmpRoot)
+    assert.equal(
+      withBrokenAnchors.errors.some(error => error.startsWith('mutants anchor: M1:')),
+      true,
+      'real checkout roots containing checks/mutants/run.ts must fail closed on missing mutant targets',
+    )
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true })
+  }
+})

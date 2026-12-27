@@ -1,10 +1,10 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-27
 severity: P1
 source: gate
-fix: none
-family: none
+fix: mutant-anchor-integrity-and-rerun-symlink-coverage
+family: runner-gate-selection-gap
 ---
 
 # BUG-1214: 全仓变异测试 5 处失败（M23 存活 + M29/M43/M57/M75 变异点失效）
@@ -23,9 +23,14 @@ family: none
 
 ## 根因
 
-- **`M23` 存活（`rotateRunIterationDirs` in `packages/bizsim-pack/src/lib/write.ts` & `tests/lib/run/failure-rerun.e2e.ts`）**：`7228e3ab` 为 `rotateRunIterationDirs` 新增了 `options.snapshotFiles` 路径校验（对 `${historyRel}/${rel}` 调用 `assertRealPath`）。`tests/lib/run/failure-rerun.e2e.ts` 使用的 `atSimulated()` 夹具已自带 `basis/BASIS.md`（位于 `snapshotFiles` 内），导致删掉主防护 `assertRealPath(runDir, historyRel, ...)` 时被后续快照校验遮蔽而仍能变红，**`snapshotFiles` 为空 / 无 `basis/` 的 rerun 路径对 `history/` 符号链接的直接防护失去独立回归覆盖**（此根因待进入 `修就绪` 时用独立无 `basis/` 夹具实测验证）。
-- **`M29` / `M43` / `M57` / `M75` 失效（`checks/mutants/run.ts`）**：后续重构（`0f4607eb` 改 `routes.ts`、`0cfdb518` 改 `charts.tsx`、`9258ddd5` 改 `studio-labs.tsx`、`9fca3b3c` 改 `retry-breaker.ts`）变更了变异点附近的源码形状；由于日常 `verify:closeout` 与 `pre-push` 仅在改到对应文件且显式执行 `--changed-since` 时运行局部变异，全量 `pnpm test:mutants` 延迟到 release/CI，造成 `from` 字面片段失配（`found 2` / `found 0`）。
-- **边界（boundary）**：以上 5 个文件在 `7ba9f75c..fe0e579d` 均未改动（`pnpm test:mutants --changed-since 7ba9f75c` 实测 `22/22 killed`）；本次仅立卡记录，不借删减或放宽变异点掩盖问题（遵守 `openspec/rejected/repo.md` `R-052`、`R-053`、`R-061`）。
+- **`M23` 存活（`rotateRunIterationDirs` in `packages/bizsim-pack/src/lib/write.ts` & `tests/lib/run/failure-rerun.e2e.ts`）**：`7228e3ab` 为 `rotateRunIterationDirs` 新增了 `options.snapshotFiles` 校验（`rerun.ts` 传入 `basis/basis.json` 与 `basis/sources.json`，对 `${historyRel}/${rel}` 调用 `assertRealPath`）。`tests/lib/run/failure-rerun.e2e.ts` 的 `atSimulated()` 夹具已自带这两个快照文件，删掉主防护 `assertRealPath(runDir, historyRel, ...)` 后仍被后续快照校验遮蔽而变红；一旦快照文件缺失（`ENOENT` 跳过快照循环），主校验缺失会导致符号链接 `history/` 逃逸出案件目录。
+- **`M29` 失效（`packages/bizsim-pack/src/cockpit/routes.ts`）**：结构化导出回退分支新增了第二处完全相同的 `GrammarError`（`RULE.SYMLINK || RULE.CONTAINMENT`）catch，使 `M29` 的字面 `from` 匹配到两处（`found 2`）。
+- **`M43` 失效（`packages/bizsim-pack/src/client/decision/charts.tsx` → `packages/bizsim-pack/src/client/contract/trust-proof.ts`）**：`0cfdb518` 将 `parseEffect` 抽离至 `trust-proof.ts`，但 `checks/mutants/run.ts` 仍指向 `charts.tsx`（`found 0`）。
+- **`M57` 失效（`packages/bizsim-pack/src/client/decision/studio-labs.tsx`）**：`9258ddd5` 在 `runPathRef` 重置分支内插入了 `setActiveScenarioId(null)`，使旧 `from` 片段失配（`found 0`）。
+- **`M75` 失效（`packages/bizsim-pack/src/host/retry-breaker.ts`）**：`9fca3b3c` / `1eba437e` 在 `tools.guard(...)` 内将 `gateStreak` 分支前置到 `isBreakerExemptToolCall` 之前，使旧 `from` 片段失配（`found 0`）。
+- **系统性遗漏（`checks/mutants/run.ts` & `checks/gates/release.ts`）**：`suiteConfigErrors(MUTANTS)` 仅检查 `suite` 测试文件是否存在，未校验每条 curated mutant 的 `file` 与 `from` 锚点是否能通过 `applyMutantSource` 唯一命中；日常 `verify` / `verify:fast` / `pre-push` 均未检查变异锚点唯一性，导致源码重构静默破坏锚点直至 release/CI 才暴露。
+- **边界（boundary）**：以上 5 个文件在 `7ba9f75c..fe0e579d` 均未改动（`pnpm test:mutants --changed-since 7ba9f75c` 实测 `22/22 killed`）；合成夹具根目录若不含 `checks/mutants/run.ts`，`checkRelease` 必须保持零 `mutants anchor:` 误报（遵守 `openspec/rejected/repo.md` `R-052`、`R-053`、`R-061`）。
+- **证伪条件（falsifier）**：回退 `checks/mutants/run.ts` 与 `checks/gates/release.ts` 的修复补丁后，`tests/checks/quality/mutants.test.ts :: every curated mutant anchor resolves uniquely in its target file` 与 `release gate rejects broken mutant anchors` 必须转红。
 
 ## 复现
 
@@ -44,21 +49,22 @@ pnpm test:mutants
 
 ## 修复编组
 
-- 编组: solo（进入 `修就绪` 诊断后确认是否拆分 `M23` 回归用例与 `M29/M43/M57/M75` 锚点同步）
+- 编组: solo
 - 共同契约: <cluster only>
 - 同组: <cluster only>
 - 不并组: <optional>
 
-- 类别: pending（`修就绪` 时对照 `probes/analyze/defect-families.json` 与 `pnpm probe:defect-class --card BUG-1214` 登记）
-- 第几轮: pending
-- 前提证伪: pending
-- 升格: pending
-- 升格资产: pending
-- 局部补丁理由: pending
+- 类别: runner-gate-selection-gap
+- 第几轮: 5
+- 前提证伪: 此前假设仅检查 suiteConfigErrors（验证 suite 文件存在）并靠 release/CI 全量变异测试足以守护 curated mutants；实测 0f4607eb/0cfdb518/9258ddd5/9fca3b3c 四次源码重构在不改动 checks/mutants/run.ts 时即令 M29/M43/M57/M75 静默退化为 INVALID，且 7228e3ab 新增的 snapshotFiles 校验在 basis 快照存在时遮蔽了 M23 主校验。
+- 升格: fault-matrix
+- 升格资产: tests/checks/quality/mutants.test.ts
+- 局部补丁理由: <not applicable; escalated to fault-matrix>
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/failure-rerun.e2e.ts` :: 无 `snapshotFiles`/无 `basis/` 夹具下 `history/` 符号链接被 `rotateRunIterationDirs` 主校验直接拒绝（击杀 `M23`），且 `checks/mutants/run.ts` 中 `M29`、`M43`、`M57`、`M75` 的唯一锚点对齐现行源码并全数被对应公开契约测试击杀；`pnpm test:mutants` 全量返回 `89/89 killed`（`0 SURVIVED`, `0 INVALID`）。
+- 永久回归: tests/checks/quality/mutants.test.ts :: every curated mutant anchor resolves uniquely in its target file
+- 边界回归: `tests/lib/run/failure-rerun.e2e.ts :: rerun refuses a symlinked history directory even without basis snapshot files`（击杀 `M23`）；`tests/checks/quality/mutants.test.ts :: release gate rejects broken mutant anchors when checks/mutants/run.ts exists in root`；`pnpm test:mutants` 全量返回 `89/89 killed`（`0 SURVIVED`, `0 INVALID`）。
 
 ## 红绿证据
 

@@ -139,6 +139,20 @@ test('rerun refuses a symlinked history directory without writing outside the ca
   assert.equal(fs.existsSync(missingOutsideHistory), false)
 })
 
+test('rerun refuses a symlinked history directory even without basis snapshot files', () => {
+  const runDir = atSimulated()
+  fs.rmSync(path.join(runDir, 'basis/basis.json'), { force: true })
+  fs.rmSync(path.join(runDir, 'basis/sources.json'), { force: true })
+  const outside = path.join(path.dirname(runDir), 'outside-history-no-snapshots')
+  fs.mkdirSync(outside, { recursive: true })
+  fs.symlinkSync(outside, path.join(runDir, 'history'), 'dir')
+
+  const result = bsim(['rerun', runDir, '--reason', 'escape test without snapshots'])
+  assert.equal(result.status, 2)
+  assert.match(result.stderr, /G18|symlink/i)
+  assert.deepEqual(fs.readdirSync(outside), [])
+})
+
 test('rerun leaves all iteration directories intact when history target already collides', async () => {
   const runDir = atSimulated()
   const collisionFile = path.join(runDir, 'history/iter-0/panel/keep.txt')

@@ -348,8 +348,8 @@ export const MUTANTS: MutantSpec[] = [
     id: 'M29',
     name: 'cockpit finalRoute symlink containment catch removed',
     file: 'packages/bizsim-pack/src/cockpit/routes.ts',
-    from: '    if (error instanceof GrammarError && (error.rule === RULE.SYMLINK || error.rule === RULE.CONTAINMENT)) {',
-    to: '    if (false) {',
+    from: '    file = finalFile(run)\n  } catch (error) {\n    if (error instanceof GrammarError && (error.rule === RULE.SYMLINK || error.rule === RULE.CONTAINMENT)) {',
+    to: '    file = finalFile(run)\n  } catch (error) {\n    if (false) {',
     suite: 'tests/lib/gates/adversarial-matrix.spec.ts',
   },
   {
@@ -473,7 +473,7 @@ export const MUTANTS: MutantSpec[] = [
   {
     id: 'M43',
     name: 'charts parseEffect concatenates unrelated digits in prose',
-    file: 'packages/bizsim-pack/src/client/decision/charts.tsx',
+    file: 'packages/bizsim-pack/src/client/contract/trust-proof.ts',
     from: `  const match = normalized.match(EFFECT_PATTERN)
   if (!match) return null
   const sign = match[1] === '-' ? '-' : ''
@@ -604,8 +604,8 @@ export const MUTANTS: MutantSpec[] = [
     id: 'M57',
     name: 'decision-studio WhatIfLab skips overrides reset when switching runPath',
     file: 'packages/bizsim-pack/src/client/decision/studio-labs.tsx',
-    from: '    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n      setOverrides({})\n      setLocalDraftSent(false)\n    }',
-    to: '    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n      setLocalDraftSent(false)\n    }',
+    from: '    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n      setOverrides({})\n      setActiveScenarioId(null)\n      setLocalDraftSent(false)\n    }',
+    to: '    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n      setActiveScenarioId(null)\n      setLocalDraftSent(false)\n    }',
     suite: 'tests/contracts/cockpit-studio.spec.ts',
   },
   {
@@ -768,10 +768,10 @@ export const MUTANTS: MutantSpec[] = [
     id: 'M75',
     name: 'retry-breaker guard blocks read-only exempt inspection tools while tripped',
     file: 'packages/bizsim-pack/src/host/retry-breaker.ts',
-    from: `  return tools.guard((exec: HostToolGuardExecutionLike): HostToolGuardDenialLike | undefined => {
-    if (isBreakerExemptToolCall(exec.name, exec.arguments)) return undefined`,
-    to: `  return tools.guard((exec: HostToolGuardExecutionLike): HostToolGuardDenialLike | undefined => {
-    if (false && isBreakerExemptToolCall(exec.name, exec.arguments)) return undefined`,
+    from: `    if (isBreakerExemptToolCall(exec.name, exec.arguments)) return undefined
+    const active = clearIfStateChanged(ctx, tracker, sessionId, exec.agent)`,
+    to: `    if (false && isBreakerExemptToolCall(exec.name, exec.arguments)) return undefined
+    const active = clearIfStateChanged(ctx, tracker, sessionId, exec.agent)`,
     suite: 'tests/lib/host/host-reanchor-and-breaker.spec.ts',
   },
   {
@@ -1023,6 +1023,23 @@ export function applyMutantSource(
   let next = source
   for (const [from, to] of pairs) next = next.replace(from, to)
   return { next, error: null }
+}
+
+/** Verify every mutant's target file is readable and its anchor resolves uniquely via `applyMutantSource`. */
+export function mutantAnchorErrors(mutants: readonly MutantSpec[] = MUTANTS, root: string = ROOT): string[] {
+  const errors: string[] = []
+  for (const mutant of mutants) {
+    let source: string
+    try {
+      source = fs.readFileSync(path.join(root, mutant.file), 'utf8')
+    } catch {
+      errors.push(`${mutant.id}: unreadable target file ${mutant.file}`)
+      continue
+    }
+    const applied = applyMutantSource(source, mutant)
+    if (applied.error !== null) errors.push(`${mutant.id}: ${applied.error}`)
+  }
+  return errors
 }
 
 function linkDir(target: string, linkPath: string): void {
@@ -1433,6 +1450,12 @@ async function main(): Promise<number> {
   if (configErrors.length > 0) {
     process.stdout.write('mutants: invalid mutant configuration\n')
     for (const error of configErrors) process.stdout.write(`  ${error}\n`)
+    return 2
+  }
+  const anchorErrors = mutantAnchorErrors(selected, ROOT)
+  if (anchorErrors.length > 0) {
+    process.stdout.write('mutants: invalid mutant anchors\n')
+    for (const error of anchorErrors) process.stdout.write(`  ${error}\n`)
     return 2
   }
   // Worker pools run strictly in detached worktrees under runtime/tmp/ and never

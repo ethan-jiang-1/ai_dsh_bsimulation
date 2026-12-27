@@ -1,0 +1,7 @@
+schema: bizsim
+created: 2026-12-27
+skip_specs: true
+x-conforms-to:
+  - "platform/host-runtime::The host half enforces a non-mutating observe-and-guard retry circuit breaker"
+  - "platform/deployment::Run-set bootstrap files are created without following symlinks"
+x-schema-rev: 4

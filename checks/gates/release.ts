@@ -5,7 +5,7 @@ import { errorMessage, errorStderrOrMessage, exists, formatScalar, git } from '.
 import { artifactManifestProblems, artifactSourceLagProblems, packDriftedPastCommit, type PackManifestLike } from '../release/artifact-manifest.ts'
 import { taggedArtifactProblems } from '../release/tag-artifact.ts'
 import { tagManifestProblems } from '../release/tag-manifest.ts'
-import { baselineProblems, MUTANTS } from '../mutants/run.ts'
+import { baselineProblems, mutantAnchorErrors, MUTANTS } from '../mutants/run.ts'
 import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.ts'
 
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
@@ -379,6 +379,9 @@ export function checkRelease(
   if (strictRelease) {
     const baseline = mutantBaselineProblems(root)
     errors.push(...baseline.errors, ...baseline.warnings)
+  }
+  if (exists(path.join(root, 'checks/mutants/run.ts'))) {
+    errors.push(...mutantAnchorErrors(MUTANTS, root).map(problem => `mutants anchor: ${problem}`))
   }
   if (exists(path.join(root, '.git')) && exists(path.join(root, '_dist'))) {
     const tracked = git(root, ['-c', 'core.quotePath=false', 'ls-files', '_dist']).split('\n').filter(Boolean)
