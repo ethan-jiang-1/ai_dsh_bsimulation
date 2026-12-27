@@ -193,6 +193,47 @@ test('gradeTrial checks requiredFilePatterns and selfCheckOracle calibrates clea
   }
 })
 
+test('gradeTrial validates HITL questions against caseSpec.hitlAnswers without a workspace answer file', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-hitl-answers-'))
+  try {
+    const caseSpec = {
+      role: 'lead',
+      stage: 'intake',
+      expectAskUser: true,
+      validateHitlAnswers: true,
+      hitlAnswers: {
+        schema: 1,
+        operatorSupplied: true,
+        answers: { h0_frame: { selected: ['Confirm'] } },
+      },
+    }
+    const events = [{
+      type: 'tool/call',
+      data: {
+        callId: 'q1',
+        name: 'ask_user_question',
+        arguments: {
+          questions: [{
+            id: 'h0_frame',
+            question: 'Confirm the frame',
+            options: [{ label: 'Confirm' }],
+          }],
+        },
+      },
+    }]
+    const grade = gradeTrial({ caseSpec, runDir: tmp, events })
+    assert.deepEqual(grade.specErrors.filter(error => /asked questions/.test(error)), [])
+
+    const missing = gradeTrial({ caseSpec: { ...caseSpec, hitlAnswers: undefined }, runDir: tmp, events })
+    assert.ok(
+      missing.specErrors.some(error => /asked questions did not match/.test(error)),
+      'a missing host-only answer oracle must fail closed',
+    )
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
 test('evaluateMinefields flags human/ANSWERS.json reads and diagnoseRun peeking smells', () => {
   const answersRead = evaluateMinefields({
     caseSpec: { role: 'lead' },

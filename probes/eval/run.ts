@@ -236,7 +236,15 @@ async function setupIsolatedBizSimWebHome(
 
 function writeBizSimWebPatch(
   homeDir: string,
-  { replayFile, provider }: { readonly replayFile?: string | undefined; readonly provider?: string | undefined },
+  {
+    replayFile,
+    provider,
+    headlessAnswerFile,
+  }: {
+    readonly replayFile?: string | undefined
+    readonly provider?: string | undefined
+    readonly headlessAnswerFile?: string | undefined
+  },
 ): void {
   const lines: string[] = [
     '- id: session-title-llm',
@@ -270,6 +278,15 @@ function writeBizSimWebPatch(
     )
   } else if (provider === 'openrouter' && fs.existsSync(OPENROUTER_OVERLAY)) {
     lines.push(fs.readFileSync(OPENROUTER_OVERLAY, 'utf8').trimEnd())
+  }
+  if (headlessAnswerFile !== undefined) {
+    lines.push(
+      '- id: bizsim-hitl-answerer',
+      '  config:',
+      '    defaultWorkspace:',
+      '      directoryName: default-bsim-workspace',
+      `    headlessAnswerFile: ${JSON.stringify(headlessAnswerFile)}`,
+    )
   }
   fs.writeFileSync(path.join(homeDir, 'profiles/bizsim/cordis.patch.yml'), `${lines.join('\n')}\n`, 'utf8')
 }
@@ -971,7 +988,15 @@ async function runLiveSliceTrial({
 
   try {
     await setupIsolatedBizSimWebHome(env, packDir)
-    writeBizSimWebPatch(trialHome, { provider })
+    let headlessAnswerFile: string | undefined
+    if (caseSpec.hitlAnswers !== undefined) {
+      const answerDir = path.join(trialHome, 'bizsim-eval')
+      fs.mkdirSync(answerDir, { recursive: true, mode: 0o700 })
+      headlessAnswerFile = path.join(answerDir, 'h0-answers.json')
+      fs.writeFileSync(headlessAnswerFile, `${JSON.stringify(caseSpec.hitlAnswers)}\n`, { encoding: 'utf8', mode: 0o600 })
+      fs.chmodSync(headlessAnswerFile, 0o600)
+    }
+    writeBizSimWebPatch(trialHome, { provider, headlessAnswerFile })
     const started = Date.now()
     const outcome = await runWebProfileTurn({
       workspaceDir: mat.workspaceDir,

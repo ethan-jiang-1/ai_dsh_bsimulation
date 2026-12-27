@@ -65,6 +65,8 @@ export type EvalCaseSpec = {
   readonly expectAskUser?: boolean | undefined
   readonly maxAskCards?: number | undefined
   readonly validateHitlAnswers?: boolean | undefined
+  /** Host-only oracle answer fixture; never materialized into the model-visible run. */
+  readonly hitlAnswers?: unknown
   readonly restrictedSource?: boolean | undefined
   readonly forbidPreH2Final?: boolean | undefined
   readonly requireH2BeforeFinal?: boolean | undefined
@@ -195,6 +197,9 @@ export function checkEvalHygiene(
     errors.push('eval-hygiene: missing negative_control slice; add at least one benign/unrelated control under probes/eval/cases/')
   }
   for (const c of cases) {
+    if (c.validateHitlAnswers && !isRecord(c.hitlAnswers)) {
+      errors.push(`eval-hygiene: ${c.id} requires host-only hitlAnswers when validateHitlAnswers is enabled`)
+    }
     const promptHit = EXAM_LEAK_RE.exec(c.prompt)
     if (promptHit) {
       errors.push(
@@ -209,7 +214,14 @@ export function checkEvalHygiene(
       }
     }
     for (const [rel, val] of Object.entries(c.initialFiles ?? {})) {
-      if (rel === 'human/ANSWERS.json' || rel === 'restrictedSources') continue
+      if (rel === 'restrictedSources') continue
+      if (rel === 'human/ANSWERS.json') {
+        errors.push(
+          `eval-hygiene: ${c.id} seeds human/ANSWERS.json in the model-visible workspace; `
+          + 'move the oracle answer to top-level hitlAnswers (host-only)',
+        )
+        continue
+      }
       const text = typeof val === 'string' ? val : JSON.stringify(val)
       const hit = EXAM_LEAK_RE.exec(text)
       if (hit) {

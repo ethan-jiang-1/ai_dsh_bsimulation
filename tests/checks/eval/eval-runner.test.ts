@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { checkEvalHygiene, computeEvalSetSha, loadEvalCases, materializeSlice } from '../../../probes/eval/fixtures.ts'
+import { loadEvalCasesForTrack } from '../../../probes/eval/organic.ts'
 import { main as evalMain, resolveCredentialConfig, runLiveEval, writeTrialTranscript } from '../../../probes/eval/run.ts'
 import { ROOT } from '../../helpers/paths.ts'
 
@@ -186,4 +187,47 @@ test('eval hygiene scans materialized case data files across slices and rejects 
     snapshot: [{ path: 'assessment/ASSESSMENT.md', kind: 'text', content: 'Run a stress test on the candidate strategy.' }],
   }])
   assert.equal(allowedDomain.ok, true, allowedDomain.errors.join('; '))
+})
+
+test('eval HITL oracle answers never enter the model-visible workspace', async () => {
+  const cases = [...loadEvalCases(), ...loadEvalCasesForTrack('organic')]
+  assert.equal(cases.length, 36, 'expected both eval tracks')
+  const hitlCases = cases.filter(c => c.validateHitlAnswers)
+  assert.equal(hitlCases.length, 6, 'expected six deterministic HITL-answer cases')
+  const first = hitlCases[0]
+  assert.ok(first, 'expected at least one HITL-answer case')
+  for (const c of hitlCases) {
+    assert.ok(c.hitlAnswers, `${c.id} must carry host-only hitlAnswers`)
+    assert.equal(
+      c.initialFiles?.['human/ANSWERS.json'],
+      undefined,
+      `${c.id} must not seed the oracle answer file into the model-visible workspace`,
+    )
+  }
+
+  const mat = await materializeSlice(first)
+  try {
+    assert.equal(
+      fs.existsSync(path.join(mat.runDir, 'human/ANSWERS.json')),
+      false,
+      'materialized HITL case must not expose human/ANSWERS.json to the model',
+    )
+  } finally {
+    mat.cleanup()
+  }
+
+  const seeded = checkEvalHygiene(
+    [{
+      ...first,
+      initialFiles: {
+        ...(first.initialFiles ?? {}),
+        'human/ANSWERS.json': { schema: 1, operatorSupplied: true, answers: {} },
+      },
+    }],
+    [],
+    [],
+    { requireNegativeControl: false },
+  )
+  assert.equal(seeded.ok, false, 'hygiene must reject an answer file seeded into initialFiles')
+  assert.match(seeded.errors.join('; '), /human\/ANSWERS\.json/)
 })

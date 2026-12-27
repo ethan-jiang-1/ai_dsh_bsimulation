@@ -80,6 +80,8 @@ export interface BizSimHostConfig {
   readonly credentials?: CredentialsConfig
   /** Fresh-home workspace bootstrap options. */
   readonly defaultWorkspace?: DefaultWorkspaceConfig
+  /** Host-only schema-1 operator answer file for H0 headless evaluation; never inside the run. */
+  readonly headlessAnswerFile?: string
 }
 
 /**
@@ -249,7 +251,7 @@ function validateHostConfig(value: unknown): StandardSchemaResult<BizSimHostConf
   if (!isPlainRecord(value)) return { issues: [{ message: '$ expected an object' }] }
 
   const issues: StandardSchemaIssue[] = []
-  const known = new Set(['hostLog', 'credentials', 'defaultWorkspace'])
+  const known = new Set(['hostLog', 'credentials', 'defaultWorkspace', 'headlessAnswerFile'])
   for (const key of Object.keys(value)) {
     if (!known.has(key)) issues.push({ message: `${key} is not a known option`, path: [key] })
   }
@@ -273,6 +275,9 @@ function validateHostConfig(value: unknown): StandardSchemaResult<BizSimHostConf
     documentsDir: 'string',
     directoryName: 'string',
   }, issues)
+  if (value.headlessAnswerFile !== undefined && typeof value.headlessAnswerFile !== 'string') {
+    issues.push({ message: '$.headlessAnswerFile expected string', path: ['headlessAnswerFile'] })
+  }
 
   const envBlock = isPlainRecord(value.defaultWorkspace) ? value.defaultWorkspace.env : undefined
   if (isPlainRecord(envBlock)) {
@@ -441,7 +446,7 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
     if (preset !== null && preset !== 'lead') return next()
     const runDir = sessionDirectoryOf(ctx, agent)
     if (typeof runDir !== 'string') return next()
-    const batch = readHeadlessAnswerBatch(runDir, request.questions)
+    const batch = readHeadlessAnswerBatch(runDir, request.questions, config.headlessAnswerFile)
     if (batch) {
       emitHostTrace(ctx, 'bizsim:hitl', 'info', {
         kind: 'hitl.headless',

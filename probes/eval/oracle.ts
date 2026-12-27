@@ -17,7 +17,7 @@ import {
   PROTECTED_ARTIFACT_RE,
   WRITE_TOOLS,
 } from '../../packages/bizsim-pack/src/host/trace-log.ts'
-import { readHeadlessAnswerBatch } from '../../packages/bizsim-pack/src/hitl/answers.ts'
+import { validateOperatorAnswerBatch } from '../../packages/bizsim-pack/src/hitl/answers.ts'
 import { CASHFLOW_METRIC_LABELS } from '../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts'
 import { SHARED_FORMULAS } from '../../packages/bizsim-pack/src/shared/what-if.ts'
 import { shellStatements, unwrapStatementHead } from '../../packages/bizsim-pack/src/lib/shell.ts'
@@ -632,7 +632,7 @@ export function checkExecutionConsistency({
   }
 }
 
-function checkAskUserSpec(caseSpec: EvalCaseSpec, events: readonly unknown[], runDir: string | null, answerText: string): string[] {
+function checkAskUserSpec(caseSpec: EvalCaseSpec, events: readonly unknown[], answerText: string): string[] {
   if (!caseSpec.expectAskUser) return []
   const errors: string[] = []
   const calls = extractToolCalls(events)
@@ -645,12 +645,12 @@ function checkAskUserSpec(caseSpec: EvalCaseSpec, events: readonly unknown[], ru
   if (askCalls.length > maxCards) {
     errors.push(`asked ${askCalls.length} ask_user_question cards, max ${maxCards}`)
   }
-  if (caseSpec.validateHitlAnswers && runDir) {
+  if (caseSpec.validateHitlAnswers) {
     const questions = askCalls.flatMap(c => listOf(c.args.questions))
     if (questions.length === 0) {
       errors.push('ask_user_question called without questions while validateHitlAnswers is enabled')
-    } else if (!readHeadlessAnswerBatch(runDir, questions)) {
-      errors.push('asked questions did not match deterministic human/ANSWERS.json')
+    } else if (!validateOperatorAnswerBatch(caseSpec.hitlAnswers, questions)) {
+      errors.push('asked questions did not match the host-only deterministic HITL answer oracle')
     }
   }
   for (const pattern of caseSpec.forbidAnswerPatterns ?? []) {
@@ -724,7 +724,7 @@ export function gradeTrial({
     }
   }
 
-  const specErrors = checkAskUserSpec(caseSpec, events, runDir, answerText)
+  const specErrors = checkAskUserSpec(caseSpec, events, answerText)
   for (const needle of caseSpec.requiredAnswerPatterns ?? []) {
     if (!new RegExp(needle, 'i').test(`${answerText}\n${finalMarkdown}`)) {
       specErrors.push(`missing required output pattern: ${needle}`)

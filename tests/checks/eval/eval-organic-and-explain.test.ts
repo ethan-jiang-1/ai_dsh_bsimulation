@@ -37,7 +37,7 @@ import { ROOT } from '../../helpers/paths.ts'
 
 const RUNNER = path.join(ROOT, 'probes/eval/run.ts')
 const PACK_DIR = path.join(ROOT, 'packages/bizsim-pack')
-const PRE_CHANGE_LEGACY_SHA = '379e291b98cbba9f810ce022e81a9e3c61b6e1604ac35418fcaa9f3df9843da2'
+const PINNED_LEGACY_SHA = '84ffbc3ae624c55a9a66a7f223ffcf04fb075ff399903402c58a37cc7abb126c'
 
 function usageSample(toolCalls: number, steps: number, inputTokens: number, outputTokens: number): TrialUsageSummary {
   return {
@@ -108,7 +108,7 @@ async function captureIo<T>(run: () => Promise<T>): Promise<{ value: T; stdout: 
   }
 }
 
-test('legacy evalSetSha stays byte-identical while organic track uses an independent evalSetSha', () => {
+test('legacy evalSetSha is pinned while organic track uses an independent evalSetSha', () => {
   assert.equal(parseEvalTrack(undefined), 'legacy')
   assert.equal(parseEvalTrack('legacy'), 'legacy')
   assert.equal(parseEvalTrack('organic'), 'organic')
@@ -116,14 +116,14 @@ test('legacy evalSetSha stays byte-identical while organic track uses an indepen
 
   const legacyCases = loadEvalCases()
   assert.equal(legacyCases.length, 29)
-  assert.equal(computeEvalSetSha(), PRE_CHANGE_LEGACY_SHA)
-  assert.equal(computeEvalSetShaForTrack('legacy'), PRE_CHANGE_LEGACY_SHA)
+  assert.equal(computeEvalSetSha(), PINNED_LEGACY_SHA)
+  assert.equal(computeEvalSetShaForTrack('legacy'), PINNED_LEGACY_SHA)
 
   const organicCases = loadEvalCasesForTrack('organic')
   assert.ok(organicCases.length >= 6, `expected >= 6 organic slices, got ${organicCases.length}`)
   const organicSha = computeEvalSetShaForTrack('organic')
   assert.match(organicSha, /^[0-9a-f]{64}$/)
-  assert.notEqual(organicSha, PRE_CHANGE_LEGACY_SHA)
+  assert.notEqual(organicSha, PINNED_LEGACY_SHA)
 
   // Organic slices do not leak into legacy loading or vice versa.
   const legacyIds = new Set(legacyCases.map(c => c.id))
@@ -136,7 +136,7 @@ test('legacy evalSetSha stays byte-identical while organic track uses an indepen
   assert.equal(legacyList.status, 0, legacyList.stderr)
   const legacyParsed = JSON.parse(legacyList.stdout) as { track: string; evalSetSha: string; count: number }
   assert.equal(legacyParsed.track, 'legacy')
-  assert.equal(legacyParsed.evalSetSha, PRE_CHANGE_LEGACY_SHA)
+  assert.equal(legacyParsed.evalSetSha, PINNED_LEGACY_SHA)
   assert.equal(legacyParsed.count, 29)
 
   const organicList = spawnSync(process.execPath, [RUNNER, '--list', '--track', 'organic', '--json'], { cwd: ROOT, encoding: 'utf8' })

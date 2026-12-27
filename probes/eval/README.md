@@ -4,7 +4,7 @@ DSH-native L3.5 BizSim multi-agent stage-slice evaluation harness over `@deepsee
 
 | File | Purpose |
 |---|---|
-| `cases/` | Read-only tracked legacy 29-slice fixtures (`case.json` + inputs / `human/ANSWERS.json`) |
+| `cases/` | Read-only tracked legacy 29-slice fixtures (`case.json` + inputs; HITL answers are host-only `hitlAnswers`) |
 | `cases-organic/` | Parallel natural-prompt `organic` slice fixtures (`explain_the_number`, unspoiled negative controls) |
 | `fixtures.ts` | Legacy slice loader, deterministic `evalSetSha`, workspace materializer, and `--self-check` Gold simulator |
 | `oracle.ts` | `diffWorkspaceSnapshots` (`Rc`/`Mb=0`), zero-tolerance Minefields, Retry-Masking, ECG, `gradeTrial`, `selfCheckOracle` |
@@ -31,6 +31,12 @@ pnpm probe:eval                         # skips exit 0 if uncredentialed
 - `--pack-dir <dir>`, `--variant <name>`, `--ablate <list>`, and `--pilot` are recorded in the report manifest (`--ablate` is also passed to isolated trial env as `BIZSIM_EVAL_ABLATE`; `--pilot` marks `pilot: true`, reduces default slice selection to one slice per category, and permits `--repeat >= 1` while full runs still enforce `repeat >= 3`).
 - Each trial runs inside a `try/catch` so a single crash never aborts the batch. Every slice and report records both `itt` (all scheduled trials in denominator; crashes count as failures) and `perProtocol` (completed non-crashed trials in denominator), cross-trial `spread` (`median`, `iqr`, `stability`: `stable` / `moderate` / `volatile`), and attribution-only `limiter` counts.
 - Slices declaring `expectedSkills` verify genuine `skill` tool calls, `read` calls on `skills/<name>/SKILL.md`, or `user/message` `skill-invocation` events in the transcript; `skill-catalog` reminders, errored calls, or unresolved calls score `0` (fail closed).
+- Deterministic HITL answers live only in `case.json#hitlAnswers`; the runner writes
+  them to a `0600` file under the trial's host-only DSH home and passes its absolute
+  path through the host row's `headlessAnswerFile` config. They are never
+  materialized into the model-visible run workspace; hygiene rejects
+  `initialFiles["human/ANSWERS.json"]` and any `validateHitlAnswers` case without
+  `hitlAnswers`.
 
 `--self-check` isolates its own data plane: it points `DSH_HOME` at a temp home for the
 slice loop and announces it on stderr (`[self-check] isolated DSH_HOME <path>`), so a

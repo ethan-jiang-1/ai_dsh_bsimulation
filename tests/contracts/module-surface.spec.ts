@@ -18,7 +18,7 @@ const SURFACES: readonly (readonly [string, Record<string, unknown>, readonly st
   ['ledger', ledger, ['DECISION_OPTIONS', 'DECISION_PHASES', 'DECISION_TYPES', 'FEEDBACK_DISPOSITIONS', 'FEEDBACK_ROUTES', 'FEEDBACK_SOURCES', 'appendCheckLog', 'appendDecision', 'appendFeedback', 'appendJournal', 'checkAppend', 'feedbackAppend', 'journalAppend', 'archivedDecisionLines', 'decisionNoteValue', 'decisionRejection', 'decisionRows', 'hasDecisionTypeAt', 'latestDecision', 'parseDecisionRows', 'pendingBlockRequest']],
   ['trace', trace, ['attachSession', 'canRelinkStaleOwner', 'childSessionsForRun', 'findWorkspaceSessions', 'freezeTraceSummary', 'traceSummaryDocument', 'readTraceSummary', 'releaseOwnerForTakeover', 'traceEvents', 'traceFacts', 'traceRun', 'writeTrace']],
   ['publish', publish, ['publishRun']],
-  ['hitl', hitl, ['readHeadlessAnswerBatch', 'readOperatorAnswerBatch']],
+  ['hitl', hitl, ['readHeadlessAnswerBatch', 'readOperatorAnswerBatch', 'validateOperatorAnswerBatch']],
 ]
 
 for (const [name, module, expected] of SURFACES) {

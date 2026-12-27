@@ -91,6 +91,10 @@ test('Config validates nested blocks and sessionDirectoryOf handles corrupt sing
   assert.ok('issues' in nonObj && nonObj.issues.some(issue => issue.message.includes('$.hostLog expected object')))
   const badMax = Config['~standard'].validate({ hostLog: { maxBytes: 0 } })
   assert.ok('issues' in badMax && badMax.issues.some(issue => issue.message.includes('$.hostLog.maxBytes expected positive integer')))
+  const answerFile = Config['~standard'].validate({ headlessAnswerFile: '/tmp/host-only-answers.json' })
+  assert.ok('value' in answerFile, 'Config must accept an optional host-only answer file path')
+  const badAnswerFile = Config['~standard'].validate({ headlessAnswerFile: 42 })
+  assert.ok('issues' in badAnswerFile && badAnswerFile.issues.some(issue => issue.message.includes('$.headlessAnswerFile expected string')))
 
   const ws = tempDir('bsim-host-apply-ws-')
   const outside = path.join(ws, 'outside-state.json')

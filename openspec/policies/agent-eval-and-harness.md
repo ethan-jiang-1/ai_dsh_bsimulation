@@ -36,8 +36,9 @@ while keeping `vendor/dsh` read-only and absent from shipped
      zero tolerance on core redlines);
    - keep with-key model evals outside blocking keyless PR gates (self-skip
      without key, aligned with DSH's with-key policy); never substitute an
-     unconstrained LLM user simulator for deterministic HITL fixtures
-     (`human/ANSWERS.json`).
+     unconstrained LLM user simulator for deterministic HITL fixtures. In the
+     eval harness those fixtures live in host-only `hitlAnswers`, never in the
+     model-visible workspace (`human/ANSWERS.json`).
 2. **Model-visible asset changes declare their evidence.** A change to
    `packages/bizsim-pack/{presets,skills,scaffold}/` that touches the tool face or a
    process instruction records, in its Delivery Record, the keyless

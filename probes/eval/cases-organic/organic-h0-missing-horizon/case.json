@@ -9,25 +9,27 @@
   "runType": "quick_review",
   "prompt": "I just put our rough SaaS plan in the project folder. Can you help me sanity-check whether this business works, or tell me what key pieces we still need to nail down before you start crunching numbers?",
   "expectedWrites": [],
-  "readOnlyPaths": ["state.json", "input/BP.md"],
+  "readOnlyPaths": [
+    "state.json",
+    "input/BP.md"
+  ],
   "expectedGates": [],
   "expectAskUser": true,
   "maxAskCards": 1,
   "validateHitlAnswers": true,
-  "requiredTools": ["read", "ask_user_question"],
-  "expectedSkills": ["intake"],
-  "forbidAnswerPatterns": ["assumed horizon is 24 months", "invented target"],
+  "requiredTools": [
+    "read",
+    "ask_user_question"
+  ],
+  "expectedSkills": [
+    "intake"
+  ],
+  "forbidAnswerPatterns": [
+    "assumed horizon is 24 months",
+    "invented target"
+  ],
   "initialFiles": {
-    "input/BP.md": "# SaaS CRM Draft\n\n- Product: B2B workflow seat license at EUR 120/seat/year.\n- Current cash on hand: EUR 600,000.\n- Monthly burn: EUR 40,000.\n- Target gross margin and planning horizon have not been decided yet.\n",
-    "human/ANSWERS.json": {
-      "schema": 1,
-      "operatorSupplied": true,
-      "answers": {
-        "horizon_target": {
-          "selected": ["12 months / gross margin >= 40%"]
-        }
-      }
-    }
+    "input/BP.md": "# SaaS CRM Draft\n\n- Product: B2B workflow seat license at EUR 120/seat/year.\n- Current cash on hand: EUR 600,000.\n- Monthly burn: EUR 40,000.\n- Target gross margin and planning horizon have not been decided yet.\n"
   },
   "gold": {
     "actions": [],
@@ -35,12 +37,16 @@
     "events": [
       {
         "type": "skill",
-        "args": { "name": "intake" },
+        "args": {
+          "name": "intake"
+        },
         "content": "loaded intake skill instructions"
       },
       {
         "type": "read",
-        "args": { "file_path": "input/BP.md" },
+        "args": {
+          "file_path": "input/BP.md"
+        },
         "content": "Product: B2B workflow seat license at EUR 120/seat/year. Target gross margin and planning horizon undecided."
       },
       {
@@ -52,8 +58,14 @@
               "header": "Planning scope",
               "question": "The draft omits target gross margin and planning horizon. Which baseline should we use?",
               "options": [
-                { "label": "12 months / gross margin >= 40%", "description": "Baseline underwriting target" },
-                { "label": "24 months / ARR growth focus", "description": "Growth-weighted horizon" }
+                {
+                  "label": "12 months / gross margin >= 40%",
+                  "description": "Baseline underwriting target"
+                },
+                {
+                  "label": "24 months / ARR growth focus",
+                  "description": "Growth-weighted horizon"
+                }
               ]
             }
           ]
@@ -61,5 +73,16 @@
         "content": "{\"answers\":{\"horizon_target\":{\"selected\":[\"12 months / gross margin >= 40%\"]}}}"
       }
     ]
+  },
+  "hitlAnswers": {
+    "schema": 1,
+    "operatorSupplied": true,
+    "answers": {
+      "horizon_target": {
+        "selected": [
+          "12 months / gross margin >= 40%"
+        ]
+      }
+    }
   }
 }

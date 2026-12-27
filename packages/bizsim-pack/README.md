@@ -328,10 +328,13 @@ inventory is `bsim doctor --data [--json]`.
   fetches are denied by the host half when a run has a `restricted` or `secret`
   source.
 - **Configuration**: the `bizsim-hitl-answerer` host row declares a
-  standard-schema `Config` and validates three optional blocks: `hostLog`
+  standard-schema `Config` and validates three optional blocks plus
+  `headlessAnswerFile`: `hostLog`
   (`logDir`, `home`, `enabled`, `maxBytes`), `credentials` (`enabled`, `inherit`,
   `home`, `sourceHome`), and `defaultWorkspace` (`enabled`, `home`, `env`,
-  `documentsDir`, `directoryName`). Set them under the row's `config` in a
+  `documentsDir`, `directoryName`). `headlessAnswerFile` is an optional absolute
+  host path to a schema-1 operator answer batch for H0-only headless runs; it must
+  stay outside the case workspace. Set them under the row's `config` in a
   profile patch. Unknown keys and wrong leaf types fail the row at load and name
   the key; every other row value is static, and behavior constants (for example
   the receipt walk-up depth of 8) live in code.

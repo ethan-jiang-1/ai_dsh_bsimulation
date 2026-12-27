@@ -1,5 +1,7 @@
+import path from 'node:path'
 import { isRecord } from '../lib/value.ts'
 import { readJsonObject } from '../lib/read.ts'
+import { insidePath } from '../lib/paths.ts'
 
 const ANSWERS_FILE = 'human/ANSWERS.json'
 
@@ -19,11 +21,8 @@ export interface OperatorAnswerBatch {
  * Returns null on any missing, malformed, incomplete, or ambiguous input. The
  * caller must delegate to the next answerer; this function never guesses.
  */
-export function readOperatorAnswerBatch(runDir: unknown, questions: unknown): OperatorAnswerBatch | null {
-  if (typeof runDir !== 'string' || !Array.isArray(questions) || questions.length === 0) return null
-  const res = readJsonObject(runDir, ANSWERS_FILE)
-  if (!res.ok) return null
-  const data = res.value
+export function validateOperatorAnswerBatch(data: unknown, questions: unknown): OperatorAnswerBatch | null {
+  if (!isRecord(data) || !Array.isArray(questions) || questions.length === 0) return null
   if (data.schema !== 1 || data.operatorSupplied !== true || !isRecord(data.answers)) return null
 
   const questionItems: unknown[] = questions
@@ -63,6 +62,13 @@ export function readOperatorAnswerBatch(runDir: unknown, questions: unknown): Op
   return { answers }
 }
 
+export function readOperatorAnswerBatch(runDir: unknown, questions: unknown): OperatorAnswerBatch | null {
+  if (typeof runDir !== 'string' || !Array.isArray(questions) || questions.length === 0) return null
+  const res = readJsonObject(runDir, ANSWERS_FILE)
+  if (!res.ok) return null
+  return validateOperatorAnswerBatch(res.value, questions)
+}
+
 /** Read the phase from the run state; null when absent or invalid. */
 function readRunPhase(runDir: unknown): string | null {
   if (typeof runDir !== 'string') return null
@@ -75,8 +81,20 @@ function readRunPhase(runDir: unknown): string | null {
  * Headless H0-only answer batch. H1/H2 stay human-owned; a run at any later
  * phase delegates even when an answer file exists.
  */
-export function readHeadlessAnswerBatch(runDir: unknown, questions: unknown): OperatorAnswerBatch | null {
+export function readHeadlessAnswerBatch(
+  runDir: unknown,
+  questions: unknown,
+  hostAnswerFile?: string,
+): OperatorAnswerBatch | null {
+  if (typeof runDir !== 'string') return null
   const phase = readRunPhase(runDir)
   if (!phase || !['intake', 'framed'].includes(phase)) return null
+  if (hostAnswerFile !== undefined) {
+    if (!path.isAbsolute(hostAnswerFile) || insidePath(runDir, hostAnswerFile)) return null
+    const dir = path.dirname(hostAnswerFile)
+    const res = readJsonObject(dir, path.basename(hostAnswerFile))
+    if (!res.ok) return null
+    return validateOperatorAnswerBatch(res.value, questions)
+  }
   return readOperatorAnswerBatch(runDir, questions)
 }

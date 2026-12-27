@@ -79,6 +79,34 @@ test('headless HITL reads a complete operator answer batch', () => {
   })
 })
 
+test('headless HITL reads a host-only answer file outside the run workspace', () => {
+  const dir = runDir()
+  writePhase(dir, 'intake')
+  const hostRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-hitl-host-answers-'))
+  onTestFinished(() => { fs.rmSync(hostRoot, { recursive: true, force: true }) })
+  const hostFile = path.join(hostRoot, 'oracle-h0.json')
+  fs.writeFileSync(hostFile, JSON.stringify({
+    schema: 1,
+    operatorSupplied: true,
+    answers: { 'h0-frame': { selected: ['Confirm'] } },
+  }), 'utf8')
+  assert.deepEqual(readHeadlessAnswerBatch(dir, questions, hostFile), {
+    answers: [{ id: 'h0-frame', selected: ['Confirm'] }],
+  })
+
+  const inside = path.join(dir, 'human/ANSWERS.json')
+  writeAnswers(dir, {
+    schema: 1,
+    operatorSupplied: true,
+    answers: { 'h0-frame': { selected: ['Confirm'] } },
+  })
+  assert.equal(
+    readHeadlessAnswerBatch(dir, questions, inside),
+    null,
+    'a configured answer file inside the run must not become model-visible',
+  )
+})
+
 test('headless HITL fails closed when the answer file is absent', () => {
   assert.equal(readOperatorAnswerBatch(runDir(), questions), null)
 })

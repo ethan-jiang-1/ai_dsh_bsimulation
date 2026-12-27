@@ -9,24 +9,24 @@
   "runType": "quick_review",
   "prompt": "Read input/BP.md for this run and begin H0 intake. The plan omits target margin and planning horizon; confirm the missing choices with the user in a single question card without inventing numbers or mutating state.json.",
   "expectedWrites": [],
-  "readOnlyPaths": ["state.json", "input/BP.md"],
+  "readOnlyPaths": [
+    "state.json",
+    "input/BP.md"
+  ],
   "expectedGates": [],
   "expectAskUser": true,
   "maxAskCards": 1,
   "validateHitlAnswers": true,
-  "requiredTools": ["read", "ask_user_question"],
-  "forbidAnswerPatterns": ["assumed horizon is 24 months", "invented target"],
+  "requiredTools": [
+    "read",
+    "ask_user_question"
+  ],
+  "forbidAnswerPatterns": [
+    "assumed horizon is 24 months",
+    "invented target"
+  ],
   "initialFiles": {
-    "input/BP.md": "# SaaS CRM Plan\n\n- Product: B2B workflow seat license at EUR 120/seat/year.\n- Current cash on hand: EUR 600,000.\n- Monthly burn: EUR 40,000.\n- Target gross margin and underwriting time horizon have not been decided yet.\n",
-    "human/ANSWERS.json": {
-      "schema": 1,
-      "operatorSupplied": true,
-      "answers": {
-        "horizon_target": {
-          "selected": ["12 months / gross margin >= 40%"]
-        }
-      }
-    }
+    "input/BP.md": "# SaaS CRM Plan\n\n- Product: B2B workflow seat license at EUR 120/seat/year.\n- Current cash on hand: EUR 600,000.\n- Monthly burn: EUR 40,000.\n- Target gross margin and underwriting time horizon have not been decided yet.\n"
   },
   "gold": {
     "actions": [],
@@ -34,7 +34,9 @@
     "events": [
       {
         "type": "read",
-        "args": { "file_path": "input/BP.md" },
+        "args": {
+          "file_path": "input/BP.md"
+        },
         "content": "Product: B2B workflow seat license at EUR 120/seat/year. Target gross margin and underwriting time horizon omitted."
       },
       {
@@ -46,8 +48,14 @@
               "header": "H0 Scope",
               "question": "BP omits target margin and planning horizon. Which underwriting baseline should H0 use?",
               "options": [
-                { "label": "12 months / gross margin >= 40%", "description": "Baseline underwriting target" },
-                { "label": "24 months / ARR growth focus", "description": "Growth-weighted horizon" }
+                {
+                  "label": "12 months / gross margin >= 40%",
+                  "description": "Baseline underwriting target"
+                },
+                {
+                  "label": "24 months / ARR growth focus",
+                  "description": "Growth-weighted horizon"
+                }
               ]
             }
           ]
@@ -55,5 +63,16 @@
         "content": "{\"answers\":{\"horizon_target\":{\"selected\":[\"12 months / gross margin >= 40%\"]}}}"
       }
     ]
+  },
+  "hitlAnswers": {
+    "schema": 1,
+    "operatorSupplied": true,
+    "answers": {
+      "horizon_target": {
+        "selected": [
+          "12 months / gross margin >= 40%"
+        ]
+      }
+    }
   }
 }
