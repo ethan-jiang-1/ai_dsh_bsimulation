@@ -695,19 +695,43 @@ test('baseline-guard rejects appended oxlint overrides that disable or downgrade
 test('baseline-guard protects document-debt.baseline.json and bootstraps only when absent from a valid git base', () => {
   const base = sampleBaselines()
 
-  const badDebt = structuredClone(base)
-  badDebt.documentDebt = { format: 2, maxPackLintAllow: -1, errorSwallowCeilings: {} }
-  const staticErrs = staticBaselineProblems(badDebt).join('\n')
-  assert.match(staticErrs, /document-debt\.baseline\.json: expected format 1/)
+  const badFormat = structuredClone(base)
+  badFormat.documentDebt = { format: 2, maxPackLintAllow: 42, errorSwallowCeilings: base.documentDebt.errorSwallowCeilings }
+  assert.match(staticBaselineProblems(badFormat).join('\n'), /document-debt\.baseline\.json: expected format 1/)
+
+  const badAllow = structuredClone(base)
+  badAllow.documentDebt.maxPackLintAllow = -1
+  assert.match(staticBaselineProblems(badAllow).join('\n'), /maxPackLintAllow must be a non-negative integer/)
+
+  const emptyCeilings = structuredClone(base)
+  emptyCeilings.documentDebt.errorSwallowCeilings = {}
+  assert.match(staticBaselineProblems(emptyCeilings).join('\n'), /errorSwallowCeilings\.emptyCatch must be a non-negative integer/)
+
+  const extraKeyStatic = structuredClone(base)
+  extraKeyStatic.documentDebt.errorSwallowCeilings.newKind = 999
+  assert.match(staticBaselineProblems(extraKeyStatic).join('\n'), /errorSwallowCeilings\.newKind is not a recognized ceiling key/)
 
   const relaxed = structuredClone(base)
   relaxed.documentDebt.maxPackLintAllow = 43
   relaxed.documentDebt.errorSwallowCeilings.emptyCatch = 60
+  relaxed.documentDebt.errorSwallowCeilings.newKind = 999
   delete relaxed.documentDebt.errorSwallowCeilings.catchContinue
   const relaxErrs = baselineRelaxationProblems({ base, current: relaxed }).join('\n')
   assert.match(relaxErrs, /maxPackLintAllow raised 42 -> 43/)
   assert.match(relaxErrs, /errorSwallowCeilings\.emptyCatch raised 59 -> 60/)
-  assert.match(relaxErrs, /errorSwallowCeilings\.catchContinue removed/)
+  assert.match(relaxErrs, /errorSwallowCeilings\.newKind added unexpectedly/)
+  assert.match(relaxErrs, /errorSwallowCeilings\.catchContinue removed or non-numeric/)
+
+  const badRelaxTypes = {
+    documentDebt: {
+      format: 1,
+      maxPackLintAllow: 'bad',
+      errorSwallowCeilings: { ...base.documentDebt.errorSwallowCeilings, emptyCatch: 1.5 },
+    },
+  }
+  const typeRelaxErrs = baselineRelaxationProblems({ base, current: badRelaxTypes }).join('\n')
+  assert.match(typeRelaxErrs, /maxPackLintAllow must be a non-negative integer/)
+  assert.match(typeRelaxErrs, /errorSwallowCeilings\.emptyCatch must be a non-negative integer/)
 
   const tightened = structuredClone(base)
   tightened.documentDebt.maxPackLintAllow = 40
@@ -735,11 +759,25 @@ test('baseline-guard protects document-debt.baseline.json and bootstraps only wh
     fs.writeFileSync(debtPath, `${JSON.stringify(base.documentDebt, null, 2)}\n`, 'utf8')
     assert.equal(checkBaselineGuard(tmp, { baseRef: 'HEAD' }).ok, true)
 
+    // Invalid ref must NOT skip documentDebt delta.
+    assert.equal(checkBaselineGuard(tmp, { baseRef: 'nonexistent-ref-xyz' }).ok, false)
+
     // Missing coverage-baseline.json at base must NOT be skipped.
     fs.unlinkSync(path.join(tmp, BASELINE_PATHS.coverage))
     const missingCov = checkBaselineGuard(tmp, { baseRef: 'HEAD' })
     assert.equal(missingCov.ok, false)
     fs.writeFileSync(path.join(tmp, BASELINE_PATHS.coverage), `${JSON.stringify(base.coverage, null, 2)}\n`, 'utf8')
+
+    // Symlinked local document-debt.baseline.json must fail closed.
+    const outsideDebt = path.join(tmp, 'outside-debt.json')
+    fs.writeFileSync(outsideDebt, `${JSON.stringify(base.documentDebt, null, 2)}\n`, 'utf8')
+    fs.unlinkSync(debtPath)
+    fs.symlinkSync(outsideDebt, debtPath)
+    const symlinkDebt = checkBaselineGuard(tmp, { baseRef: 'HEAD' })
+    assert.equal(symlinkDebt.ok, false)
+    assert.match(symlinkDebt.errors.join('\n'), /must be a regular file \(symlinks refused\)/)
+    fs.unlinkSync(debtPath)
+    fs.writeFileSync(debtPath, `${JSON.stringify(base.documentDebt, null, 2)}\n`, 'utf8')
 
     // Once committed, raising maxPackLintAllow must fail.
     git(['add', '-A'])

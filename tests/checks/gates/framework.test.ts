@@ -140,14 +140,52 @@ test('checkPack rejects missing/stale client bundle and baseline, malformed, or 
       fs.writeFileSync(target, orig)
     }
 
-    // 1c. Missing .build-manifest.json fails closed, and package.json#files excludes it from tarballs
+    // 1c. Missing, malformed, wrong-schema, output-drift, and symlinked .build-manifest.json / inputs / outputs fail closed
     const manifestPath = path.join(tmp, 'packages/bizsim-pack/lib/.build-manifest.json')
     const origManifest = fs.readFileSync(manifestPath, 'utf8')
     fs.unlinkSync(manifestPath)
     const missingManifest = checkPack(tmp)
     assert.equal(missingManifest.ok, false, 'missing .build-manifest.json must fail checkPack')
     assert.match(missingManifest.errors.join('; '), /missing lib\/\.build-manifest\.json; run pnpm build:pack/)
+
+    fs.writeFileSync(manifestPath, '{ broken json\n')
+    assert.match(checkPack(tmp).errors.join('; '), /invalid lib\/\.build-manifest\.json/)
+    fs.writeFileSync(manifestPath, '[]\n')
+    assert.match(checkPack(tmp).errors.join('; '), /must be a JSON object/)
+    fs.writeFileSync(manifestPath, JSON.stringify({ version: 2, inputsDigest: 'a', outputsDigest: 'b' }))
+    assert.match(checkPack(tmp).errors.join('; '), /unsupported schema/)
+    fs.writeFileSync(manifestPath, JSON.stringify({ version: 1, inputsDigest: 123, outputsDigest: 'b' }))
+    assert.match(checkPack(tmp).errors.join('; '), /unsupported schema/)
+    fs.unlinkSync(manifestPath)
+    const outsideManifest = path.join(tmp, 'outside-manifest.json')
+    fs.writeFileSync(outsideManifest, origManifest)
+    fs.symlinkSync(outsideManifest, manifestPath)
+    assert.match(checkPack(tmp).errors.join('; '), /must be a regular file \(symlinks refused\)/)
+    fs.unlinkSync(manifestPath)
     fs.writeFileSync(manifestPath, origManifest)
+
+    // Output drift: injected extra .d.ts and symlinked .d.ts both fail
+    const extraDts = path.join(tmp, 'packages/bizsim-pack/lib/types/evil.d.ts')
+    fs.writeFileSync(extraDts, 'export const evil: number\n')
+    assert.match(checkPack(tmp).errors.join('; '), /outputs differ from lib\/\.build-manifest\.json/)
+    fs.unlinkSync(extraDts)
+    const outsideDts = path.join(tmp, 'outside.d.ts')
+    fs.writeFileSync(outsideDts, 'export const evil: number\n')
+    fs.symlinkSync(outsideDts, extraDts)
+    assert.match(checkPack(tmp).errors.join('; '), /symlinked build input\/output refused/)
+    fs.unlinkSync(extraDts)
+
+    // Symlinked source file fails closed
+    const srcIndex = path.join(tmp, 'packages/bizsim-pack/src/index.ts')
+    const origSrcIndex = fs.readFileSync(srcIndex, 'utf8')
+    const outsideSrc = path.join(tmp, 'outside-index.ts')
+    fs.writeFileSync(outsideSrc, origSrcIndex)
+    fs.unlinkSync(srcIndex)
+    fs.symlinkSync(outsideSrc, srcIndex)
+    assert.match(checkPack(tmp).errors.join('; '), /symlinked build input\/output refused/)
+    fs.unlinkSync(srcIndex)
+    fs.writeFileSync(srcIndex, origSrcIndex)
+
     const shippedPkg = JSON.parse(fs.readFileSync(path.join(tmp, 'packages/bizsim-pack/package.json'), 'utf8')) as { files?: string[] }
     assert.ok(!(shippedPkg.files ?? []).some(entry => entry.includes('build-manifest')), 'tarball files must exclude .build-manifest.json')
 

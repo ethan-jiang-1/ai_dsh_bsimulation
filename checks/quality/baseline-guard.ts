@@ -41,7 +41,15 @@ function isPlainRecord(val: unknown): val is Record<string, unknown> {
 }
 
 function readJsonFile(filePath: string, label: string): { data: unknown; error?: undefined } | { error: string; data?: undefined } {
-  if (!fs.existsSync(filePath)) return { error: `${label}: missing baseline file` }
+  let stat: fs.Stats
+  try {
+    stat = fs.lstatSync(filePath)
+  } catch {
+    return { error: `${label}: missing baseline file` }
+  }
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    return { error: `${label}: baseline must be a regular file (symlinks refused)` }
+  }
   try {
     return { data: JSON.parse(fs.readFileSync(filePath, 'utf8')) }
   } catch (error) {
@@ -209,6 +217,12 @@ function checkStaticDocumentDebt(debt: unknown, errors: string[]): void {
   if (!ceilings) {
     errors.push(`${BASELINE_PATHS.documentDebt}: errorSwallowCeilings must be an object`)
     return
+  }
+  const allowedKeys = new Set<string>(DOCUMENT_DEBT_SWALLOW_KEYS)
+  for (const key of Object.keys(ceilings).sort()) {
+    if (!allowedKeys.has(key)) {
+      errors.push(`${BASELINE_PATHS.documentDebt}: errorSwallowCeilings.${key} is not a recognized ceiling key`)
+    }
   }
   for (const key of DOCUMENT_DEBT_SWALLOW_KEYS) {
     const val = ceilings[key]
@@ -513,19 +527,34 @@ function checkDocumentDebtRelaxation(baseRaw: unknown, currRaw: unknown, errors:
   if (!isPlainRecord(baseRaw) || !isPlainRecord(currRaw)) return
   const bAllow = numField(baseRaw, 'maxPackLintAllow')
   const cAllow = numField(currRaw, 'maxPackLintAllow')
-  if (bAllow !== null && cAllow !== null && Number.isInteger(bAllow) && Number.isInteger(cAllow) && cAllow > bAllow) {
+  if (cAllow === null || !Number.isInteger(cAllow) || cAllow < 0) {
+    errors.push(`${BASELINE_PATHS.documentDebt}: maxPackLintAllow must be a non-negative integer (${RELAX_HINT})`)
+  } else if (bAllow !== null && Number.isInteger(bAllow) && cAllow > bAllow) {
     errors.push(`${BASELINE_PATHS.documentDebt}: maxPackLintAllow raised ${bAllow} -> ${cAllow} (${RELAX_HINT})`)
   }
   const baseCeilings = isPlainRecord(baseRaw.errorSwallowCeilings) ? baseRaw.errorSwallowCeilings : {}
-  const currCeilings = isPlainRecord(currRaw.errorSwallowCeilings) ? currRaw.errorSwallowCeilings : {}
+  if (!isPlainRecord(currRaw.errorSwallowCeilings)) {
+    errors.push(`${BASELINE_PATHS.documentDebt}: errorSwallowCeilings must be an object (${RELAX_HINT})`)
+    return
+  }
+  const currCeilings = currRaw.errorSwallowCeilings
+  for (const key of Object.keys(currCeilings).sort()) {
+    if (!Object.hasOwn(baseCeilings, key)) {
+      errors.push(`${BASELINE_PATHS.documentDebt}: errorSwallowCeilings.${key} added unexpectedly (${RELAX_HINT})`)
+    }
+  }
   for (const key of Object.keys(baseCeilings).sort()) {
     const bVal = numField(baseCeilings, key)
     const cVal = numField(currCeilings, key)
     if (cVal === null) {
-      errors.push(`${BASELINE_PATHS.documentDebt}: errorSwallowCeilings.${key} removed (${RELAX_HINT})`)
+      errors.push(`${BASELINE_PATHS.documentDebt}: errorSwallowCeilings.${key} removed or non-numeric (${RELAX_HINT})`)
       continue
     }
-    if (bVal !== null && Number.isInteger(bVal) && Number.isInteger(cVal) && cVal > bVal) {
+    if (!Number.isInteger(cVal) || cVal < 0) {
+      errors.push(`${BASELINE_PATHS.documentDebt}: errorSwallowCeilings.${key} must be a non-negative integer (${RELAX_HINT})`)
+      continue
+    }
+    if (bVal !== null && Number.isInteger(bVal) && cVal > bVal) {
       errors.push(`${BASELINE_PATHS.documentDebt}: errorSwallowCeilings.${key} raised ${bVal} -> ${cVal} (${RELAX_HINT})`)
     }
   }
@@ -660,13 +689,16 @@ export function parseRelaxGrants(raw: string): {
 function isGitPathAbsentAtRef(root: string, ref: string, rel: string): boolean {
   if (!gitRefExists(root, ref)) return false
   try {
-    execFileSync('git', ['cat-file', '-e', `${ref}:${rel}`], {
+    // Only an exit-0 empty listing proves the path is absent from a readable tree;
+    // any non-zero exit (corrupt tree/blob, I/O error) must fail closed.
+    const listed = execFileSync('git', ['ls-tree', '--name-only', ref, '--', rel], {
       cwd: root,
-      stdio: 'ignore',
-    })
-    return false
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim()
+    return listed === ''
   } catch {
-    return true
+    return false
   }
 }
 

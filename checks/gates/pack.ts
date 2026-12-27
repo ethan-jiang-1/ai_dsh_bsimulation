@@ -17,7 +17,8 @@ function isPlainObject(val: unknown): val is Record<string, unknown> {
 
 function isRegularFile(p: string): boolean {
   try {
-    return fs.statSync(p).isFile()
+    const stat = fs.lstatSync(p)
+    return !stat.isSymbolicLink() && stat.isFile()
   } catch {
     return false
   }

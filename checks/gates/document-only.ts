@@ -70,8 +70,14 @@ interface DocumentDebtBaseline {
 }
 
 function loadDocumentDebtBaseline(filePath: string): DocumentDebtBaseline {
-  if (!fs.existsSync(filePath)) {
+  let stat: fs.Stats
+  try {
+    stat = fs.lstatSync(filePath)
+  } catch {
     throw new Error(`document-only: missing debt baseline ${filePath}`)
+  }
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    throw new Error(`document-only: debt baseline ${filePath} must be a regular file (symlinks refused)`)
   }
   const parsed: unknown = JSON.parse(fs.readFileSync(filePath, 'utf8'))
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -89,6 +95,12 @@ function loadDocumentDebtBaseline(filePath: string): DocumentDebtBaseline {
     throw new Error(`document-only: ${filePath} errorSwallowCeilings must be an object`)
   }
   const ceilingsRec = rawCeilings as Record<string, unknown>
+  const allowedKeys = new Set<string>(ERROR_SWALLOW_KEYS)
+  for (const key of Object.keys(ceilingsRec).sort()) {
+    if (!allowedKeys.has(key)) {
+      throw new Error(`document-only: ${filePath} errorSwallowCeilings.${key} is not a recognized ceiling key`)
+    }
+  }
   const ceilings = {} as Record<ErrorSwallowKind, number>
   for (const key of ERROR_SWALLOW_KEYS) {
     const val = ceilingsRec[key]

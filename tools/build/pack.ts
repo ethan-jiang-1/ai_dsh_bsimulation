@@ -25,14 +25,36 @@ export interface PackBuildManifest {
   readonly outputsDigest: string
 }
 
-function walkRelFiles(baseDir: string, relPrefix: string, predicate: (rel: string) => boolean, out: string[]): void {
+function lstatSafe(filePath: string): fs.Stats | null {
+  try {
+    return fs.lstatSync(filePath)
+  } catch {
+    return null
+  }
+}
+
+function walkRelFiles(
+  baseDir: string,
+  relPrefix: string,
+  predicate: (rel: string) => boolean,
+  out: string[],
+  symlinks: string[],
+): void {
   const dir = relPrefix === '' ? baseDir : path.join(baseDir, relPrefix)
-  if (!fs.existsSync(dir)) return
+  const dirStat = lstatSafe(dir)
+  if (!dirStat) return
+  if (dirStat.isSymbolicLink()) {
+    symlinks.push(relPrefix)
+    return
+  }
+  if (!dirStat.isDirectory()) return
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === 'node_modules' || entry.name === '.DS_Store') continue
     const rel = relPrefix === '' ? entry.name : `${relPrefix}/${entry.name}`
-    if (entry.isDirectory()) {
-      walkRelFiles(baseDir, rel, predicate, out)
+    if (entry.isSymbolicLink()) {
+      symlinks.push(rel)
+    } else if (entry.isDirectory()) {
+      walkRelFiles(baseDir, rel, predicate, out, symlinks)
     } else if (entry.isFile() && predicate(rel)) {
       out.push(rel)
     }
@@ -50,49 +72,65 @@ function digestRelFiles(packDir: string, rels: readonly string[]): string {
   return hash.digest('hex')
 }
 
-function collectPackInputFiles(packDir: string): string[] {
+function collectPackInputFiles(packDir: string): { files: string[]; symlinks: string[] } {
   const files: string[] = []
-  walkRelFiles(packDir, 'src', rel => rel.endsWith('.ts') && !rel.startsWith('src/client/'), files)
-  walkRelFiles(packDir, 'scripts', rel => rel.endsWith('.ts') || rel === 'scripts/bsim/cli.mjs', files)
+  const symlinks: string[] = []
+  walkRelFiles(packDir, 'src', rel => rel.endsWith('.ts') && !rel.startsWith('src/client/'), files, symlinks)
+  walkRelFiles(packDir, 'scripts', rel => rel.endsWith('.ts') || rel === 'scripts/bsim/cli.mjs', files, symlinks)
   // Exclude package.json so manifest-only edits (checked separately by checkPack) do not falsely invalidate built JS/d.ts.
   for (const single of ['tsconfig.host.json', 'host-env.d.ts']) {
-    if (fs.existsSync(path.join(packDir, single)) && fs.statSync(path.join(packDir, single)).isFile()) {
-      files.push(single)
-    }
+    const stat = lstatSafe(path.join(packDir, single))
+    if (!stat) continue
+    if (stat.isSymbolicLink()) symlinks.push(single)
+    else if (stat.isFile()) files.push(single)
   }
-  return files
+  return { files, symlinks }
 }
 
-function collectPackOutputFiles(packDir: string): string[] {
+function collectPackOutputFiles(packDir: string): { files: string[]; symlinks: string[] } {
   const files: string[] = []
+  const symlinks: string[] = []
   for (const rel of ['lib/index.js', 'lib/bsim-cli.js', 'lib/client.js']) {
-    const abs = path.join(packDir, rel)
-    if (fs.existsSync(abs) && fs.statSync(abs).isFile()) files.push(rel)
+    const stat = lstatSafe(path.join(packDir, rel))
+    if (!stat) continue
+    if (stat.isSymbolicLink()) symlinks.push(rel)
+    else if (stat.isFile()) files.push(rel)
   }
-  walkRelFiles(packDir, 'lib/types', rel => rel.endsWith('.d.ts'), files)
-  return files
+  walkRelFiles(packDir, 'lib/types', rel => rel.endsWith('.d.ts'), files, symlinks)
+  return { files, symlinks }
 }
 
 /**
  * Compute deterministic SHA-256 digests over host/CLI/dts build inputs and outputs.
+ * Rejects symlinked build inputs or outputs instead of skipping or dereferencing them.
  * @param packDir - Path to `packages/bizsim-pack`.
  */
 export function computePackBuildManifest(packDir: string): PackBuildManifest {
+  const inputs = collectPackInputFiles(packDir)
+  const outputs = collectPackOutputFiles(packDir)
+  const symlinks = [...inputs.symlinks, ...outputs.symlinks]
+  if (symlinks.length > 0) {
+    throw new Error(`pack: symlinked build input/output refused (${symlinks.join(', ')})`)
+  }
   return {
     version: 1,
-    inputsDigest: digestRelFiles(packDir, collectPackInputFiles(packDir)),
-    outputsDigest: digestRelFiles(packDir, collectPackOutputFiles(packDir)),
+    inputsDigest: digestRelFiles(packDir, inputs.files),
+    outputsDigest: digestRelFiles(packDir, outputs.files),
   }
 }
 
 /**
- * Verify that `lib/.build-manifest.json` exists and matches live host/CLI/dts inputs and outputs.
+ * Verify that `lib/.build-manifest.json` exists, is a regular file, and matches live host/CLI/dts inputs and outputs.
  * @param packDir - Path to `packages/bizsim-pack`.
  */
 export function verifyPackFreshness(packDir: string): string[] {
   const manifestPath = path.join(packDir, 'lib', BUILD_MANIFEST_FILE)
-  if (!fs.existsSync(manifestPath) || !fs.statSync(manifestPath).isFile()) {
+  const stat = lstatSafe(manifestPath)
+  if (!stat) {
     return [`pack: missing lib/${BUILD_MANIFEST_FILE}; run pnpm build:pack`]
+  }
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    return [`pack: lib/${BUILD_MANIFEST_FILE} must be a regular file (symlinks refused); run pnpm build:pack`]
   }
   let saved: unknown
   try {
@@ -108,7 +146,12 @@ export function verifyPackFreshness(packDir: string): string[] {
   if (rec.version !== 1 || typeof rec.inputsDigest !== 'string' || typeof rec.outputsDigest !== 'string') {
     return [`pack: lib/${BUILD_MANIFEST_FILE} has unsupported schema; run pnpm build:pack`]
   }
-  const live = computePackBuildManifest(packDir)
+  let live: PackBuildManifest
+  try {
+    live = computePackBuildManifest(packDir)
+  } catch (error) {
+    return [error instanceof Error ? error.message : String(error)]
+  }
   const errors: string[] = []
   if (live.inputsDigest !== rec.inputsDigest) {
     errors.push('pack: lib/{index.js,bsim-cli.js,types/**} is stale against host/CLI inputs; run pnpm build:pack')
