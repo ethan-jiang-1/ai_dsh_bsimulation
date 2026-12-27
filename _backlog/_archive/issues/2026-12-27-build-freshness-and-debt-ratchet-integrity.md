@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-27
 type: Task
+review: agent
+reviewed: 2026-12-27
+reviewer: subagent:50a573de-e262-424b-9e98-f819b0890fb0
+review_note: AC1: tools/build/pack.ts + npm pack --dry-run (manifest excluded); AC2: checks/gates/pack.ts + tools/dev/gui.sh + tests/checks/gates/framework.test.ts; AC3: checks/quality/document-debt.baseline.json + checks/quality/baseline-guard.ts + tests/checks/gates/baseline-guard.test.ts; AC4: tools/openspec/archive-change.ts + docs/engineering/{repo-hygiene,evaluation}.md + verify 32/32 & test 396/3759 PASS (531f708a).
 ---
 
 # Issue: build-freshness-and-debt-ratchet-integrity
@@ -64,4 +68,4 @@ type: Task
 
 ## 落地关联
 
-- change: `build-freshness-and-debt-ratchet-integrity` (proposed)
+- change: `build-freshness-and-debt-ratchet-integrity` (archived 2026-12-27)
