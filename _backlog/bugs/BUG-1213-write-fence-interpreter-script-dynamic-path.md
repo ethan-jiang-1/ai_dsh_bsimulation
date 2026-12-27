@@ -82,24 +82,25 @@ index 9ceec7aa..a88aec2e 100644
  | run/evidence | PEV follows the active confirmed candidate set | `tests/lib/gates/comparison-round.e2e.ts` :: the pev gate aggregates every confirmed member in the current round |
  | run/evidence | Closed runs publish only after present via log or portable receipt | `tests/lib/delivery/publish.spec.ts` :: a receipt that disagrees with a readable log fails closed |
 diff --git b/packages/bizsim-pack/README.md a/packages/bizsim-pack/README.md
-index e365925b..6680a1ab 100644
+index bf0fc32d..6680a1ab 100644
 --- b/packages/bizsim-pack/README.md
 +++ a/packages/bizsim-pack/README.md
-@@ -300,12 +300,6 @@ inventory is `bsim doctor --data [--json]`.
+@@ -300,13 +300,6 @@ inventory is `bsim doctor --data [--json]`.
    profile when it is missing, but writes no profile row and leaves an existing
    profile patch byte-identical. `bsim clean --home <dir> [--profile <p>] --yes`
    removes only this record.
 -- **Agent write boundary**: the host tool guard refuses protected case writes
 -  through shell syntax. Node/Python/Perl/Ruby/PHP script files, including code
--  loaded through stdin or a preload flag, are refused as a class because their
--  targets can be built at runtime; use `bsim` or the direct file tools for
--  governed writes. Shell scripts keep the parser; awk script files use their
--  read-only-aware write predicate.
+-  loaded through stdin, a preload flag, or auto-discovery (`node --test`,
+-  `python3 -m unittest`), are refused as a class because their targets can be
+-  built at runtime; use `bsim` or the direct file tools for governed writes.
+-  Shell scripts keep the parser; awk script files use their read-only-aware
+-  write predicate.
  - **Session**: `state.json#session_id` links the case to the DSH session. The
    raw log stays under `$DSH_HOME/sessions`; it is never copied into the case.
    A mounted host half writes a one-row `logs/present.jsonl` receipt; `publish`
 diff --git b/packages/bizsim-pack/src/hitl/egress.ts a/packages/bizsim-pack/src/hitl/egress.ts
-index f1898fc7..a184bd39 100644
+index e85b41ef..a184bd39 100644
 --- b/packages/bizsim-pack/src/hitl/egress.ts
 +++ a/packages/bizsim-pack/src/hitl/egress.ts
 @@ -355,15 +355,9 @@ const ROOT_PROTECTED_FILES: readonly ProtectedFile[] = PROTECTED_WRITE_FILES.fil
@@ -170,6 +171,19 @@ index f1898fc7..a184bd39 100644
      }
    }
    return false
+@@ -1042,12 +1035,6 @@ function statementMatchesProtectedPolicy(
+     const stmtText = statement.join(' ')
+     const modHit = interpreterWriteEntry(facts, stmtText, curDir, cases)
+     const pyInfo = facts.pythonModule
+-    if ((head === 'node' || head === 'nodejs')
+-      && args.some(arg => arg === '--test' || arg === '--test-only' || arg.startsWith('--test=')
+-        || arg === '--run' || arg.startsWith('--run='))) {
+-      return true
+-    }
+-    if (pyInfo && !READ_ONLY_PYTHON_MODULES.has(pyInfo.moduleName)) return true
+     if (modHit === 'write' && pyInfo && (pyInfo.moduleName === 'zipfile' || pyInfo.moduleName === 'tarfile')) {
+       return true
+     }
 diff --git b/packages/bizsim-pack/src/lib/shell.ts a/packages/bizsim-pack/src/lib/shell.ts
 index c6f6092d..b7b81684 100644
 --- b/packages/bizsim-pack/src/lib/shell.ts

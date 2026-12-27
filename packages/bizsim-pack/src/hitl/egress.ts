@@ -995,6 +995,28 @@ function scriptFilesTouched(
   return false
 }
 
+function interpreterStatementWrites(
+  facts: ShellStatementFacts,
+  statement: readonly string[],
+  head: string,
+  args: readonly string[],
+  curDir: string,
+  cases: readonly string[],
+): boolean {
+  if (cases.length === 0 || !INTERPRETER_HEADS.has(head)) return false
+  const stmtText = statement.join(' ')
+  const modHit = interpreterWriteEntry(facts, stmtText, curDir, cases)
+  const pyInfo = facts.pythonModule
+  if ((head === 'node' || head === 'nodejs')
+    && args.some(arg => arg === '--test' || arg === '--test-only' || arg.startsWith('--test=')
+      || arg === '--run' || arg.startsWith('--run='))) {
+    return true
+  }
+  if (pyInfo && !READ_ONLY_PYTHON_MODULES.has(pyInfo.moduleName)) return true
+  if (modHit === 'write' && SCRIPT_WRITE_PRIMITIVE.test(stmtText)) return true
+  return statement.some(w => /^<<-?/.test(w)) && SCRIPT_WRITE_PRIMITIVE.test(facts.rawCommand)
+}
+
 function statementMatchesProtectedPolicy(
   statement: readonly string[],
   curDir: string,
@@ -1038,22 +1060,7 @@ function statementMatchesProtectedPolicy(
   if (head === 'git' && args.some(a => a === '--ext-diff')) {
     return true
   }
-  if (cases.length > 0 && INTERPRETER_HEADS.has(head)) {
-    const stmtText = statement.join(' ')
-    const modHit = interpreterWriteEntry(facts, stmtText, curDir, cases)
-    const pyInfo = facts.pythonModule
-    if ((head === 'node' || head === 'nodejs')
-      && args.some(arg => arg === '--test' || arg === '--test-only' || arg.startsWith('--test=')
-        || arg === '--run' || arg.startsWith('--run='))) {
-      return true
-    }
-    if (pyInfo && !READ_ONLY_PYTHON_MODULES.has(pyInfo.moduleName)) return true
-    if (modHit === 'write' && pyInfo && (pyInfo.moduleName === 'zipfile' || pyInfo.moduleName === 'tarfile')) {
-      return true
-    }
-    if (modHit === 'write' && SCRIPT_WRITE_PRIMITIVE.test(stmtText)) return true
-    if (statement.some(w => /^<<-?/.test(w)) && SCRIPT_WRITE_PRIMITIVE.test(facts.rawCommand)) return true
-  }
+  if (interpreterStatementWrites(facts, statement, head, args, curDir, cases)) return true
   if (writesUnresolvableTarget(facts) && classifyStatement(withoutInputRedirects, curDir, cases) !== 'read') {
     return true
   }

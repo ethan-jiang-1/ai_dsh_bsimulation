@@ -2,7 +2,7 @@
 
 ### Requirement: The host half enforces egress, role isolation, and ParseGap fences monotonically via ctx.tools.guard()
 
-`bizsim-host` SHALL register ask-timeout, protected-file, shell/web egress (`restricted`/`secret` shell fencing plus `evidence: bp_only` and fail-closed unreadable posture denial), and five-role boundaries synchronously via `ctx.tools.guard()`. It SHALL dispose cleanly, skip non-BizSim workspaces, fail closed with `BIZSIM_EGRESS_FAIL_CLOSED`, close Bash ParseGap and opaque dynamic metasyntax escapes, and refuse Node/Python/Perl/Ruby/PHP script files in a bound case except the governed case CLI; awk script files remain governed by their write predicate.
+`bizsim-host` SHALL register ask-timeout, protected-file, shell/web egress, and five-role boundaries synchronously via `ctx.tools.guard()`. It SHALL dispose cleanly, skip non-BizSim workspaces, fail closed with `BIZSIM_EGRESS_FAIL_CLOSED`, close Bash ParseGap and opaque metasyntax escapes, and refuse Node/Python/Perl/Ruby/PHP script files except the governed case CLI; awk keeps its write predicate.
 
 #### Scenario: Peer prepend hooks cannot bypass monotonic guard and Bash ParseGap stays closed
 
