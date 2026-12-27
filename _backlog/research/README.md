@@ -91,6 +91,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-28-dsh-plugin-readme-and-brand-showcase/](2026-12-28-dsh-plugin-readme-and-brand-showcase/README.md) | 优秀的 DSH 插件与开源 AI 桌面/Agent 项目在根部 README 上有哪些典型风格流派？结合 BizSim on DSH 自身的产品定位、指南针品牌识别与既有机械门禁，应如何选型并重塑对外发布级开源门面？ | [2026-12-28-public-readme-and-brand-showcase.md](../issues/2026-12-28-public-readme-and-brand-showcase.md) | 7 份（总览 + A–E 五类风格样板 + BizSim 现状与门禁审计） |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 

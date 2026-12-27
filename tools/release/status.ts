@@ -13,6 +13,7 @@ import { assertSupportedNode } from '../dev/require-node.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const README = path.join(ROOT, 'README.md')
+const README_EN = path.join(ROOT, 'README.en.md')
 const RELEASE_DOC = path.join(ROOT, 'docs/distribution/release.md')
 const PACK_PACKAGE = path.join(ROOT, 'packages/bizsim-pack/package.json')
 
@@ -74,7 +75,7 @@ function main(): void {
   const previous = tags().find(tag => tag !== tagged) ?? null
   const line = releaseStatusLine(tagged, previous)
   const check = process.argv.includes('--check')
-  for (const file of [README, RELEASE_DOC]) {
+  for (const file of [README, README_EN, RELEASE_DOC]) {
     const text = fs.readFileSync(file, 'utf8')
     const block = readStatusBlock(text)
     if (check) {

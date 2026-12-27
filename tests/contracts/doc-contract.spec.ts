@@ -196,7 +196,7 @@ test('openspec/rejected holds contiguous R-001..R-NNN ids within domain caps', (
 })
 
 test('every documented dev-server command passes a non-3080 port', () => {
-  const files = ['README.md', 'AGENTS.md', 'docs/distribution/run-playbook.md', 'docs/engineering/dev-environment.md', 'packages/bizsim-pack/README.md']
+  const files = ['README.md', 'README.en.md', 'AGENTS.md', 'docs/distribution/run-playbook.md', 'docs/engineering/dev-environment.md', 'packages/bizsim-pack/README.md']
   let checked = 0
   for (const rel of files) {
     const blocks = read(rel).split('```').filter((_, index) => index % 2 === 1)
@@ -241,7 +241,8 @@ test('vendor/dsh iron law (read-only + explicit human instruction + upstream syn
 })
 
 test('the only status anchor resolves', () => {
-  assert.match(read('README.md'), /^## Status$/m, 'README must carry the ## Status heading')
+  assert.match(read('README.md'), /^## (?:Status|<a id="status"><\/a>)/m, 'README.md must carry the status anchor')
+  assert.match(read('README.en.md'), /^## Status$/m, 'README.en.md must carry the ## Status heading')
   assert.match(read('AGENTS.md'), /README\.md#status/, 'AGENTS must link the status anchor')
 })
 
@@ -255,7 +256,8 @@ test('every dev dsh plugin example selects the isolated home', () => {
     assert.ok(/source tools\/dev\/env\.sh|DSH_HOME=/.test(text), `${rel} mentions dsh plugin without the dev-home bootstrap`)
     assert.doesNotMatch(text, /(^|\n)\s*dsh plugin\b/, `${rel} uses a bare dsh plugin; use pnpm dsh after source tools/dev/env.sh`)
   }
-  for (const rel of ['README.md', 'packages/bizsim-pack/README.md']) {
+  assert.match(read('README.md'), /Plugins\*\*\s*页|Plugins\s*页|Plugins page|Plugins\*\* page/i, 'README.md must name the in-app install entry')
+  for (const rel of ['README.en.md', 'packages/bizsim-pack/README.md']) {
     const text = read(rel)
     assert.match(text, /Plugins page|Plugins\*\* page/i, `${rel} must name the in-app install entry`)
   }
@@ -267,13 +269,15 @@ test('the README no-workspace row names only entrances that accept the flag', ()
   // `--workspace` shown must sit beside an entrance that accepts it, so a row
   // that regresses to "Pass `--workspace <dir>`" fails on the attachment check
   // even when it keeps a status mention.
-  const row = read('README.md').split('\n').find(line => line.includes('`no workspace resolved`'))
-  assert.ok(row, 'README lost its no-workspace troubleshooting row')
-  assert.match(row, /bsim[ ](?:start|setup) --workspace/, 'the row names no entrance that resolves a workspace')
-  assert.match(row, /\bstatus\b/, 'the row should say that bsim status is run-local')
-  for (const match of row.matchAll(/--workspace/g)) {
-    const before = row.slice(Math.max(0, match.index - 14), match.index)
-    assert.match(before, /(?:start|setup|init|list|index) $/, `a --workspace suggestion is not attached to an entrance that accepts it: ${row}`)
+  for (const rel of ['README.md', 'README.en.md']) {
+    const row = read(rel).split('\n').find(line => line.includes('`no workspace resolved`'))
+    assert.ok(row, `${rel} lost its no-workspace troubleshooting row`)
+    assert.match(row, /bsim[ ](?:start|setup) --workspace/, `${rel} names no entrance that resolves a workspace`)
+    assert.match(row, /\bstatus\b/, `${rel} should say that bsim status is run-local`)
+    for (const match of row.matchAll(/--workspace/g)) {
+      const before = row.slice(Math.max(0, match.index - 14), match.index)
+      assert.match(before, /(?:start|setup|init|list|index) $/, `${rel}: a --workspace suggestion is not attached to an entrance that accepts it: ${row}`)
+    }
   }
 })
 
@@ -282,7 +286,10 @@ test('the entry chain keeps its disclosure budget', () => {
     // Root AGENTS.md stays slim (<=100 lines) for KV-cache and instruction hygiene;
     // matches checks/gates/process.ts. Compress before raising again.
     'AGENTS.md': 100,
-    'README.md': 130,
+    // Bilingual storefront READMEs (Style A+C+B) carry hero, preview, Why table,
+    // governed-run diagram, install guardrails, status, and collapsed dev notes.
+    'README.md': 360,
+    'README.en.md': 360,
     // CHARTER grew by the test-lane invariant (§11, R-052), compressed to five
     // lines; compress before raising again.
     'CHARTER.md': 135,
@@ -344,7 +351,7 @@ test('canonical docs state no repository inventory as a number', () => {
   )
   const CORPUS = /(?<![0-9.,\u2013\u2014~-])(\d[\d.,]*\s*k?)\s+lines?\b/gi
   const canonical = [
-    'README.md', 'AGENTS.md', 'CHARTER.md', 'CONTEXT-MAP.md',
+    'README.md', 'README.en.md', 'AGENTS.md', 'CHARTER.md', 'CONTEXT-MAP.md',
     'docs/README.md', 'docs/glossary.md', 'docs/engineering/evaluation.md',
     'docs/reference/spec-trace.md',
     ...fs.readdirSync(path.join(root, 'docs/architecture')).map(name => `docs/architecture/${name}`),

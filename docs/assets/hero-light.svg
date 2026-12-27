@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="商业推演 · BizSim — Governed Business Simulation on DeepSeek Harness">
+  <defs>
+    <linearGradient id="bg-light" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="55%" stop-color="#f1f5f9"/>
+      <stop offset="100%" stop-color="#e0f2fe"/>
+    </linearGradient>
+    <linearGradient id="badge-light" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="accent-line-light" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="298" rx="22" fill="url(#bg-light)" stroke="#cbd5e1" stroke-width="2"/>
+
+  <!-- Subtle architectural compass geometry on the right -->
+  <g fill="none" stroke="#0284c7" stroke-opacity="0.11">
+    <circle cx="1110" cy="150" r="110" stroke-width="1.5"/>
+    <circle cx="1110" cy="150" r="170" stroke-width="1.2" stroke-dasharray="6 8"/>
+    <circle cx="1110" cy="150" r="230" stroke-width="1"/>
+    <line x1="920" y1="150" x2="1198" y2="150" stroke-width="1"/>
+    <line x1="1110" y1="2" x2="1110" y2="298" stroke-width="1"/>
+  </g>
+  <g opacity="0.13">
+    <path d="M1146 114 1122 162 1098 138Z" fill="#0284c7"/>
+    <path d="M1074 186 1098 138 1122 162Z" fill="#334155"/>
+    <circle cx="1110" cy="150" r="5" fill="#d97706"/>
+  </g>
+
+  <!-- Unified Compass Emblem (matches packages/bizsim-pack/icon.svg) -->
+  <g transform="translate(86, 86)">
+    <rect x="0" y="0" width="128" height="128" rx="28" fill="url(#badge-light)" stroke="#334155" stroke-width="2.5"/>
+    <circle cx="64" cy="64" r="40" fill="none" stroke="#94a3b8" stroke-width="5" opacity="0.9"/>
+    <path d="M64 20v8M64 100v8M20 64h8M100 64h8" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round" opacity="0.72"/>
+    <path d="M86 42 71.2 71.2 56.8 56.8Z" fill="#38bdf8"/>
+    <path d="M42 86 56.8 56.8 71.2 71.2Z" fill="#e2e8f0"/>
+    <circle cx="64" cy="64" r="6.8" fill="#fbbf24"/>
+    <circle cx="64" cy="64" r="2.8" fill="#0f172a"/>
+  </g>
+
+  <!-- Typography -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Segoe UI', sans-serif">
+    <rect x="256" y="64" width="278" height="26" rx="13" fill="#0284c7" fill-opacity="0.1" stroke="#0284c7" stroke-opacity="0.28" stroke-width="1"/>
+    <text x="272" y="81.5" font-size="12" font-weight="600" letter-spacing="0.08em" fill="#0369a1">DSH NATIVE · OVERLAY, NOT A FORK</text>
+
+    <text x="254" y="142" font-size="50" font-weight="700" letter-spacing="-0.01em" fill="#0f172a">商业推演 · BizSim</text>
+    <text x="256" y="176" font-size="20" font-weight="500" fill="#475569">基于 DeepSeek Harness 的受治理商业计划推演与决策简报工作台</text>
+
+    <rect x="256" y="194" width="520" height="2" rx="1" fill="url(#accent-line-light)"/>
+
+    <!-- Four stage pills -->
+    <g font-size="13.5" font-weight="600">
+      <rect x="256" y="212" width="128" height="32" rx="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+      <circle cx="274" cy="228" r="4" fill="#0284c7"/>
+      <text x="285" y="232.5" fill="#1e293b">BP → 推演依据</text>
+
+      <rect x="396" y="212" width="112" height="32" rx="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+      <circle cx="414" cy="228" r="4" fill="#059669"/>
+      <text x="425" y="232.5" fill="#1e293b">确定性测算</text>
+
+      <rect x="520" y="212" width="142" height="32" rx="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+      <circle cx="538" cy="228" r="4" fill="#7c3aed"/>
+      <text x="549" y="232.5" fill="#1e293b">独立专家评审团</text>
+
+      <rect x="674" y="212" width="148" height="32" rx="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+      <circle cx="692" cy="228" r="4" fill="#d97706"/>
+      <text x="703" y="232.5" fill="#1e293b">人类 H0–H2 拍板</text>
+    </g>
+  </g>
+</svg>

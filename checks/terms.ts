@@ -54,6 +54,7 @@ export const REGISTERED_TERMS = [
 const LIVE_DIRS = ['docs', 'openspec/specs', 'openspec/policies', 'openspec/rejected']
 const LIVE_FILES = [
   'README.md',
+  'README.en.md',
   'AGENTS.md',
   'CHARTER.md',
   'CONTEXT-MAP.md',

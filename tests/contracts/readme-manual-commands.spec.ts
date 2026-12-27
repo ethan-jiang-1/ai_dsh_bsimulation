@@ -5,7 +5,10 @@ import path from 'node:path'
 import { ROOT } from '../helpers/run.ts'
 
 const read = (rel: string): string => fs.readFileSync(path.join(ROOT, rel), 'utf8')
-const README = read('README.md')
+const READMES = [
+  { name: 'README.md', text: read('README.md') },
+  { name: 'README.en.md', text: read('README.en.md') },
+] as const
 const MANUAL = read('_dist/安装手册.md')
 
 function codeBlocks(text: string): string[] {
@@ -31,56 +34,71 @@ function commands(text: string): string[] {
   return out
 }
 
-const readmeCommands = commands(README)
 const manualCommands = new Set(commands(MANUAL))
 
-test('the README\'s fenced commands are a subset of the manual\'s', () => {
-  assert.ok(
-    readmeCommands.length >= 5,
-    `expected at least five README commands, found ${readmeCommands.length} (empty assertions are not a pass)`,
-  )
-  const missing = readmeCommands.filter(command => !manualCommands.has(command))
-  assert.deepEqual(missing, [], `README commands missing from the manual:\n${missing.join('\n')}`)
-})
-
-test('the README install block keeps the three host commands in order', () => {
-  const install = README.slice(README.search(/^## Install/m))
-  const block = codeBlocks(install)[0] ?? ''
-  const order = ['--from-default-profile web', 'dsh plugin --profile', 'dsh --profile bizsim --port']
-  let at = -1
-  for (const command of order) {
-    const index = block.indexOf(command)
-    assert.ok(index > at, `${command} is missing or out of order in the first install block`)
-    at = index
+test('both READMEs\' fenced commands are a subset of the manual\'s', () => {
+  for (const { name, text } of READMES) {
+    const list = commands(text)
+    assert.ok(
+      list.length >= 5,
+      `${name}: expected at least five README commands, found ${list.length} (empty assertions are not a pass)`,
+    )
+    const missing = list.filter(command => !manualCommands.has(command))
+    assert.deepEqual(missing, [], `${name} commands missing from the manual:\n${missing.join('\n')}`)
   }
 })
 
-test('both pages carry the same default DSH home line', () => {
+test('both README install blocks keep the three host commands in order', () => {
+  for (const { name, text } of READMES) {
+    const start = text.search(/^## (?:Install|<a id="install-in-five-minutes"><\/a>)/m)
+    assert.ok(start >= 0, `${name} is missing its install heading anchor`)
+    const install = text.slice(start)
+    const block = codeBlocks(install)[0] ?? ''
+    const order = ['--from-default-profile web', 'dsh plugin --profile', 'dsh --profile bizsim --port']
+    let at = -1
+    for (const command of order) {
+      const index = block.indexOf(command)
+      assert.ok(index > at, `${name}: ${command} is missing or out of order in the first install block`)
+      at = index
+    }
+  }
+})
+
+test('all pages carry the same default DSH home line', () => {
   const line = MANUAL.split('\n')
     .map(entry => entry.trim())
     .find(entry => entry.startsWith('export DSH_HOME='))
   assert.ok(line, 'manual must define the default DSH home')
-  assert.ok(README.includes(line), 'README must carry the manual\'s default DSH home line')
+  for (const { name, text } of READMES) {
+    assert.ok(text.includes(line), `${name} must carry the manual's default DSH home line`)
+  }
 })
 
-test('the README states the manifest DSH range', () => {
+test('both READMEs state the manifest DSH range', () => {
   const pack = JSON.parse(read('packages/bizsim-pack/package.json')) as { engines?: { dsh?: string } }
   const range = pack.engines?.dsh ?? ''
   const floor = range.match(/>=\s*([^\s]+)/)?.[1]
   const ceiling = range.match(/<\s*([^\s]+)/)?.[1]
   assert.ok(floor && ceiling, `manifest engines.dsh is not a range: ${range}`)
-  assert.ok(README.includes(floor), `README must state the DSH floor ${floor}`)
-  assert.ok(README.includes(`<${ceiling}`), `README must state the DSH ceiling <${ceiling}`)
-})
-
-test('the README opening leads with the product, not internal architecture', () => {
-  const opening = README.split('\n').slice(0, 25).join('\n').replace(/```[\s\S]*?```/g, '')
-  for (const term of ['distribution', 'bundle', 'preset', 'roster', 'patch', 'scaffold', 'host row', 'six axes', 'pack']) {
-    assert.doesNotMatch(opening, new RegExp(`\\b${term}\\b`, 'i'), `README opening contains internal term: ${term}`)
+  for (const { name, text } of READMES) {
+    assert.ok(text.includes(floor), `${name} must state the DSH floor ${floor}`)
+    assert.ok(text.includes(`<${ceiling}`), `${name} must state the DSH ceiling <${ceiling}`)
   }
 })
 
-test('the README keeps the status anchor and the manual pointer', () => {
-  assert.match(README, /^## Status$/m, 'README must keep the ## Status heading')
-  assert.match(README, /_dist\/安装手册\.md/, 'README must link the generated manual')
+test('both README openings lead with the product, not internal architecture', () => {
+  for (const { name, text } of READMES) {
+    const opening = text.split('\n').slice(0, 25).join('\n').replace(/```[\s\S]*?```/g, '')
+    for (const term of ['distribution', 'bundle', 'preset', 'roster', 'patch', 'scaffold', 'host row', 'six axes', 'pack']) {
+      assert.doesNotMatch(opening, new RegExp(`\\b${term}\\b`, 'i'), `${name} opening contains internal term: ${term}`)
+    }
+  }
+})
+
+test('both READMEs keep the status anchor and the manual pointer', () => {
+  assert.match(READMES[0].text, /^## (?:Status|<a id="status"><\/a>)/m, 'README.md must keep the status anchor')
+  assert.match(READMES[1].text, /^## Status$/m, 'README.en.md must keep the ## Status heading')
+  for (const { name, text } of READMES) {
+    assert.match(text, /_dist\/安装手册\.md/, `${name} must link the generated manual`)
+  }
 })

@@ -154,7 +154,9 @@ never earns a row.
 | `AGENTS.md` | agent entry chain | `human:2026-12-09` |
 | `CHARTER.md` | invariant index | `human:2026-12-09` |
 | `CONTEXT-MAP.md` | fact-location map | `human:2026-12-09` |
-| `README.md` | product front page | `human:2026-12-09` |
+| `LICENSE` | MIT license (mirrors pack license) | `human:2026-12-28` |
+| `README.en.md` | English product front page | `human:2026-12-28` |
+| `README.md` | product front page (Chinese primary) | `human:2026-12-09` |
 | `_backlog/` | intent ledger | `human:2026-12-09` |
 | `_dist/` | tracked handoff (install manual) | `human:2026-12-09` |
 | `checks/` | judge surface (gates) | `human:2026-12-09` |
