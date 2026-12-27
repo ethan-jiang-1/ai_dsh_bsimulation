@@ -17,7 +17,7 @@ family: host-tool-guard-boundary
 
 `scriptFilesTouched` 对 interpreter script 只在 `SCRIPT_WRITE_PRIMITIVE.test(content) && mentionsProtectedPath(content)` 时拒绝；它把“脚本正文没出现受保护字面量”当成安全证明。脚本是任意代码，路径可由运行时拼接构造，`mentionsProtectedPath` 看不到；`shellTouchesPath` 也因此不命中。不能继续用 shell 文本的 literal scanner 作为 interpreter 写目标的证明。
 
-边界：shell script 的既有受控解析、`bsim` CLI 写、直接 write/edit、只读 interpreter script 都必须保持可用；所有 interpreter script 写操作必须 fail closed。
+边界：shell script 的既有受控解析、`bsim` CLI 写、直接 write/edit、只读 awk 脚本都必须保持可用；Node/Python/Perl/Ruby/PHP script 文件整体拒绝（包括只读、stdin、preload），不再尝试静态枚举写原语。
 
 ## 复现
 
@@ -59,12 +59,12 @@ node work/x.js
 
 <!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
 - 永久回归: `tests/hitl/bash-differential.e2e.ts` :: `real /bin/bash -c SHA-256 differential matches answersWriteDecision across all ParseGap attacks and benign commands`
-- boundary: A28/A29 必须由 guard 拒绝；shell script 的既有 attacks/benign、`bsim` CLI、只读 interpreter script 必须保持；`journal.md` 加入受保护目标快照。
+- boundary: A28–A37 必须由 guard 拒绝；shell script 的既有 attacks/benign、`bsim` CLI、只读 awk 必须保持；只读 Node script 也被类级策略拒绝；`journal.md` 加入受保护目标快照。
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `pnpm exec vitest run --config vitest.config.ts tests/hitl/bash-differential.e2e.ts -t 'real /bin/bash -c SHA-256 differential'` -> A28/A29 `FN ... mutated [journal.md]/[state.json]`; expanded A30–A37 and B14/B15 later caught stdin/preload/awk/Perl/Ruby/Python bypasses and the `>`/`=>`/awk-comparison false positives
+- 先红: `pnpm exec vitest run --config vitest.config.ts tests/hitl/bash-differential.e2e.ts -t 'real /bin/bash -c SHA-256 differential'` -> A28/A29 `FN ... mutated [journal.md]/[state.json]`; A30–A37 then covered stdin/preload/awk/Perl/Ruby/Python shell execution
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
 
@@ -98,10 +98,42 @@ index 5afc0bb0..6680a1ab 100644
    raw log stays under `$DSH_HOME/sessions`; it is never copied into the case.
    A mounted host half writes a one-row `logs/present.jsonl` receipt; `publish`
 diff --git b/packages/bizsim-pack/src/hitl/egress.ts a/packages/bizsim-pack/src/hitl/egress.ts
-index 423b4b46..a184bd39 100644
+index 65adc73e..a184bd39 100644
 --- b/packages/bizsim-pack/src/hitl/egress.ts
 +++ a/packages/bizsim-pack/src/hitl/egress.ts
-@@ -497,18 +497,18 @@ function mentionsProtectedPath(statement: string): boolean {
+@@ -355,28 +355,9 @@ const ROOT_PROTECTED_FILES: readonly ProtectedFile[] = PROTECTED_WRITE_FILES.fil
+ const CASE_CLI_BASENAMES = new Set(['bsim', 'bsim.mjs', 'bsim.cmd'])
+ 
+ function awkScriptWrites(content: string): boolean {
+-  const code = content.replace(/"(?:\\.|[^"\\])*"/g, '""')
+-  if (/\bsystem\s*\(/i.test(code) || /\|\s*getline\b/i.test(code)) return true
+-  // `print (2 > 1)` is a comparison, not a redirect. Remove balanced
+-  // parentheses before looking for the print/printf redirection operator.
+-  let withoutParens = code
+-  for (let index = 0; index < 16; index += 1) {
+-    const next = withoutParens.replace(/\([^()]*\)/g, '')
+-    if (next === withoutParens) break
+-    withoutParens = next
+-  }
+-  return /\b(?:print|printf)\b[^;}\n]*(?:>>?|\|)/i.test(withoutParens)
+-}
+-
+-/** Perl/Ruby/PHP/Python can execute a shell without naming a write API. */
+-function interpreterShellExecWrites(head: string, content: string): boolean {
+-  if (head === 'node' || head === 'nodejs' || head === 'deno') return false
+-  if (/\b(?:system|exec|shell_exec|passthru|popen|proc_open)\s*\(/.test(content)) return true
+-  if (head === 'python' || head === 'python3') {
+-    return /\b__import__\s*\([^)]*\)\s*\.\s*system\s*\(/.test(content)
+-      || /\bos\.exec\w*\s*\(/.test(content)
+-  }
+-  return /`[^`\n]+`|%x\s*[({<]|\bqx\s*[({/]/.test(content)
++  return /\bsystem\s*\(/i.test(content)
++    || /\|\s*getline\b/i.test(content)
++    || /\b(?:print|printf)\b[^;}\n]*(?:>>?|\|)/i.test(content)
+ }
+ 
+ /** Resolve a raw path against `curDir` and match it against every case's protected files and dirs. */
+@@ -516,18 +497,18 @@ function mentionsProtectedPath(statement: string): boolean {
  }
  
  /** A write primitive an inline interpreter script must name to count as a write. */
@@ -132,7 +164,7 @@ index 423b4b46..a184bd39 100644
  
  /** Where a statement's mention of a protected path lands. */
  type MutationVerdict = 'read' | 'write' | 'unknown'
-@@ -975,18 +975,14 @@ function scriptFilesTouched(
+@@ -994,19 +975,14 @@ function scriptFilesTouched(
        continue
      }
      if (file.head === 'awk' || file.head === 'gawk' || file.head === 'mawk' || file.head === 'nawk') {
@@ -148,7 +180,8 @@ index 423b4b46..a184bd39 100644
 -      // runtime (`"jour" + "nal.md"`), so the absence of a protected literal does
 -      // not prove the script is safe. Fail closed on every write primitive; the
 -      // governed `bsim` writer and direct tool writes remain the allowed paths.
--      if (INTERPRETER_WRITE_PRIMITIVE.test(file.content)) return true
+-      if (INTERPRETER_WRITE_PRIMITIVE.test(file.content)
+-        || interpreterShellExecWrites(file.head, file.content)) return true
 +      if (SCRIPT_WRITE_PRIMITIVE.test(file.content) && mentionsProtectedPath(file.content)) return true
      }
    }

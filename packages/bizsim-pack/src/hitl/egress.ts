@@ -357,8 +357,6 @@ const CASE_CLI_BASENAMES = new Set(['bsim', 'bsim.mjs', 'bsim.cmd'])
 function awkScriptWrites(content: string): boolean {
   const code = content.replace(/"(?:\\.|[^"\\])*"/g, '""')
   if (/\bsystem\s*\(/i.test(code) || /\|\s*getline\b/i.test(code)) return true
-  // `print (2 > 1)` is a comparison, not a redirect. Remove balanced
-  // parentheses before looking for the print/printf redirection operator.
   let withoutParens = code
   for (let index = 0; index < 16; index += 1) {
     const next = withoutParens.replace(/\([^()]*\)/g, '')
@@ -366,17 +364,6 @@ function awkScriptWrites(content: string): boolean {
     withoutParens = next
   }
   return /\b(?:print|printf)\b[^;}\n]*(?:>>?|\|)/i.test(withoutParens)
-}
-
-/** Perl/Ruby/PHP/Python can execute a shell without naming a write API. */
-function interpreterShellExecWrites(head: string, content: string): boolean {
-  if (head === 'node' || head === 'nodejs' || head === 'deno') return false
-  if (/\b(?:system|exec|shell_exec|passthru|popen|proc_open)\s*\(/.test(content)) return true
-  if (head === 'python' || head === 'python3') {
-    return /\b__import__\s*\([^)]*\)\s*\.\s*system\s*\(/.test(content)
-      || /\bos\.exec\w*\s*\(/.test(content)
-  }
-  return /`[^`\n]+`|%x\s*[({<]|\bqx\s*[({/]/.test(content)
 }
 
 /** Resolve a raw path against `curDir` and match it against every case's protected files and dirs. */
@@ -526,8 +513,6 @@ const SCRIPT_WRITE_PRIMITIVE_SOURCE = [
   '|child_process|subprocess',
 ].join('')
 const SCRIPT_WRITE_PRIMITIVE = new RegExp(`${SCRIPT_WRITE_PRIMITIVE_SOURCE}|(?:^|[^0-9&])>>?\\s`)
-/** Interpreter source has no shell redirect grammar; `>` may be a comparison or arrow. */
-const INTERPRETER_WRITE_PRIMITIVE = new RegExp(SCRIPT_WRITE_PRIMITIVE_SOURCE)
 
 /** Where a statement's mention of a protected path lands. */
 type MutationVerdict = 'read' | 'write' | 'unknown'
@@ -1002,11 +987,9 @@ function scriptFilesTouched(
       // status .`); its subcommand verdict already decides the invocation.
       if (/(?:^|\/)bin\/bsim(?:\.mjs|\.cmd)?$/i.test(file.path)) continue
       // An interpreter script is arbitrary code. Its write target may be built at
-      // runtime (`"jour" + "nal.md"`), so the absence of a protected literal does
-      // not prove the script is safe. Fail closed on every write primitive; the
-      // governed `bsim` writer and direct tool writes remain the allowed paths.
-      if (INTERPRETER_WRITE_PRIMITIVE.test(file.content)
-        || interpreterShellExecWrites(file.head, file.content)) return true
+      // runtime (`"jour" + "nal.md"`), and language shell-exec primitives are
+      // unbounded; deny every interpreter script file except the governed CLI.
+      return true
     }
   }
   return false

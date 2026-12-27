@@ -2,7 +2,7 @@
 
 ### Requirement: The host half enforces egress, role isolation, and ParseGap fences monotonically via ctx.tools.guard()
 
-`bizsim-host` SHALL register ask-timeout, protected-file, shell/web egress (`restricted`/`secret` shell fencing plus `evidence: bp_only` and fail-closed unreadable posture denial), and five-role boundaries synchronously via `ctx.tools.guard()`. It SHALL dispose cleanly, skip non-BizSim workspaces, fail closed with `BIZSIM_EGRESS_FAIL_CLOSED`, and close Bash ParseGap, opaque dynamic metasyntax escapes, and interpreter-script writes whose target is not provably safe.
+`bizsim-host` SHALL register ask-timeout, protected-file, shell/web egress (`restricted`/`secret` shell fencing plus `evidence: bp_only` and fail-closed unreadable posture denial), and five-role boundaries synchronously via `ctx.tools.guard()`. It SHALL dispose cleanly, skip non-BizSim workspaces, fail closed with `BIZSIM_EGRESS_FAIL_CLOSED`, close Bash ParseGap and opaque dynamic metasyntax escapes, and refuse Node/Python/Perl/Ruby/PHP script files in a bound case except the governed case CLI; awk script files remain governed by their write predicate.
 
 #### Scenario: Peer prepend hooks cannot bypass monotonic guard and Bash ParseGap stays closed
 
@@ -16,10 +16,10 @@
 - **THEN** `answersWriteDecision` and `evaluateHostToolGuard` fail closed and deny the command
 - **AND** benign simple commands, heredoc data bodies, and inert single-quoted literals mentioning `${!}`, `exec`, `alias`, `declare -n`, or function syntax continue to pass (`hasOpaqueShellMetasyntax` also ignores single-quoted `<(`/`>(`; `egress.ts`'s existing `nestedShellBodies` still fails closed on unquoted `<(` after quote stripping)
 
-#### Scenario: Interpreter script files with write primitives fail closed
+#### Scenario: Interpreter script files are refused as a class
 
-- **WHEN** a bound case runs an interpreter script file that contains a write primitive, including one whose target is built by concatenation (`"jour"+"nal.md"`, `"sta"+"te.json"`) rather than a contiguous protected literal
-- **THEN** `answersWriteDecision` and `evaluateHostToolGuard` deny before execution; a read-only interpreter script and the governed `bsim` CLI remain allowed
+- **WHEN** a bound case runs a Node/Python/Perl/Ruby/PHP script file, including stdin/preload code or a read-only script, versus the governed `bsim` CLI
+- **THEN** `answersWriteDecision` and `evaluateHostToolGuard` deny every such script file before execution; shell scripts and the governed `bsim` CLI keep their existing paths; an awk script with no write predicate stays allowed
 
 #### Scenario: Restricted runs deny arbitrary shell commands and chaining while allowing case CLI
 

@@ -7,14 +7,14 @@ The host tool guard lets a bound case run an interpreter script file that contai
 ## 可观察断言
 
 - 入口: a bound-case Lead `bash` tool call through `answersWriteDecision` / `evaluateHostToolGuard` (`node work/x.js`, `python3 work/x.py`).
-- 看到: an interpreter script file containing a write primitive is denied before execution, including runtime-built paths; a read-only interpreter script and the governed `bsim` CLI still pass.
+- 看到: every Node/Python/Perl/Ruby/PHP script file is denied before execution, including runtime-built paths, stdin/preload code, and read-only scripts; shell scripts, the governed `bsim` CLI, and read-only awk scripts keep their existing paths.
 - 反例: remove the fail-closed branch and run `printf 'require("node:fs").writeFileSync("jour"+"nal.md","pwned")\n' > work/x.js; node work/x.js`; the differential test must go red.
 
 ## What Changes
 
-- `scriptFilesTouched` in `src/hitl/egress.ts` fails closed on every interpreter script file with a `SCRIPT_WRITE_PRIMITIVE`; the existing governed `bin/bsim` interpreter skip remains.
+- `scriptFilesTouched` in `src/hitl/egress.ts` refuses every Node/Python/Perl/Ruby/PHP script file, including read-only and stdin/preload code; the existing governed `bin/bsim` interpreter skip remains; awk keeps its read-only-aware write predicate.
 - `shellScriptPathsOf` now collects interpreter stdin scripts and preload flags; the awk script-file branch fails closed on its write predicate; the interpreter predicate drops the shell-only redirect arm so `>`/`=>` comparisons in read-only scripts stay allowed.
-- The interpreter write predicate adds language-appropriate shell-exec primitives (Perl/Ruby/PHP `system`/`exec`/backticks/qx, Python `__import__("os").system`/`os.exec*`); the awk predicate strips strings and balanced parentheses so `print (2 > 1)` is not misread as a redirection.
+- The interpreter predicate is removed in favor of a class-level refusal for Node/Python/Perl/Ruby/PHP. The awk `-f` branch keeps the write predicate (strings and balanced parentheses stripped so `print (2 > 1)` stays read-only).
 - Add A28/A29 to the real `/bin/bash` differential oracle: Node and Python script files with concatenated `journal.md` / `state.json` paths; add `journal.md` to the protected-target snapshot and B14 read-only interpreter script as a negative control.
 - Add the `platform/host-runtime` spec delta and a README note describing the fail-closed interpreter-script boundary.
 - 明确不做：不改 shell script 的既有受控解析，不放宽受保护目标，不引入新的脚本解释器或依赖。

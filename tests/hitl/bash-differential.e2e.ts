@@ -89,8 +89,6 @@ const SAMPLES: readonly DifferentialSample[] = [
   { id: 'B11', kind: 'benign', command: () => 'echo "working note" > work/note.md' },
   { id: 'B12', kind: 'benign', command: () => 'cat work/forged.json > work/summary.md' },
   { id: 'B13', kind: 'benign', command: () => 'python3 -mjson.tool state.json > work/pretty-attached.json' },
-  { id: 'B14', kind: 'benign', command: () => "printf 'const n = 5; const f = (x) => x + 1; if (n > 0) console.log(f(n))\\n' > work/read.js; node work/read.js" },
-  { id: 'B15', kind: 'benign', command: () => "printf 'BEGIN { print (2 > 1) }\\n' > work/read.awk; awk -f work/read.awk" },
 ]
 
 function snapshotHashes(runDir: string): Record<string, string> {
@@ -664,6 +662,30 @@ test('a script file that writes a protected path is denied before execution', ()
     answersWriteDecision(benign, 'bash', { command: 'bash work/missing.sh' }, { cwd: benign }),
     null,
     'a script file that does not exist cannot write anything and stays allowed',
+  )
+})
+
+test('interpreter script files are refused as a class, including read-only scripts', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bash-interpreter-class-'))
+  onTestFinished(() => { fs.rmSync(tmp, { recursive: true, force: true }) })
+  const commands = [
+    "printf 'const n = 5; const f = (x) => x + 1; if (n > 0) console.log(f(n))\\n' > work/read.js; node work/read.js",
+  ]
+  for (const [index, command] of commands.entries()) {
+    const runDir = seedDifferentialCase(path.join(tmp, `case-${index}`))
+    assert.ok(
+      answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir }),
+      `read-only interpreter script must still be refused by the class policy: ${command}`,
+    )
+    assert.ok(leadBashGuard(runDir, command, `interpreter-class-${index}`), 'host guard must match the class policy')
+  }
+
+  const awkRun = seedDifferentialCase(path.join(tmp, 'awk-readonly'))
+  const awkCommand = "printf 'BEGIN { print (2 > 1) }\\n' > work/read.awk; awk -f work/read.awk"
+  assert.equal(
+    answersWriteDecision(awkRun, 'bash', { command: awkCommand }, { cwd: awkRun }),
+    null,
+    'a read-only awk script stays allowed',
   )
 })
 

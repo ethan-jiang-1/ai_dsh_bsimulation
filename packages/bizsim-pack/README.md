@@ -301,10 +301,11 @@ inventory is `bsim doctor --data [--json]`.
   profile patch byte-identical. `bsim clean --home <dir> [--profile <p>] --yes`
   removes only this record.
 - **Agent write boundary**: the host tool guard refuses protected case writes
-  through shell syntax. An interpreter script file (`node`, `python`, `perl`,
-  `ruby`, …), including code loaded through stdin or a preload flag, that
-  contains any write primitive is refused fail-closed because its target can be
-  built at runtime; use `bsim` or the direct file tools for governed writes.
+  through shell syntax. Node/Python/Perl/Ruby/PHP script files, including code
+  loaded through stdin or a preload flag, are refused as a class because their
+  targets can be built at runtime; use `bsim` or the direct file tools for
+  governed writes. Shell scripts keep the parser; awk script files use their
+  read-only-aware write predicate.
 - **Session**: `state.json#session_id` links the case to the DSH session. The
   raw log stays under `$DSH_HOME/sessions`; it is never copied into the case.
   A mounted host half writes a one-row `logs/present.jsonl` receipt; `publish`

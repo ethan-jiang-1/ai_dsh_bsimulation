@@ -8,8 +8,8 @@
 ## Goals / Non-Goals
 
 - Goals:
-  - Fail closed when an interpreter script file executed by a bound case contains a write primitive.
-  - Keep the existing governed `bin/bsim` CLI path and read-only interpreter scripts usable.
+  - Fail closed on every Node/Python/Perl/Ruby/PHP script file executed by a bound case, including read-only, stdin, and preload code.
+  - Keep the existing governed `bin/bsim` CLI path and shell-script parser usable.
   - Prove the bypass and the fix against real `/bin/bash` writes.
 - Non-Goals:
   - Redesign the shell-script parser or add a new sandbox.
@@ -18,10 +18,10 @@
 
 ## Decisions
 
-1. **Fail closed at `scriptFilesTouched`:** The guard no longer treats the absence of a protected literal in an interpreter script as proof of safety. If an executed interpreter script file contains any interpreter write primitive, deny it. The predicate excludes the shell-only redirect arm, so JS/Python `>` comparisons and `=>` arrows in read-only scripts stay allowed. The existing `bin/bsim` interpreter skip remains the governed exception.
-2. **Collect all executed script inputs:** `shellScriptPathsOf` collects interpreter stdin redirects and preload flags (`-r`/`--require`/`--loader`/`--import`, Ruby `-r`, Perl `-M`) as script files. The awk `-f` branch fails closed whenever `awkScriptWrites` is true.
-3. **Language-appropriate shell execution:** `interpreterShellExecWrites` catches Perl/Ruby/PHP `system`/`exec`/backticks/`%x`/`qx`, and Python `__import__("os").system`/`os.exec*`, without treating every JS template literal as code. `awkScriptWrites` strips quoted strings and balanced parentheses before looking for print redirection, so `print (2 > 1)` stays read-only.
-4. **Differential oracle:** Add A28–A37 (Node/Python direct, stdin, Node preload, awk, Perl/Ruby/Python shell execution, and Node `-` stdin) and `journal.md` in `PROTECTED_TARGETS`; strengthen B14 to a read-only Node script containing `>` and `=>`, and B15 to a read-only awk comparison. The real `/bin/bash` oracle proves the attack writes before the guard assertion checks denial.
+1. **Remove the interpreter-script path:** Any Node/Python/Perl/Ruby/PHP script file is arbitrary code and cannot be proven safe by static write-primitive enumeration (Perl/Ruby paren-less `system`, backticks, Python dynamic imports, etc.). `scriptFilesTouched` refuses every such script file; the existing `bin/bsim` interpreter skip remains the governed exception. Awk script files keep their read-only-aware write predicate because the existing read-only awk contract is tested.
+2. **Collect all executed script inputs:** `shellScriptPathsOf` collects interpreter stdin redirects and preload flags (`-r`/`--require`/`--loader`/`--import`, Ruby `-r`, Perl `-M`) as script files. The awk `-f` branch uses `awkScriptWrites`, which strips strings and balanced parentheses before looking for redirection.
+3. **Policy boundary:** Read-only Node/Python/Perl/Ruby/PHP scripts are denied by this class-level contract; shell scripts keep the existing parser, read-only awk comparisons remain allowed, and the governed `bsim` CLI is exempted by its exact path. This removes the unbounded static-analysis surface instead of adding more language primitives.
+4. **Differential oracle:** Add A28–A37 (Node/Python direct, stdin, Node preload, awk, Perl/Ruby/Python shell execution, and Node `-` stdin) and `journal.md` in `PROTECTED_TARGETS`; a separate policy test locks refusal of read-only Node scripts, while the existing read-only awk test stays green. The real `/bin/bash` oracle proves the attack writes before the guard assertion checks denial.
 3. **Spec and docs:** Extend `platform/host-runtime` with the interpreter-script fail-closed scenario and add one README note. Shell-script parsing and the direct tools remain unchanged.
 
 ## Guard Decision Table
@@ -43,7 +43,7 @@
 
 ## Risks / Trade-offs
 
-- Some legitimate interpreter scripts that write under `work/` will now be denied. This is intentional fail-closed behavior; the governed `bsim` writer and direct file tools remain available. Read-only interpreter scripts stay allowed.
+- Some legitimate Node/Python/Perl/Ruby/PHP scripts under `work/` will now be denied, including read-only ones. This is intentional fail-closed behavior; shell scripts, read-only awk scripts, the governed `bsim` writer, and direct file tools remain available.
 - The guard's protected-target snapshot now includes `journal.md`; existing commands that read it remain allowed and only mutating forms are denied.
 
 ## Migration Plan

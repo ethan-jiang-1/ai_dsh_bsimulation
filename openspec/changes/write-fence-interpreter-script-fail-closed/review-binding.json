@@ -1,7 +1,7 @@
 {
   "version": 1,
   "changeId": "write-fence-interpreter-script-fail-closed",
-  "codeDigest": "a12f00d260b8df80a05311631800520de8e56c72c77ffc4d55ebc566da40d687",
-  "committedCodeDigest": "a12f00d260b8df80a05311631800520de8e56c72c77ffc4d55ebc566da40d687",
-  "recordedAt": "2026-12-27T05:14:09.807Z"
+  "codeDigest": "b1eb3e142d429790515ed3ff828b2224ae9710b31e06120653734761411732ba",
+  "committedCodeDigest": "b1eb3e142d429790515ed3ff828b2224ae9710b31e06120653734761411732ba",
+  "recordedAt": "2026-12-27T05:21:01.829Z"
 }
