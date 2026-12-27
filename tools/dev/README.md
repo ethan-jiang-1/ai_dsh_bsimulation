@@ -4,7 +4,7 @@
 
 | File | Role |
 |---|---|
-| `env.sh` | `DSH_HOME` isolation and bare-`dsh` interception (source it) |
+| `env.sh` | `DSH_HOME` isolation, default `NODE_COMPILE_CACHE` when unset, and bare-`dsh` interception (source it) |
 | `run-silent.sh` | output-backpressure wrapper (`✓ <label>` on pass; `<=40` lines stderr + `runtime/logs/<label>.log` on fail) |
 | `gui.sh` | `pnpm dev:gui`: one-command dev GUI; same install/start path as a user, reuse-first, state in `runtime/gui.state`; guards against ghost `session.lock` holders (`--reap-ghosts` to clean verified isolated-home ghosts) and sandbox `ps` limits; `--e2e` switches to the disposable sandbox home/workspace/state under `runtime/workspaces/e2e-sandbox/` |
 | `headless.sh` | canonical one-shot headless entry: mounts the local credential store into the isolated headless profile, then runs the pinned CLI; refuses a `DSH_HOME` outside `runtime/` |
@@ -12,6 +12,7 @@
 | `bootstrap.ts` | `pnpm bootstrap`: Node guard, init `vendor/dsh` if the submodule is empty, install the vendored tree before the root workspace, build the pack/vendor Web if absent, then `verify:fast`; `--check` prints the same plan |
 | `runtime-clean.ts` | `pnpm runtime:status` / `pnpm runtime:clean`: inventories `runtime/` slots, flags unregistered orphans and doc citations, and safely prunes `runtime/cache/`, stale `runtime/tmp/`, and old `runtime/logs/` (dry-run by default; pass `--apply`); `--e2e-sandbox` adds the marker-guarded E2E sandbox |
 | `worktree.ts` | `pnpm wt create\|list\|clean`: creates coherent isolated git worktrees under `runtime/tmp/wt-<name>` with a detached `vendor/dsh` submodule worktree, CoW-cloned `lib`/`dist`/`bin`, and relative `@deepseek-ai/*` links (no `cp -al`, no TS dual-realpath conflict) |
+| `lib/compile-cache.ts` | project-level default `NODE_COMPILE_CACHE` resolver (unset-only, bypassed on CI or `NODE_DISABLE_COMPILE_CACHE`) consumed by `bootstrap.ts` and `lane-router.ts`; tested by `tests/checks/dev/compile-cache.test.ts` |
 | `lib/dev-instance.ts` | shared pure-Node helper for `runtime/gui.state` parsing, sandbox-safe `pid <-> port` attribution, and isolated `DSH_HOME` `session.lock` holder inspection/reaping; tested by `tests/checks/dev/dev-instance.test.ts` |
 | `lib/headless-store.ts` | idempotently mounts `@deepseek-ai/dsh-credentials-local` into the isolated headless profile; tested by `tests/checks/dev/dev-headless.test.ts` |
 | `vendor-build.sh` | full host/client build via upstream `build:artifacts` + manifest entry check (needs `CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore`; source CLI does not) |

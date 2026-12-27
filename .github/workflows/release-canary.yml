@@ -98,6 +98,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      # Redirect the Node compile cache (enabled by pnpm and TypeScript) off
+      # the root partition's /tmp before the first corepack/pnpm call in this lane.
+      - name: Redirect Node compile cache to runner temp
+        run: echo "NODE_COMPILE_CACHE=${{ runner.temp }}/node-compile-cache" >> "$GITHUB_ENV"
       - run: corepack enable
       # BUG-715: the vendored workspace must be installed before the root workspace.
       # The root install is what links the vendored packages at the root store, so
@@ -187,6 +191,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      # Redirect the Node compile cache (enabled by pnpm and TypeScript) off
+      # the root partition's /tmp before the first corepack/pnpm call in this lane.
+      - name: Redirect Node compile cache to runner temp
+        run: echo "NODE_COMPILE_CACHE=${{ runner.temp }}/node-compile-cache" >> "$GITHUB_ENV"
       - run: corepack enable
       # BUG-715: vendored install first, root install last — leaving one React copy.
       - name: Cache the pnpm store
@@ -254,6 +262,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      # Redirect the Node compile cache (enabled by pnpm and TypeScript) off
+      # the root partition's /tmp before the first corepack/pnpm call in this lane.
+      - name: Redirect Node compile cache to runner temp
+        run: echo "NODE_COMPILE_CACHE=${{ runner.temp }}/node-compile-cache" >> "$GITHUB_ENV"
       - run: corepack enable
       - name: Cache the pnpm store
         uses: actions/cache@v4
@@ -292,4 +304,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      # Redirect the Node compile cache off the default temp path before the canary spawns Node children.
+      - name: Redirect Node compile cache to runner temp
+        shell: pwsh
+        run: Add-Content -Path $env:GITHUB_ENV -Value "NODE_COMPILE_CACHE=$(Join-Path $env:RUNNER_TEMP 'node-compile-cache')"
       - run: node checks/release/windows-canary.ts

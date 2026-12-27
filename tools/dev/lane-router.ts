@@ -9,6 +9,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { isDeepStrictEqual } from 'node:util'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { withDefaultCompileCache } from './lib/compile-cache.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
@@ -387,12 +388,13 @@ export function runPlan(plan: PrePushPlan, opts: RunPlanCallbacks | string = ROO
   const cwd = callbacks.cwd ?? ROOT
   const commands = [...plan.commands, ...(plan.page ? [['test:page']] : [])]
   const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+  const env = withDefaultCompileCache(process.env)
   for (const command of commands) {
     if (callbacks.skipCommand?.(command)) {
       callbacks.onCommandSkipped?.(command)
       continue
     }
-    const result = spawnSync(pnpm, [...command], { cwd, stdio: 'inherit', env: process.env })
+    const result = spawnSync(pnpm, [...command], { cwd, stdio: 'inherit', env })
     if (result.status !== 0) return result.status ?? 1
     callbacks.onCommandPassed?.(command)
   }

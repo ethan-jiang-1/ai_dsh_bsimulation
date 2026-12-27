@@ -13,6 +13,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { assertSupportedNode } from './require-node.ts'
+import { withDefaultCompileCache } from './lib/compile-cache.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
@@ -101,10 +102,11 @@ function main(): void {
   const steps = selectBootstrapSteps(state)
   for (const line of formatBootstrapPlan(steps, { check })) process.stdout.write(`${line}\n`)
   if (check) return
+  const baseEnv = withDefaultCompileCache(process.env)
   for (const step of steps) {
     const [program, ...args] = step.command
     if (program === undefined) continue
-    const result = spawnSync(executableOf(program), args, { cwd: ROOT, stdio: 'inherit', env: { ...process.env, ...step.env } })
+    const result = spawnSync(executableOf(program), args, { cwd: ROOT, stdio: 'inherit', env: { ...baseEnv, ...step.env } })
     if (result.status !== 0) process.exit(result.status ?? 1)
   }
 }

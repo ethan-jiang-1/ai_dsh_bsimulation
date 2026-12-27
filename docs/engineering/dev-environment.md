@@ -42,7 +42,13 @@ pnpm runtime:clean -- --e2e-sandbox --apply  # remove the marked sandbox only
    `dsh`, probe, or Web run. It sets `DSH_HOME=$repo/runtime/harness-home` and
    intercepts bare `dsh` to the pinned `vendor/dsh` source. The only allowed
    override is the E2E sandbox home through `pnpm dev:gui --e2e` or the probes
-   (see [E2E sandbox](#e2e-sandbox)); never point these at `~/.dsh`.
+   (see [E2E sandbox](#e2e-sandbox)); never point these at `~/.dsh`. It also sets
+   a project-level `NODE_COMPILE_CACHE` default
+   (`${XDG_CACHE_HOME:-$HOME/.cache}/node-compile-cache`) only when unset so
+   existing overrides (including an explicit empty string) stay untouched; set
+   `NODE_DISABLE_COMPILE_CACHE=1` to opt out (the hooks, `headless.sh`,
+   `vendor-build.sh`, `run-silent.sh`, `bootstrap.ts`, and `lane-router.ts`
+   apply the same unset-only default locally).
 2. **Never write `~/.dsh`.** No profile edits, plugin installs, credential
    writes, settings changes, or symlinks into the global home. Read-only
    inspection is allowed; bootstrap reads of a credential are a one-way copy

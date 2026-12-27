@@ -370,3 +370,47 @@ test('the change router re-runs the real page job for every dsh-page input', () 
     assert.ok(ui.test(rel), `${rel} must trigger the dsh-page job, not silently skip the real-page evidence`)
   }
 })
+
+test('every Node canary job redirects NODE_COMPILE_CACHE to runner temp before its first Node tool call', () => {
+  const firstNodeToolRe = /^(?:corepack\b|pnpm\b|npm\b|node\b)/
+  for (const job of ['keyless', 'client-and-mutants', 'dsh-page']) {
+    const steps = jobs.get(job)
+    assert.ok(steps, `the workflow has no \`${job}\` job`)
+    const redirectAt = indexOf(steps, /^echo "NODE_COMPILE_CACHE=\$\{\{ runner\.temp \}\}\/node-compile-cache" >> "\$GITHUB_ENV"$/)
+    const firstNodeAt = indexOf(steps, firstNodeToolRe)
+    assert.ok(redirectAt >= 0, `\`${job}\` must inject NODE_COMPILE_CACHE into GITHUB_ENV`)
+    assert.ok(firstNodeAt >= 0, `\`${job}\` must run a Node tool step`)
+    assert.ok(redirectAt < firstNodeAt, `\`${job}\` must redirect NODE_COMPILE_CACHE before its first corepack/pnpm/npm/node call`)
+  }
+
+  const winSteps = jobs.get('windows')
+  assert.ok(winSteps, 'the workflow has no `windows` job')
+  const winBlock = withoutComments(blocks.get('windows') ?? '')
+  const winPwshPattern = new RegExp([
+    String.raw`shell:\s*pwsh\n\s+run:\s*`,
+    String.raw`Add-Content -Path \$env:GITHUB_ENV `,
+    String.raw`-Value "NODE_COMPILE_CACHE=\$\(Join-Path \$env:RUNNER_TEMP 'node-compile-cache'\)"`,
+  ].join(''))
+  assert.match(
+    winBlock,
+    winPwshPattern,
+    '`windows` must inject NODE_COMPILE_CACHE with pwsh into $env:GITHUB_ENV',
+  )
+  const winRedirectAt = indexOf(winSteps, /Add-Content -Path \$env:GITHUB_ENV -Value "NODE_COMPILE_CACHE=/)
+  const winNodeAt = indexOf(winSteps, /^node checks\/release\/windows-canary\.ts$/)
+  assert.ok(winRedirectAt >= 0 && winNodeAt > winRedirectAt, '`windows` must redirect NODE_COMPILE_CACHE before windows-canary.ts')
+
+  const changesBlock = withoutComments(blocks.get('changes') ?? '')
+  assert.doesNotMatch(changesBlock, /NODE_COMPILE_CACHE/, '`changes` is pure bash and does not need NODE_COMPILE_CACHE')
+  assert.doesNotMatch(changesBlock, /\b(?:corepack|pnpm|npm|node)\b/, '`changes` is expected to stay Node-free')
+
+  for (const body of cacheBodies(source)) {
+    assert.doesNotMatch(body, /node-compile-cache|NODE_COMPILE_CACHE/, 'compile cache must not be persisted via actions/cache')
+  }
+
+  const stripped = withoutComments(source)
+  for (const line of stripped.split('\n').filter(item => item.includes('NODE_COMPILE_CACHE='))) {
+    assert.doesNotMatch(line, /NODE_COMPILE_CACHE=(?:\/tmp|\.\.?\/|\$GITHUB_WORKSPACE|\$\{\{ github\.workspace \}\})/,
+      `NODE_COMPILE_CACHE must not target /tmp or checkout: ${line.trim()}`)
+  }
+})

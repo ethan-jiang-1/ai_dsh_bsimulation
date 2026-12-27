@@ -24,6 +24,14 @@ unset BSIM_HOME
 export DSH_HOME="$_repo_root/runtime/harness-home"
 mkdir -p "$DSH_HOME"
 
+# Project-level Node compile cache (default off only when unset or disabled).
+if [ -z "${NODE_COMPILE_CACHE+x}" ] && [ -z "${NODE_DISABLE_COMPILE_CACHE:-}" ]; then
+  _ncc_base="${XDG_CACHE_HOME:-}"
+  if [ -z "$_ncc_base" ] && [ -n "${HOME:-}" ]; then _ncc_base="$HOME/.cache"; fi
+  if [ -n "$_ncc_base" ]; then export NODE_COMPILE_CACHE="$_ncc_base/node-compile-cache"; fi
+  unset _ncc_base
+fi
+
 # Local permission default (dev only). On this machine the outer sandbox cannot
 # host a nested seatbelt, so the shipped workspace-write fails closed on every
 # bash call and asks for escalation. The file is local + gitignored; the gates
@@ -49,6 +57,7 @@ dsh() {
 }
 
 echo "tools/dev/env.sh: DSH_HOME=${DSH_HOME:-}"
+echo "tools/dev/env.sh: NODE_COMPILE_CACHE=${NODE_COMPILE_CACHE:-<disabled>}"
 echo "tools/dev/env.sh: dsh -> pinned vendor/dsh submodule (daily global: command dsh)"
 echo "tools/dev/env.sh: boot credential inheritance=${BSIM_INHERIT_CREDENTIALS:-1} (set BSIM_INHERIT_CREDENTIALS=0 for air-gapped no-key tests)"
 

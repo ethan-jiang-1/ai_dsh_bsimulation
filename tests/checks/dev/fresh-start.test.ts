@@ -242,6 +242,56 @@ test('tools/dev/env.sh sources cleanly in bash and zsh without mutating caller s
   }
 })
 
+test('tools/dev/env.sh sets NODE_COMPILE_CACHE only when unset and stays clean under set -u', (ctx) => {
+  if (process.platform === 'win32') {
+    ctx.skip('POSIX shell check')
+    return
+  }
+  const envScript = path.join(ROOT, 'tools/dev/env.sh')
+  const probe = '. "$1" >/dev/null && printf "%s" "${NODE_COMPILE_CACHE-<UNSET>}"'
+  const runCase = (shell: string, flag: string, env: NodeJS.ProcessEnv): string => {
+    const res = spawnSync(shell, [flag, probe, '--', envScript], { cwd: ROOT, encoding: 'utf8', env })
+    assert.equal(res.status, 0, `${shell} ${flag} failed: ${res.stderr}`)
+    return res.stdout
+  }
+  const base: NodeJS.ProcessEnv = { PATH: process.env.PATH }
+  for (const shell of ['bash', 'zsh']) {
+    if (!has(shell)) continue
+    for (const flag of ['-uc', '-c']) {
+      assert.equal(
+        runCase(shell, flag, { ...base, HOME: '/tmp/bsim-ncc-home' }),
+        '/tmp/bsim-ncc-home/.cache/node-compile-cache',
+        `${shell} ${flag}: default from HOME/.cache`,
+      )
+      assert.equal(
+        runCase(shell, flag, { ...base, HOME: '/tmp/bsim-ncc-home', XDG_CACHE_HOME: '/tmp/bsim-xdg' }),
+        '/tmp/bsim-xdg/node-compile-cache',
+        `${shell} ${flag}: honors XDG_CACHE_HOME`,
+      )
+      assert.equal(
+        runCase(shell, flag, { ...base, HOME: '/tmp/bsim-ncc-home', NODE_COMPILE_CACHE: '/tmp/bsim-custom' }),
+        '/tmp/bsim-custom',
+        `${shell} ${flag}: preserves non-empty override`,
+      )
+      assert.equal(
+        runCase(shell, flag, { ...base, HOME: '/tmp/bsim-ncc-home', NODE_COMPILE_CACHE: '' }),
+        '',
+        `${shell} ${flag}: preserves explicit empty override`,
+      )
+      assert.equal(
+        runCase(shell, flag, { ...base, HOME: '/tmp/bsim-ncc-home', NODE_DISABLE_COMPILE_CACHE: '1' }),
+        '<UNSET>',
+        `${shell} ${flag}: skips export when disabled`,
+      )
+      assert.equal(
+        runCase(shell, flag, { ...base, HOME: '' }),
+        '<UNSET>',
+        `${shell} ${flag}: stays clean when HOME is empty and XDG_CACHE_HOME is unset`,
+      )
+    }
+  }
+})
+
 test('dev env.sh unsets BSIM_HOME and host home resolution avoids cross-home split-brain', async (ctx) => {
   if (process.platform === 'win32') {
     ctx.skip('POSIX shell check')
