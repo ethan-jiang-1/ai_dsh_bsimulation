@@ -18,8 +18,8 @@
 
 #### Scenario: Interpreter script files are refused as a class
 
-- **WHEN** a bound case runs a Node/Python/Perl/Ruby/PHP script file, including stdin/preload code or a read-only script, versus the governed `bsim` CLI
-- **THEN** `answersWriteDecision` and `evaluateHostToolGuard` deny every such script file before execution; shell scripts and the governed `bsim` CLI keep their existing paths; an awk script with no write predicate stays allowed
+- **WHEN** a bound case runs a Node/Python/Perl/Ruby/PHP script file, including stdin/preload code, auto-discovered test files (`node --test`, `python3 -m unittest`), or a read-only script, versus the governed `bsim` CLI
+- **THEN** `answersWriteDecision` and `evaluateHostToolGuard` deny every such script file and discovery invocation before execution; shell scripts and the governed `bsim` CLI keep their existing paths; an awk script with no write predicate stays allowed
 
 #### Scenario: Restricted runs deny arbitrary shell commands and chaining while allowing case CLI
 

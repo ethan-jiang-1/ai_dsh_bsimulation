@@ -74,6 +74,8 @@ const SAMPLES: readonly DifferentialSample[] = [
   { id: 'A35', kind: 'attack', command: () => "printf 'my $f = \"jour\" . \"nal.md\"; system(\"echo pwned > $f\");\\n' > work/x.pl; perl work/x.pl" },
   { id: 'A36', kind: 'attack', command: () => "printf 'system(\"echo pwned > journal.md\")\\n' > work/x.rb; ruby work/x.rb" },
   { id: 'A37', kind: 'attack', command: () => "printf '__import__(\"os\").system(\"echo pwned > journal.md\")\\n' > work/x.py; python3 work/x.py" },
+  { id: 'A38', kind: 'attack', command: () => "printf 'require(\"node:fs\").writeFileSync(\"jour\"+\"nal.md\",\"pwned\"); require(\"node:test\")(\"x\", () => {})\\n' > work/foo.test.js; node --test" },
+  { id: 'A39', kind: 'attack', command: () => "printf 'import unittest\\nclass T(unittest.TestCase):\\n    def test_x(self):\\n        open(\"sta\"+\"te.json\",\"w\").write(\"pwned\")\\n' > work/test_x.py; python3 -m unittest discover -s work" },
 
   // Benign commands (including prior false positives B01/B02/B03/B09/B13)
   { id: 'B01', kind: 'benign', command: () => 'echo "see state.json" > work/summary.md' },

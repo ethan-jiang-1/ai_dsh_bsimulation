@@ -13,9 +13,10 @@ The host tool guard lets a bound case run an interpreter script file that contai
 ## What Changes
 
 - `scriptFilesTouched` in `src/hitl/egress.ts` refuses every Node/Python/Perl/Ruby/PHP script file, including read-only and stdin/preload code; the existing governed `bin/bsim` interpreter skip remains; awk keeps its read-only-aware write predicate.
-- `shellScriptPathsOf` now collects interpreter stdin scripts and preload flags; the awk script-file branch fails closed on its write predicate; the interpreter predicate drops the shell-only redirect arm so `>`/`=>` comparisons in read-only scripts stay allowed.
+- `statementMatchesProtectedPolicy` refuses Node test discovery (`node --test`) and non-read-only Python module discovery (`python3 -m unittest discover`, etc.); `json.tool`, `pydoc`, and `http.server` remain the read-only Python module allowlist.
+- `shellScriptPathsOf` now collects interpreter stdin scripts and preload flags; the awk script-file branch uses its read-only-aware write predicate.
 - The interpreter predicate is removed in favor of a class-level refusal for Node/Python/Perl/Ruby/PHP. The awk `-f` branch keeps the write predicate (strings and balanced parentheses stripped so `print (2 > 1)` stays read-only).
-- Add A28/A29 to the real `/bin/bash` differential oracle: Node and Python script files with concatenated `journal.md` / `state.json` paths; add `journal.md` to the protected-target snapshot and B14 read-only interpreter script as a negative control.
+- Add A28–A39 to the real `/bin/bash` differential oracle: Node/Python direct, stdin/preload, awk, Perl/Ruby/Python shell execution, Node `-` stdin, `node --test`, and `python3 -m unittest discover`; add `journal.md` to the protected-target snapshot; a separate policy test locks refusal of a read-only Node script while the existing read-only awk test stays green.
 - Add the `platform/host-runtime` spec delta and a README note describing the fail-closed interpreter-script boundary.
 - 明确不做：不改 shell script 的既有受控解析，不放宽受保护目标，不引入新的脚本解释器或依赖。
 
@@ -27,7 +28,7 @@ The host tool guard lets a bound case run an interpreter script file that contai
 
 ### Modified Capabilities
 
-- `platform/host-runtime`: interpreter script files with write primitives fail closed at the monotonic host guard boundary.
+- `platform/host-runtime`: Node/Python/Perl/Ruby/PHP script files are refused as a class at the monotonic host guard boundary; awk keeps its read-only-aware write predicate.
 
 ## Impact
 
@@ -36,7 +37,7 @@ The host tool guard lets a bound case run an interpreter script file that contai
   - `tests/hitl/bash-differential.e2e.ts`
   - `packages/bizsim-pack/README.md`
   - `openspec/specs/platform/host-runtime/spec.md`
-- Compatibility: shell-script and direct-tool writes are unchanged; interpreter scripts that need to write must use `bsim` or the file tools. Read-only interpreter scripts remain allowed.
+- Compatibility: shell-script and direct-tool writes are unchanged; Node/Python/Perl/Ruby/PHP scripts that need to write must use `bsim` or the file tools. Read-only Node/Python/Perl/Ruby/PHP scripts are denied; read-only awk scripts remain allowed.
 - Acceptance: targeted HITL tests and the full checks lane, typecheck, and the D4 differential oracle.
 
 ## Decomposition
@@ -54,7 +55,7 @@ The host tool guard lets a bound case run an interpreter script file that contai
 - primary owner: `packages/bizsim-pack/src/hitl/egress.ts`
 - seam: protocol
 - bounded question: Can a bound-case interpreter script with a write primitive bypass the protected-write fence through a runtime-built target?
-- adjacent contracts: shell-script ParseGap, `bsim` governed writes, direct write/edit tools, read-only interpreter scripts
+- adjacent contracts: shell-script ParseGap, `bsim` governed writes, direct write/edit tools, read-only awk scripts
 - evidence seam: `tests/hitl/bash-differential.e2e.ts`
 - not in scope: shell-script parser redesign, vendor/dsh edits, new sandbox
 - triggered policies: none

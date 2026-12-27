@@ -1042,6 +1042,12 @@ function statementMatchesProtectedPolicy(
     const stmtText = statement.join(' ')
     const modHit = interpreterWriteEntry(facts, stmtText, curDir, cases)
     const pyInfo = facts.pythonModule
+    if ((head === 'node' || head === 'nodejs')
+      && args.some(arg => arg === '--test' || arg === '--test-only' || arg.startsWith('--test=')
+        || arg === '--run' || arg.startsWith('--run='))) {
+      return true
+    }
+    if (pyInfo && !READ_ONLY_PYTHON_MODULES.has(pyInfo.moduleName)) return true
     if (modHit === 'write' && pyInfo && (pyInfo.moduleName === 'zipfile' || pyInfo.moduleName === 'tarfile')) {
       return true
     }
