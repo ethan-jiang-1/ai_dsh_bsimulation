@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-27
 severity: P1
 source: audit
 fix: write-fence-interpreter-script-fail-closed
 family: host-tool-guard-boundary
+review: agent
+reviewed: 2026-12-27
+reviewer: subagent:d4-reviewer
+review_note: backlog:prove-red BUG-1213-write-fence-interpreter-script-dynamic-path: RED (real /bin/bash differential fails before fix); GREEN (tests/hitl/bash-differential.e2e.ts :: real /bin/bash -c SHA-256 differential matches answersWriteDecision across all ParseGap attacks and benign commands). d4-reviewer: VERDICT APPROVED.
 ---
 
 # BUG-1213: Interpreter script files bypass the protected-write fence with a computed path
@@ -100,7 +104,7 @@ index bf0fc32d..6680a1ab 100644
    raw log stays under `$DSH_HOME/sessions`; it is never copied into the case.
    A mounted host half writes a one-row `logs/present.jsonl` receipt; `publish`
 diff --git b/packages/bizsim-pack/src/hitl/egress.ts a/packages/bizsim-pack/src/hitl/egress.ts
-index e85b41ef..a184bd39 100644
+index 405b00a7..a184bd39 100644
 --- b/packages/bizsim-pack/src/hitl/egress.ts
 +++ a/packages/bizsim-pack/src/hitl/egress.ts
 @@ -355,15 +355,9 @@ const ROOT_PROTECTED_FILES: readonly ProtectedFile[] = PROTECTED_WRITE_FILES.fil
@@ -151,7 +155,7 @@ index e85b41ef..a184bd39 100644
  
  /** Where a statement's mention of a protected path lands. */
  type MutationVerdict = 'read' | 'write' | 'unknown'
-@@ -979,17 +975,14 @@ function scriptFilesTouched(
+@@ -979,44 +975,19 @@ function scriptFilesTouched(
        continue
      }
      if (file.head === 'awk' || file.head === 'gawk' || file.head === 'mawk' || file.head === 'nawk') {
@@ -171,19 +175,51 @@ index e85b41ef..a184bd39 100644
      }
    }
    return false
-@@ -1042,12 +1035,6 @@ function statementMatchesProtectedPolicy(
-     const stmtText = statement.join(' ')
-     const modHit = interpreterWriteEntry(facts, stmtText, curDir, cases)
-     const pyInfo = facts.pythonModule
--    if ((head === 'node' || head === 'nodejs')
--      && args.some(arg => arg === '--test' || arg === '--test-only' || arg.startsWith('--test=')
--        || arg === '--run' || arg.startsWith('--run='))) {
--      return true
--    }
--    if (pyInfo && !READ_ONLY_PYTHON_MODULES.has(pyInfo.moduleName)) return true
-     if (modHit === 'write' && pyInfo && (pyInfo.moduleName === 'zipfile' || pyInfo.moduleName === 'tarfile')) {
-       return true
-     }
+ }
+ 
+-function interpreterStatementWrites(
+-  facts: ShellStatementFacts,
+-  statement: readonly string[],
+-  head: string,
+-  args: readonly string[],
+-  curDir: string,
+-  cases: readonly string[],
+-): boolean {
+-  if (cases.length === 0 || !INTERPRETER_HEADS.has(head)) return false
+-  const stmtText = statement.join(' ')
+-  const modHit = interpreterWriteEntry(facts, stmtText, curDir, cases)
+-  const pyInfo = facts.pythonModule
+-  if ((head === 'node' || head === 'nodejs')
+-    && args.some(arg => arg === '--test' || arg === '--test-only' || arg.startsWith('--test=')
+-      || arg === '--run' || arg.startsWith('--run='))) {
+-    return true
+-  }
+-  if (pyInfo && !READ_ONLY_PYTHON_MODULES.has(pyInfo.moduleName)) return true
+-  if (modHit === 'write' && SCRIPT_WRITE_PRIMITIVE.test(stmtText)) return true
+-  return statement.some(w => /^<<-?/.test(w)) && SCRIPT_WRITE_PRIMITIVE.test(facts.rawCommand)
+-}
+-
+ function statementMatchesProtectedPolicy(
+   statement: readonly string[],
+   curDir: string,
+@@ -1060,7 +1031,16 @@ function statementMatchesProtectedPolicy(
+   if (head === 'git' && args.some(a => a === '--ext-diff')) {
+     return true
+   }
+-  if (interpreterStatementWrites(facts, statement, head, args, curDir, cases)) return true
++  if (cases.length > 0 && INTERPRETER_HEADS.has(head)) {
++    const stmtText = statement.join(' ')
++    const modHit = interpreterWriteEntry(facts, stmtText, curDir, cases)
++    const pyInfo = facts.pythonModule
++    if (modHit === 'write' && pyInfo && (pyInfo.moduleName === 'zipfile' || pyInfo.moduleName === 'tarfile')) {
++      return true
++    }
++    if (modHit === 'write' && SCRIPT_WRITE_PRIMITIVE.test(stmtText)) return true
++    if (statement.some(w => /^<<-?/.test(w)) && SCRIPT_WRITE_PRIMITIVE.test(facts.rawCommand)) return true
++  }
+   if (writesUnresolvableTarget(facts) && classifyStatement(withoutInputRedirects, curDir, cases) !== 'read') {
+     return true
+   }
 diff --git b/packages/bizsim-pack/src/lib/shell.ts a/packages/bizsim-pack/src/lib/shell.ts
 index c6f6092d..b7b81684 100644
 --- b/packages/bizsim-pack/src/lib/shell.ts

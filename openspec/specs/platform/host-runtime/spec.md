@@ -53,7 +53,7 @@ The host plugin SHALL expose `bizsim_enter_case` to a Lead session on a project 
 
 ### Requirement: The host half enforces egress, role isolation, and ParseGap fences monotonically via ctx.tools.guard()
 
-`bizsim-host` SHALL register ask-timeout, protected-file, shell/web egress (`restricted`/`secret` shell fencing plus `evidence: bp_only` and fail-closed unreadable posture denial), and five-role boundaries synchronously via `ctx.tools.guard()`. It SHALL dispose cleanly, skip non-BizSim workspaces, fail closed with `BIZSIM_EGRESS_FAIL_CLOSED`, and close Bash ParseGap and opaque dynamic metasyntax escapes.
+`bizsim-host` SHALL register ask-timeout, protected-file, shell/web egress, and five-role boundaries synchronously via `ctx.tools.guard()`. It SHALL dispose cleanly, skip non-BizSim workspaces, fail closed with `BIZSIM_EGRESS_FAIL_CLOSED`, close Bash ParseGap and opaque metasyntax escapes, and refuse Node/Python/Perl/Ruby/PHP script files except the governed case CLI; awk keeps its write predicate.
 
 #### Scenario: Peer prepend hooks cannot bypass monotonic guard and Bash ParseGap stays closed
 
@@ -66,6 +66,11 @@ The host plugin SHALL expose `bizsim_enter_case` to a Lead session on a project 
 - **WHEN** a shell command inside a bound BizSim case uses unquoted process substitution (`<(` or `>(`), indirect parameter expansion (`${!`), `exec` redirection, `declare`/`typeset`/`local` `-n`, `alias`, `shopt`, `enable`, shell function definitions, or a dynamic variable/substitution command head (outside comments, single-quoted literals, and heredoc data bodies)
 - **THEN** `answersWriteDecision` and `evaluateHostToolGuard` fail closed and deny the command
 - **AND** benign simple commands, heredoc data bodies, and inert single-quoted literals mentioning `${!}`, `exec`, `alias`, `declare -n`, or function syntax continue to pass (`hasOpaqueShellMetasyntax` also ignores single-quoted `<(`/`>(`; `egress.ts`'s existing `nestedShellBodies` still fails closed on unquoted `<(` after quote stripping)
+
+#### Scenario: Interpreter script files are refused as a class
+
+- **WHEN** a bound case runs a Node/Python/Perl/Ruby/PHP script file, including stdin/preload code, auto-discovered test files (`node --test`, `python3 -m unittest`), or a read-only script, versus the governed `bsim` CLI
+- **THEN** `answersWriteDecision` and `evaluateHostToolGuard` deny every such script file and discovery invocation before execution; shell scripts and the governed `bsim` CLI keep their existing paths; an awk script with no write predicate stays allowed
 
 #### Scenario: Restricted runs deny arbitrary shell commands and chaining while allowing case CLI
 
