@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-26
 severity: P1
 source: runtime
 fix: composer-placeholder-no-prefill
 family: host-contract-assumption
+review: agent
+reviewed: 2026-12-27
+reviewer: subagent:6f41d924-51db-4332-8ba2-90f022f245ad
+review_note: backlog:prove-red BUG-1202-composer-prefill-not-empty: RED/GREEN verified on tests/contracts/cockpit-intake-concierge.spec.ts :: BUG-1202: blank Lead registers conversation.input.placeholder and idea card guides via placeholder without calling setDraft; verify:closeout (verify 32/32, spec 193/193, e2e 77/77, checks 124/124, client:whole 7/7, test:page PASS); deleted blank-composer setDraft prefill and unified on DSH conversation.input.placeholder
 ---
 
 # BUG-1202: 空白推演输入框必须为空或仅用浅色 placeholder，不得替用户预填正文

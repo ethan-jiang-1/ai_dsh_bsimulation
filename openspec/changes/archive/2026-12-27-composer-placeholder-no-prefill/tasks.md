@@ -9,8 +9,8 @@
 ## 2. Sighting & Closeout
 
 - [x] 2.1 Build pack, run targeted contract suites + `pnpm test:client:whole` + `pnpm openspec:check` + `pnpm verify:fast`
-- [ ] 2.2 Record fix-only reverse patch (`pnpm backlog:reverse-patch BUG-1202-composer-prefill-not-empty --write`), move card to `已落修`, and verify RED→GREEN via `pnpm backlog:prove-red BUG-1202-composer-prefill-not-empty`
-- [ ] 2.3 Bind review digest, run independent reviewer subagent, pass `pnpm verify:closeout` + `pnpm test:client:whole`, archive change + close `BUG-1202-composer-prefill-not-empty`, and update `docs/reference/spec-trace.md`
+- [x] 2.2 Record fix-only reverse patch (`pnpm backlog:reverse-patch BUG-1202-composer-prefill-not-empty --write`), move card to `已落修`, and verify RED→GREEN via `pnpm backlog:prove-red BUG-1202-composer-prefill-not-empty`
+- [x] 2.3 Bind review digest, run independent reviewer subagent, pass `pnpm verify:closeout` + `pnpm test:client:whole`, archive change + close `BUG-1202-composer-prefill-not-empty`, and update `docs/reference/spec-trace.md`
 
 ## Delivery Record
 
@@ -21,8 +21,8 @@
 - 失败类: ui / host-slot-contract / draft-prefill
 - 选层理由: Real `apply(ctx)` slot registration + `QuickstartDock` contract tests run deterministically in-process without browser flakiness; `dsh-whole-client-intake-expert.vitest.ts` adds real jsdom verification.
 - 台阶: n/a
-- 实际跑了什么: `pnpm build:pack`; `pnpm exec vitest run tests/contracts/cockpit-intake-concierge.spec.ts tests/contracts/cockpit-expert-onboarding.spec.ts tests/contracts/cockpit-client.spec.ts tests/contracts/dsh-client-contracts.spec.ts tests/contracts/cockpit-surface.spec.ts` (5/5, 108/108); `pnpm test:client:whole` (7/7, 58/58)
-- 证据坐标: `tests/contracts/cockpit-intake-concierge.spec.ts` :: `BUG-1202: blank Lead registers conversation.input.placeholder and idea card guides via placeholder without calling setDraft` + `tests/contracts/dsh-whole-client-intake-expert.vitest.ts`
+- 实际跑了什么: `pnpm build:pack`; `pnpm exec vitest run tests/contracts/cockpit-intake-concierge.spec.ts tests/contracts/cockpit-expert-onboarding.spec.ts tests/contracts/cockpit-client.spec.ts tests/contracts/dsh-client-contracts.spec.ts tests/contracts/cockpit-surface.spec.ts` (5/5, 108/108); `pnpm backlog:prove-red BUG-1202-composer-prefill-not-empty` (RED→GREEN); `pnpm catalog:gen` + `extension-catalog.spec.ts` (4/4); `pnpm verify:closeout -- --base de0ac49f` (PASS: `verify --strict-warnings` 32/32, `test:spec` 193/193 / 1958, `test:e2e` 77/77 / 712, `test:checks` 124/124 / 1063, `test:client:whole` 7/7 / 58, `test:page` PASS)
+- 证据坐标: `tests/contracts/cockpit-intake-concierge.spec.ts` :: `BUG-1202: blank Lead registers conversation.input.placeholder and idea card guides via placeholder without calling setDraft` + `tests/contracts/dsh-whole-client-intake-expert.vitest.ts` + reviewer `subagent:6f41d924-51db-4332-8ba2-90f022f245ad` (`VERDICT: APPROVED`)
 - 先红检查: `pnpm exec vitest run --config vitest.config.ts -t "BUG-1202: blank Lead registers conversation.input.placeholder and idea card guides via placeholder without calling setDraft" tests/contracts/cockpit-intake-concierge.spec.ts` -> `AssertionError: apply() must register conversation.input.placeholder` (1 failed, 21 skipped)
 - 未执行的检查: `test:page:dsh`, full `pnpm test:mutants` baseline, live browser reload check
 - 删除项: 删除空白推演框预填词条 `intake.draft.noDoc` 及未引用词条 `quickstart.prompt.{expansion,pricing,channel}`（中英文同步删除），并删除 `quickstart.tsx` 第二张卡对 `inputActions.setDraft` 的预填调用

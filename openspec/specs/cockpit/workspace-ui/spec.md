@@ -112,12 +112,12 @@ The store SHALL keep prior projections under `syncStale: true` with `lastSuccess
 
 ### Requirement: Blank Lead Quickstart dock and case document actions stay scoped and draft-only
 
-Blank Lead sessions SHALL preserve the native composer, workspace, pace, shortcuts, headless locale sync, three responsive intake cards, and a bilingual folder-import readability receipt (ready confirmation when clean; warning with expandable file/notice breakdown and zero `raw/` links when partial, `raw_only`, scanned, skipped, or BP-truncated). The guide and example SHALL be read-only and preserve the originating conversation.
+Blank Lead sessions SHALL preserve the native composer, workspace, pace, shortcuts, headless locale sync, three responsive intake cards, and a bilingual folder-import readability receipt, keep the composer empty via DSH's `conversation.input.placeholder` slot (declining with `null` on non-Lead, non-blank, bound, or viewer sessions), and keep the guide and example read-only.
 
 #### Scenario: Quickstart dock enforces 4-guard isolation and only populates draft
 
-- **WHEN** a blank Lead session with no bound case opens versus a non-Lead, non-blank, or case-bound session
-- **THEN** the intake dock renders only on blank Lead sessions without a bound case, communicates single-BP formats (`Word/PDF/PPT/MD/TXT`) vs multi-file folder import without engineering jargon, adapts cues to draft/Excel/inbox/default-workspace states without auto-sending, and the idea-only card only populates the draft without submitting
+- **WHEN** a blank Lead session with no bound case opens versus a non-Lead, non-blank, case-bound, or read-only viewer session
+- **THEN** the intake dock and `conversation.input.placeholder` slot match only blank Lead sessions without a bound case (declining via `null` otherwise), communicate single-BP formats (`Word/PDF/PPT/MD/TXT`) vs multi-file folder import without engineering jargon, adapt cues to draft/Excel/inbox/default-workspace states without auto-sending, and clicking the idea-only card switches the session's placeholder guidance and active cue without calling `setDraft` or submitting
 
 #### Scenario: Folder import action copies external folder into workspace inbox and inserts relative path
 
