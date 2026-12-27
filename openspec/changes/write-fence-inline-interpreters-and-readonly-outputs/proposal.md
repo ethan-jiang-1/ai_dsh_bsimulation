@@ -15,7 +15,7 @@ An adversarial audit (`BUG-1215`) verified two live bypasses of the monotonic `c
 ## What Changes
 
 - Unify `perl` and `ruby` under `INTERPRETER_HEADS` and delete `SCRIPT_WRITE_PRIMITIVE` from `egress.ts`, refusing inline/heredoc/stdin/pipe/preload/discovery interpreter calls as a class inside bound cases while keeping governed `bsim` CLI (only without disallowed flags) and read-only Python modules (only without explicit write flags or protected/unresolved targets).
-- Export shared `base64OutputTargets`, `uniqOutputTargets`, and `lessOutputTargets` from `packages/bizsim-pack/src/lib/shell.ts`, wire them into `appendStatementTargets()` and `egress.ts#outputTargetsOf()`, and hoist `outputTargetsOf(view)` in `resolvedStatementMatch()` to cover all command heads.
+- Export shared `dashOOutputTargets` (for `sort`/`base64`), `uniqOutputTargets`, and `lessOutputTargets` from `packages/bizsim-pack/src/lib/shell.ts`, wire them into `appendReadonlyOutputTargets()` and `egress.ts#outputTargetsOf()`, and hoist `outputTargetsOf(view)` in `resolvedStatementMatch()` to cover all command heads.
 - Refuse piped stdin into `INTERPRETER_HEADS` in `shell.ts#pipelinesTouchPath()` except read-only `python`/`python3 -m json.tool` without explicit write flags.
 - Update `packages/bizsim-pack/README.md` (`Agent write boundary`) and `openspec/specs/platform/host-runtime/spec.md` (`MODIFIED` requirement clause).
 - Expand `tests/hitl/bash-differential.e2e.ts` (`A40`–`A47`, `B14`–`B15`, and cross-platform test) and flip the two inline-interpreter allow assertions in `tests/hitl/write-fence-matrix.spec.ts`.

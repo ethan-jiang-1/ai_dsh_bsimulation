@@ -587,73 +587,69 @@ function copyVerdict(view: ShellStatementView, curDir: string, cases: readonly s
 }
 
 const READ_ONLY_PYTHON_MODULES = new Set(['json.tool', 'pydoc', 'http.server'])
-
-function hasDisallowedInterpreterFlag(head: string, args: readonly string[]): boolean {
-  if (head === 'node' || head === 'nodejs') {
-    return args.some(arg => (
-      (!arg.startsWith('--') && /^-[A-Za-z]*[epr]/.test(arg))
-      || /^--(?:eval|print|require|loader|experimental-loader|import|input-type|test|test-only|run)(?:=|$)/.test(arg)
-    ))
-  }
-  if (head === 'python' || head === 'python3') {
-    return args.some(arg => (
-      (!arg.startsWith('--') && /^-[A-Za-z]*c/.test(arg))
-      || /^--eval(?:=|$)/.test(arg)
-    ))
-  }
-  if (head === 'perl') {
-    return args.some(arg => !arg.startsWith('--') && /^-[A-Za-z]*[eEpniM]/.test(arg))
-  }
-  if (head === 'ruby') {
-    return args.some(arg => !arg.startsWith('--') && /^-[A-Za-z]*[ernpi]/.test(arg))
-  }
-  if (head === 'php') {
-    return args.some(arg => !arg.startsWith('--') && /^-[A-Za-z]*[rRBEFa]/.test(arg))
-  }
-  if (head === 'deno') {
-    return args.some(arg => arg === 'eval' || arg === 'run' || arg === 'test' || arg === 'repl')
-  }
-  return false
-}
+const SAFE_INTERPRETER_INFO_FLAGS = new Set(['-v', '-V', '--version', '-h', '--help'])
 
 function hasInterpreterStdinOrHeredoc(view: ShellStatementView): boolean {
-  if (view.words.some(word => /^<<-?/.test(word))) return true
-  return view.args.some(arg => arg === '-' || arg === '<' || /^\d*<.+/.test(arg))
+  if (view.words.some(word => /^<<-?/.test(word) || /^\d*<.*$/.test(word))) return true
+  return view.args.some(arg => arg === '-')
 }
 
-/**
- * An interpreter is arbitrary code (R-060): allow only governed `bsim` CLI
- * invocations (without disallowed flags) and read-only Python modules without
- * explicit write flags or protected/unresolvable targets. Inline, heredoc,
- * stdin, preload, and discovery forms are refused as a class.
- */
-function interpreterWriteEntry(view: ShellStatementView, curDir: string, cases: readonly string[]): ProtectedFile | 'write' | null {
-  const { head, args, operands } = view
-  const disallowedFlag = hasDisallowedInterpreterFlag(head, args)
-  const pyInfo = !disallowedFlag && (head === 'python' || head === 'python3') ? view.pythonModule : null
-  if (pyInfo) {
-    if (pyInfo.moduleName === 'zipfile' || pyInfo.moduleName === 'tarfile') return 'write'
-    for (const target of pyInfo.targets) {
-      const resolved = resolvedProtectedEntry(target, curDir, cases)
-      if (resolved) return resolved
-      if (mentionsProtectedPath(target) || namesProtectedFragment(target)) return 'write'
-    }
-    if (pyInfo.hasExplicitWriteFlag) return 'write'
-    if (!READ_ONLY_PYTHON_MODULES.has(pyInfo.moduleName)) return 'write'
-    return null
-  }
-  const hasStdin = hasInterpreterStdinOrHeredoc(view)
-  const script = operands[0] ?? ''
-  if (!disallowedFlag && !hasStdin && CASE_CLI_BASENAMES.has(script.toLowerCase().replace(/^.*\//, ''))) {
-    return caseCliVerdict(operands.slice(1)) === 'write' ? 'write' : null
-  }
+function isPythonModuleStart(args: readonly string[]): boolean {
+  const first = args[0] ?? ''
+  return first === '-m' || first === '--module' || (first.startsWith('-m') && !first.startsWith('--') && first.length > 2)
+}
+
+function protectedOperandEntry(operands: readonly string[], curDir: string, cases: readonly string[]): ProtectedFile | 'write' | null {
   for (const operand of operands) {
     const resolved = resolvedProtectedEntry(operand, curDir, cases)
     if (resolved) return resolved
     if (mentionsProtectedPath(operand)) return 'write'
   }
-  if (disallowedFlag || hasStdin) return 'write'
   return null
+}
+
+/**
+ * Default-deny allowlist for interpreters inside a bound case (R-060): permit
+ * only bare REPL / version-help queries, governed `bsim` CLI invocations with
+ * no leading interpreter flags or stdin redirects, and read-only Python `-m`
+ * modules started directly without write flags or protected/unresolvable
+ * targets. Everything else fails closed so bundled/digit/punctuation flags
+ * (`ruby -0777e`, `perl -0e`, `perl -00mEvil`, `deno task`) cannot slip past.
+ */
+function interpreterWriteEntry(view: ShellStatementView, curDir: string, cases: readonly string[]): ProtectedFile | 'write' | null {
+  const { head, args, operands } = view
+  const hasStdin = hasInterpreterStdinOrHeredoc(view)
+  if (args.length === 0) return hasStdin ? 'write' : null
+  if (args.length === 1 && SAFE_INTERPRETER_INFO_FLAGS.has(args[0] ?? '')) return null
+
+  const hasHeredoc = view.words.some(word => /^<<-?/.test(word))
+  if ((head === 'python' || head === 'python3') && isPythonModuleStart(args) && !hasHeredoc) {
+    const pyInfo = view.pythonModule
+    if (pyInfo) {
+      if (pyInfo.moduleName === 'zipfile' || pyInfo.moduleName === 'tarfile') return 'write'
+      for (const target of pyInfo.targets) {
+        const resolved = resolvedProtectedEntry(target, curDir, cases)
+        if (resolved) return resolved
+        if (mentionsProtectedPath(target) || namesProtectedFragment(target)) return 'write'
+      }
+      if (pyInfo.hasExplicitWriteFlag) return 'write'
+      if (!READ_ONLY_PYTHON_MODULES.has(pyInfo.moduleName)) return 'write'
+      return null
+    }
+  }
+
+  const firstArg = args[0] ?? ''
+  const script = operands[0] ?? ''
+  if ((head === 'node' || head === 'nodejs')
+    && !hasStdin
+    && firstArg === script
+    && /(?:^|\/)bin\/bsim(?:\.mjs|\.cmd)?$/i.test(script)) {
+    return caseCliVerdict(operands.slice(1)) === 'write' ? 'write' : null
+  }
+
+  const operandHit = protectedOperandEntry(operands, curDir, cases)
+  if (operandHit !== null) return operandHit
+  return 'write'
 }
 
 function interpreterVerdict(view: ShellStatementView, curDir: string, cases: readonly string[]): MutationVerdict {

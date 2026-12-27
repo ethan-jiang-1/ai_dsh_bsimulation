@@ -732,6 +732,28 @@ test('inline interpreters and readonly output flags fail closed across platforms
     "deno eval 'console.log(1)'",
     "printf 'console.log(1)\\n' | node",
     "printf 'print(1)\\n' | python3",
+    "printf 'console.log(1)\\n' | bash -c 'node'",
+    "printf 'console.log(1)\\n' | sh -c 'node'",
+    "printf 'console.log(1)\\n' | env bash -c 'node'",
+    "printf 'print(1)\\n' | sh -c 'python3'",
+    "printf 'console.log(1)\\n' | { true; node; }",
+    'ruby -0777e \'File.send("wr"+"ite","sta"+"te.json","{}")\'',
+    'perl -0e \'open(F,chr(62),"sta"."te.json");print F "{}"\'',
+    'perl -00mEvil',
+    'deno --config=work/deno.json task evil',
+    'deno bench work/x.ts',
+    'deno serve work/x.ts',
+    'php -d auto_prepend_file=work/x.php',
+    'node 0< work/x.js',
+    'uniq --count work/forged.json state.json',
+    'uniq --unique work/forged.json state.json',
+    'uniq --skip-f 1 work/forged.json state.json',
+    'sort --out=state.json work/forged.json',
+    'sort --o=state.json work/forged.json',
+    'base64 --out=state.json -i work/forged.json',
+    'base64 --o=state.json',
+    'less --log-f=state.json decisions/DECISIONS.md',
+    'less -~o state.json decisions/DECISIONS.md',
   ]
   for (const command of deniedProtected) {
     assert.equal(
@@ -742,9 +764,29 @@ test('inline interpreters and readonly output flags fail closed across platforms
     assert.ok(leadBashGuard(runDir, command, `inline-readonly-${command.slice(0, 12)}`), `host guard must deny: ${command}`)
   }
 
+  // Unreadable run-set workspace must also catch long-prefix flags on sort/base64/uniq.
+  const ws = path.dirname(path.dirname(runDir))
+  for (const command of [
+    'uniq --count work/a runs/case-diff/state.json',
+    'sort --out=runs/case-diff/state.json work/a',
+    'base64 --out=runs/case-diff/state.json -i work/a',
+  ]) {
+    assert.equal(
+      answersWriteDecision(
+        { run: null, cases: [], unreadable: true, workspace: ws },
+        'bash',
+        { command },
+        { cwd: ws },
+      )?.info.code,
+      'BIZSIM_WORKSPACE_UNREADABLE',
+      `unreadable workspace must deny: ${command}`,
+    )
+  }
+
   for (const [label, command] of [
     ['base64-verdict', 'base64 -D -o panel/verdicts/cfo.json'],
     ['uniq-validate', 'uniq work/forged.json pev/a/iter-1/VALIDATE.md'],
+    ['uniq-unique-verdict', 'uniq --unique work/forged.json panel/verdicts/cfo.json'],
     ['less-final', 'less -o deliverables/FINAL.md decisions/DECISIONS.md'],
   ] as const) {
     assert.ok(leadBashGuard(runDir, command, `role-output-${label}`), `lead guard must deny ${label}: ${command}`)

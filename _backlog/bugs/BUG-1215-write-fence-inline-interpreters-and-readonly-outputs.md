@@ -67,7 +67,7 @@ ruby -e "File.send('wr'+'ite','sta'+'te.json','{}')"
 
 ```diff
 diff --git b/packages/bizsim-pack/src/hitl/egress.ts a/packages/bizsim-pack/src/hitl/egress.ts
-index 92c30bd4..f9a40ab4 100644
+index 1cf73486..f9a40ab4 100644
 --- b/packages/bizsim-pack/src/hitl/egress.ts
 +++ a/packages/bizsim-pack/src/hitl/egress.ts
 @@ -6,13 +6,10 @@ import { pendingBlockRequest } from '../lib/ledger.ts'
@@ -165,53 +165,23 @@ index 92c30bd4..f9a40ab4 100644
    return 'read'
  }
  
-@@ -588,76 +617,41 @@ function copyVerdict(view: ShellStatementView, curDir: string, cases: readonly s
+@@ -587,19 +616,32 @@ function copyVerdict(view: ShellStatementView, curDir: string, cases: readonly s
+ }
  
  const READ_ONLY_PYTHON_MODULES = new Set(['json.tool', 'pydoc', 'http.server'])
+-const SAFE_INTERPRETER_INFO_FLAGS = new Set(['-v', '-V', '--version', '-h', '--help'])
  
--function hasDisallowedInterpreterFlag(head: string, args: readonly string[]): boolean {
--  if (head === 'node' || head === 'nodejs') {
--    return args.some(arg => (
--      (!arg.startsWith('--') && /^-[A-Za-z]*[epr]/.test(arg))
--      || /^--(?:eval|print|require|loader|experimental-loader|import|input-type|test|test-only|run)(?:=|$)/.test(arg)
--    ))
--  }
--  if (head === 'python' || head === 'python3') {
--    return args.some(arg => (
--      (!arg.startsWith('--') && /^-[A-Za-z]*c/.test(arg))
--      || /^--eval(?:=|$)/.test(arg)
--    ))
--  }
--  if (head === 'perl') {
--    return args.some(arg => !arg.startsWith('--') && /^-[A-Za-z]*[eEpniM]/.test(arg))
--  }
--  if (head === 'ruby') {
--    return args.some(arg => !arg.startsWith('--') && /^-[A-Za-z]*[ernpi]/.test(arg))
--  }
--  if (head === 'php') {
--    return args.some(arg => !arg.startsWith('--') && /^-[A-Za-z]*[rRBEFa]/.test(arg))
--  }
--  if (head === 'deno') {
--    return args.some(arg => arg === 'eval' || arg === 'run' || arg === 'test' || arg === 'repl')
--  }
--  return false
--}
--
 -function hasInterpreterStdinOrHeredoc(view: ShellStatementView): boolean {
--  if (view.words.some(word => /^<<-?/.test(word))) return true
--  return view.args.some(arg => arg === '-' || arg === '<' || /^\d*<.+/.test(arg))
+-  if (view.words.some(word => /^<<-?/.test(word) || /^\d*<.*$/.test(word))) return true
+-  return view.args.some(arg => arg === '-')
 -}
 -
--/**
-- * An interpreter is arbitrary code (R-060): allow only governed `bsim` CLI
-- * invocations (without disallowed flags) and read-only Python modules without
-- * explicit write flags or protected/unresolvable targets. Inline, heredoc,
-- * stdin, preload, and discovery forms are refused as a class.
-- */
--function interpreterWriteEntry(view: ShellStatementView, curDir: string, cases: readonly string[]): ProtectedFile | 'write' | null {
--  const { head, args, operands } = view
--  const disallowedFlag = hasDisallowedInterpreterFlag(head, args)
--  const pyInfo = !disallowedFlag && (head === 'python' || head === 'python3') ? view.pythonModule : null
+-function isPythonModuleStart(args: readonly string[]): boolean {
+-  const first = args[0] ?? ''
+-  return first === '-m' || first === '--module' || (first.startsWith('-m') && !first.startsWith('--') && first.length > 2)
+-}
+-
+-function protectedOperandEntry(operands: readonly string[], curDir: string, cases: readonly string[]): ProtectedFile | 'write' | null {
 +/** An interpreter: a write primitive writes; `-m <module>` distinguishes read-only modules vs file-writing invocations. */
 +function interpreterWriteEntry(view: ShellStatementView, text: string, curDir: string, cases: readonly string[]): ProtectedFile | 'write' | null {
 +  const { args } = view
@@ -219,36 +189,75 @@ index 92c30bd4..f9a40ab4 100644
 +    || args.some(arg => /^--eval(?:=|$)/.test(arg))
 +    || args[0] === 'eval'
 +  const pyInfo = view.pythonModule
-   if (pyInfo) {
-     if (pyInfo.moduleName === 'zipfile' || pyInfo.moduleName === 'tarfile') return 'write'
-     for (const target of pyInfo.targets) {
-       const resolved = resolvedProtectedEntry(target, curDir, cases)
-       if (resolved) return resolved
--      if (mentionsProtectedPath(target) || namesProtectedFragment(target)) return 'write'
++  if (pyInfo) {
++    if (pyInfo.moduleName === 'zipfile' || pyInfo.moduleName === 'tarfile') return 'write'
++    for (const target of pyInfo.targets) {
++      const resolved = resolvedProtectedEntry(target, curDir, cases)
++      if (resolved) return resolved
 +      if (mentionsProtectedPath(target)) return 'write'
-     }
-     if (pyInfo.hasExplicitWriteFlag) return 'write'
-     if (!READ_ONLY_PYTHON_MODULES.has(pyInfo.moduleName)) return 'write'
-     return null
-   }
--  const hasStdin = hasInterpreterStdinOrHeredoc(view)
++    }
++    if (pyInfo.hasExplicitWriteFlag) return 'write'
++    if (!READ_ONLY_PYTHON_MODULES.has(pyInfo.moduleName)) return 'write'
++    return null
++  }
 +  if (SCRIPT_WRITE_PRIMITIVE.test(text)) return 'write'
 +  const operands = view.operands
-   const script = operands[0] ?? ''
--  if (!disallowedFlag && !hasStdin && CASE_CLI_BASENAMES.has(script.toLowerCase().replace(/^.*\//, ''))) {
++  const script = operands[0] ?? ''
 +  if (CASE_CLI_BASENAMES.has(script.toLowerCase().replace(/^.*\//, ''))) {
-     return caseCliVerdict(operands.slice(1)) === 'write' ? 'write' : null
-   }
++    return caseCliVerdict(operands.slice(1)) === 'write' ? 'write' : null
++  }
 +  if (isInlineScript) return 'write'
    for (const operand of operands) {
      const resolved = resolvedProtectedEntry(operand, curDir, cases)
      if (resolved) return resolved
-     if (mentionsProtectedPath(operand)) return 'write'
-   }
--  if (disallowedFlag || hasStdin) return 'write'
+@@ -608,52 +650,8 @@ function protectedOperandEntry(operands: readonly string[], curDir: string, case
    return null
  }
  
+-/**
+- * Default-deny allowlist for interpreters inside a bound case (R-060): permit
+- * only bare REPL / version-help queries, governed `bsim` CLI invocations with
+- * no leading interpreter flags or stdin redirects, and read-only Python `-m`
+- * modules started directly without write flags or protected/unresolvable
+- * targets. Everything else fails closed so bundled/digit/punctuation flags
+- * (`ruby -0777e`, `perl -0e`, `perl -00mEvil`, `deno task`) cannot slip past.
+- */
+-function interpreterWriteEntry(view: ShellStatementView, curDir: string, cases: readonly string[]): ProtectedFile | 'write' | null {
+-  const { head, args, operands } = view
+-  const hasStdin = hasInterpreterStdinOrHeredoc(view)
+-  if (args.length === 0) return hasStdin ? 'write' : null
+-  if (args.length === 1 && SAFE_INTERPRETER_INFO_FLAGS.has(args[0] ?? '')) return null
+-
+-  const hasHeredoc = view.words.some(word => /^<<-?/.test(word))
+-  if ((head === 'python' || head === 'python3') && isPythonModuleStart(args) && !hasHeredoc) {
+-    const pyInfo = view.pythonModule
+-    if (pyInfo) {
+-      if (pyInfo.moduleName === 'zipfile' || pyInfo.moduleName === 'tarfile') return 'write'
+-      for (const target of pyInfo.targets) {
+-        const resolved = resolvedProtectedEntry(target, curDir, cases)
+-        if (resolved) return resolved
+-        if (mentionsProtectedPath(target) || namesProtectedFragment(target)) return 'write'
+-      }
+-      if (pyInfo.hasExplicitWriteFlag) return 'write'
+-      if (!READ_ONLY_PYTHON_MODULES.has(pyInfo.moduleName)) return 'write'
+-      return null
+-    }
+-  }
+-
+-  const firstArg = args[0] ?? ''
+-  const script = operands[0] ?? ''
+-  if ((head === 'node' || head === 'nodejs')
+-    && !hasStdin
+-    && firstArg === script
+-    && /(?:^|\/)bin\/bsim(?:\.mjs|\.cmd)?$/i.test(script)) {
+-    return caseCliVerdict(operands.slice(1)) === 'write' ? 'write' : null
+-  }
+-
+-  const operandHit = protectedOperandEntry(operands, curDir, cases)
+-  if (operandHit !== null) return operandHit
+-  return 'write'
+-}
+-
 -function interpreterVerdict(view: ShellStatementView, curDir: string, cases: readonly string[]): MutationVerdict {
 -  return interpreterWriteEntry(view, curDir, cases) !== null ? 'write' : 'read'
 +function interpreterVerdict(view: ShellStatementView, text: string, curDir: string, cases: readonly string[]): MutationVerdict {
@@ -256,7 +265,7 @@ index 92c30bd4..f9a40ab4 100644
  }
  
  function awkMutatesFile(args: readonly string[]): boolean {
-@@ -681,6 +675,7 @@ const DANGEROUS_ENV_EXEC_RE = /^(?:GIT_EXTERNAL_DIFF|GIT_PAGER|PAGER|LESSOPEN|LE
+@@ -677,6 +675,7 @@ const DANGEROUS_ENV_EXEC_RE = /^(?:GIT_EXTERNAL_DIFF|GIT_PAGER|PAGER|LESSOPEN|LE
  
  function classifyStatement(view: ShellStatementView, curDir = '', cases: readonly string[] = []): MutationVerdict {
    const { head, args, words } = view
@@ -264,7 +273,7 @@ index 92c30bd4..f9a40ab4 100644
    if (words.some(word => DANGEROUS_ENV_EXEC_RE.test(word))) return 'unknown'
    if (redirectWritesProtected(view, curDir, cases)) return 'write'
    if (CASE_CLI_BASENAMES.has(head)) return caseCliVerdict(args)
-@@ -707,12 +702,12 @@ function classifyStatement(view: ShellStatementView, curDir = '', cases: readonl
+@@ -703,12 +702,12 @@ function classifyStatement(view: ShellStatementView, curDir = '', cases: readonl
      return outputTargetsOf(view).some(target => targetNamesOrResolvesProtected(target, curDir, cases)) ? 'write' : 'read'
    }
    if (DESTRUCTIVE_HEADS.has(head)) return 'write'
@@ -279,7 +288,7 @@ index 92c30bd4..f9a40ab4 100644
    }
    if (SOURCE_ONLY_HEADS.has(head)) return copyVerdict(view, curDir, cases)
    if (head === 'tee') {
-@@ -720,7 +715,7 @@ function classifyStatement(view: ShellStatementView, curDir = '', cases: readonl
+@@ -716,7 +715,7 @@ function classifyStatement(view: ShellStatementView, curDir = '', cases: readonl
        ? 'write'
        : 'read'
    }
@@ -288,7 +297,7 @@ index 92c30bd4..f9a40ab4 100644
    return 'unknown'
  }
  
-@@ -796,7 +791,7 @@ function writesUnresolvableTarget(view: ShellStatementView): boolean {
+@@ -792,7 +791,7 @@ function writesUnresolvableTarget(view: ShellStatementView): boolean {
      const dest = operands.filter(arg => !arg.startsWith('-')).at(-1) ?? ''
      return dest !== '' && namesProtectedFragment(dest)
    }
@@ -297,7 +306,7 @@ index 92c30bd4..f9a40ab4 100644
      && args.some(arg => /^-[a-z]*i/.test(arg) || /^--in-place(?:=|$)/.test(arg))
      && operands.some(operand => namesProtectedFragment(operand))) {
      return true
-@@ -811,24 +806,26 @@ function resolvedStatementMatch(view: ShellStatementView, curDir: string, cases:
+@@ -807,24 +806,26 @@ function resolvedStatementMatch(view: ShellStatementView, curDir: string, cases:
      const hit = resolvedProtectedEntry(target, curDir, cases)
      if (hit) return hit
    }
@@ -333,7 +342,7 @@ index 92c30bd4..f9a40ab4 100644
      if (modHit && modHit !== 'write') return modHit
    }
    if ((DESTRUCTIVE_HEADS.has(head) && !(head === 'find' && findVerdict(args) === 'read')) || head === 'tee') {
-@@ -989,12 +986,24 @@ function scriptFilesTouched(
+@@ -985,12 +986,24 @@ function scriptFilesTouched(
  
  function interpreterStatementWrites(
    facts: ShellStatementFacts,
@@ -359,7 +368,7 @@ index 92c30bd4..f9a40ab4 100644
  }
  
  /** True when one statement may write a protected path. */
-@@ -1041,7 +1050,7 @@ function statementMatchesProtectedPolicy(
+@@ -1037,7 +1050,7 @@ function statementMatchesProtectedPolicy(
    if (head === 'git' && args.some(a => a === '--ext-diff')) {
      return true
    }
@@ -369,7 +378,7 @@ index 92c30bd4..f9a40ab4 100644
      return true
    }
 diff --git b/packages/bizsim-pack/src/lib/shell.ts a/packages/bizsim-pack/src/lib/shell.ts
-index 1669b8b4..c6f6092d 100644
+index 3fcd10d9..c6f6092d 100644
 --- b/packages/bizsim-pack/src/lib/shell.ts
 +++ a/packages/bizsim-pack/src/lib/shell.ts
 @@ -821,11 +821,7 @@ function modulePositionalOperands(afterModuleArgs: readonly string[]): string[]
@@ -402,7 +411,7 @@ index 1669b8b4..c6f6092d 100644
    if (head === 'curl') {
      appendOutputFlagTargets(args, ['-o', '--output'], resolve, targets)
      return
-@@ -1120,83 +1124,25 @@ function appendAwkProgramTargets(
+@@ -1120,106 +1124,28 @@ function appendAwkProgramTargets(
    }
  }
  
@@ -432,39 +441,65 @@ index 1669b8b4..c6f6092d 100644
 -  return false
 -}
 -
--/** Output targets passed via `-o`/`--output` (stops at `--`; shared by `sort` and `base64`). */
--export function dashOOutputTargets(args: readonly string[]): string[] {
+-function longPrefixOrShortOutputTargets(
+-  args: readonly string[],
+-  longPrefix: RegExp,
+-  shortValueRe: RegExp,
+-  shortAttachedRe: RegExp,
+-  extractAttached: (arg: string) => string,
+-): string[] {
 +function sortOutputTargets(args: readonly string[]): string[] {
    const out: string[] = []
    for (let i = 0; i < args.length; i += 1) {
      const arg = args[i] ?? ''
 -    if (arg === '--') break
--    if (arg === '-o' || arg === '--output' || /^-[a-zA-Z]*o$/.test(arg)) {
+-    if (longPrefix.test(arg)) {
+-      const eq = arg.indexOf('=')
+-      if (eq >= 0) out.push(arg.slice(eq + 1))
+-      else if (args[i + 1] !== undefined) {
+-        out.push(args[i + 1] ?? '')
+-        i += 1
+-      }
+-    } else if (!arg.startsWith('--') && shortValueRe.test(arg)) {
 -      if (args[i + 1] !== undefined) out.push(args[i + 1] ?? '')
 +    if (arg === '-o' || arg === '--output') {
 +      if (args[i + 1]) out.push(args[i + 1] ?? '')
        i += 1
--    } else if (arg.startsWith('--output=')) {
--      out.push(arg.slice('--output='.length))
--    } else if (/^-[a-zA-Z]*o./.test(arg) && !arg.startsWith('--')) {
--      out.push(arg.slice(arg.indexOf('o') + 1))
-+      continue
-     }
+-    } else if (!arg.startsWith('--') && shortAttachedRe.test(arg)) {
+-      out.push(extractAttached(arg))
+-    }
 -  }
 -  return out
 -}
 -
+-const OUTPUT_LONG_PREFIX = /^--o(?:u(?:t(?:p(?:u(?:t)?)?)?)?)?(?:=|$)/
+-const LESS_LOG_PREFIX = /^--(?:log-f(?:i(?:l(?:e)?)?)?|LOG-F(?:I(?:L(?:E)?)?)?)(?:=|$)/
+-
+-/** Output targets passed via `-o`/`--output` (including unambiguous `--out*` prefixes; stops at `--`; shared by `sort` and `base64`). */
+-export function dashOOutputTargets(args: readonly string[]): string[] {
+-  return longPrefixOrShortOutputTargets(
+-    args,
+-    OUTPUT_LONG_PREFIX,
+-    /^-[a-zA-Z]*o$/,
+-    /^-[a-zA-Z]*o./,
+-    arg => arg.slice(arg.indexOf('o') + 1),
+-  )
+-}
+-
+-const UNIQ_LONG_VALUE_PREFIX = /^--(?:skip-f(?:i(?:e(?:l(?:d(?:s)?)?)?)?)?|skip-c(?:h(?:a(?:r(?:s)?)?)?)?|check-c(?:h(?:a(?:r(?:s)?)?)?)?)$/
+-
 -/** Output file operand (2nd positional argument) passed to `uniq`. */
 -export function uniqOutputTargets(args: readonly string[]): string[] {
--  const valueFlags = new Set(['-f', '-s', '-w', '--skip-fields', '--skip-chars', '--check-chars'])
 -  const operands: string[] = []
 -  let afterDoubleDash = false
 -  for (let i = 0; i < args.length; i += 1) {
 -    const arg = args[i] ?? ''
 -    if (!afterDoubleDash && arg === '--') { afterDoubleDash = true; continue }
--    if (!afterDoubleDash && valueFlags.has(arg)) { i += 1; continue }
--    if (!afterDoubleDash && /^--(?:skip-fields|skip-chars|check-chars)=/.test(arg)) continue
--    if (!afterDoubleDash && !arg.startsWith('--') && arg.startsWith('-') && arg.length > 1) {
+-    if (!afterDoubleDash && arg.startsWith('--')) {
+-      if (!arg.includes('=') && UNIQ_LONG_VALUE_PREFIX.test(arg)) i += 1
+       continue
+     }
+-    if (!afterDoubleDash && arg.startsWith('-') && arg.length > 1) {
 -      if (/[fsw]$/.test(arg)) i += 1
 +    if (arg.startsWith('--output=')) {
 +      const value = arg.slice('--output='.length)
@@ -472,55 +507,85 @@ index 1669b8b4..c6f6092d 100644
        continue
      }
 -    operands.push(arg)
--  }
--  const out = operands[1] ?? ''
--  return out !== '' && out !== '-' ? [out] : []
--}
--
--/** Log output targets passed to `less`/`more` (`-o`, `-O`, `--log-file`, `--LOG-FILE`). */
--export function lessOutputTargets(args: readonly string[]): string[] {
--  const out: string[] = []
--  for (let i = 0; i < args.length; i += 1) {
--    const arg = args[i] ?? ''
--    if (arg === '--') break
--    if (arg === '--log-file' || arg === '--LOG-FILE' || (!arg.startsWith('--') && /^-[a-zA-Z]*[oO]$/.test(arg))) {
--      if (args[i + 1] !== undefined) out.push(args[i + 1] ?? '')
--      i += 1
--    } else if (/^--(?:log-file|LOG-FILE)=/.test(arg)) {
--      out.push(arg.slice(arg.indexOf('=') + 1))
--    } else if (/^-[a-zA-Z]*[oO]./.test(arg) && !arg.startsWith('--')) {
--      out.push(arg.slice(arg.search(/[oO]/) + 1))
 +    if (arg.startsWith('-') && !arg.startsWith('--') && arg.includes('o')) {
 +      const index = arg.indexOf('o')
 +      const value = index === arg.length - 1 ? (args[i + 1] ?? '') : arg.slice(index + 1)
 +      if (value) out.push(value)
 +      if (index === arg.length - 1) i += 1
-     }
++    }
    }
-   return out
-@@ -2651,19 +2597,11 @@ function pipelinesTouchPath(
+-  const out = operands[1] ?? ''
+-  return out !== '' && out !== '-' ? [out] : []
+-}
+-
+-/** Log output targets passed to `less`/`more` (`-o`, `-O`, `--log-f*`, `--LOG-F*`, including non-alpha short bundles like `-~o`). */
+-export function lessOutputTargets(args: readonly string[]): string[] {
+-  return longPrefixOrShortOutputTargets(
+-    args,
+-    LESS_LOG_PREFIX,
+-    /^-[^-]*[oO]$/,
+-    /^-[^-]*[oO]./,
+-    arg => arg.slice(arg.search(/[oO]/) + 1),
+-  )
++  return out
+ }
+ 
+ function xxdRevertOutput(args: readonly string[]): string | null {
+@@ -1657,7 +1583,7 @@ const INTERPRETER_PRELOAD_FLAGS: Readonly<Record<string, ReadonlySet<string>>> =
+   node: new Set(['-r', '--require', '--loader', '--experimental-loader', '--import']),
+   nodejs: new Set(['-r', '--require', '--loader', '--experimental-loader', '--import']),
+   ruby: new Set(['-r']),
+-  perl: new Set(['-M', '-m']),
++  perl: new Set(['-M']),
+ }
+ const SCRIPT_SIZE_BUDGET = 64 * 1024
+ 
+@@ -2648,27 +2574,6 @@ function buildStatementFacts(
+   }
+ }
+ 
+-function stageHasDisallowedPipedInterpreter(stage: string, depth = 0): boolean {
+-  if (depth > 3) return true
+-  for (const statement of shellStatements(stage)) {
+-    const wrapped = wrappedShellScript(statement) ?? evalScriptOf(statement)
+-    if (wrapped !== null) {
+-      if (stageHasDisallowedPipedInterpreter(wrapped, depth + 1)) return true
+-      continue
+-    }
+-    const { head, args } = unwrapStatementHead(statement)
+-    if (!INTERPRETER_HEADS.has(head)) continue
+-    if (head === 'python' || head === 'python3') {
+-      const first = args[0] ?? ''
+-      const startsWithModule = first === '-m' || first === '--module' || (first.startsWith('-m') && !first.startsWith('--') && first.length > 2)
+-      const pyInfo = startsWithModule ? pythonModuleWriteInfo(args) : null
+-      if (pyInfo && pyInfo.moduleName === 'json.tool' && !pyInfo.hasExplicitWriteFlag) continue
+-    }
+-    return true
+-  }
+-  return false
+-}
+-
+ function pipelinesTouchPath(
+   sanitized: string,
+   normalized: string,
+@@ -2692,14 +2597,10 @@ function pipelinesTouchPath(
      return head === 'xargs' || head === 'rm' || head === 'tee' || head === 'sed' || head === 'sh' || head === 'bash'
    })
    if (namesMatched && destructiveStage) return true
 -  // A shell or interpreter reading its script from a pipe executes the
 -  // producer's stdout as code; shells are reconstructed or fail closed
--  // (BUG-913), while interpreters fail closed except read-only `json.tool`.
+-  // (BUG-913), while interpreters (including wrapped `sh -c 'node'` and
+-  // compound `{ true; node; }`) fail closed except read-only `json.tool`.
 +  // A shell that reads its script from a pipe (`printf … | sh`) executes the
 +  // producer's stdout as code; reconstruct it or fail closed (BUG-913).
    for (let index = 1; index < stages.length; index += 1) {
-     const [first] = shellStatements(stages[index] ?? '')
--    const { head, args } = unwrapStatementHead(first ?? [])
--    if (INTERPRETER_HEADS.has(head)) {
--      if (head === 'python' || head === 'python3') {
--        const pyInfo = pythonModuleWriteInfo(args)
--        if (pyInfo && pyInfo.moduleName === 'json.tool' && !pyInfo.hasExplicitWriteFlag) continue
--      }
--      return true
--    }
-+    const { head } = unwrapStatementHead(first ?? [])
+-    const stage = stages[index] ?? ''
+-    if (stageHasDisallowedPipedInterpreter(stage)) return true
+-    const [first] = shellStatements(stage)
++    const [first] = shellStatements(stages[index] ?? '')
+     const { head } = unwrapStatementHead(first ?? [])
      if (!SCRIPT_SHELL_HEADS.has(head)) continue
      if (wrappedShellScript(first ?? []) !== null) continue
-     if (index !== 1) return true
 ```
 
 ## 修复关联

@@ -20,15 +20,14 @@
 
 ## Decisions
 
-1. **Class refusal for inline/stdin/heredoc/pipe/preload/discovery interpreters (`egress.ts`, `shell.ts`)**:
-   - Check disallowed interpreter flags (`-e`/`-p`/`-r`/`--eval`/`--print`/`--require`/`--loader`/`--experimental-loader`/`--import`/`--input-type`/`--test`/`--run` on `node`/`nodejs`; `-c`/`--eval` on `python`/`python3`; `-e`/`-E`/`-p`/`-n`/`-i`/`-M` on `perl`; `-e`/`-r`/`-n`/`-p`/`-i` on `ruby`; `-r`/`-R`/`-B`/`-E`/`-F`/`-a` on `php`; `eval`/`run`/`test`/`repl` on `deno`) BEFORE the `CASE_CLI_BASENAMES` check so `node --require evil.js bin/bsim.mjs` cannot bypass.
-   - Check `pythonModuleWriteInfo` before the stdin `-` check so `python3 -m json.tool - work/out.json < state.json` stays allowed while `python3 -m json.tool - state.json < work/forged.json` (protected target) and `python3 - < work/x.py` (no read-only module) are denied.
-   - Resolve `operands` against `resolvedProtectedEntry` before returning generic `'write'` on inline flags so `perl -e 'print 1' human/ANSWERS.json` keeps reporting the exact `human-owned` policy denial.
-   - Update `pythonModuleWriteInfo` in `shell.ts` to treat bundled `-c` flags (e.g. `-uc`, `-Bc`) and `--eval=` as inline scripts returning `null`.
-   - In `shell.ts#pipelinesTouchPath`, refuse stages `index >= 1` whose head is in `INTERPRETER_HEADS`, except `python`/`python3 -m json.tool` without explicit write flags or governed `bsim` CLI invocations.
+1. **Default-deny allowlist for interpreters inside a bound case (`egress.ts`, `shell.ts`)**:
+   - Replace fragile flag regexes with a default-deny allowlist inside `INTERPRETER_HEADS`: allow only bare REPL (`args.length === 0`), single version/help queries (`-v`, `-V`, `--version`, `-h`, `--help`), governed `bsim` CLI invocations (`node`/`nodejs` with zero leading flags before `bin/bsim*` and no stdin/heredoc), and read-only Python `-m` modules started directly (`args[0]` is `-m`/`--module`/`-m<mod>`) without heredoc, write flags, or protected/unresolvable targets. Every other `node`/`nodejs`/`python`/`python3`/`perl`/`ruby`/`php`/`deno` invocation fails closed (closing `ruby -0777e`, `perl -0e`, `perl -00mEvil`, `deno task`/`bench`/`serve`, `php -d`, `node 0<`).
+   - Resolve `operands` against `resolvedProtectedEntry` before returning generic `'write'` so `perl -e 'print 1' human/ANSWERS.json` keeps reporting the exact `human-owned` policy denial.
+   - Update `pythonModuleWriteInfo` in `shell.ts` to treat bundled `-c` flags and `--eval=` as inline scripts returning `null`, and add `-m` to `INTERPRETER_PRELOAD_FLAGS.perl`.
+   - In `shell.ts#pipelinesTouchPath`, walk every statement recursively (including `wrappedShellScript` such as `bash -c 'node'` and compound `{ true; node; }`) on downstream pipe stages, failing closed on any `INTERPRETER_HEADS` call except read-only `python`/`python3 -m json.tool` without explicit write flags.
 2. **Single-owner output target extractors (`shell.ts` -> `egress.ts`)**:
-   - Export `base64OutputTargets` (`-o`, `--output`), `uniqOutputTargets` (2nd positional operand skipping `-f`/`-s`/`-w`/`--skip-fields`/`--skip-chars`/`--check-chars` value flags and `-`), and `lessOutputTargets` (`-o`, `-O`, `--log-file`, `--LOG-FILE`) from `shell.ts`.
-   - Wire all three into `shell.ts#appendStatementTargets` (for `base64`, `uniq`, `less`, `more`) and `egress.ts#outputTargetsOf`.
+   - Export `dashOOutputTargets` (`-o`/`--output` and unambiguous `--o*` `getopt_long` prefixes; shared by `sort` and `base64`), `uniqOutputTargets` (2nd positional operand skipping all `--*` flags, consuming the next arg on unambiguous `--skip-f*`/`--skip-c*`/`--check-c*` value prefixes, and skipping `-`), and `lessOutputTargets` (`-o`, `-O`, non-alpha short bundles like `-~o`, and `--log-f*`/`--LOG-F*` prefixes) from `shell.ts`.
+   - Wire all three into `shell.ts#appendReadonlyOutputTargets` (for `sort`, `base64`, `uniq`, `less`, `more`, `xxd`) and `egress.ts#outputTargetsOf`.
    - Hoist `for (const out of outputTargetsOf(view))` immediately after `view.redirectTargets` in `egress.ts#resolvedStatementMatch`.
 
 ## Guard Decision Table

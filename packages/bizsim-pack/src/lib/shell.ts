@@ -1146,35 +1146,62 @@ function appendReadonlyOutputTargets(
   return false
 }
 
-/** Output targets passed via `-o`/`--output` (stops at `--`; shared by `sort` and `base64`). */
-export function dashOOutputTargets(args: readonly string[]): string[] {
+function longPrefixOrShortOutputTargets(
+  args: readonly string[],
+  longPrefix: RegExp,
+  shortValueRe: RegExp,
+  shortAttachedRe: RegExp,
+  extractAttached: (arg: string) => string,
+): string[] {
   const out: string[] = []
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i] ?? ''
     if (arg === '--') break
-    if (arg === '-o' || arg === '--output' || /^-[a-zA-Z]*o$/.test(arg)) {
+    if (longPrefix.test(arg)) {
+      const eq = arg.indexOf('=')
+      if (eq >= 0) out.push(arg.slice(eq + 1))
+      else if (args[i + 1] !== undefined) {
+        out.push(args[i + 1] ?? '')
+        i += 1
+      }
+    } else if (!arg.startsWith('--') && shortValueRe.test(arg)) {
       if (args[i + 1] !== undefined) out.push(args[i + 1] ?? '')
       i += 1
-    } else if (arg.startsWith('--output=')) {
-      out.push(arg.slice('--output='.length))
-    } else if (/^-[a-zA-Z]*o./.test(arg) && !arg.startsWith('--')) {
-      out.push(arg.slice(arg.indexOf('o') + 1))
+    } else if (!arg.startsWith('--') && shortAttachedRe.test(arg)) {
+      out.push(extractAttached(arg))
     }
   }
   return out
 }
 
+const OUTPUT_LONG_PREFIX = /^--o(?:u(?:t(?:p(?:u(?:t)?)?)?)?)?(?:=|$)/
+const LESS_LOG_PREFIX = /^--(?:log-f(?:i(?:l(?:e)?)?)?|LOG-F(?:I(?:L(?:E)?)?)?)(?:=|$)/
+
+/** Output targets passed via `-o`/`--output` (including unambiguous `--out*` prefixes; stops at `--`; shared by `sort` and `base64`). */
+export function dashOOutputTargets(args: readonly string[]): string[] {
+  return longPrefixOrShortOutputTargets(
+    args,
+    OUTPUT_LONG_PREFIX,
+    /^-[a-zA-Z]*o$/,
+    /^-[a-zA-Z]*o./,
+    arg => arg.slice(arg.indexOf('o') + 1),
+  )
+}
+
+const UNIQ_LONG_VALUE_PREFIX = /^--(?:skip-f(?:i(?:e(?:l(?:d(?:s)?)?)?)?)?|skip-c(?:h(?:a(?:r(?:s)?)?)?)?|check-c(?:h(?:a(?:r(?:s)?)?)?)?)$/
+
 /** Output file operand (2nd positional argument) passed to `uniq`. */
 export function uniqOutputTargets(args: readonly string[]): string[] {
-  const valueFlags = new Set(['-f', '-s', '-w', '--skip-fields', '--skip-chars', '--check-chars'])
   const operands: string[] = []
   let afterDoubleDash = false
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i] ?? ''
     if (!afterDoubleDash && arg === '--') { afterDoubleDash = true; continue }
-    if (!afterDoubleDash && valueFlags.has(arg)) { i += 1; continue }
-    if (!afterDoubleDash && /^--(?:skip-fields|skip-chars|check-chars)=/.test(arg)) continue
-    if (!afterDoubleDash && !arg.startsWith('--') && arg.startsWith('-') && arg.length > 1) {
+    if (!afterDoubleDash && arg.startsWith('--')) {
+      if (!arg.includes('=') && UNIQ_LONG_VALUE_PREFIX.test(arg)) i += 1
+      continue
+    }
+    if (!afterDoubleDash && arg.startsWith('-') && arg.length > 1) {
       if (/[fsw]$/.test(arg)) i += 1
       continue
     }
@@ -1184,22 +1211,15 @@ export function uniqOutputTargets(args: readonly string[]): string[] {
   return out !== '' && out !== '-' ? [out] : []
 }
 
-/** Log output targets passed to `less`/`more` (`-o`, `-O`, `--log-file`, `--LOG-FILE`). */
+/** Log output targets passed to `less`/`more` (`-o`, `-O`, `--log-f*`, `--LOG-F*`, including non-alpha short bundles like `-~o`). */
 export function lessOutputTargets(args: readonly string[]): string[] {
-  const out: string[] = []
-  for (let i = 0; i < args.length; i += 1) {
-    const arg = args[i] ?? ''
-    if (arg === '--') break
-    if (arg === '--log-file' || arg === '--LOG-FILE' || (!arg.startsWith('--') && /^-[a-zA-Z]*[oO]$/.test(arg))) {
-      if (args[i + 1] !== undefined) out.push(args[i + 1] ?? '')
-      i += 1
-    } else if (/^--(?:log-file|LOG-FILE)=/.test(arg)) {
-      out.push(arg.slice(arg.indexOf('=') + 1))
-    } else if (/^-[a-zA-Z]*[oO]./.test(arg) && !arg.startsWith('--')) {
-      out.push(arg.slice(arg.search(/[oO]/) + 1))
-    }
-  }
-  return out
+  return longPrefixOrShortOutputTargets(
+    args,
+    LESS_LOG_PREFIX,
+    /^-[^-]*[oO]$/,
+    /^-[^-]*[oO]./,
+    arg => arg.slice(arg.search(/[oO]/) + 1),
+  )
 }
 
 function xxdRevertOutput(args: readonly string[]): string | null {
@@ -1637,7 +1657,7 @@ const INTERPRETER_PRELOAD_FLAGS: Readonly<Record<string, ReadonlySet<string>>> =
   node: new Set(['-r', '--require', '--loader', '--experimental-loader', '--import']),
   nodejs: new Set(['-r', '--require', '--loader', '--experimental-loader', '--import']),
   ruby: new Set(['-r']),
-  perl: new Set(['-M']),
+  perl: new Set(['-M', '-m']),
 }
 const SCRIPT_SIZE_BUDGET = 64 * 1024
 
@@ -2628,6 +2648,27 @@ function buildStatementFacts(
   }
 }
 
+function stageHasDisallowedPipedInterpreter(stage: string, depth = 0): boolean {
+  if (depth > 3) return true
+  for (const statement of shellStatements(stage)) {
+    const wrapped = wrappedShellScript(statement) ?? evalScriptOf(statement)
+    if (wrapped !== null) {
+      if (stageHasDisallowedPipedInterpreter(wrapped, depth + 1)) return true
+      continue
+    }
+    const { head, args } = unwrapStatementHead(statement)
+    if (!INTERPRETER_HEADS.has(head)) continue
+    if (head === 'python' || head === 'python3') {
+      const first = args[0] ?? ''
+      const startsWithModule = first === '-m' || first === '--module' || (first.startsWith('-m') && !first.startsWith('--') && first.length > 2)
+      const pyInfo = startsWithModule ? pythonModuleWriteInfo(args) : null
+      if (pyInfo && pyInfo.moduleName === 'json.tool' && !pyInfo.hasExplicitWriteFlag) continue
+    }
+    return true
+  }
+  return false
+}
+
 function pipelinesTouchPath(
   sanitized: string,
   normalized: string,
@@ -2653,17 +2694,13 @@ function pipelinesTouchPath(
   if (namesMatched && destructiveStage) return true
   // A shell or interpreter reading its script from a pipe executes the
   // producer's stdout as code; shells are reconstructed or fail closed
-  // (BUG-913), while interpreters fail closed except read-only `json.tool`.
+  // (BUG-913), while interpreters (including wrapped `sh -c 'node'` and
+  // compound `{ true; node; }`) fail closed except read-only `json.tool`.
   for (let index = 1; index < stages.length; index += 1) {
-    const [first] = shellStatements(stages[index] ?? '')
-    const { head, args } = unwrapStatementHead(first ?? [])
-    if (INTERPRETER_HEADS.has(head)) {
-      if (head === 'python' || head === 'python3') {
-        const pyInfo = pythonModuleWriteInfo(args)
-        if (pyInfo && pyInfo.moduleName === 'json.tool' && !pyInfo.hasExplicitWriteFlag) continue
-      }
-      return true
-    }
+    const stage = stages[index] ?? ''
+    if (stageHasDisallowedPipedInterpreter(stage)) return true
+    const [first] = shellStatements(stage)
+    const { head } = unwrapStatementHead(first ?? [])
     if (!SCRIPT_SHELL_HEADS.has(head)) continue
     if (wrappedShellScript(first ?? []) !== null) continue
     if (index !== 1) return true
