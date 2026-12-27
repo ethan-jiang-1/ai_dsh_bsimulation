@@ -301,12 +301,17 @@ inventory is `bsim doctor --data [--json]`.
   profile patch byte-identical. `bsim clean --home <dir> [--profile <p>] --yes`
   removes only this record.
 - **Agent write boundary**: the host tool guard refuses protected case writes
-  through shell syntax. Node/Python/Perl/Ruby/PHP script files, including code
-  loaded through stdin, a preload flag, or auto-discovery (`node --test`,
-  `python3 -m unittest`), are refused as a class because their targets can be
-  built at runtime; use `bsim` or the direct file tools for governed writes.
-  Shell scripts keep the parser; awk script files use their read-only-aware
-  write predicate.
+  through shell syntax and resolves output flags of read-only commands
+  (`sort`, `tree`, `git`, `xxd`, `base64`, `uniq`, `less`, `more`, `sed`)
+  uniformly across heads. Node/Python/Perl/Ruby/PHP/Deno script files and
+  inline, heredoc, stdin, piped, preload, or auto-discovery invocations
+  (`node -e`/`-p`, `python3 -c`, `perl -e`, `ruby -e`, `php -r`, `deno eval`,
+  `node --test`, `python3 -m unittest`) are refused as a class because their
+  targets can be built at runtime; only the governed `bsim` CLI (without
+  disallowed flags) and read-only Python modules (such as `python3 -m json.tool`
+  without explicit write flags or protected targets) stay allowed. Use `bsim`
+  or the direct file tools for governed writes. Shell scripts keep the parser;
+  awk script files use their read-only-aware write predicate.
 - **Session**: `state.json#session_id` links the case to the DSH session. The
   raw log stays under `$DSH_HOME/sessions`; it is never copied into the case.
   A mounted host half writes a one-row `logs/present.jsonl` receipt; `publish`

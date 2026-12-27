@@ -349,17 +349,17 @@ test('runtime-constructed paths cannot write state.json, CURRENT.md, RUN_RECORD.
       `runtime-constructed write must be denied: ${command}`,
     )
   }
-  // Boundary: ordinary local work with variable suffix and pure read-only inline scripts stay allowed.
+  // Boundary: ordinary local work with variable suffix stays allowed; inline interpreters are refused as a class.
   assert.equal(
     answersWriteDecision(runDir, 'bash', { command: 'n=1; echo ok > work/note-$n.md' }, { cwd: runDir }),
     null,
   )
   assert.equal(
-    answersWriteDecision(runDir, 'bash', { command: 'python3 -c "print(1+1)"' }, { cwd: runDir }),
-    null,
+    answersWriteDecision(runDir, 'bash', { command: 'python3 -c "print(1+1)"' }, { cwd: runDir })?.kind,
+    'deny',
   )
   assert.equal(
-    answersWriteDecision(runDir, 'bash', { command: 'node -e "console.log(1+1)"' }, { cwd: runDir }),
-    null,
+    answersWriteDecision(runDir, 'bash', { command: 'node -e "console.log(1+1)"' }, { cwd: runDir })?.kind,
+    'deny',
   )
 })

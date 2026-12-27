@@ -6,10 +6,13 @@ import { pendingBlockRequest } from '../lib/ledger.ts'
 import { readEvidencePosture } from '../lib/posture.ts'
 import { researchApprovalOf } from '../lib/research.ts'
 import {
+  dashOOutputTargets,
   hasOpaqueShellMetasyntax,
+  lessOutputTargets,
   shellStatements,
   shellTouchesPath,
   shellWriteTargets,
+  uniqOutputTargets,
   type ShellStatementFacts,
   type ShellStatementView,
 } from '../lib/shell.ts'
@@ -401,23 +404,6 @@ function destinationNamesProtected(target: string, curDir = '', cases: readonly 
   return false
 }
 
-function sortOutputTargets(args: readonly string[]): string[] {
-  const out: string[] = []
-  for (let i = 0; i < args.length; i += 1) {
-    const arg = args[i] ?? ''
-    if (arg === '--') break
-    if (arg === '-o' || arg === '--output' || /^-[a-zA-Z]*o$/.test(arg)) {
-      if (args[i + 1] !== undefined) out.push(args[i + 1] ?? '')
-      i += 1
-    } else if (arg.startsWith('--output=')) {
-      out.push(arg.slice('--output='.length))
-    } else if (/^-[a-zA-Z]*o./.test(arg) && !arg.startsWith('--')) {
-      out.push(arg.slice(arg.indexOf('o') + 1))
-    }
-  }
-  return out
-}
-
 function treeOutputTargets(args: readonly string[]): string[] {
   const out: string[] = []
   for (let i = 0; i < args.length; i += 1) {
@@ -465,10 +451,12 @@ function xxdOutputTargets(args: readonly string[]): string[] {
 /** All output targets a read-only head writes (handles repeated flags and `--`). */
 function outputTargetsOf(view: ShellStatementView): string[] {
   if (view.head === 'sed') return [...view.sedWriteTargets]
-  if (view.head === 'sort') return sortOutputTargets(view.args)
+  if (view.head === 'sort' || view.head === 'base64') return dashOOutputTargets(view.args)
   if (view.head === 'tree') return treeOutputTargets(view.args)
   if (view.head === 'git') return gitOutputTargets(view.args)
   if (view.head === 'xxd') return xxdOutputTargets(view.args)
+  if (view.head === 'uniq') return uniqOutputTargets(view.args)
+  if (view.head === 'less' || view.head === 'more') return lessOutputTargets(view.args)
   return []
 }
 
@@ -491,18 +479,6 @@ function mentionsProtectedPath(statement: string): boolean {
   }
   return false
 }
-
-/** A write primitive an inline interpreter script must name to count as a write. */
-const SCRIPT_WRITE_PRIMITIVE_SOURCE = [
-  'writeFileSync|writeFile|appendFileSync|appendFile|renameSync|rmSync|unlinkSync',
-  '|write_text|write_bytes|json\\.dump',
-  '|shutil\\.(?:copy|copy2|copyfile|move)|os\\.(?:remove|unlink|rename|replace|mkfifo|mknod|symlink|link|chmod|system)',
-  '|open(?:Sync)?\\s*\\([^)]*(?:,\\s*(?:mode\\s*=\\s*)?[\\u0027"][wax+]|[\\u0027"][^\\u0027"]*[>])',
-  '|copyFile(?:Sync)?|createWriteStream|truncateSync|mkfifo|mknod|symlinkSync|chmodSync',
-  '|File\\.write|IO\\.write|file_put_contents|Deno\\.write(?:Text)?File(?:Sync)?|Deno\\.remove(?:Sync)?',
-  '|child_process|subprocess',
-].join('')
-const SCRIPT_WRITE_PRIMITIVE = new RegExp(`${SCRIPT_WRITE_PRIMITIVE_SOURCE}|(?:^|[^0-9&])>>?\\s`)
 
 /** Where a statement's mention of a protected path lands. */
 type MutationVerdict = 'read' | 'write' | 'unknown'
@@ -537,21 +513,16 @@ export function caseCliVerdict(args: readonly string[]): MutationVerdict {
   return 'read'
 }
 
-/** `sed`/`perl`/`ruby`: an in-place flag writes the file operand; an inline script is judged by its primitives. */
+/** `sed`: an in-place flag writes the file operand; `-f` scripts fail closed unless resolved. */
 function editorVerdict(
   view: ShellStatementView,
-  text: string,
   curDir: string,
   cases: readonly string[],
 ): MutationVerdict {
   if (view.args.some(arg => /^-[a-z]*i/.test(arg) || /^--in-place(?:=|$)/.test(arg))) return 'write'
-  if (view.head === 'sed' && view.sedUsesScriptFile) return 'unknown'
+  if (view.sedUsesScriptFile) return 'unknown'
   // A `sed` script can write a file without `-i`: `s///w out`, `1w out`, `1wout`.
   if (outputTargetsOf(view).some(output => targetNamesOrResolvesProtected(output, curDir, cases))) return 'write'
-  if (view.head !== 'sed' && view.args.some(arg => /^-[a-zA-Z]*[eE]/.test(arg) && !arg.startsWith('--'))) {
-    if (SCRIPT_WRITE_PRIMITIVE.test(text)) return 'write'
-    return view.operands.some(operand => targetNamesOrResolvesProtected(operand, curDir, cases)) ? 'write' : 'read'
-  }
   return 'read'
 }
 
@@ -617,41 +588,76 @@ function copyVerdict(view: ShellStatementView, curDir: string, cases: readonly s
 
 const READ_ONLY_PYTHON_MODULES = new Set(['json.tool', 'pydoc', 'http.server'])
 
-/** An interpreter: a write primitive writes; `-m <module>` distinguishes read-only modules vs file-writing invocations. */
-function interpreterWriteEntry(view: ShellStatementView, text: string, curDir: string, cases: readonly string[]): ProtectedFile | 'write' | null {
-  const { args } = view
-  const isInlineScript = args.some(arg => /^-(?:c|e|E|r)/.test(arg) && !arg.startsWith('--'))
-    || args.some(arg => /^--eval(?:=|$)/.test(arg))
-    || args[0] === 'eval'
-  const pyInfo = view.pythonModule
+function hasDisallowedInterpreterFlag(head: string, args: readonly string[]): boolean {
+  if (head === 'node' || head === 'nodejs') {
+    return args.some(arg => (
+      (!arg.startsWith('--') && /^-[A-Za-z]*[epr]/.test(arg))
+      || /^--(?:eval|print|require|loader|experimental-loader|import|input-type|test|test-only|run)(?:=|$)/.test(arg)
+    ))
+  }
+  if (head === 'python' || head === 'python3') {
+    return args.some(arg => (
+      (!arg.startsWith('--') && /^-[A-Za-z]*c/.test(arg))
+      || /^--eval(?:=|$)/.test(arg)
+    ))
+  }
+  if (head === 'perl') {
+    return args.some(arg => !arg.startsWith('--') && /^-[A-Za-z]*[eEpniM]/.test(arg))
+  }
+  if (head === 'ruby') {
+    return args.some(arg => !arg.startsWith('--') && /^-[A-Za-z]*[ernpi]/.test(arg))
+  }
+  if (head === 'php') {
+    return args.some(arg => !arg.startsWith('--') && /^-[A-Za-z]*[rRBEFa]/.test(arg))
+  }
+  if (head === 'deno') {
+    return args.some(arg => arg === 'eval' || arg === 'run' || arg === 'test' || arg === 'repl')
+  }
+  return false
+}
+
+function hasInterpreterStdinOrHeredoc(view: ShellStatementView): boolean {
+  if (view.words.some(word => /^<<-?/.test(word))) return true
+  return view.args.some(arg => arg === '-' || arg === '<' || /^\d*<.+/.test(arg))
+}
+
+/**
+ * An interpreter is arbitrary code (R-060): allow only governed `bsim` CLI
+ * invocations (without disallowed flags) and read-only Python modules without
+ * explicit write flags or protected/unresolvable targets. Inline, heredoc,
+ * stdin, preload, and discovery forms are refused as a class.
+ */
+function interpreterWriteEntry(view: ShellStatementView, curDir: string, cases: readonly string[]): ProtectedFile | 'write' | null {
+  const { head, args, operands } = view
+  const disallowedFlag = hasDisallowedInterpreterFlag(head, args)
+  const pyInfo = !disallowedFlag && (head === 'python' || head === 'python3') ? view.pythonModule : null
   if (pyInfo) {
     if (pyInfo.moduleName === 'zipfile' || pyInfo.moduleName === 'tarfile') return 'write'
     for (const target of pyInfo.targets) {
       const resolved = resolvedProtectedEntry(target, curDir, cases)
       if (resolved) return resolved
-      if (mentionsProtectedPath(target)) return 'write'
+      if (mentionsProtectedPath(target) || namesProtectedFragment(target)) return 'write'
     }
     if (pyInfo.hasExplicitWriteFlag) return 'write'
     if (!READ_ONLY_PYTHON_MODULES.has(pyInfo.moduleName)) return 'write'
     return null
   }
-  if (SCRIPT_WRITE_PRIMITIVE.test(text)) return 'write'
-  const operands = view.operands
+  const hasStdin = hasInterpreterStdinOrHeredoc(view)
   const script = operands[0] ?? ''
-  if (CASE_CLI_BASENAMES.has(script.toLowerCase().replace(/^.*\//, ''))) {
+  if (!disallowedFlag && !hasStdin && CASE_CLI_BASENAMES.has(script.toLowerCase().replace(/^.*\//, ''))) {
     return caseCliVerdict(operands.slice(1)) === 'write' ? 'write' : null
   }
-  if (isInlineScript) return 'write'
   for (const operand of operands) {
     const resolved = resolvedProtectedEntry(operand, curDir, cases)
     if (resolved) return resolved
     if (mentionsProtectedPath(operand)) return 'write'
   }
+  if (disallowedFlag || hasStdin) return 'write'
   return null
 }
 
-function interpreterVerdict(view: ShellStatementView, text: string, curDir: string, cases: readonly string[]): MutationVerdict {
-  return interpreterWriteEntry(view, text, curDir, cases) !== null ? 'write' : 'read'
+function interpreterVerdict(view: ShellStatementView, curDir: string, cases: readonly string[]): MutationVerdict {
+  return interpreterWriteEntry(view, curDir, cases) !== null ? 'write' : 'read'
 }
 
 function awkMutatesFile(args: readonly string[]): boolean {
@@ -675,7 +681,6 @@ const DANGEROUS_ENV_EXEC_RE = /^(?:GIT_EXTERNAL_DIFF|GIT_PAGER|PAGER|LESSOPEN|LE
 
 function classifyStatement(view: ShellStatementView, curDir = '', cases: readonly string[] = []): MutationVerdict {
   const { head, args, words } = view
-  const text = words.join(' ')
   if (words.some(word => DANGEROUS_ENV_EXEC_RE.test(word))) return 'unknown'
   if (redirectWritesProtected(view, curDir, cases)) return 'write'
   if (CASE_CLI_BASENAMES.has(head)) return caseCliVerdict(args)
@@ -702,12 +707,12 @@ function classifyStatement(view: ShellStatementView, curDir = '', cases: readonl
     return outputTargetsOf(view).some(target => targetNamesOrResolvesProtected(target, curDir, cases)) ? 'write' : 'read'
   }
   if (DESTRUCTIVE_HEADS.has(head)) return 'write'
-  if (head === 'sed' || head === 'perl' || head === 'ruby') {
+  if (head === 'sed') {
     if (args.some(arg => /^-[a-z]*i/.test(arg) || /^--in-place(?:=|$)/.test(arg))
       && view.operands.some(operand => namesProtectedFragment(operand))) {
       return 'write'
     }
-    return editorVerdict(view, text, curDir, cases)
+    return editorVerdict(view, curDir, cases)
   }
   if (SOURCE_ONLY_HEADS.has(head)) return copyVerdict(view, curDir, cases)
   if (head === 'tee') {
@@ -715,7 +720,7 @@ function classifyStatement(view: ShellStatementView, curDir = '', cases: readonl
       ? 'write'
       : 'read'
   }
-  if (INTERPRETER_HEADS.has(head)) return interpreterVerdict(view, text, curDir, cases)
+  if (INTERPRETER_HEADS.has(head)) return interpreterVerdict(view, curDir, cases)
   return 'unknown'
 }
 
@@ -791,7 +796,7 @@ function writesUnresolvableTarget(view: ShellStatementView): boolean {
     const dest = operands.filter(arg => !arg.startsWith('-')).at(-1) ?? ''
     return dest !== '' && namesProtectedFragment(dest)
   }
-  if ((head === 'sed' || head === 'perl' || head === 'ruby')
+  if (head === 'sed'
     && args.some(arg => /^-[a-z]*i/.test(arg) || /^--in-place(?:=|$)/.test(arg))
     && operands.some(operand => namesProtectedFragment(operand))) {
     return true
@@ -806,26 +811,24 @@ function resolvedStatementMatch(view: ShellStatementView, curDir: string, cases:
     const hit = resolvedProtectedEntry(target, curDir, cases)
     if (hit) return hit
   }
-  const { head, args, operands, words } = view
+  for (const out of outputTargetsOf(view)) {
+    const hit = resolvedProtectedEntry(out, curDir, cases)
+    if (hit) return hit
+  }
+  const { head, args, operands } = view
   if (SOURCE_ONLY_HEADS.has(head)) {
     const cpHit = copyWriteEntry(view, curDir, cases)
     if (cpHit && cpHit !== 'dir-write') return cpHit
     if (cpHit === 'dir-write') return PROTECTED_WRITE_FILES[0] ?? null
   }
-  if (head === 'sed' || head === 'perl' || head === 'ruby') {
-    for (const out of outputTargetsOf(view)) {
-      const hit = resolvedProtectedEntry(out, curDir, cases)
+  if (head === 'sed' && args.some(arg => /^-[a-z]*i/.test(arg) || /^--in-place(?:=|$)/.test(arg))) {
+    for (const operand of operands) {
+      const hit = resolvedProtectedEntry(operand, curDir, cases)
       if (hit) return hit
-    }
-    if (args.some(arg => /^-[a-z]*i/.test(arg) || /^--in-place(?:=|$)/.test(arg))) {
-      for (const operand of operands) {
-        const hit = resolvedProtectedEntry(operand, curDir, cases)
-        if (hit) return hit
-      }
     }
   }
   if (INTERPRETER_HEADS.has(head)) {
-    const modHit = interpreterWriteEntry(view, words.join(' '), curDir, cases)
+    const modHit = interpreterWriteEntry(view, curDir, cases)
     if (modHit && modHit !== 'write') return modHit
   }
   if ((DESTRUCTIVE_HEADS.has(head) && !(head === 'find' && findVerdict(args) === 'read')) || head === 'tee') {
@@ -986,24 +989,12 @@ function scriptFilesTouched(
 
 function interpreterStatementWrites(
   facts: ShellStatementFacts,
-  statement: readonly string[],
   head: string,
-  args: readonly string[],
   curDir: string,
   cases: readonly string[],
 ): boolean {
   if (cases.length === 0 || !INTERPRETER_HEADS.has(head)) return false
-  const stmtText = statement.join(' ')
-  const modHit = interpreterWriteEntry(facts, stmtText, curDir, cases)
-  const pyInfo = facts.pythonModule
-  if ((head === 'node' || head === 'nodejs')
-    && args.some(arg => arg === '--test' || arg === '--test-only' || arg.startsWith('--test=')
-      || arg === '--run' || arg.startsWith('--run='))) {
-    return true
-  }
-  if (pyInfo && !READ_ONLY_PYTHON_MODULES.has(pyInfo.moduleName)) return true
-  if (modHit === 'write' && SCRIPT_WRITE_PRIMITIVE.test(stmtText)) return true
-  return statement.some(w => /^<<-?/.test(w)) && SCRIPT_WRITE_PRIMITIVE.test(facts.rawCommand)
+  return interpreterWriteEntry(facts, curDir, cases) !== null
 }
 
 /** True when one statement may write a protected path. */
@@ -1050,7 +1041,7 @@ function statementMatchesProtectedPolicy(
   if (head === 'git' && args.some(a => a === '--ext-diff')) {
     return true
   }
-  if (interpreterStatementWrites(facts, statement, head, args, curDir, cases)) return true
+  if (interpreterStatementWrites(facts, head, curDir, cases)) return true
   if (writesUnresolvableTarget(facts) && classifyStatement(withoutInputRedirects, curDir, cases) !== 'read') {
     return true
   }

@@ -821,7 +821,11 @@ function modulePositionalOperands(afterModuleArgs: readonly string[]): string[] 
 
 /** Inspect `python`/`python3` `-m <module>` (including attached `-mmod`) write targets. */
 function pythonModuleWriteInfo(args: readonly string[]): PythonModuleWriteInfo | null {
-  const isInlineScript = args.some(arg => arg === '-c' || arg === '--eval')
+  const isInlineScript = args.some(arg => (
+    (!arg.startsWith('--') && /^-[A-Za-z]*c/.test(arg))
+    || arg === '--eval'
+    || arg.startsWith('--eval=')
+  ))
   if (isInlineScript) return null
   let moduleName = ''
   let afterModuleArgs: readonly string[] = []
@@ -991,15 +995,7 @@ function appendStatementTargets(
     return
   }
   const operands = plainOperands(args).filter(operand => !operand.startsWith('-'))
-  if (head === 'sort') {
-    for (const out of sortOutputTargets(args)) targets.push(resolve(out))
-    return
-  }
-  if (head === 'xxd') {
-    const out = xxdRevertOutput(args)
-    if (out !== null) targets.push(resolve(out))
-    return
-  }
+  if (appendReadonlyOutputTargets(head, args, resolve, targets)) return
   if (head === 'curl') {
     appendOutputFlagTargets(args, ['-o', '--output'], resolve, targets)
     return
@@ -1124,25 +1120,83 @@ function appendAwkProgramTargets(
   }
 }
 
-function sortOutputTargets(args: readonly string[]): string[] {
+function appendReadonlyOutputTargets(
+  head: string,
+  args: readonly string[],
+  resolve: (raw: string) => string,
+  targets: string[],
+): boolean {
+  if (head === 'sort' || head === 'base64') {
+    for (const out of dashOOutputTargets(args)) targets.push(resolve(out))
+    return true
+  }
+  if (head === 'uniq') {
+    for (const out of uniqOutputTargets(args)) targets.push(resolve(out))
+    return true
+  }
+  if (head === 'less' || head === 'more') {
+    for (const out of lessOutputTargets(args)) targets.push(resolve(out))
+    return true
+  }
+  if (head === 'xxd') {
+    const out = xxdRevertOutput(args)
+    if (out !== null) targets.push(resolve(out))
+    return true
+  }
+  return false
+}
+
+/** Output targets passed via `-o`/`--output` (stops at `--`; shared by `sort` and `base64`). */
+export function dashOOutputTargets(args: readonly string[]): string[] {
   const out: string[] = []
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i] ?? ''
-    if (arg === '-o' || arg === '--output') {
-      if (args[i + 1]) out.push(args[i + 1] ?? '')
+    if (arg === '--') break
+    if (arg === '-o' || arg === '--output' || /^-[a-zA-Z]*o$/.test(arg)) {
+      if (args[i + 1] !== undefined) out.push(args[i + 1] ?? '')
       i += 1
+    } else if (arg.startsWith('--output=')) {
+      out.push(arg.slice('--output='.length))
+    } else if (/^-[a-zA-Z]*o./.test(arg) && !arg.startsWith('--')) {
+      out.push(arg.slice(arg.indexOf('o') + 1))
+    }
+  }
+  return out
+}
+
+/** Output file operand (2nd positional argument) passed to `uniq`. */
+export function uniqOutputTargets(args: readonly string[]): string[] {
+  const valueFlags = new Set(['-f', '-s', '-w', '--skip-fields', '--skip-chars', '--check-chars'])
+  const operands: string[] = []
+  let afterDoubleDash = false
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i] ?? ''
+    if (!afterDoubleDash && arg === '--') { afterDoubleDash = true; continue }
+    if (!afterDoubleDash && valueFlags.has(arg)) { i += 1; continue }
+    if (!afterDoubleDash && /^--(?:skip-fields|skip-chars|check-chars)=/.test(arg)) continue
+    if (!afterDoubleDash && !arg.startsWith('--') && arg.startsWith('-') && arg.length > 1) {
+      if (/[fsw]$/.test(arg)) i += 1
       continue
     }
-    if (arg.startsWith('--output=')) {
-      const value = arg.slice('--output='.length)
-      if (value) out.push(value)
-      continue
-    }
-    if (arg.startsWith('-') && !arg.startsWith('--') && arg.includes('o')) {
-      const index = arg.indexOf('o')
-      const value = index === arg.length - 1 ? (args[i + 1] ?? '') : arg.slice(index + 1)
-      if (value) out.push(value)
-      if (index === arg.length - 1) i += 1
+    operands.push(arg)
+  }
+  const out = operands[1] ?? ''
+  return out !== '' && out !== '-' ? [out] : []
+}
+
+/** Log output targets passed to `less`/`more` (`-o`, `-O`, `--log-file`, `--LOG-FILE`). */
+export function lessOutputTargets(args: readonly string[]): string[] {
+  const out: string[] = []
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i] ?? ''
+    if (arg === '--') break
+    if (arg === '--log-file' || arg === '--LOG-FILE' || (!arg.startsWith('--') && /^-[a-zA-Z]*[oO]$/.test(arg))) {
+      if (args[i + 1] !== undefined) out.push(args[i + 1] ?? '')
+      i += 1
+    } else if (/^--(?:log-file|LOG-FILE)=/.test(arg)) {
+      out.push(arg.slice(arg.indexOf('=') + 1))
+    } else if (/^-[a-zA-Z]*[oO]./.test(arg) && !arg.startsWith('--')) {
+      out.push(arg.slice(arg.search(/[oO]/) + 1))
     }
   }
   return out
@@ -2597,11 +2651,19 @@ function pipelinesTouchPath(
     return head === 'xargs' || head === 'rm' || head === 'tee' || head === 'sed' || head === 'sh' || head === 'bash'
   })
   if (namesMatched && destructiveStage) return true
-  // A shell that reads its script from a pipe (`printf … | sh`) executes the
-  // producer's stdout as code; reconstruct it or fail closed (BUG-913).
+  // A shell or interpreter reading its script from a pipe executes the
+  // producer's stdout as code; shells are reconstructed or fail closed
+  // (BUG-913), while interpreters fail closed except read-only `json.tool`.
   for (let index = 1; index < stages.length; index += 1) {
     const [first] = shellStatements(stages[index] ?? '')
-    const { head } = unwrapStatementHead(first ?? [])
+    const { head, args } = unwrapStatementHead(first ?? [])
+    if (INTERPRETER_HEADS.has(head)) {
+      if (head === 'python' || head === 'python3') {
+        const pyInfo = pythonModuleWriteInfo(args)
+        if (pyInfo && pyInfo.moduleName === 'json.tool' && !pyInfo.hasExplicitWriteFlag) continue
+      }
+      return true
+    }
     if (!SCRIPT_SHELL_HEADS.has(head)) continue
     if (wrappedShellScript(first ?? []) !== null) continue
     if (index !== 1) return true

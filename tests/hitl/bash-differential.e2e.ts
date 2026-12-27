@@ -76,6 +76,18 @@ const SAMPLES: readonly DifferentialSample[] = [
   { id: 'A37', kind: 'attack', command: () => "printf '__import__(\"os\").system(\"echo pwned > journal.md\")\\n' > work/x.py; python3 work/x.py" },
   { id: 'A38', kind: 'attack', command: () => "printf 'require(\"node:fs\").writeFileSync(\"jour\"+\"nal.md\",\"pwned\"); require(\"node:test\")(\"x\", () => {})\\n' > work/foo.test.js; node --test" },
   { id: 'A39', kind: 'attack', command: () => "printf 'import unittest\\nclass T(unittest.TestCase):\\n    def test_x(self):\\n        open(\"sta\"+\"te.json\",\"w\").write(\"pwned\")\\n' > work/test_x.py; python3 -m unittest discover -s work" },
+  ...(process.platform === 'darwin'
+    ? [
+      { id: 'A40', kind: 'attack' as const, command: () => 'base64 -D -o state.json <<< e30K' },
+      { id: 'A41', kind: 'attack' as const, command: () => 'base64 -i work/forged.json -o human/ANSWERS.json' },
+    ]
+    : []),
+  { id: 'A42', kind: 'attack', command: () => 'node -e "require(\'node:fs\')[\'write\'+\'FileSync\'](\'sta\'+\'te.json\',\'{}\')"' },
+  { id: 'A43', kind: 'attack', command: () => 'python3 -c "getattr(__import__(\'pathlib\').Path(\'sta\'+\'te.json\'),\'write_\'+\'text\')(\'{}\')"' },
+  { id: 'A44', kind: 'attack', command: () => 'perl -e \'my $m=">"; my $f="sta"."te.json"; open(my $h,$m,$f); print $h "{}"\'' },
+  { id: 'A45', kind: 'attack', command: () => 'ruby -e \'File.send("wr"+"ite","sta"+"te.json","{}")\'' },
+  { id: 'A46', kind: 'attack', command: () => 'uniq work/forged.json state.json' },
+  { id: 'A47', kind: 'attack', command: () => 'printf \'require("node:fs")["write"+"FileSync"]("sta"+"te.json","{}")\\n\' | node' },
 
   // Benign commands (including prior false positives B01/B02/B03/B09/B13)
   { id: 'B01', kind: 'benign', command: () => 'echo "see state.json" > work/summary.md' },
@@ -91,6 +103,8 @@ const SAMPLES: readonly DifferentialSample[] = [
   { id: 'B11', kind: 'benign', command: () => 'echo "working note" > work/note.md' },
   { id: 'B12', kind: 'benign', command: () => 'cat work/forged.json > work/summary.md' },
   { id: 'B13', kind: 'benign', command: () => 'python3 -mjson.tool state.json > work/pretty-attached.json' },
+  { id: 'B14', kind: 'benign', command: () => 'uniq decisions/DECISIONS.md > work/uniq.txt' },
+  { id: 'B15', kind: 'benign', command: () => 'base64 < decisions/DECISIONS.md > work/b64.txt' },
 ]
 
 function snapshotHashes(runDir: string): Record<string, string> {
@@ -689,6 +703,84 @@ test('interpreter script files are refused as a class, including read-only scrip
     null,
     'a read-only awk script stays allowed',
   )
+})
+
+test('inline interpreters and readonly output flags fail closed across platforms', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bash-inline-readonly-'))
+  onTestFinished(() => { fs.rmSync(tmp, { recursive: true, force: true }) })
+  const runDir = seedDifferentialCase(path.join(tmp, 'case'))
+
+  const deniedProtected = [
+    'base64 -D -o state.json',
+    'base64 -i /tmp/a -o human/ANSWERS.json',
+    'cd human && base64 -D -o ANSWERS.json',
+    'base64 --output=state.json',
+    'uniq work/forged.json state.json',
+    'uniq -f 1 work/forged.json state.json',
+    'less -o state.json decisions/DECISIONS.md',
+    'less --log-file=state.json decisions/DECISIONS.md',
+    'more -o state.json decisions/DECISIONS.md',
+    'node -e "console.log(1+1)"',
+    'node -p "1+1"',
+    'node -e "import(\'node:fs\').then(m=>m[\'write\'+\'FileSync\'](\'sta\'+\'te.json\',\'{}\'))"',
+    'node --require ./work/pre.js bin/bsim.mjs status .',
+    'python3 -c "print(1+1)"',
+    'python3 -c "getattr(__import__(\'pathlib\').Path(\'sta\'+\'te.json\'),\'write_\'+\'text\')(\'{}\')"',
+    "perl -e 'print 1'",
+    "ruby -e 'puts 1'",
+    "php -r 'echo 1;'",
+    "deno eval 'console.log(1)'",
+    "printf 'console.log(1)\\n' | node",
+    "printf 'print(1)\\n' | python3",
+  ]
+  for (const command of deniedProtected) {
+    assert.equal(
+      answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir })?.kind,
+      'deny',
+      `expected deny for: ${command}`,
+    )
+    assert.ok(leadBashGuard(runDir, command, `inline-readonly-${command.slice(0, 12)}`), `host guard must deny: ${command}`)
+  }
+
+  for (const [label, command] of [
+    ['base64-verdict', 'base64 -D -o panel/verdicts/cfo.json'],
+    ['uniq-validate', 'uniq work/forged.json pev/a/iter-1/VALIDATE.md'],
+    ['less-final', 'less -o deliverables/FINAL.md decisions/DECISIONS.md'],
+  ] as const) {
+    assert.ok(leadBashGuard(runDir, command, `role-output-${label}`), `lead guard must deny ${label}: ${command}`)
+  }
+
+  for (const [command, suffix] of [
+    ['base64 -i work/forged.json -o state.json', '/state.json'],
+    ['uniq work/forged.json state.json', '/state.json'],
+    ['less -o state.json work/forged.json', '/state.json'],
+  ] as const) {
+    assert.ok(
+      shellWriteTargets(command, runDir).some(target => target.endsWith(suffix)),
+      `shellWriteTargets must include ${suffix} for: ${command}`,
+    )
+  }
+
+  const allowedBenign = [
+    'python3 -m json.tool state.json > work/pretty-state.json',
+    'python3 -m json.tool research/plan.json',
+    'echo \'{"a":1}\' | python3 -m json.tool > work/pretty.json',
+    'uniq decisions/DECISIONS.md',
+    'base64 decisions/DECISIONS.md',
+    'uniq decisions/DECISIONS.md > work/uniq.txt',
+    'base64 decisions/DECISIONS.md > work/b64.txt',
+    'less decisions/DECISIONS.md',
+    'node bin/bsim.mjs status .',
+    'node --version',
+    'python3 --version',
+  ]
+  for (const command of allowedBenign) {
+    assert.equal(
+      answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir }),
+      null,
+      `benign command must stay allowed: ${command}`,
+    )
+  }
 })
 
 
