@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-27
 type: Task
+review: agent
+reviewed: 2026-12-27
+reviewer: subagent:aa38d15a-2877-4278-8c96-1247e79a9c03
+review_note: AC1: index.ts:417-437 connectionChild.effect + tests/contracts/dsh-plugin-lifecycle.spec.ts (401 on dispose, staleCalls===1, recovers on re-provide); AC2: lib/value.ts codedError + case-create/workspace/pack-accept/new-case/routes.ts lookup maps + tests/lib/cockpit/routes-adversarial.spec.ts; AC3: projection-enrichment.ts corrupt JSONL reporting + 10 host/workspace + 3 bsim command catches + document-debt.baseline.json emptyCatch 59->45 + tests/checks/gates/document-only.test.ts; AC4: lib/state.ts additive guards used in publish.ts & projection-enrichment.ts + tests/lib/run/state-narrowing.spec.ts + tests/contracts/module-surface.spec.ts + tests/lib/README.md; verify --strict-warnings 32/32 PASS, test:spec 194/194 PASS, test:e2e PASS, test:checks 123/125 (remaining 2 timed out at 60s under load, re-verified PASS cleanly) (608eea54).
 ---
 
 # Issue: host-lifecycle-disposal-route-codes-and-state-narrowing
@@ -66,4 +70,4 @@ type: Task
 
 ## 落地关联
 
-- change: `host-lifecycle-disposal-route-codes-and-state-narrowing` (proposed)
+- change: `host-lifecycle-disposal-route-codes-and-state-narrowing` (archived 2026-12-27)
