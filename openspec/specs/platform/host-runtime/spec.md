@@ -82,6 +82,11 @@ The host plugin SHALL expose `bizsim_enter_case` to a Lead session on a project 
 - **WHEN** a `v2+` case declares `evidence: bp_only` (even with an approved plan) or has a corrupt/symlinked/invalid `frame/GOAL.md` posture, versus `evidence: public_research` with an approved plan
 - **THEN** `webEgressDecision` denies with `BIZSIM_WEB_BP_ONLY` or `BIZSIM_WEB_POSTURE_UNREADABLE`, while `public_research` with an approved plan passes
 
+#### Scenario: Model-facing denial reasons stay self-contained and never recommend host-denied commands
+
+- **WHEN** `PROTECTED_WRITE_FILES`, `webEgressDecision`, or `typed-tools` returns a model-facing denial reason
+- **THEN** the reason omits repository-internal rule IDs and never instructs the agent to execute a command that `caseCliVerdict` denies (such as `bsim research approve`)
+
 ### Requirement: Lead sessions receive a bounded DSH-native case anchor across turns and compaction
 
 When `ctx.systemPrompt` is available, `bizsim-host` SHALL register `bizsim:case-anchor` via `systemPrompt.context({ order: 45, required: true, interpolate: false })`. Bound `lead` sessions SHALL receive a `<= 250 B` `[BizSim Case Anchor]` carrying `run_id`, `phase`, `status`, `iter`, `lang`, conditional `method`/`blocked=1`/`pending`, optional decision/candidate, and `CURRENT.md`; others SHALL receive `''`.

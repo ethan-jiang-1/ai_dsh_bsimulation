@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-27
 type: Task
+review: agent
+reviewed: 2026-12-27
+reviewer: subagent:8d519143-cb8d-4b6d-b048-2692316e5e81
+review_note: AC1: packages/bizsim-pack/scaffold/templates/run/reference/{OWNERS,OPERATIONS-HITL,COMMUNICATION-RULES,COMMUNICATION-ZH,COMMUNICATION-EN}.md + packages/bizsim-pack/src/hitl/egress.ts + packages/bizsim-pack/presets/lead/preset.patch.yml + packages/bizsim-pack/presets/lead/skills/multi-period-cashflow/SKILL.md + packages/bizsim-pack/scaffold/AGENTS.md; AC2: packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md + packages/bizsim-pack/scaffold/templates/run/reference/{OPERATIONS-STATE,EVIDENCE,OPERATIONS,PHASES}.md + packages/bizsim-pack/src/host/typed-tools.ts + openspec/specs/agent/orchestration/spec.md + snapshots/surface/assembled.json + snapshots/session/{lead-short,lead-bsim-init}/ + tests/evidence/{recorded-turn-replay,snapshot-scenarios}.e2e.ts; AC3: tests/contracts/carrier-consistency.spec.ts + tests/contracts/preset-instruction-truth.spec.ts + packages/bizsim-pack/src/hitl/egress.ts; AC4: tools/evidence/surface.ts + checks/gates/surface-source.ts + tests/contracts/presets.spec.ts + checks/release/profile-smoke.ts + tests/checks/gates/surface-source.test.ts + docs/reference/extension-catalog.generated.md
 ---
 
 # Issue: 运行态模型可见面真冲突清零、预算单源与闭集防泄漏
@@ -94,4 +98,4 @@ type: Task
 
 ## 落地关联
 
-- change: `agent-surface-truth-and-leak-guard` (proposed)
+- change: `agent-surface-truth-and-leak-guard` (archived 2026-12-27)

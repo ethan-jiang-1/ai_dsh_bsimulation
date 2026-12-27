@@ -239,7 +239,12 @@ In an active case run, the `lead` preset SHALL have typed tool access to `bizsim
 #### Scenario: Shipped Lead carriers guide typed tool usage cleanly within byte ceilings
 
 - **WHEN** `presets/lead/preset.patch.yml`, Lead inner-loop skills, `scaffold/AGENTS.md`, and worker skills are audited
-- **THEN** every `bizsim_*` reference resolves in `BIZSIM_TYPED_TOOL_NAMES` with Lead carriers guiding `bizsim_state`/`bizsim_calc`/`bizsim_check` alongside `./bin/bsim` CLI mutations, zero `bizsim_*` names appear in worker skills, and resident budgets stay within `lead <= 6200 B`, `totals <= 16500 B`, and `skillCatalog <= 2200 B`
+- **THEN** every `bizsim_*` reference resolves in `BIZSIM_TYPED_TOOL_NAMES` or `BIZSIM_CASE_ENTRY_TOOL_NAME` (`bizsim_enter_case`) with Lead carriers guiding `bizsim_state`/`bizsim_calc`/`bizsim_check`/`bizsim_enter_case` alongside `./bin/bsim` CLI mutations, zero `bizsim_*` names appear in worker skills, and resident budgets enforced from one shared constant source stay within `lead <= 6200 B`, `totals <= 16500 B`, and `skillCatalog <= 2200 B`
+
+#### Scenario: Shipped presets, skills, and manuals stay self-contained and consistent with hard guards
+
+- **WHEN** shipped `presets/` (YAML and Markdown) and `scaffold/` Markdown manuals are audited against `PROTECTED_WRITE_FILES` and user-facing wording rules
+- **THEN** shipped carriers contain zero repository-internal rule/ledger/trigger IDs, retired script names, or internal function signatures, `OWNERS.md` never grants direct Lead writes to protected files, `lead/preset.patch.yml` matches the `deliver` gate-then-close-then-present-then-publish order, and user-facing `text` template blocks omit internal checkpoint/gate jargon and use ASCII `(Recommended)` consistently
 
 ### Requirement: Deterministic bsim projection and scaffold levers automate copy-bound artifacts
 
