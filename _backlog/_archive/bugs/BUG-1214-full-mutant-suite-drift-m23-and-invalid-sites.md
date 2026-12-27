@@ -1,10 +1,14 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-27
 severity: P1
 source: gate
 fix: mutant-anchor-integrity-and-rerun-symlink-coverage
 family: runner-gate-selection-gap
+review: agent
+reviewed: 2026-12-27
+reviewer: subagent:379cdbee-ee59-478d-a7cc-813ac6a9ddf6
+review_note: backlog:prove-red BUG-1214-full-mutant-suite-drift-m23-and-invalid-sites: RED (× every curated mutant anchor resolves uniquely in its target file) -> GREEN (tests/checks/quality/mutants.test.ts :: every curated mutant anchor resolves uniquely in its target file); M23 (in-case symlink without basis snapshots) and M29/M43/M57/M75 restored; full pnpm test:mutants 89/89 killed; mutantAnchorErrors wired into checks/gates/release.ts + checks/mutants/run.ts
 ---
 
 # BUG-1214: 全仓变异测试 5 处失败（M23 存活 + M29/M43/M57/M75 变异点失效）
