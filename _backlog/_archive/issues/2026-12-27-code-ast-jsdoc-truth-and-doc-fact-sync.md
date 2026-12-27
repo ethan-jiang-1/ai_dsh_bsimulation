@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-27
 type: Task
+review: agent
+reviewed: 2026-12-27
+reviewer: subagent:73faa552-9218-4159-99b1-f8034821a81c
+review_note: AC1: checks/gates/static-shapes.ts + tests/checks/gates/static-shapes.test.ts (12 stacked + 2 displaced JSDocs relocated, AST check added); AC2: packages/bizsim-pack/src/lib/brief-core.ts + tests/contracts/state-truthful-types.spec.ts; AC3: checks/gates/static-shapes.ts + checks/gates/verify-no-unknown-casts.ts + packages/bizsim-pack/src/host/typed-tools.ts + packages/bizsim-pack/src/lib/{decisions,pack-id}.ts + packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts + probes/e2e/dom-replay.ts + checks/release/vendor-artifacts.ts; AC4: openspec/rejected/repo.md (R-052 + R-062) + openspec/triggers.md (T-034) + docs/architecture/{run-state,roles-and-pev}.md + docs/engineering/{surfaces,code-discipline,testing}.md + tests/contracts/doc-contract.spec.ts
 ---
 
 # Issue: 代码 AST 悬空 JSDoc / 撒谎类型与工程文档硬事实纠偏及机械防复发
@@ -90,4 +94,4 @@ type: Task
 
 ## 落地关联
 
-- change: `code-ast-jsdoc-truth-and-doc-fact-sync` (proposed)
+- change: `code-ast-jsdoc-truth-and-doc-fact-sync` (archived 2026-12-27)
