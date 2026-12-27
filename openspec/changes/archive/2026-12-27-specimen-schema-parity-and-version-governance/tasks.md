@@ -11,7 +11,7 @@
 
 - [x] 2.1 Real entry: `pnpm verify:fast` (`pack` gate) and `GET /bizsim/projection?specimen=cafe-payback` (via `specimen.spec.ts`)
 - [x] 2.2 Falsifier: Downgrade `specimens/cafe-payback/state.json` to `v12`, set `session_id: 'session-leak'`, and remove/symlink `specimens/`; `checkPack` fails each case (covered by `round8-pack-gate-truth.test.ts`)
-- [ ] 2.3 Independent review, `pnpm verify:closeout`, archive change + issue + research thread, and add `docs/reference/spec-trace.md` proof row
+- [x] 2.3 Independent review (`subagent:a59181de-423e-4848-bea6-ffed21f02b74`, `VERDICT: APPROVED`), `pnpm verify:closeout`, archive change + issue + research thread, and add `docs/reference/spec-trace.md` proof row
 
 ## Delivery Record
 
@@ -22,10 +22,10 @@
 - 失败类: schema drift / pack gate bypass / stale architecture docs
 - 选层理由: `tests/checks/gates/round8-pack-gate-truth.test.ts` exercises `checkPack` directly against isolated filesystem fixtures; `specimen.spec.ts` hits the real `SPECIMEN_GATES` and `crossCheckBrief` runtime; `doc-contract.spec.ts` compares docs straight against `SUPPORTED_SCHEMA_MIN` and `RUN_SCHEMA_VERSION`.
 - 台阶: 2
-- 实际跑了什么: Targeted GREEN pending `pnpm verify:closeout` (`pnpm exec vitest run tests/lib/cockpit/specimen.spec.ts tests/checks/gates/round8-pack-gate-truth.test.ts tests/checks/gates/framework.test.ts tests/checks/gates/repo-gates.test.ts tests/contracts/doc-contract.spec.ts tests/contracts/cockpit-charts-whatif.spec.ts`, `pnpm verify:fast`)
-- 证据坐标: RED `runtime/reports/verify/2026-12-27T02-22-02-767Z.json` (`FAIL pack: specimen cafe-payback run_schema_version is 12, expected current RUN_SCHEMA_VERSION (14)`)
+- 实际跑了什么: `pnpm verify:closeout -- --base 4a3899fc` (`verify --strict-warnings` 32/32, `test:spec` 193/193 / 1959, `test:e2e` 77/77 / 712, `test:checks` 124/124 / 1064), `pnpm build:pack`, targeted vitest (146/146 after coherent-v12 test tweak: `round8-pack-gate-truth.test.ts` 10/10)
+- 证据坐标: RED `runtime/reports/verify/2026-12-27T02-22-02-767Z.json` (`FAIL pack: specimen cafe-payback run_schema_version is 12, expected current RUN_SCHEMA_VERSION (14)`); GREEN `runtime/reports/verify/2026-12-27T02-24-34-310Z.json` (32/32 gates); reviewer `subagent:a59181de-423e-4848-bea6-ffed21f02b74` (`VERDICT: APPROVED`)
 - 先红检查: TRUE RED verified before upgrading `cafe-payback` — `pnpm verify:fast` exited 1 with `FAIL pack: specimen cafe-payback run_schema_version is 12, expected current RUN_SCHEMA_VERSION (14)`
-- 未执行的检查: `pnpm verify:closeout` (pending next step), `pnpm test:mutants` (release/CI baseline), live browser reload check
+- 未执行的检查: `pnpm test:mutants` (release/CI baseline), live browser reload check (no client UI code changed)
 - 删除项: Deleted the synthetic `v13SimState` override in `tests/lib/cockpit/specimen.spec.ts` and stale `v12` / `v7..v12` claims in `docs/architecture/run-state.md` and `docs/architecture/data-and-storage.md`.
 
 ## Deviation Register

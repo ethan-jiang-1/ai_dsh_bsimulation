@@ -113,6 +113,7 @@ block instead of scanning the whole table.
 | platform/distribution | Market index validates against the pinned host and matches the manifest | `tests/checks/release/market-index.test.ts` :: a generated index validates against the pinned host and installs a version |
 | platform/distribution | The install surface is the host's own | `tests/contracts/install-surface.spec.ts` :: README opens its install section with the three host commands |
 | platform/distribution | The repository states the distribution contract | `tests/contracts/distribution-contract.spec.ts` :: 68 names the six axes with an owner each |
+| platform/distribution | Bundled specimens track current RUN_SCHEMA_VERSION and pass all specimen gates | `tests/checks/gates/round8-pack-gate-truth.test.ts` :: checkPack enforces bundled specimen RUN_SCHEMA_VERSION parity and gate validity (Pass -> Fail -> Pass) |
 | platform/host-boundary | The pack imports only public DSH packages | `tests/checks/gates/repo-gates.test.ts` :: host-boundary gate catches a vendor/dsh import |
 | platform/host-boundary | DSH source is a pinned submodule | `tests/checks/gates/framework.test.ts` :: vendor/dsh is a pinned submodule, not tracked source |
 | platform/host-boundary | The host half reads the effective session directory from the public service | `tests/lib/host/host-directory.spec.ts` :: the public working-directory service wins over the session header |

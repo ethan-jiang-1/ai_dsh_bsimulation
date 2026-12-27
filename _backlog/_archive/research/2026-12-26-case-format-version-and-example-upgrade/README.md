@@ -13,7 +13,7 @@ review_note: Settled Q1-Q4 asset tiering, 3-layer version governance, R-028 upgr
 > 消费者：用户委托（2026-12-27）
 > 产出的卡：[2026-12-27-specimen-schema-parity-and-version-governance](../../issues/2026-12-27-specimen-schema-parity-and-version-governance.md)
 > 结论：四类资产分级（随包标杆追平 `RUN_SCHEMA_VERSION`；兼容夹具刻意冻结 `v7`/`v11`；录制快照追平当前；`runtime/` 与历史案件按 `R-028` 禁止静默迁移），三层版本正交治理（`run_schema_version` / 子 schema / `agent_pack`），在既有 `checks/gates/pack.ts` 复用 `resolveBundledSpecimen` + `RUN_SCHEMA_VERSION` 防漂移（零新增门禁）并对齐架构文档 `v7..v14`。
-> 归档：—
+> 归档：2026-12-27
 
 ## 材料
 

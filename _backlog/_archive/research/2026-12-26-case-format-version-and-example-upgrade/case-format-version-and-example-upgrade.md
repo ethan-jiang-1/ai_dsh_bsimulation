@@ -7,17 +7,17 @@ intent: 盘点各类运行例子、随包样本与兼容夹具的 schema/pack �
 
 ## 1. 当前版本现状盘点（2026-12-26 实测）
 
-- **当前运行契约**：`RUN_SCHEMA_VERSION = 14`，`SUPPORTED_SCHEMA_MIN = 7`（见 [state.ts](../../../packages/bizsim-pack/src/lib/state.ts)），当前 pack 版本为 `0.7.3`。
-- **随包只读标杆样本**：[cafe-payback/state.json](../../../packages/bizsim-pack/specimens/cafe-payback/state.json) 为 `v12`（`0.7.3`，`stress_test` / `what-if` / `closed_unpublished`），跳过 `v13` 四向交叉校验与 `v14` 反锚定/口径护栏。
+- **当前运行契约**：`RUN_SCHEMA_VERSION = 14`，`SUPPORTED_SCHEMA_MIN = 7`（见 [state.ts](../../../../packages/bizsim-pack/src/lib/state.ts)），当前 pack 版本为 `0.7.3`。
+- **随包只读标杆样本**：[cafe-payback/state.json](../../../../packages/bizsim-pack/specimens/cafe-payback/state.json) 为 `v12`（`0.7.3`，`stress_test` / `what-if` / `closed_unpublished`），跳过 `v13` 四向交叉校验与 `v14` 反锚定/口径护栏。
 - **本地开发隔离区运行例子（`runtime/default-bsim-workspace/runs/`，共 6 个）**：全部为 `v11`（`0.6.0`–`0.6.2` 产物：`case-coffee-pilot-c2c3`、`case-community-coffee-rollout`、`case-fde-training-chengdu`、`case-game-agent-park`、`case-mindsleap-5m`、`case-opc-support`），均缺 `simulation` 声明及 `v12–v14` 字段，当前打开时触发 `agent pack mismatch`。
 - **E2E 沙盒夹具（`runtime/workspaces/e2e-sandbox/fixtures/`）**：1 个 `v8`（`cockpit-smoke`）+ 4 个 `v11`（`0.5.6`）。
 - **仓库回归夹具与快照**：`tests/fixtures/legacy-homes/v7-case`（`v7`）、`tests/fixtures/consistency-known-bad`（`v11` + 损坏 JSON）、`snapshots/session/lead-bsim-init`（`v14`）。
 
 ## 2. 现有机制与真实缺口
 
-- `bsim accept-pack`（[pack-accept.ts](../../../packages/bizsim-pack/src/lib/pack-accept.ts)）：仅处理同 schema 下的 pack 变更确认。
-- `bsim migrate-case`（[case-ops.ts](../../../packages/bizsim-pack/src/lib/case-ops.ts) 中 `transferCaseIdentity`）：拷出新副本、刷新 `agent_pack` / `run_id` 并写入 `migrated_from`，但**明确保留原 `run_schema_version` 不变**——目前尚无 `v11 → v14` / `v12 → v14` 的 schema 升级机制。
-- **既有硬边界**：[R-028](../../../openspec/rejected/run.md#r-028) 禁止静默原地自动迁移或破坏历史案件审计性；[triggers.md](../../../openspec/triggers.md) 中的 `T-011`、`T-018`、`T-028` 分别控制重开、清理与 schema 基线巡检。
+- `bsim accept-pack`（[pack-accept.ts](../../../../packages/bizsim-pack/src/lib/pack-accept.ts)）：仅处理同 schema 下的 pack 变更确认。
+- `bsim migrate-case`（[case-ops.ts](../../../../packages/bizsim-pack/src/lib/case-ops.ts) 中 `transferCaseIdentity`）：拷出新副本、刷新 `agent_pack` / `run_id` 并写入 `migrated_from`，但**明确保留原 `run_schema_version` 不变**——目前尚无 `v11 → v14` / `v12 → v14` 的 schema 升级机制。
+- **既有硬边界**：[R-028](../../../../openspec/rejected/run.md#r-028) 禁止静默原地自动迁移或破坏历史案件审计性；[triggers.md](../../../../openspec/triggers.md) 中的 `T-011`、`T-018`、`T-028` 分别控制重开、清理与 schema 基线巡检。
 - **防漂移缺口**：目前缺少「提升 `RUN_SCHEMA_VERSION` 或发布时校核随包标杆样本版本」的约束，导致 `v14` 时代新建的随包样本停留在 `v12`。
 
 ## 3. 已定性结论（Q1–Q4，2026-12-27）

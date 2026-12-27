@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-27
 type: Task
+review: agent
+reviewed: 2026-12-27
+reviewer: subagent:a59181de-423e-4848-bea6-ffed21f02b74
+review_note: AC1: packages/bizsim-pack/specimens/cafe-payback/{state.json,RUN_RECORD.md,CURRENT.md} + tests/lib/cockpit/specimen.spec.ts; AC2: checks/gates/pack.ts + tests/checks/gates/round8-pack-gate-truth.test.ts; AC3: docs/architecture/{run-state,data-and-storage}.md + tests/contracts/doc-contract.spec.ts; AC4: R-028 boundary preserved for legacy fixtures and runtime/ cases (specimen-schema-parity-and-version-governance)
 ---
 
 # Issue: 随包标杆样本追平 v14、pack 门禁防漂移与格式版本治理
@@ -63,4 +67,4 @@ type: Task
 
 ## 落地关联
 
-- change: `specimen-schema-parity-and-version-governance` (proposed)
+- change: `specimen-schema-parity-and-version-governance` (archived 2026-12-27)
