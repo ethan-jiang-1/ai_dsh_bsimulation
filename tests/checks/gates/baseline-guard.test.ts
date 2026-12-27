@@ -48,6 +48,11 @@ interface SampleBaselines {
       rules: Record<string, string>
     }>
   }
+  documentDebt: {
+    format: number
+    maxPackLintAllow: number
+    errorSwallowCeilings: Record<string, number>
+  }
 }
 
 /** A dated, owned allowlist entry: the only shape the guards accept. */
@@ -118,6 +123,17 @@ function sampleBaselines(): SampleBaselines {
           },
         },
       ],
+    },
+    documentDebt: {
+      format: 1,
+      maxPackLintAllow: 42,
+      errorSwallowCeilings: {
+        emptyCatch: 59,
+        catchContinue: 6,
+        catchStringSentinel: 7,
+        dotCatchSwallow: 10,
+        uncheckedResponseJsonCast: 0,
+      },
     },
   }
 }
@@ -674,4 +690,67 @@ test('baseline-guard rejects appended oxlint overrides that disable or downgrade
   }
   const problems = baselineRelaxationProblems({ base, current })
   assert.ok(problems.some(line => /override\[1\].*no-unused-vars.*off/.test(line)), problems.join('\n'))
+})
+
+test('baseline-guard protects document-debt.baseline.json and bootstraps only when absent from a valid git base', () => {
+  const base = sampleBaselines()
+
+  const badDebt = structuredClone(base)
+  badDebt.documentDebt = { format: 2, maxPackLintAllow: -1, errorSwallowCeilings: {} }
+  const staticErrs = staticBaselineProblems(badDebt).join('\n')
+  assert.match(staticErrs, /document-debt\.baseline\.json: expected format 1/)
+
+  const relaxed = structuredClone(base)
+  relaxed.documentDebt.maxPackLintAllow = 43
+  relaxed.documentDebt.errorSwallowCeilings.emptyCatch = 60
+  delete relaxed.documentDebt.errorSwallowCeilings.catchContinue
+  const relaxErrs = baselineRelaxationProblems({ base, current: relaxed }).join('\n')
+  assert.match(relaxErrs, /maxPackLintAllow raised 42 -> 43/)
+  assert.match(relaxErrs, /errorSwallowCeilings\.emptyCatch raised 59 -> 60/)
+  assert.match(relaxErrs, /errorSwallowCeilings\.catchContinue removed/)
+
+  const tightened = structuredClone(base)
+  tightened.documentDebt.maxPackLintAllow = 40
+  tightened.documentDebt.errorSwallowCeilings.emptyCatch = 49
+  assert.deepEqual(baselineRelaxationProblems({ base, current: tightened }), [])
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'baseline-guard-doc-debt-'))
+  try {
+    const git = (args: readonly string[]): string => execFileSync('git', args, { cwd: tmp, encoding: 'utf8', stdio: 'pipe' })
+    git(['init'])
+    git(['config', 'user.email', 'test@example.com'])
+    git(['config', 'user.name', 'Test'])
+
+    for (const [key, rel] of Object.entries(BASELINE_PATHS) as Array<[keyof SampleBaselines, string]>) {
+      if (key === 'documentDebt') continue
+      const abs = path.join(tmp, rel)
+      fs.mkdirSync(path.dirname(abs), { recursive: true })
+      fs.writeFileSync(abs, `${JSON.stringify(base[key], null, 2)}\n`, 'utf8')
+    }
+    git(['add', '-A'])
+    git(['commit', '-m', 'pre-document-debt'])
+
+    const debtPath = path.join(tmp, BASELINE_PATHS.documentDebt)
+    fs.mkdirSync(path.dirname(debtPath), { recursive: true })
+    fs.writeFileSync(debtPath, `${JSON.stringify(base.documentDebt, null, 2)}\n`, 'utf8')
+    assert.equal(checkBaselineGuard(tmp, { baseRef: 'HEAD' }).ok, true)
+
+    // Missing coverage-baseline.json at base must NOT be skipped.
+    fs.unlinkSync(path.join(tmp, BASELINE_PATHS.coverage))
+    const missingCov = checkBaselineGuard(tmp, { baseRef: 'HEAD' })
+    assert.equal(missingCov.ok, false)
+    fs.writeFileSync(path.join(tmp, BASELINE_PATHS.coverage), `${JSON.stringify(base.coverage, null, 2)}\n`, 'utf8')
+
+    // Once committed, raising maxPackLintAllow must fail.
+    git(['add', '-A'])
+    git(['commit', '-m', 'with-document-debt'])
+    const raised = structuredClone(base.documentDebt)
+    raised.maxPackLintAllow = 43
+    fs.writeFileSync(debtPath, `${JSON.stringify(raised, null, 2)}\n`, 'utf8')
+    const afterCommit = checkBaselineGuard(tmp, { baseRef: 'HEAD' })
+    assert.equal(afterCommit.ok, false)
+    assert.match(afterCommit.errors.join('\n'), /maxPackLintAllow raised 42 -> 43/)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
 })

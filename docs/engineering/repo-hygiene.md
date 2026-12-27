@@ -118,7 +118,7 @@ in a document regresses the next time someone runs `git add -A`; a rule the
 gate cannot express is a review question, not a rule. `lint:staged` +
 `pnpm verify:commit` run in `pre-commit`; `tools/dev/pre-push.ts` selects fast
 path-scoped local proof on push (opt in to the full matrix locally via
-`pnpm verify:ci`, while CI owns `test:coverage` + `test:mutants`), so feedback
+`pnpm verify:ci`, while CI owns `test:mutants`; `test:coverage` is opt-in manual and default in `release:preflight`, disabled in CI per R-053), so feedback
 arrives before the remote — not in a later cleanup pass.
 
 ## Root layout registry

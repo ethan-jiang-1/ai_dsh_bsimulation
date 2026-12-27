@@ -16,7 +16,16 @@ export const BASELINE_PATHS = {
   mutants: 'checks/mutants/baseline.json',
   complexity: 'checks/quality/complexity-budget.json',
   lintRuleset: LINT_RULESET_BASELINE,
+  documentDebt: 'checks/quality/document-debt.baseline.json',
 } as const
+
+const DOCUMENT_DEBT_SWALLOW_KEYS = [
+  'emptyCatch',
+  'catchContinue',
+  'catchStringSentinel',
+  'dotCatchSwallow',
+  'uncheckedResponseJsonCast',
+] as const
 
 const LINT_RULE_RANK: Readonly<Record<string, number>> = { error: 2, warn: 1, off: 0 }
 
@@ -184,6 +193,29 @@ export interface BaselineBundle {
   mutants?: unknown
   complexity?: unknown
   lintRuleset?: unknown
+  documentDebt?: unknown
+}
+
+function checkStaticDocumentDebt(debt: unknown, errors: string[]): void {
+  if (!isPlainRecord(debt) || debt.format !== 1) {
+    errors.push(`${BASELINE_PATHS.documentDebt}: expected format 1 baseline`)
+    return
+  }
+  const allow = debt.maxPackLintAllow
+  if (typeof allow !== 'number' || !Number.isInteger(allow) || allow < 0) {
+    errors.push(`${BASELINE_PATHS.documentDebt}: maxPackLintAllow must be a non-negative integer`)
+  }
+  const ceilings = isPlainRecord(debt.errorSwallowCeilings) ? debt.errorSwallowCeilings : null
+  if (!ceilings) {
+    errors.push(`${BASELINE_PATHS.documentDebt}: errorSwallowCeilings must be an object`)
+    return
+  }
+  for (const key of DOCUMENT_DEBT_SWALLOW_KEYS) {
+    const val = ceilings[key]
+    if (typeof val !== 'number' || !Number.isInteger(val) || val < 0) {
+      errors.push(`${BASELINE_PATHS.documentDebt}: errorSwallowCeilings.${key} must be a non-negative integer`)
+    }
+  }
 }
 
 function checkStaticLintRuleset(ruleset: unknown, errors: string[]): void {
@@ -211,12 +243,13 @@ function checkStaticLintRuleset(ruleset: unknown, errors: string[]): void {
 }
 
 /** Check static baseline invariants without needing a prior git revision. */
-export function staticBaselineProblems({ coverage, mutants, complexity, lintRuleset }: BaselineBundle = {}): string[] {
+export function staticBaselineProblems({ coverage, mutants, complexity, lintRuleset, documentDebt }: BaselineBundle = {}): string[] {
   const errors: string[] = []
   if (coverage !== undefined) checkStaticCoverage(coverage, errors)
   if (mutants !== undefined) checkStaticMutants(mutants, errors)
   if (complexity !== undefined) checkStaticComplexity(complexity, errors)
   if (lintRuleset !== undefined) checkStaticLintRuleset(lintRuleset, errors)
+  if (documentDebt !== undefined) checkStaticDocumentDebt(documentDebt, errors)
   return errors
 }
 
@@ -476,6 +509,28 @@ function checkLintRulesetRelaxation(baseRaw: unknown, currRaw: unknown, errors: 
   }
 }
 
+function checkDocumentDebtRelaxation(baseRaw: unknown, currRaw: unknown, errors: string[]): void {
+  if (!isPlainRecord(baseRaw) || !isPlainRecord(currRaw)) return
+  const bAllow = numField(baseRaw, 'maxPackLintAllow')
+  const cAllow = numField(currRaw, 'maxPackLintAllow')
+  if (bAllow !== null && cAllow !== null && Number.isInteger(bAllow) && Number.isInteger(cAllow) && cAllow > bAllow) {
+    errors.push(`${BASELINE_PATHS.documentDebt}: maxPackLintAllow raised ${bAllow} -> ${cAllow} (${RELAX_HINT})`)
+  }
+  const baseCeilings = isPlainRecord(baseRaw.errorSwallowCeilings) ? baseRaw.errorSwallowCeilings : {}
+  const currCeilings = isPlainRecord(currRaw.errorSwallowCeilings) ? currRaw.errorSwallowCeilings : {}
+  for (const key of Object.keys(baseCeilings).sort()) {
+    const bVal = numField(baseCeilings, key)
+    const cVal = numField(currCeilings, key)
+    if (cVal === null) {
+      errors.push(`${BASELINE_PATHS.documentDebt}: errorSwallowCeilings.${key} removed (${RELAX_HINT})`)
+      continue
+    }
+    if (bVal !== null && Number.isInteger(bVal) && Number.isInteger(cVal) && cVal > bVal) {
+      errors.push(`${BASELINE_PATHS.documentDebt}: errorSwallowCeilings.${key} raised ${bVal} -> ${cVal} (${RELAX_HINT})`)
+    }
+  }
+}
+
 /** Detect unidirectional relaxation across the active baseline JSON ledgers. */
 export function baselineRelaxationProblems(
   { base = {}, current = {} }: { base?: BaselineBundle; current?: BaselineBundle } = {},
@@ -485,6 +540,7 @@ export function baselineRelaxationProblems(
   checkMutantsRelaxation(base.mutants, current.mutants, errors)
   checkComplexityRelaxation(base.complexity, current.complexity, errors)
   checkLintRulesetRelaxation(base.lintRuleset, current.lintRuleset, errors)
+  checkDocumentDebtRelaxation(base.documentDebt, current.documentDebt, errors)
   return errors
 }
 
@@ -601,6 +657,19 @@ export function parseRelaxGrants(raw: string): {
   }
 }
 
+function isGitPathAbsentAtRef(root: string, ref: string, rel: string): boolean {
+  if (!gitRefExists(root, ref)) return false
+  try {
+    execFileSync('git', ['cat-file', '-e', `${ref}:${rel}`], {
+      cwd: root,
+      stdio: 'ignore',
+    })
+    return false
+  } catch {
+    return true
+  }
+}
+
 /** Repository gate entry: checks static invariants and the delta against a base. */
 export function checkBaselineGuard(
   root: string = repoRoot(),
@@ -638,8 +707,14 @@ export function checkBaselineGuard(
     const gitErrors: string[] = []
     for (const [key, rel] of Object.entries(BASELINE_PATHS) as Array<[keyof BaselineBundle, string]>) {
       const res = readGitJson(root, effectiveBase, rel, rel)
-      if (res.error !== undefined) gitErrors.push(res.error)
-      else base[key] = res.data
+      if (res.error !== undefined) {
+        if (key === 'documentDebt' && isGitPathAbsentAtRef(root, effectiveBase, rel)) {
+          continue
+        }
+        gitErrors.push(res.error)
+      } else {
+        base[key] = res.data
+      }
     }
     if (gitErrors.length > 0) {
       errors.push(...gitErrors)

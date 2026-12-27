@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { collectVendorExperimentalPackages, errorMessage, errorStderrOrMessage, exists, rangeIncludesVersion, spawnCommandAsync, toRootPackageName } from './lib.ts'
 import { readPlatformModules } from '../../tools/build/client.ts'
+import { verifyPackFreshness } from '../../tools/build/pack.ts'
 import { resolveBundledSpecimen } from '../../packages/bizsim-pack/src/cockpit/specimen.ts'
 import { RUN_SCHEMA_VERSION } from '../../packages/bizsim-pack/src/lib/state.ts'
 
@@ -659,6 +660,9 @@ function checkPackStatic(root: string): {
   }
   if (isRegularFile(hostBundle) && /\bexport\s+default\b/.test(fs.readFileSync(hostBundle, 'utf8'))) {
     errors.push('lib/index.js must not contain a default export')
+  }
+  if (isRegularFile(hostBundle) && isRegularFile(cliBundle) && isRegularFile(clientBundle) && isRegularFile(hostTypes)) {
+    errors.push(...verifyPackFreshness(pack))
   }
   const checkClientBundle = isRegularFile(clientEntry) && isRegularFile(clientBundle)
 

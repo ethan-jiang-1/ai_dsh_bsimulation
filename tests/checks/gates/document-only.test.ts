@@ -306,7 +306,12 @@ test('no-silent-error-collapse and no-unchecked-json-deref catch silent collapse
 })
 
 test('checkDocumentOnly enforces the monotonic MAX_PACK_LINT_ALLOW ceiling', () => {
-  assert.ok(Number.isInteger(MAX_PACK_LINT_ALLOW) && MAX_PACK_LINT_ALLOW > 0)
+  const debt = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'checks/quality/document-debt.baseline.json'), 'utf8'),
+  ) as { format: number; maxPackLintAllow: number; errorSwallowCeilings: Record<string, number> }
+  assert.equal(debt.format, 1)
+  assert.equal(MAX_PACK_LINT_ALLOW, debt.maxPackLintAllow)
+  assert.deepEqual(ERROR_SWALLOW_CEILINGS, debt.errorSwallowCeilings)
   assert.equal(checkDocumentOnly(ROOT).ok, true)
   const strict = checkDocumentOnly(ROOT, { maxPackLintAllow: 1 })
   assert.equal(strict.ok, false)

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs'
+import { createHash } from 'node:crypto'
 import { createRequire, isBuiltin } from 'node:module'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -15,6 +16,108 @@ const DEFAULT_PACK = path.join(ROOT, 'packages/bizsim-pack')
 const require = createRequire(path.join(ROOT, 'package.json'))
 const DSH_EXTERNAL = /^@deepseek-ai\//
 const EXPECTED_LIB_JS = new Set(['index.js', 'bsim-cli.js', 'client.js'])
+/** Local build freshness manifest stored inside `lib/`; excluded from npm tarballs. */
+export const BUILD_MANIFEST_FILE = '.build-manifest.json'
+
+export interface PackBuildManifest {
+  readonly version: 1
+  readonly inputsDigest: string
+  readonly outputsDigest: string
+}
+
+function walkRelFiles(baseDir: string, relPrefix: string, predicate: (rel: string) => boolean, out: string[]): void {
+  const dir = relPrefix === '' ? baseDir : path.join(baseDir, relPrefix)
+  if (!fs.existsSync(dir)) return
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === '.DS_Store') continue
+    const rel = relPrefix === '' ? entry.name : `${relPrefix}/${entry.name}`
+    if (entry.isDirectory()) {
+      walkRelFiles(baseDir, rel, predicate, out)
+    } else if (entry.isFile() && predicate(rel)) {
+      out.push(rel)
+    }
+  }
+}
+
+function digestRelFiles(packDir: string, rels: readonly string[]): string {
+  const hash = createHash('sha256')
+  for (const rel of [...rels].sort((a, b) => a.localeCompare(b))) {
+    hash.update(rel)
+    hash.update('\0')
+    hash.update(createHash('sha256').update(fs.readFileSync(path.join(packDir, rel))).digest('hex'))
+    hash.update('\n')
+  }
+  return hash.digest('hex')
+}
+
+function collectPackInputFiles(packDir: string): string[] {
+  const files: string[] = []
+  walkRelFiles(packDir, 'src', rel => rel.endsWith('.ts') && !rel.startsWith('src/client/'), files)
+  walkRelFiles(packDir, 'scripts', rel => rel.endsWith('.ts') || rel === 'scripts/bsim/cli.mjs', files)
+  // Exclude package.json so manifest-only edits (checked separately by checkPack) do not falsely invalidate built JS/d.ts.
+  for (const single of ['tsconfig.host.json', 'host-env.d.ts']) {
+    if (fs.existsSync(path.join(packDir, single)) && fs.statSync(path.join(packDir, single)).isFile()) {
+      files.push(single)
+    }
+  }
+  return files
+}
+
+function collectPackOutputFiles(packDir: string): string[] {
+  const files: string[] = []
+  for (const rel of ['lib/index.js', 'lib/bsim-cli.js', 'lib/client.js']) {
+    const abs = path.join(packDir, rel)
+    if (fs.existsSync(abs) && fs.statSync(abs).isFile()) files.push(rel)
+  }
+  walkRelFiles(packDir, 'lib/types', rel => rel.endsWith('.d.ts'), files)
+  return files
+}
+
+/**
+ * Compute deterministic SHA-256 digests over host/CLI/dts build inputs and outputs.
+ * @param packDir - Path to `packages/bizsim-pack`.
+ */
+export function computePackBuildManifest(packDir: string): PackBuildManifest {
+  return {
+    version: 1,
+    inputsDigest: digestRelFiles(packDir, collectPackInputFiles(packDir)),
+    outputsDigest: digestRelFiles(packDir, collectPackOutputFiles(packDir)),
+  }
+}
+
+/**
+ * Verify that `lib/.build-manifest.json` exists and matches live host/CLI/dts inputs and outputs.
+ * @param packDir - Path to `packages/bizsim-pack`.
+ */
+export function verifyPackFreshness(packDir: string): string[] {
+  const manifestPath = path.join(packDir, 'lib', BUILD_MANIFEST_FILE)
+  if (!fs.existsSync(manifestPath) || !fs.statSync(manifestPath).isFile()) {
+    return [`pack: missing lib/${BUILD_MANIFEST_FILE}; run pnpm build:pack`]
+  }
+  let saved: unknown
+  try {
+    saved = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error)
+    return [`pack: invalid lib/${BUILD_MANIFEST_FILE} (${msg}); run pnpm build:pack`]
+  }
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
+    return [`pack: lib/${BUILD_MANIFEST_FILE} must be a JSON object; run pnpm build:pack`]
+  }
+  const rec = saved as { version?: unknown; inputsDigest?: unknown; outputsDigest?: unknown }
+  if (rec.version !== 1 || typeof rec.inputsDigest !== 'string' || typeof rec.outputsDigest !== 'string') {
+    return [`pack: lib/${BUILD_MANIFEST_FILE} has unsupported schema; run pnpm build:pack`]
+  }
+  const live = computePackBuildManifest(packDir)
+  const errors: string[] = []
+  if (live.inputsDigest !== rec.inputsDigest) {
+    errors.push('pack: lib/{index.js,bsim-cli.js,types/**} is stale against host/CLI inputs; run pnpm build:pack')
+  }
+  if (live.outputsDigest !== rec.outputsDigest) {
+    errors.push(`pack: lib/{index.js,bsim-cli.js,client.js,types/**} outputs differ from lib/${BUILD_MANIFEST_FILE}; run pnpm build:pack`)
+  }
+  return errors
+}
 
 interface PackBuildOptions {
   readonly packDir: string
@@ -190,6 +293,10 @@ async function verifyPackOutputs(
   if (actualClient !== resolvedClient) {
     throw new Error('pack: lib/client.js is stale against src/client/**; run pnpm build:pack')
   }
+  const freshnessErrors = verifyPackFreshness(packDir)
+  if (freshnessErrors.length > 0) {
+    throw new Error(freshnessErrors.join('; '))
+  }
 }
 
 /**
@@ -219,6 +326,8 @@ export async function buildPack(options: { packDir?: string; check?: boolean } =
     cleanup()
   }
   fs.writeFileSync(path.join(libDir, 'client.js'), clientCode, 'utf8')
+  const manifest = computePackBuildManifest(packDir)
+  fs.writeFileSync(path.join(libDir, BUILD_MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
   await verifyPackOutputs(packDir, { expectedClient: clientCode })
 }
 

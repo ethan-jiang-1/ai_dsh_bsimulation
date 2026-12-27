@@ -572,7 +572,7 @@ check_ready() {
 
 ensure_pack_lib() {
   [ -f "$ROOT/tools/build/pack.ts" ] && [ -f "$PACK/src/index.ts" ] || return 0
-  if [ -f "$PACK/lib/index.js" ] && [ -f "$PACK/lib/bsim-cli.js" ] && [ -f "$PACK/lib/client.js" ]; then
+  if node "$ROOT/tools/build/pack.ts" --check --quiet >/dev/null 2>&1; then
     return 0
   fi
   say "building packages/bizsim-pack/lib/ (pnpm build:pack)"

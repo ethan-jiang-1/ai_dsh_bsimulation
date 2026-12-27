@@ -129,6 +129,28 @@ test('checkPack rejects missing/stale client bundle and baseline, malformed, or 
     assert.match(stale.errors.join('; '), /lib\/client\.js is stale.*pnpm build:/)
     fs.writeFileSync(constantsPath, origConstants)
 
+    // 1b. Mutate host entry src/index.ts or CLI entry scripts/bsim/cli-main.ts without rebuilding -> RED
+    for (const rel of ['src/index.ts', 'scripts/bsim/cli-main.ts'] as const) {
+      const target = path.join(tmp, 'packages/bizsim-pack', rel)
+      const orig = fs.readFileSync(target, 'utf8')
+      fs.writeFileSync(target, `${orig}\n// stale-edit\n`)
+      const staleHost = checkPack(tmp)
+      assert.equal(staleHost.ok, false, `stale ${rel} must fail checkPack`)
+      assert.match(staleHost.errors.join('; '), /is stale against host\/CLI inputs; run pnpm build:pack/)
+      fs.writeFileSync(target, orig)
+    }
+
+    // 1c. Missing .build-manifest.json fails closed, and package.json#files excludes it from tarballs
+    const manifestPath = path.join(tmp, 'packages/bizsim-pack/lib/.build-manifest.json')
+    const origManifest = fs.readFileSync(manifestPath, 'utf8')
+    fs.unlinkSync(manifestPath)
+    const missingManifest = checkPack(tmp)
+    assert.equal(missingManifest.ok, false, 'missing .build-manifest.json must fail checkPack')
+    assert.match(missingManifest.errors.join('; '), /missing lib\/\.build-manifest\.json; run pnpm build:pack/)
+    fs.writeFileSync(manifestPath, origManifest)
+    const shippedPkg = JSON.parse(fs.readFileSync(path.join(tmp, 'packages/bizsim-pack/package.json'), 'utf8')) as { files?: string[] }
+    assert.ok(!(shippedPkg.files ?? []).some(entry => entry.includes('build-manifest')), 'tarball files must exclude .build-manifest.json')
+
     // 2. Missing lib/client.js -> RED
     const bundlePath = path.join(tmp, 'packages/bizsim-pack/lib/client.js')
     const origBundle = fs.readFileSync(bundlePath, 'utf8')

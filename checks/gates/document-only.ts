@@ -3,6 +3,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { parseTsSourceFile } from './ts-ast.ts'
 
@@ -43,8 +44,6 @@ export const PACK_META_FILES = new Set([
 
 export const ALLOW: Record<string, Array<{ id: string }>> = {}
 
-export const MAX_PACK_LINT_ALLOW = 42
-
 export type ErrorSwallowKind =
   | 'emptyCatch'
   | 'catchContinue'
@@ -52,14 +51,64 @@ export type ErrorSwallowKind =
   | 'dotCatchSwallow'
   | 'uncheckedResponseJsonCast'
 
-/** Downward-only live ceilings for error-swallowing patterns in `packages/bizsim-pack/{src,scripts}`. */
-export const ERROR_SWALLOW_CEILINGS: Readonly<Record<ErrorSwallowKind, number>> = {
-  emptyCatch: 59,
-  catchContinue: 6,
-  catchStringSentinel: 7,
-  dotCatchSwallow: 10,
-  uncheckedResponseJsonCast: 0,
+const ERROR_SWALLOW_KEYS: readonly ErrorSwallowKind[] = [
+  'emptyCatch',
+  'catchContinue',
+  'catchStringSentinel',
+  'dotCatchSwallow',
+  'uncheckedResponseJsonCast',
+]
+
+const DOCUMENT_DEBT_BASELINE_PATH = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../quality/document-debt.baseline.json',
+)
+
+interface DocumentDebtBaseline {
+  readonly maxPackLintAllow: number
+  readonly errorSwallowCeilings: Readonly<Record<ErrorSwallowKind, number>>
 }
+
+function loadDocumentDebtBaseline(filePath: string): DocumentDebtBaseline {
+  if (!fs.existsSync(filePath)) {
+    throw new Error(`document-only: missing debt baseline ${filePath}`)
+  }
+  const parsed: unknown = JSON.parse(fs.readFileSync(filePath, 'utf8'))
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`document-only: ${filePath} must be a JSON object`)
+  }
+  const rec = parsed as Record<string, unknown>
+  if (rec.format !== 1) {
+    throw new Error(`document-only: ${filePath} must declare format: 1`)
+  }
+  if (typeof rec.maxPackLintAllow !== 'number' || !Number.isInteger(rec.maxPackLintAllow) || rec.maxPackLintAllow < 0) {
+    throw new Error(`document-only: ${filePath} maxPackLintAllow must be a non-negative integer`)
+  }
+  const rawCeilings = rec.errorSwallowCeilings
+  if (!rawCeilings || typeof rawCeilings !== 'object' || Array.isArray(rawCeilings)) {
+    throw new Error(`document-only: ${filePath} errorSwallowCeilings must be an object`)
+  }
+  const ceilingsRec = rawCeilings as Record<string, unknown>
+  const ceilings = {} as Record<ErrorSwallowKind, number>
+  for (const key of ERROR_SWALLOW_KEYS) {
+    const val = ceilingsRec[key]
+    if (typeof val !== 'number' || !Number.isInteger(val) || val < 0) {
+      throw new Error(`document-only: ${filePath} errorSwallowCeilings.${key} must be a non-negative integer`)
+    }
+    ceilings[key] = val
+  }
+  return {
+    maxPackLintAllow: rec.maxPackLintAllow,
+    errorSwallowCeilings: ceilings,
+  }
+}
+
+const DOCUMENT_DEBT = loadDocumentDebtBaseline(DOCUMENT_DEBT_BASELINE_PATH)
+
+export const MAX_PACK_LINT_ALLOW = DOCUMENT_DEBT.maxPackLintAllow
+
+/** Downward-only ceilings for error-swallowing patterns in `packages/bizsim-pack/{src,scripts}` (from `document-debt.baseline.json`). */
+export const ERROR_SWALLOW_CEILINGS: Readonly<Record<ErrorSwallowKind, number>> = DOCUMENT_DEBT.errorSwallowCeilings
 
 const CATCH_SENTINEL_STRING_RE = /^(?:unknown|none|null|n\/a|na|error|unavailable|unreadable|missing|draft)$/i
 
