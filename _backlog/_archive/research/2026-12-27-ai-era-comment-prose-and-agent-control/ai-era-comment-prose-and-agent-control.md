@@ -10,7 +10,7 @@ intent: 经独立红蓝对抗、源码逐行复核、逃逸历史考古、ACH �
 > - 实测基线、AST 标定与逃逸历史考古见 [2026-12-27-repo-three-plane-audit.md](2026-12-27-repo-three-plane-audit.md)；
 > - 独立红蓝对抗逐条裁决、ACH 证伪矩阵、事前验尸与动手前验真门槛见 [2026-12-27-red-blue-adjudication-and-validation.md](2026-12-27-red-blue-adjudication-and-validation.md)。
 > 输入触发源：`~/pstack/_faq_on_digested/08_why-no-comments/answer.md` + 2024–2026 低质量注释与 Agent 控制研究 + `vendor/dsh` 源码实读。
-> 本轮性质：已完成只读调研与对抗打磨，研究题已定性并产出两张 `待落地` Issue（[2026-12-27-agent-surface-truth-and-leak-guard](../../issues/2026-12-27-agent-surface-truth-and-leak-guard.md)、[2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync](../../_archive/issues/2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync.md)）；本材料仍不直接授权代码改动，未修改产品代码、测试、`openspec/` 或 `docs/`。
+> 本轮性质：已完成只读调研与对抗打磨，研究题已定性并产出两张 `待落地` Issue（[2026-12-27-agent-surface-truth-and-leak-guard](../../issues/2026-12-27-agent-surface-truth-and-leak-guard.md)、[2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync](../../issues/2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync.md)）；本材料仍不直接授权代码改动，未修改产品代码、测试、`openspec/` 或 `docs/`。
 
 ---
 
@@ -46,7 +46,7 @@ intent: 经独立红蓝对抗、源码逐行复核、逃逸历史考古、ACH �
 
 ### 1.2 AI 编码时代的“坏注释”九类谱系（经本仓实测校准）
 
-融合学术实证、Poteto `comment-sicko`、DSH [`dsh-prose-standard`](../../../vendor/dsh/.agents/skills/dsh-prose-standard/SKILL.md) / [`dsh-trim-cot-leakage`](../../../vendor/dsh/.agents/skills/dsh-trim-cot-leakage/SKILL.md) 与本仓实证，将坏注释按对 Agent 毒性拆成 **9 类**：
+融合学术实证、Poteto `comment-sicko`、DSH [`dsh-prose-standard`](../../../../vendor/dsh/.agents/skills/dsh-prose-standard/SKILL.md) / [`dsh-trim-cot-leakage`](../../../../vendor/dsh/.agents/skills/dsh-trim-cot-leakage/SKILL.md) 与本仓实证，将坏注释按对 Agent 毒性拆成 **9 类**：
 
 | 等级 | 坏注释类别 | 典型长相（含本仓真例） | 对 AI Agent 的真实危害 | 正确处置 |
 |---|---|---|---|---|
@@ -62,8 +62,8 @@ intent: 经独立红蓝对抗、源码逐行复核、逃逸历史考古、ACH �
 
 ### 1.3 必须守住的“承重白名单”（DSH 反过纠红线）
 
-按 [`dsh-prose-standard`](../../../vendor/dsh/.agents/skills/dsh-prose-standard/SKILL.md) 与 [`dsh-trim-cot-leakage`](../../../vendor/dsh/.agents/skills/dsh-trim-cot-leakage/SKILL.md)，以下 5 类文字**严禁因“追求极简”被盲删**：
-1. **局部完整契约与安全边界**：如 [credentials.ts](../../../packages/bizsim-pack/src/host/credentials.ts) L1–39、`src/hitl/egress.ts` 围栏边界，以及 `doc-contract.spec.ts:435-451` 锁定的跨载体单卡检查点声明（`dsh-prose-standard:45` 明确允许基本契约事实在用处局部重申）。
+按 [`dsh-prose-standard`](../../../../vendor/dsh/.agents/skills/dsh-prose-standard/SKILL.md) 与 [`dsh-trim-cot-leakage`](../../../../vendor/dsh/.agents/skills/dsh-trim-cot-leakage/SKILL.md)，以下 5 类文字**严禁因“追求极简”被盲删**：
+1. **局部完整契约与安全边界**：如 [credentials.ts](../../../../packages/bizsim-pack/src/host/credentials.ts) L1–39、`src/hitl/egress.ts` 围栏边界，以及 `doc-contract.spec.ts:435-451` 锁定的跨载体单卡检查点声明（`dsh-prose-standard:45` 明确允许基本契约事实在用处局部重申）。
 2. **现在时反事实回归钉子与可解析 `(BUG-NNN)` 溯源尾巴**：如 `brief-core.ts:63-64`、`final.ts:48-50`、`dom-replay.ts:1596-1598`（正文完整说明“缺 X 则导致 Y”，`(BUG-NNN)` 可经 `ledger.json` + `pnpm backlog:history` 在 `HEAD` 解析）。
 3. **外部平台/依赖/宿主怪癖与实测标定常数**：如 `static-shapes.ts:103-110` 的 `4.5s -> 1.25s` 实测缓存依据。
 4. **运行态生命周期词与 Layer-1 公开出口契约**：`no longer exists` / `previously saved` 指运行态而非代码修改史；`package.json#exports` 与 `src/client/contract/` 跨模块契约 JSDoc 承重。
@@ -77,11 +77,11 @@ intent: 经独立红蓝对抗、源码逐行复核、逃逸历史考古、ACH �
 |---|---|---|---|---|---|---|
 | **1. 反影子散文 + 独立对抗审查派**<br>Poteto `pstack` | 不可执行文字皆为腐化源；**平时 0 token、犯错毫秒硬红灯** | 默认有罪：`comment-sicko` 清噪音、自家意外标 `MUST KILL` 逼重构或升维 | 极简 `SKILL.md`，`no-prose` 删废话规则，规则下沉脚本/类型 | 强烈反动码前重 Spec（*the best spec is code*），历史归 git/PR + `/why` | 依赖强类型+干净 PR；“编不了也删”拆现场警示牌；对负空间决策与多角色治理表达不足 | **借**：供词探测、独立新鲜视角审、约束优先编码；**不借**：删 OpenSpec、编不了也删警示牌 |
 | **2. Harness Engineering + 自动 GC 派**<br>OpenAI Codex (Lopopolo 2026) / Factory.ai | 代码免费后，瓶颈是 **Harness 与 Agent Legibility**；靠自动 GC 对抗熵增 | 机械可检黄金原则优先于人肉注释 | `AGENTS.md` 只做精炼目录；环境就绪度决定 Agent 上限 | 活文档与代码同地化，周期性 GC 清理漂移文档 | 自动 GC 需极高测试网置信度，否则清理 PR 自身引入回归 | **借**：周期性事实漂移清理（对齐 `T-028`）与 AST 结构巡检；**不借**：无门禁自动改代码 PR |
-| **3. 上下文工程 + 长程原语 + 删拐杖派**<br>Anthropic / Boris Cherny (`CLAUDE.md`) / HumanLayer (RPI+FIC) | 上下文是有限 RAM，长会话必 Context Rot；**Agent = Model + Harness** | 工具描述即契约；警惕上下文噪音 | **频繁主动压缩（FIC）**、按需加载、**Delete Protocol** 随模型升级消融删旧拐杖 | 轻量阶段交接状态（JSON 优于自由散文），RPI 控在智能区 | 无硬门禁时 `CLAUDE.md` 易堆积冲突规则 | **借**：`Stress-test & Strip` 须配 L3.5 `repeat >= 3` 消融；已落于 [agent-eval-and-harness.md](../../../openspec/policies/agent-eval-and-harness.md) |
+| **3. 上下文工程 + 长程原语 + 删拐杖派**<br>Anthropic / Boris Cherny (`CLAUDE.md`) / HumanLayer (RPI+FIC) | 上下文是有限 RAM，长会话必 Context Rot；**Agent = Model + Harness** | 工具描述即契约；警惕上下文噪音 | **频繁主动压缩（FIC）**、按需加载、**Delete Protocol** 随模型升级消融删旧拐杖 | 轻量阶段交接状态（JSON 优于自由散文），RPI 控在智能区 | 无硬门禁时 `CLAUDE.md` 易堆积冲突规则 | **借**：`Stress-test & Strip` 须配 L3.5 `repeat >= 3` 消融；已落于 [agent-eval-and-harness.md](../../../../openspec/policies/agent-eval-and-harness.md) |
 | **4. 极简循环 + 机械背压派**<br>Geoffrey Huntley (Ralph) / Compound Engineering | 一循环一原子任务，状态落盘；**用恰到好处的 Backpressure 逼敛** | 靠编译/类型/测试背压替代文字叮嘱 | 新鲜上下文重启，重复失败时立路牌并沉淀进底座 | 极薄任务清单 + 轻量 `specs/` | **背压金发姑娘困境**：太松漏幻觉，太慢把循环憋死 | **警示**：本仓 12 月连治三轮收尾慢（`R-061`），绝不叠慢门禁或自然语言正则门禁（`R-050`） |
 | **5. 锚定式 Spec 治理派（SDD 进化版）**<br>OpenSpec / Kiro / Fowler–Böckeler 反思 | 否定瀑布 Spec-first 与 Markdown 疲劳，坚持轻量 **Spec-anchored** 活契约 | 不直接管代码行级注释 | 契约锚定模型输入输出 | Spec 与代码/测试双向绑定，小改动避免杀鸡用牛刀 | 易长出“双审税”与文档自重；权威文档自身仍可能漂移（如本仓 `R-052`） | **本仓骨架**：四象限 `openspec/` 保留并按 `T-028` 定期纠偏 |
-| **6. 结构化任务图 + 多代理工厂派**<br>Steve Yegge (Beads / Gas Town) | Git+SQLite 任务图驱动大吞吐多代理工厂 | 吞吐优先，轻代码行级洁癖 | 编排层管记忆与多代理分工 | 依赖图替代线性文档 | 无紧致验证网极易雪崩产出大规模 slop | **反面警示**：高信任商业决策系统严禁盲目放大多代理吞吐（[R-014](../../../openspec/rejected/agent.md#r-014)） |
-| **7. DSH 原生契约派（本仓宿主）**<br>`vendor/dsh`（DeepSeek Harness） | **全插件 Cordis 类型化 Harness + 完整命题契约散文 + 反 CoT 泄漏 + 模型可见 ⟺ 已记日志** | 出口强制 JSDoc（`verify-export-jsdoc`）+ `dsh-prose-standard`（完整命题、具体术语）+ `dsh-trim-cot-leakage`（`HEAD` 可解析一票测试 + 8 类 CoT 清理） | [`P.1`](../../../vendor/dsh/docs/core-guidelines/prompt.md)（自有单工具写进 schema，**跨工具编排与外部/宿主工具规则留系统提示词**）、`spill-policy`、`tool-result-pruner`、`dsh-llm-replay` | C++ Core Guidelines 式规则 `G.1–G.8`（`G.3` 可检必配门禁、`G.7` 边界转域类型、`G.8` 非法态不可表示）；Agent Notes 冻结归档 | 全量照搬 100% 覆盖与双语逐句同步会让插件仓超载 | **本仓血脉**：与 Poteto 构成“向下压实 × 向上保真”双刃剪 |
+| **6. 结构化任务图 + 多代理工厂派**<br>Steve Yegge (Beads / Gas Town) | Git+SQLite 任务图驱动大吞吐多代理工厂 | 吞吐优先，轻代码行级洁癖 | 编排层管记忆与多代理分工 | 依赖图替代线性文档 | 无紧致验证网极易雪崩产出大规模 slop | **反面警示**：高信任商业决策系统严禁盲目放大多代理吞吐（[R-014](../../../../openspec/rejected/agent.md#r-014)） |
+| **7. DSH 原生契约派（本仓宿主）**<br>`vendor/dsh`（DeepSeek Harness） | **全插件 Cordis 类型化 Harness + 完整命题契约散文 + 反 CoT 泄漏 + 模型可见 ⟺ 已记日志** | 出口强制 JSDoc（`verify-export-jsdoc`）+ `dsh-prose-standard`（完整命题、具体术语）+ `dsh-trim-cot-leakage`（`HEAD` 可解析一票测试 + 8 类 CoT 清理） | [`P.1`](../../../../vendor/dsh/docs/core-guidelines/prompt.md)（自有单工具写进 schema，**跨工具编排与外部/宿主工具规则留系统提示词**）、`spill-policy`、`tool-result-pruner`、`dsh-llm-replay` | C++ Core Guidelines 式规则 `G.1–G.8`（`G.3` 可检必配门禁、`G.7` 边界转域类型、`G.8` 非法态不可表示）；Agent Notes 冻结归档 | 全量照搬 100% 覆盖与双语逐句同步会让插件仓超载 | **本仓血脉**：与 Poteto 构成“向下压实 × 向上保真”双刃剪 |
 
 ---
 
@@ -111,9 +111,9 @@ intent: 经独立红蓝对抗、源码逐行复核、逃逸历史考古、ACH �
 
 ## 5. 定性与立卡落点（已转出两张 `待落地` Issue）
 
-上述四轨分流与 `PM-1..PM-4` 标定已完成收口，并按 [issues-to-openspec](../../../openspec/methods/issues-to-openspec.md) 与 `R-049` 拆分为两张边界独立的 `待落地` Issue（Track 0 永久驳回，Track 3 锁入带 key L3.5 `repeat >= 3` 对照消融前置门槛，暂不立卡）：
+上述四轨分流与 `PM-1..PM-4` 标定已完成收口，并按 [issues-to-openspec](../../../../openspec/methods/issues-to-openspec.md) 与 `R-049` 拆分为两张边界独立的 `待落地` Issue（Track 0 永久驳回，Track 3 锁入带 key L3.5 `repeat >= 3` 对照消融前置门槛，暂不立卡）：
 
 1. **Track 1A（Plane 2 活体矛盾 + 闭集防泄漏 + 预算单源）**：[2026-12-27-agent-surface-truth-and-leak-guard](../../issues/2026-12-27-agent-surface-truth-and-leak-guard.md)（`agent/orchestration`, `platform/host-runtime`，建议顺序 #2）。
-2. **Track 1B + Track 2（Plane 1 AST 悬空 JSDoc / `brief-core` 撒谎类型 / 封闭令牌与死 `.mjs` 锁 + Plane 3 硬事实对齐）**：[2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync](../../_archive/issues/2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync.md)（`skip_specs` + `x-conforms-to`，`seam: gate`，建议顺序 #1，零模型与录像风险）。
+2. **Track 1B + Track 2（Plane 1 AST 悬空 JSDoc / `brief-core` 撒谎类型 / 封闭令牌与死 `.mjs` 锁 + Plane 3 硬事实对齐）**：[2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync](../../issues/2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync.md)（`skip_specs` + `x-conforms-to`，`seam: gate`，建议顺序 #1，零模型与录像风险）。
 
 待两张 Issue 均落地并归档后，按研究棚规则在同一 closeout sweep 中通过 `pnpm research:archive` 归档本目录。

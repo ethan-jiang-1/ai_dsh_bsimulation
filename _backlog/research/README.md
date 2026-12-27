@@ -91,7 +91,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-27-ai-era-comment-prose-and-agent-control/](2026-12-27-ai-era-comment-prose-and-agent-control/README.md) | 对照 pstack 08_why-no-comments、AI 时代低质量注释研究与主流 Agent 控制流派（含 DSH），本仓传统代码、智能体提示词/配置与流程文档三层现状如何，应汲取什么、警惕什么？ | [2026-12-27-agent-surface-truth-and-leak-guard](../issues/2026-12-27-agent-surface-truth-and-leak-guard.md) · [2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync](../_archive/issues/2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync.md) | 3 份 |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 

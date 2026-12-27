@@ -21,10 +21,11 @@
 改为题名目录：单材料题的目录名与材料名同 stem——stem 就是这轮研究的档案标识，改名会丢引用。
 唯一例外是 `bizsim-harness-gap/`，它本来就没有日期前缀，保留原名。
 
-## 新归档（3）
+## 新归档（4）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
+| [2026-12-27-ai-era-comment-prose-and-agent-control/](2026-12-27-ai-era-comment-prose-and-agent-control/README.md) · 对照 pstack 08_why-no-comments、AI 时代低质量注释研究与主流 Agent 控制流派（含 DSH），本仓传统代码、智能体提示词/配置与流程文档三层现状如何，应汲取什么、警惕什么？ | 对照 pstack 08_why-no-comments、AI 时代低质量注释研究与主流 Agent 控制流派（含 DSH），本仓传统代码、智能体提示词/配置与流程文档三层现状如何，应汲取什么、警惕什么？ | 3 份 | [2026-12-27-agent-surface-truth-and-leak-guard](../issues/2026-12-27-agent-surface-truth-and-leak-guard.md) · [2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync](../issues/2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync.md) | 2026-12-27 |
 | [2026-12-26-case-format-version-and-example-upgrade/](2026-12-26-case-format-version-and-example-upgrade/README.md) · 如何治理存量运行例子与随包样本的版本脱节，并制定今后输出格式、版本演进与防漂移计划？ | 如何治理存量运行例子与随包样本的版本脱节，并制定今后输出格式、版本演进与防漂移计划？ | [现状与议题](2026-12-26-case-format-version-and-example-upgrade/case-format-version-and-example-upgrade.md) | — | 2026-12-27 |
 | [2026-12-26-shape-issue-consolidation-audit/](2026-12-26-shape-issue-consolidation-audit/README.md) · 7 张推敲中 issue 如何压成尽量少、且不违背 capability / review 边界的 issue 结构？哪些「死代码/死分支」说法经复查不成立、哪些改动会破坏 v7..v14 兼容？ | 7 张推敲中 issue 如何压成尽量少、且不违背 capability / review 边界的 issue 结构？哪些「死代码/死分支」说法经复查不成立、哪些改动会破坏 v7..v14 兼容？ | 5 份 | 用户委托（2026-12-26） | 2026-12-27 |
 | [2026-12-26-deep-modules-and-layout-borrowing/](2026-12-26-deep-modules-and-layout-borrowing/README.md) · 对照 02-deep-modules-and-layout（深模块词表与深化 × 目录/导入机械边界 × 文档导航与规则落位 × 热点只读巡检 × Design It Twice），本仓哪些已落地、哪些触碰禁区、哪些经实验成立的缺口值得立卡，应如何借？ | 对照 02-deep-modules-and-layout（深模块词表与深化 × 目录/导入机械边界 × 文档导航与规则落位 × 热点只读巡检 × Design It Twice），本仓哪些已落地、哪些触碰禁区、哪些经实验成立的缺口值得立卡，应如何借？ | 4 份 | 用户委托（2026-12-26） | 2026-12-27 |
