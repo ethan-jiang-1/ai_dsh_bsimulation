@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-27
 type: Task
+review: agent
+reviewed: 2026-12-27
+reviewer: subagent:3986633c-5679-481c-be17-09e0ae1751a1
+review_note: AC1: checks/quality/coverage-baseline.json registered 17 new host (<=8) and 7 new client (<=12) files; AC2: pnpm check:baseline-guard -- --base ee3b924c PASS with zero existing ceilings raised and zero floors lowered; AC3: runtime/reports/verify/2026-12-27T15-37-25-275Z.json PASS (32 gates) and pnpm test:coverage PASS (host 144/144, client 55/55); review fixes 45a397c6
 ---
 
 # Issue: coverage-ledger-zero-relaxation-parity
@@ -58,4 +62,4 @@ type: Task
 
 ## 落地关联
 
-- change: `coverage-ledger-zero-relaxation-parity` (proposed)
+- change: `coverage-ledger-zero-relaxation-parity` (archived 2026-12-27)
