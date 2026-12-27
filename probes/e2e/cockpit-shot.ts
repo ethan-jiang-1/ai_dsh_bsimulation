@@ -21,7 +21,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { errorMessage, formatScalar } from '../../checks/gates/lib.ts'
 import { e2eSandboxPaths, ensureE2eHome } from '../../tools/dev/lib/e2e-sandbox.ts'
-import { waitForCondition } from './cdp-harness.ts'
+import { catchWaitTimeout, waitForCondition } from './cdp-harness.ts'
 import { connectPageAt, flag, killProcessGroup, optionalFlag, readRecord, resolveChromeBin, resolveProbePorts, sleep, spawnGroup, type ProbeChild } from './shared.ts'
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
@@ -98,7 +98,7 @@ async function stopAll(): Promise<void> {
 }
 
 async function waitForUrl(child: LaunchedChild, timeoutMs = 120000): Promise<string> {
-  const started = Date.now()
+  let lastLogAt = Date.now()
   return waitForCondition({
     label: 'DSH token URL',
     timeoutMs,
@@ -107,7 +107,11 @@ async function waitForUrl(child: LaunchedChild, timeoutMs = 120000): Promise<str
       if (budgetController.signal.aborted) throw new Error(`cockpit-shot budget ${BUDGET_MS}ms exceeded`)
       const match = child.output.match(/http:\/\/127\.0\.0\.1:\d+\/\?token=[A-Za-z0-9._-]+/)
       if (match) return match[0]
-      if ((Date.now() - started) % 15000 < 120) console.log(`  waiting url… captured ${child.output.length} chars`)
+      const now = Date.now()
+      if (now - lastLogAt >= 15000) {
+        lastLogAt = now
+        console.log(`  waiting url… captured ${child.output.length} chars`)
+      }
       if (child.exitCode !== null) throw new Error(`server exited: ${child.output.slice(-400)}`)
       return false
     },
@@ -163,7 +167,7 @@ try {
       return found.some(t => t.webSocketDebuggerUrl) ? found : false
     },
     diagnostics: () => (chrome.output || '').slice(-300),
-  }).catch(() => [])
+  }).catch(catchWaitTimeout(() => []))
   // A reused Chrome profile can expose extension background pages; only a
   // real page target can be navigated and screenshotted.
   const page = targets.find(target => target.type === 'page' && target.webSocketDebuggerUrl && /^(about:blank|https?:)/.test(target.url ?? ''))
@@ -193,7 +197,7 @@ try {
     timeoutMs: 30000,
     pollMs: 80,
     check: async () => Boolean(await evaluate('Boolean(document.querySelector(\'button, [role=button]\'))')),
-  }).catch(() => undefined)
+  }).catch(catchWaitTimeout(() => undefined))
 
   // Select the workspace through the page's own picker (plain JS inside Chrome; no TS annotations).
   const initialPick = await evaluateText(`(() => {
@@ -223,11 +227,11 @@ try {
         })()`)
         return res === 'picked' ? res : false
       },
-    }).catch(async () => {
+    }).catch(catchWaitTimeout(async () => {
       const seen = await evaluateText(`(() => [...document.querySelectorAll('[role=menuitem], [role=option], li')]
         .map((e) => (e.textContent || '').trim()).filter(Boolean).slice(0, 8).join('|'))()`)
       return `no-item:${seen}`
-    })
+    }))
     picked = clickedItem
     if (picked === 'picked') {
       await waitForCondition({
@@ -238,7 +242,7 @@ try {
           const chip = document.querySelector('[aria-label="选择工作区"], [aria-label="Select workspace"]');
           return Boolean(chip && (chip.textContent || '').trim() === ${JSON.stringify(wanted)});
         })()`)),
-      }).catch(() => undefined)
+      }).catch(catchWaitTimeout(() => undefined))
     }
   }
   console.log('workspace:', picked)
@@ -257,7 +261,7 @@ try {
     timeoutMs: 2000,
     pollMs: 50,
     check: async () => Boolean(await evaluate('document.querySelectorAll(\'[role=menuitem], [role=menu]\').length === 0')),
-  }).catch(() => undefined)
+  }).catch(catchWaitTimeout(() => undefined))
 
   if (process.argv.includes('--dump')) {
     const labels = await evaluate(`JSON.stringify([...document.querySelectorAll('button,[role=button],a,[aria-label]')]
@@ -295,7 +299,7 @@ try {
         timeoutMs: 5000,
         pollMs: 50,
         check: async () => Boolean(await evaluate('Boolean(document.querySelector(\'[data-sidebar-right-tab], [data-bizsim-shell="cockpit"], [aria-label="收起右侧边栏"], [aria-label="Collapse right sidebar"]\'))')),
-      }).catch(() => undefined)
+      }).catch(catchWaitTimeout(() => undefined))
     }
     console.log('right sidebar:', sidebar)
     if (sidebar === 'no-toggle') throw new Error('right sidebar toggle not found')
@@ -325,7 +329,7 @@ try {
             })()`)
             return state || false
           },
-        }).catch(async () => evaluateText('(() => "cases:" + (document.body.innerText || "").slice(0, 200).replace(/\\s+/g, " "))()'))
+        }).catch(catchWaitTimeout(async () => evaluateText('(() => "cases:" + (document.body.innerText || "").slice(0, 200).replace(/\\s+/g, " "))()')))
       }
       console.log('cases hub:', openedCases)
       if (openedCases === 'no-cases-panellist') throw new Error('cases panellist entry not found')
@@ -333,6 +337,10 @@ try {
 
     // Right-pane unified BizSim tab (Brief / Process / Run settings SegmentedTabs).
     if (view === 'brief') {
+      let clickedTab = false
+      let clickedGuide = false
+      let clickedStart = false
+      let clickedAdd = false
       const pickedView = await waitForCondition({
         label: 'BizSim right-sidebar tab open',
         timeoutMs: 6000,
@@ -340,28 +348,38 @@ try {
         check: async () => {
           const step = await evaluateText(`(() => {
             if (document.querySelector('[data-bizsim-shell="cockpit"]')) return 'opened:cockpit';
-            const tab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
-              .find((el) => /^BizSim$/.test((el.textContent || '').trim()));
-            if (tab) { tab.click(); return 'pending:tab'; }
-            const entry = document.querySelector('[data-sidebar-right-guide-entry="bizsim-cockpit"]')
-              || [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=option], [role=treeitem]')]
-                .find((el) => {
-                  const rect = el.getBoundingClientRect();
-                  if (rect.width === 0 || rect.left <= window.innerWidth * 0.35) return false;
-                  const firstLine = (el.innerText || '').trim().split('\\n')[0].trim();
-                  return /^BizSim(?:\\s+Cockpit)?$/.test(firstLine);
-                });
-            if (entry) { entry.click(); return 'pending:guide'; }
-            const startTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
-              .find((el) => /^(开始|Start)$/.test((el.textContent || '').trim()));
-            if (startTab) { startTab.click(); return 'pending:start'; }
-            const addBtn = document.querySelector('button[data-dockkit-add-tab], [aria-label="新标签页"], [aria-label="New tab"]');
-            if (addBtn) { addBtn.click(); return 'pending:add'; }
-            return 'no-bizsim-entry';
+            if (!${JSON.stringify(clickedTab)}) {
+              const tab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+                .find((el) => /^BizSim$/.test((el.textContent || '').trim()));
+              if (tab) { tab.click(); return 'clicked:tab'; }
+            }
+            if (!${JSON.stringify(clickedGuide)}) {
+              const entry = document.querySelector('[data-sidebar-right-guide-entry="bizsim-cockpit"]')
+                || [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=option], [role=treeitem]')]
+                  .find((el) => {
+                    const rect = el.getBoundingClientRect();
+                    if (rect.width === 0 || rect.left <= window.innerWidth * 0.35) return false;
+                    const firstLine = (el.innerText || '').trim().split('\\n')[0].trim();
+                    return /^BizSim(?:\\s+Cockpit)?$/.test(firstLine);
+                  });
+              if (entry) { entry.click(); return 'clicked:guide'; }
+            }
+            if (!${JSON.stringify(clickedStart || clickedAdd)}) {
+              const startTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+                .find((el) => /^(开始|Start)$/.test((el.textContent || '').trim()));
+              if (startTab) { startTab.click(); return 'clicked:start'; }
+              const addBtn = document.querySelector('button[data-dockkit-add-tab], [aria-label="新标签页"], [aria-label="New tab"]');
+              if (addBtn) { addBtn.click(); return 'clicked:add'; }
+            }
+            return 'pending';
           })()`)
-          return step === 'opened:cockpit' || step === 'no-bizsim-entry' ? step : false
+          if (step === 'clicked:tab') clickedTab = true
+          else if (step === 'clicked:guide') clickedGuide = true
+          else if (step === 'clicked:start') clickedStart = true
+          else if (step === 'clicked:add') clickedAdd = true
+          return step === 'opened:cockpit' ? step : false
         },
-      }).catch(() => 'no-bizsim-entry')
+      }).catch(catchWaitTimeout(() => 'no-bizsim-entry'))
       console.log('extra view:', pickedView)
       if (pickedView === 'no-bizsim-entry') throw new Error('BizSim right-sidebar entry not found')
     }
@@ -387,7 +405,7 @@ try {
             const afterBody = await evaluateText('document.body.innerText || ""')
             return afterBody !== beforeBody ? `after-submit:${afterBody.replace(/\s+/g, ' ').slice(-500)}` : false
           },
-        }).catch(async () => `after-submit:${(await evaluateText('document.body.innerText || ""')).replace(/\s+/g, ' ').slice(-500)}`)
+        }).catch(catchWaitTimeout(async () => `after-submit:${(await evaluateText('document.body.innerText || ""')).replace(/\s+/g, ' ').slice(-500)}`))
       }
       console.log('submit:', result)
     }
@@ -395,35 +413,45 @@ try {
     // The Decision view is a *conversation* view (a main-area tab), not a right-pane
     // tab. Reaching it is the only way to see what a session with no case shows.
     if (view === 'decision') {
-      const opened = await waitForCondition({
-        label: 'Decision view tab open',
-        timeoutMs: 6000,
-        pollMs: 80,
-        check: async () => {
-          const step = await evaluateText(`(() => {
-            const isDecision = (el) => /^(决策|Decision)$/.test((el.textContent || '').trim());
-            const tabs = [...document.querySelectorAll('[role=tab], button, [role=button], a, li')].filter(isDecision);
-            if (tabs.length > 0) { tabs[tabs.length - 1].click(); return 'decision-clicked'; }
-            const adders = [...document.querySelectorAll('button, [role=button], [aria-label]')]
-              .filter((el) => /添加|新增|更多|\\+|more/i.test((el.getAttribute('aria-label') || '') + (el.textContent || '')));
-            if (adders.length > 0) { adders[adders.length - 1].click(); return ''; }
-            const seen = [...document.querySelectorAll('[role=tab], button, [role=button], a')]
-              .map((el) => (el.textContent || '').trim()).filter(Boolean).slice(0, 30);
-            return 'no-decision-tab:' + seen.join('|');
-          })()`)
-          return step === 'decision-clicked' || step.startsWith('no-decision-tab:') ? step : false
-        },
-      }).catch(async () => {
-        const seen = await evaluateText('(() => [...document.querySelectorAll(\'[role=tab], button, [role=button], a\')].map((el) => (el.textContent || \'\').trim()).filter(Boolean).slice(0, 30).join(\'|\'))()')
-        return `no-decision-tab:${seen}`
-      })
+      const initialStep = await evaluateText(`(() => {
+        const isDecision = (el) => /^(决策|Decision)$/.test((el.textContent || '').trim());
+        const tabs = [...document.querySelectorAll('[role=tab], button, [role=button], a, li')].filter(isDecision);
+        if (tabs.length > 0) { tabs[tabs.length - 1].click(); return 'decision-clicked'; }
+        // Click the overflow/+ trigger once before polling so repeated polls do not toggle it shut.
+        const adders = [...document.querySelectorAll('button, [role=button], [aria-label]')]
+          .filter((el) => /添加|新增|更多|\\+|more/i.test((el.getAttribute('aria-label') || '') + (el.textContent || '')));
+        if (adders.length > 0) { adders[adders.length - 1].click(); return 'menu-opened'; }
+        const seen = [...document.querySelectorAll('[role=tab], button, [role=button], a')]
+          .map((el) => (el.textContent || '').trim()).filter(Boolean).slice(0, 30);
+        return 'no-decision-tab:' + seen.join('|');
+      })()`)
+      let opened = initialStep
+      if (initialStep === 'menu-opened') {
+        opened = await waitForCondition({
+          label: 'Decision view entry in overflow menu',
+          timeoutMs: 6000,
+          pollMs: 80,
+          check: async () => {
+            const step = await evaluateText(`(() => {
+              const isDecision = (el) => /^(决策|Decision)$/.test((el.textContent || '').trim());
+              const tabs = [...document.querySelectorAll('[role=menuitem], [role=option], [role=tab], button, [role=button], a, li')].filter(isDecision);
+              if (tabs.length > 0) { tabs[tabs.length - 1].click(); return 'decision-clicked'; }
+              return '';
+            })()`)
+            return step === 'decision-clicked' ? step : false
+          },
+        }).catch(catchWaitTimeout(async () => {
+          const seen = await evaluateText('(() => [...document.querySelectorAll(\'[role=menuitem], [role=option], [role=tab], button, [role=button], a\')].map((el) => (el.textContent || \'\').trim()).filter(Boolean).slice(0, 30).join(\'|\'))()')
+          return `no-decision-tab:${seen}`
+        }))
+      }
       if (opened === 'decision-clicked') {
         await waitForCondition({
           label: 'Decision surface rendered',
           timeoutMs: 6000,
           pollMs: 80,
           check: async () => Boolean(await evaluate('Boolean(document.querySelector(\'[data-bizsim-shell="cockpit"], .bsim-brief, .bsim-state\'))')),
-        }).catch(() => undefined)
+        }).catch(catchWaitTimeout(() => undefined))
       }
       console.log('decision view:', opened === 'decision-clicked' ? 'decision-open' : opened)
       if (opened.startsWith('no-decision-tab:')) throw new Error(`Decision tab not found: ${opened}`)
@@ -452,6 +480,11 @@ try {
       })()`)
       let detail = openedRow
       if (openedRow === 'opened-case') {
+        let clickedToggle = false
+        let clickedBizsim = false
+        let clickedGuide = false
+        let clickedStart = false
+        let clickedAdd = false
         await waitForCondition({
           label: 'BizSim shell or right sidebar toggle after opening case',
           timeoutMs: 6000,
@@ -459,30 +492,43 @@ try {
           check: async () => {
             const state = await evaluateText(`(() => {
               if (document.querySelector('[data-bizsim-shell="cockpit"]')) return 'ready';
-              const toggle = document.querySelector('[aria-label="打开右侧边栏"], [aria-label="Open right sidebar"]');
-              if (toggle) { toggle.click(); return ''; }
-              const bizsimTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
-                .find((el) => /^BizSim$/.test((el.textContent || '').trim()));
-              if (bizsimTab) { bizsimTab.click(); return ''; }
-              const guideEntry = document.querySelector('[data-sidebar-right-guide-entry="bizsim-cockpit"]')
-                || [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=option], [role=treeitem]')]
-                  .find((el) => {
-                    const rect = el.getBoundingClientRect();
-                    if (rect.width === 0 || rect.left <= window.innerWidth * 0.35) return false;
-                    const firstLine = (el.innerText || '').trim().split('\\n')[0].trim();
-                    return /^BizSim(?:\\s+Cockpit)?$/.test(firstLine);
-                  });
-              if (guideEntry) { guideEntry.click(); return ''; }
-              const startTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
-                .find((el) => /^(开始|Start)$/.test((el.textContent || '').trim()));
-              if (startTab) { startTab.click(); return ''; }
-              const addBtn = document.querySelector('button[data-dockkit-add-tab], [aria-label="新标签页"], [aria-label="New tab"]');
-              if (addBtn) { addBtn.click(); }
+              if (!${JSON.stringify(clickedToggle)}) {
+                const toggle = document.querySelector('[aria-label="打开右侧边栏"], [aria-label="Open right sidebar"]');
+                if (toggle) { toggle.click(); return 'clicked:toggle'; }
+              }
+              if (!${JSON.stringify(clickedBizsim)}) {
+                const bizsimTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+                  .find((el) => /^BizSim$/.test((el.textContent || '').trim()));
+                if (bizsimTab) { bizsimTab.click(); return 'clicked:bizsim'; }
+              }
+              if (!${JSON.stringify(clickedGuide)}) {
+                const guideEntry = document.querySelector('[data-sidebar-right-guide-entry="bizsim-cockpit"]')
+                  || [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=option], [role=treeitem]')]
+                    .find((el) => {
+                      const rect = el.getBoundingClientRect();
+                      if (rect.width === 0 || rect.left <= window.innerWidth * 0.35) return false;
+                      const firstLine = (el.innerText || '').trim().split('\\n')[0].trim();
+                      return /^BizSim(?:\\s+Cockpit)?$/.test(firstLine);
+                    });
+                if (guideEntry) { guideEntry.click(); return 'clicked:guide'; }
+              }
+              if (!${JSON.stringify(clickedStart || clickedAdd)}) {
+                const startTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+                  .find((el) => /^(开始|Start)$/.test((el.textContent || '').trim()));
+                if (startTab) { startTab.click(); return 'clicked:start'; }
+                const addBtn = document.querySelector('button[data-dockkit-add-tab], [aria-label="新标签页"], [aria-label="New tab"]');
+                if (addBtn) { addBtn.click(); return 'clicked:add'; }
+              }
               return '';
             })()`)
+            if (state === 'clicked:toggle') clickedToggle = true
+            else if (state === 'clicked:bizsim') clickedBizsim = true
+            else if (state === 'clicked:guide') clickedGuide = true
+            else if (state === 'clicked:start') clickedStart = true
+            else if (state === 'clicked:add') clickedAdd = true
             return state === 'ready' ? true : false
           },
-        }).catch(() => undefined)
+        }).catch(catchWaitTimeout(() => undefined))
         detail = await waitForCondition({
           label: `segmented tab "${view}"`,
           timeoutMs: 5000,
@@ -498,7 +544,7 @@ try {
             })()`)
             return hit || false
           },
-        }).catch(() => `no-seg-tab:${view}`)
+        }).catch(catchWaitTimeout(() => `no-seg-tab:${view}`))
         if (detail === `${view}-open`) {
           await waitForCondition({
             label: `segmented tab "${view}" active`,
@@ -510,7 +556,7 @@ try {
                 .find((el) => rx.test((el.textContent || '').trim()));
               return Boolean(seg && (seg.getAttribute('aria-selected') === 'true' || seg.getAttribute('data-state') === 'active'));
             })()`)),
-          }).catch(() => undefined)
+          }).catch(catchWaitTimeout(() => undefined))
         }
       }
       console.log('section view:', detail)

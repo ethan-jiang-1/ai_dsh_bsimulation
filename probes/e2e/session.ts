@@ -33,7 +33,7 @@ import WebSocket from 'ws'
 import { errorMessage, formatScalar } from '../../checks/gates/lib.ts'
 import { resolveSessionLog, summarizeSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.ts'
 import { e2eSandboxPaths, ensureE2eHome, ensureE2eSandbox } from '../../tools/dev/lib/e2e-sandbox.ts'
-import { waitForCondition } from './cdp-harness.ts'
+import { WaitTimeoutError, catchWaitTimeout, waitForCondition } from './cdp-harness.ts'
 import { probePrerequisiteError, workspaceArgError, workspaceChipError } from './preflight.ts'
 import { formatFailureTimeline, writeProbeReport } from './report.ts'
 import {
@@ -292,8 +292,9 @@ try {
         pollMs: 100,
         check: async () => Boolean(await evaluate(`Boolean(document.querySelector(${JSON.stringify(composerSelector)}))`)),
       })
-    } catch {
-      return false
+    } catch (error) {
+      if (error instanceof WaitTimeoutError) return false
+      throw error
     }
   }
   let composerReady = await waitComposer('composer mount', 30000)
@@ -329,7 +330,8 @@ try {
             return clicked ? 'picked' : false
           },
         })
-      } catch {
+      } catch (error) {
+        if (!(error instanceof WaitTimeoutError)) throw error
         picked = 'no-item'
       }
     }
@@ -356,7 +358,7 @@ try {
       timeoutMs: 5000,
       pollMs: 50,
       check: async () => Boolean(await evaluate('![...document.querySelectorAll(\'button\')].some((item) => /^(继续|Continue)$/.test((item.innerText || \'\').trim()))')),
-    }).catch(() => undefined)
+    }).catch(catchWaitTimeout(() => undefined))
   }
 
   // The header controls are native buttons without stable test ids. When
@@ -401,7 +403,7 @@ try {
           chosenLabels = readStringArray(rec?.labels)
           return rec?.clicked === true ? true : false
         },
-      }).catch(() => false)
+      }).catch(catchWaitTimeout(() => false))
       if (!clickedLead) throw new Error(`Lead preset not found in the new-task seat; candidates: ${JSON.stringify(chosenLabels.slice(0, 30))}`)
       const updatedLabel = await waitForCondition({
         label: 'preset seat chip updated to Lead',
@@ -412,10 +414,10 @@ try {
           const label = typeof updatedSeat?.label === 'string' ? updatedSeat.label : null
           return label && /Lead/i.test(label) ? label : false
         },
-      }).catch(async () => {
+      }).catch(catchWaitTimeout(async () => {
         const updatedSeat = readRecord(await evaluate(readPresetSeat))
         return typeof updatedSeat?.label === 'string' ? updatedSeat.label : null
-      })
+      }))
       report.presetSeat = updatedLabel
     }
   }
@@ -462,7 +464,7 @@ try {
           selectionCandidates = readStringArray(rec?.candidates)
           return rec?.clicked === true ? true : false
         },
-      }).catch(() => false)
+      }).catch(catchWaitTimeout(() => false))
       : false
     const selection: PickerSelection = {
       attempted: true,
@@ -484,10 +486,10 @@ try {
         const text = typeof value === 'string' ? value : null
         return workspaceChipError(workspace, text) ? false : text
       },
-    }).catch(async () => {
+    }).catch(catchWaitTimeout(async () => {
       const value = await evaluate(readWorkspaceChip)
       return typeof value === 'string' ? value : null
-    })
+    }))
     report.workspace = afterChip
     const after = workspaceChipError(workspace, report.workspace)
     if (after) {
@@ -516,7 +518,7 @@ try {
         sessionLabels = readStringArray(rec?.labels)
         return rec?.clicked === true ? true : false
       },
-    }).catch(() => false)
+    }).catch(catchWaitTimeout(() => false))
     const sessionOpened: SessionSelection = {
       clicked: sessionClicked,
       labels: sessionLabels,
@@ -528,7 +530,7 @@ try {
       timeoutMs: 5000,
       pollMs: 80,
       check: async () => Boolean(await evaluate(`Boolean(document.querySelector(${JSON.stringify(composerSelector)}))`)),
-    }).catch(() => undefined)
+    }).catch(catchWaitTimeout(() => undefined))
   }
   if (!report.presetSeat) log('preset seat not read; continuing with the session log as provenance')
 
@@ -548,7 +550,7 @@ try {
       timeoutMs: 3000,
       pollMs: 50,
       check: async () => Boolean(await evaluate('!document.querySelector(\'button[aria-label="发送消息"], button[aria-label="Send message"]\').disabled')),
-    }).catch(() => false)
+    }).catch(catchWaitTimeout(() => false))
     const composerText = await evaluate('document.querySelector(\'[contenteditable="true"][data-composer-input]\').innerText')
     if (!enabled) {
       const buttons = await evaluate('[...document.querySelectorAll(\'button\')].map((item) => ({ label: item.getAttribute(\'aria-label\'), disabled: item.disabled, ariaDisabled: item.getAttribute(\'aria-disabled\'), text: (item.innerText || \'\').trim().slice(0, 40) })).filter((item) => item.label || item.text)')
@@ -576,7 +578,7 @@ try {
         }
         return false
       },
-    }).catch(() => ({ marker: false, failure: null as string | null, text }))
+    }).catch(catchWaitTimeout(() => ({ marker: false, failure: null as string | null, text })))
     text = turnResult.text
     if (turnResult.marker) break
 

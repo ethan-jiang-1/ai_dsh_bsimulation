@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url'
 import WebSocket from 'ws'
 import { errorMessage } from '../../checks/gates/lib.ts'
 import { e2eSandboxPaths, ensureE2eHome, ensureE2eSandbox } from '../../tools/dev/lib/e2e-sandbox.ts'
-import { waitForCondition } from './cdp-harness.ts'
+import { catchWaitTimeout, waitForCondition } from './cdp-harness.ts'
 import {
   decisionSurfaceError,
   probePrerequisiteError,
@@ -243,7 +243,7 @@ try {
       })()`)
       return false
     },
-  }).catch(() => false)
+  }).catch(catchWaitTimeout(() => false))
   if (!mounted) throw new Error('composer did not mount; is the Web client built? see tools/dev/README.md, or pass --dsh-bin <installed dsh> --no-overlays')
   const clickedContinue = Boolean(await evaluate(`(() => {
     const button = [...document.querySelectorAll('button')].find((item) => /^(继续|Continue)$/.test((item.innerText || '').trim()));
@@ -257,7 +257,7 @@ try {
       timeoutMs: 5000,
       pollMs: 50,
       check: async () => Boolean(await evaluate('![...document.querySelectorAll(\'button\')].some((item) => /^(继续|Continue)$/.test((item.innerText || \'\').trim()))')),
-    }).catch(() => undefined)
+    }).catch(catchWaitTimeout(() => undefined))
   }
   report.lang = readTextOrNull(await evaluate('document.documentElement.lang'))
 
@@ -297,7 +297,7 @@ try {
           selectionCandidates = readStringArray(rec?.candidates)
           return rec?.clicked === true ? true : false
         },
-      }).catch(() => false)
+      }).catch(catchWaitTimeout(() => false))
       : false
     report.workspaceSelection = {
       attempted: true,
@@ -313,7 +313,7 @@ try {
         const text = readTextOrNull(await evaluate(readChip))
         return workspaceChipError(workspace, text) ? false : text
       },
-    }).catch(async () => readTextOrNull(await evaluate(readChip)))
+    }).catch(catchWaitTimeout(async () => readTextOrNull(await evaluate(readChip))))
     report.workspace = afterChip
     const after = workspaceChipError(workspace, report.workspace)
     if (after) throw new Error(after)
@@ -330,7 +330,7 @@ try {
       timeoutMs: 5000,
       pollMs: 80,
       check: async () => Boolean(await evaluate('document.querySelectorAll(\'[role="treeitem"]\').length > 0')),
-    }).catch(() => undefined)
+    }).catch(catchWaitTimeout(() => undefined))
     report.sidebarLabels = readStringArray(await evaluate('(() => [...document.querySelectorAll(\'[role="treeitem"]\')].map((row) => (row.innerText || \'\').trim()).filter(Boolean).slice(0, 40))()'))
     const openedSession = readRecord(await evaluate(`(() => {
       const target = ${JSON.stringify(sessionTitle)};
@@ -348,7 +348,7 @@ try {
       timeoutMs: 5000,
       pollMs: 80,
       check: async () => Boolean(await evaluate('Boolean(document.querySelector(\'[data-sidebar-right-tab], [contenteditable="true"][data-composer-input]\'))')),
-    }).catch(() => undefined)
+    }).catch(catchWaitTimeout(() => undefined))
   } else {
     report.sessionClicked = true
   }
@@ -373,7 +373,7 @@ try {
       timeoutMs: 8000,
       pollMs: 80,
       check: async () => Boolean(await evaluate('Boolean(document.querySelector(\'[contenteditable="true"][data-composer-input]\'))')),
-    }).catch(() => undefined)
+    }).catch(catchWaitTimeout(() => undefined))
   }
 
   // A workspace-bound page session (R-020) is created on the project and binds the run as its
@@ -409,7 +409,7 @@ try {
       timeoutMs: 5000,
       pollMs: 50,
       check: async () => Boolean(await evaluate('Boolean(document.querySelector(\'[data-sidebar-right-tab], [aria-label="收起右侧边栏"], [aria-label="Collapse right sidebar"]\'))')),
-    }).catch(() => undefined)
+    }).catch(catchWaitTimeout(() => undefined))
   }
   const clickedBizSim = Boolean(await evaluate(`(() => {
     const nodes = [...document.querySelectorAll('[role="tab"], button, a')];
@@ -425,7 +425,7 @@ try {
       timeoutMs: 5000,
       pollMs: 50,
       check: async () => Boolean(await evaluate(`Boolean(document.querySelector(${JSON.stringify(DECISION_SURFACE_SELECTOR)}) || document.querySelector('.bsim-state'))`)),
-    }).catch(() => undefined)
+    }).catch(catchWaitTimeout(() => undefined))
   }
 
   // The BizSim tab body already renders the authored brief document. Prefer
@@ -449,7 +449,7 @@ try {
       })()`))
       return false
     },
-  }).catch(() => null)
+  }).catch(catchWaitTimeout(() => null))
   report.directDocument = Boolean(directText)
   report.directState = lastDirectState
   const expectTokens = expect.split('|').map(s => s.trim()).filter(Boolean)
@@ -505,7 +505,7 @@ try {
       if (matchesExpect(nextSurface.text)) return { surface: nextSurface, problem: null, found: true }
       return false
     },
-  }).catch(() => ({ surface: lastSurface, problem: null as string | null, found: false }))
+  }).catch(catchWaitTimeout(() => ({ surface: lastSurface, problem: null as string | null, found: false })))
   const surface = settledSurface.surface
   const problem = settledSurface.problem
   if (settledSurface.found) report.found = true
@@ -579,7 +579,7 @@ try {
         timeoutMs: 3000,
         pollMs: 50,
         check: async () => Boolean(await evaluate('![...document.querySelectorAll(\'[role="dialog"], dialog\')].some((node) => /Get started|开始使用|Add API Key|添加 API/.test(node.innerText || \'\'))')),
-      }).catch(() => undefined)
+      }).catch(catchWaitTimeout(() => undefined))
       report.briefVisibleAfterDismiss = await briefVisible()
       if (report.briefVisibleAfterDismiss) captured = await fullPageShot()
     }
@@ -644,7 +644,7 @@ try {
         })()`))
         return guideHit?.clicked === true ? true : false
       },
-    }).catch(() => false)
+    }).catch(catchWaitTimeout(() => false))
     if (!guideClicked) {
       const labels = await evaluate('(() => [...new Set([...document.querySelectorAll(\'button, [role="button"], [role="menuitem"], [role="option"]\')].map((node) => (node.innerText || \'\').trim()).filter(Boolean))].slice(0, 40))()')
       throw new Error(`the guide did not list a BizSim entry; visible entries: ${JSON.stringify(labels)}`)
@@ -670,7 +670,7 @@ try {
       lastSegmented = segmented
       return chip && segmented ? { chip, segmented } : false
     },
-  }).catch(() => ({ chip: lastChip, segmented: lastSegmented }))
+  }).catch(catchWaitTimeout(() => ({ chip: lastChip, segmented: lastSegmented })))
   const bizsimChip = hubState.chip
   const segmentedTabs = hubState.segmented
 
@@ -689,7 +689,7 @@ try {
       })()`))
       return casesHit?.clicked === true ? true : false
     },
-  }).catch(() => false)
+  }).catch(catchWaitTimeout(() => false))
   if (!casesClicked) {
     const labels = await evaluate('(() => [...new Set([...document.querySelectorAll(\'button, [role="button"]\')].map((node) => (node.innerText || node.getAttribute(\'aria-label\') || \'\').trim()).filter(Boolean))].slice(0, 40))()')
     throw new Error(`the left sidebar did not list a Cases entry; visible controls: ${JSON.stringify(labels)}`)
@@ -712,9 +712,9 @@ try {
               : (detail ? detail.innerText.slice(0, 200) : null)),
         };
       })()`))
-      return readTextOrNull(probe?.marker) ?? false
+      return readTextOrNull(probe?.marker) || false
     },
-  }).catch(() => null)
+  }).catch(catchWaitTimeout(() => null))
   report.startTab = bizsimChip
   report.startSegmented = segmentedTabs
   report.startMarker = startMarker

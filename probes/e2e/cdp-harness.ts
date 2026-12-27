@@ -22,6 +22,28 @@ import { connectPage, parseSetCookies, readNumber, readRecord, sleep, type CdpPa
 
 export { allocateFreePort, resolveChromeBin }
 
+/** Typed timeout error thrown by {@link waitForCondition} so callers can handle timeouts without swallowing transport or JS errors. */
+export class WaitTimeoutError extends Error {
+  readonly label: string
+  readonly timeoutMs: number
+  constructor(label: string, timeoutMs: number, message: string) {
+    super(message)
+    this.name = 'WaitTimeoutError'
+    this.label = label
+    this.timeoutMs = timeoutMs
+  }
+}
+
+/** Catch handler that maps {@link WaitTimeoutError} to a fallback and rethrows all other errors. */
+export function catchWaitTimeout<F>(
+  onTimeout: (error: WaitTimeoutError) => F | Promise<F>,
+): (error: unknown) => F | Promise<F> {
+  return (error: unknown) => {
+    if (error instanceof WaitTimeoutError) return onTimeout(error)
+    throw error
+  }
+}
+
 /** Options for bounded asynchronous condition polling in E2E probes. */
 export interface WaitForConditionOptions<T> {
   readonly label: string
@@ -35,7 +57,7 @@ export interface WaitForConditionOptions<T> {
 /**
  * Poll `check()` immediately and then every `pollMs` (default 50ms, min 10ms)
  * until it returns a non-false, non-nullish value or `timeoutMs` elapses.
- * Throws an actionable timeout error including `label`, `timeoutMs`, last error
+ * Throws a {@link WaitTimeoutError} including `label`, `timeoutMs`, last error
  * (when `retryOnThrow: true`), and safely captured `diagnostics?.()`.
  */
 export async function waitForCondition<T>(opts: WaitForConditionOptions<T>): Promise<T> {
@@ -67,7 +89,7 @@ export async function waitForCondition<T>(opts: WaitForConditionOptions<T>): Pro
   const parts = [`Timed out waiting for ${opts.label} after ${opts.timeoutMs}ms`]
   if (hasError) parts.push(`lastError=${lastError instanceof Error ? lastError.message : String(lastError)}`)
   if (diag) parts.push(`diagnostics=${diag}`)
-  throw new Error(parts.join(' | '))
+  throw new WaitTimeoutError(opts.label, opts.timeoutMs, parts.join(' | '))
 }
 
 
