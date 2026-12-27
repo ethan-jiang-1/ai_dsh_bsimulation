@@ -355,9 +355,28 @@ const ROOT_PROTECTED_FILES: readonly ProtectedFile[] = PROTECTED_WRITE_FILES.fil
 const CASE_CLI_BASENAMES = new Set(['bsim', 'bsim.mjs', 'bsim.cmd'])
 
 function awkScriptWrites(content: string): boolean {
-  return /\bsystem\s*\(/i.test(content)
-    || /\|\s*getline\b/i.test(content)
-    || /\b(?:print|printf)\b[^;}\n]*(?:>>?|\|)/i.test(content)
+  const code = content.replace(/"(?:\\.|[^"\\])*"/g, '""')
+  if (/\bsystem\s*\(/i.test(code) || /\|\s*getline\b/i.test(code)) return true
+  // `print (2 > 1)` is a comparison, not a redirect. Remove balanced
+  // parentheses before looking for the print/printf redirection operator.
+  let withoutParens = code
+  for (let index = 0; index < 16; index += 1) {
+    const next = withoutParens.replace(/\([^()]*\)/g, '')
+    if (next === withoutParens) break
+    withoutParens = next
+  }
+  return /\b(?:print|printf)\b[^;}\n]*(?:>>?|\|)/i.test(withoutParens)
+}
+
+/** Perl/Ruby/PHP/Python can execute a shell without naming a write API. */
+function interpreterShellExecWrites(head: string, content: string): boolean {
+  if (head === 'node' || head === 'nodejs' || head === 'deno') return false
+  if (/\b(?:system|exec|shell_exec|passthru|popen|proc_open)\s*\(/.test(content)) return true
+  if (head === 'python' || head === 'python3') {
+    return /\b__import__\s*\([^)]*\)\s*\.\s*system\s*\(/.test(content)
+      || /\bos\.exec\w*\s*\(/.test(content)
+  }
+  return /`[^`\n]+`|%x\s*[({<]|\bqx\s*[({/]/.test(content)
 }
 
 /** Resolve a raw path against `curDir` and match it against every case's protected files and dirs. */
@@ -986,7 +1005,8 @@ function scriptFilesTouched(
       // runtime (`"jour" + "nal.md"`), so the absence of a protected literal does
       // not prove the script is safe. Fail closed on every write primitive; the
       // governed `bsim` writer and direct tool writes remain the allowed paths.
-      if (INTERPRETER_WRITE_PRIMITIVE.test(file.content)) return true
+      if (INTERPRETER_WRITE_PRIMITIVE.test(file.content)
+        || interpreterShellExecWrites(file.head, file.content)) return true
     }
   }
   return false

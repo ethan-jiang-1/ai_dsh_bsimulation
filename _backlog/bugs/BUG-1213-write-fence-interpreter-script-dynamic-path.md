@@ -64,13 +64,25 @@ node work/x.js
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `pnpm exec vitest run --config vitest.config.ts tests/hitl/bash-differential.e2e.ts -t 'real /bin/bash -c SHA-256 differential'` -> A28/A29 `FN ... mutated [journal.md]/[state.json]`; expanded A30–A34 and B14 later caught stdin/preload/awk bypasses and the `>`/`=>` false positive
+- 先红: `pnpm exec vitest run --config vitest.config.ts tests/hitl/bash-differential.e2e.ts -t 'real /bin/bash -c SHA-256 differential'` -> A28/A29 `FN ... mutated [journal.md]/[state.json]`; expanded A30–A37 and B14/B15 later caught stdin/preload/awk/Perl/Ruby/Python bypasses and the `>`/`=>`/awk-comparison false positives
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
 
 ```diff
+diff --git b/docs/reference/spec-trace.md a/docs/reference/spec-trace.md
+index 9ceec7aa..a88aec2e 100644
+--- b/docs/reference/spec-trace.md
++++ a/docs/reference/spec-trace.md
+@@ -133,7 +133,6 @@ block instead of scanning the whole table.
+ | platform/host-runtime | The host half records a portable present receipt | `tests/lib/host/host-receipt.spec.ts` :: a read-only case in a batch does not cost the other cases their receipt |
+ | platform/host-runtime | The host half records portable human ask receipts | `tests/lib/host/ask-receipts.spec.ts` :: sync tools/result writes 0600 receipt for non-empty answers and rejects pending/skipped/non-ask |
+ | platform/host-runtime | Designed paths put no host approval card in front of the user | `tests/checks/gates/repo-gates.test.ts` :: host-boundary gate catches an approval-reliant carrier through the zero-approval scan |
+-| platform/host-runtime | Host-only H0 answer file is explicit and fail-closed | `tests/hitl/hitl.spec.ts` :: headless HITL reads a host-only answer file outside the run workspace |
+ | run/evidence | Evidence and PEV bind the active iteration and Basis digest | `tests/lib/gates/iteration-binding.e2e.ts` :: a stale assessment iteration or digest fails the assessment gate |
+ | run/evidence | PEV follows the active confirmed candidate set | `tests/lib/gates/comparison-round.e2e.ts` :: the pev gate aggregates every confirmed member in the current round |
+ | run/evidence | Closed runs publish only after present via log or portable receipt | `tests/lib/delivery/publish.spec.ts` :: a receipt that disagrees with a readable log fails closed |
 diff --git b/packages/bizsim-pack/README.md a/packages/bizsim-pack/README.md
-index 6363bfc9..6680a1ab 100644
+index 5afc0bb0..6680a1ab 100644
 --- b/packages/bizsim-pack/README.md
 +++ a/packages/bizsim-pack/README.md
 @@ -300,11 +300,6 @@ inventory is `bsim doctor --data [--json]`.
@@ -79,17 +91,56 @@ index 6363bfc9..6680a1ab 100644
    removes only this record.
 -- **Agent write boundary**: the host tool guard refuses protected case writes
 -  through shell syntax. An interpreter script file (`node`, `python`, `perl`,
--  `ruby`, …) that contains any write primitive is refused fail-closed because
--  its target can be built at runtime; use `bsim` or the direct file tools for
--  governed writes.
+-  `ruby`, …), including code loaded through stdin or a preload flag, that
+-  contains any write primitive is refused fail-closed because its target can be
+-  built at runtime; use `bsim` or the direct file tools for governed writes.
  - **Session**: `state.json#session_id` links the case to the DSH session. The
    raw log stays under `$DSH_HOME/sessions`; it is never copied into the case.
    A mounted host half writes a one-row `logs/present.jsonl` receipt; `publish`
 diff --git b/packages/bizsim-pack/src/hitl/egress.ts a/packages/bizsim-pack/src/hitl/egress.ts
-index 14d84282..a184bd39 100644
+index 423b4b46..a184bd39 100644
 --- b/packages/bizsim-pack/src/hitl/egress.ts
 +++ a/packages/bizsim-pack/src/hitl/egress.ts
-@@ -982,11 +982,7 @@ function scriptFilesTouched(
+@@ -497,18 +497,18 @@ function mentionsProtectedPath(statement: string): boolean {
+ }
+ 
+ /** A write primitive an inline interpreter script must name to count as a write. */
+-const SCRIPT_WRITE_PRIMITIVE_SOURCE = [
+-  'writeFileSync|writeFile|appendFileSync|appendFile|renameSync|rmSync|unlinkSync',
+-  '|write_text|write_bytes|json\\.dump',
+-  '|shutil\\.(?:copy|copy2|copyfile|move)|os\\.(?:remove|unlink|rename|replace|mkfifo|mknod|symlink|link|chmod|system)',
+-  '|open(?:Sync)?\\s*\\([^)]*(?:,\\s*(?:mode\\s*=\\s*)?[\\u0027"][wax+]|[\\u0027"][^\\u0027"]*[>])',
+-  '|copyFile(?:Sync)?|createWriteStream|truncateSync|mkfifo|mknod|symlinkSync|chmodSync',
+-  '|File\\.write|IO\\.write|file_put_contents|Deno\\.write(?:Text)?File(?:Sync)?|Deno\\.remove(?:Sync)?',
+-  '|child_process|subprocess',
+-].join('')
+-const SCRIPT_WRITE_PRIMITIVE = new RegExp(`${SCRIPT_WRITE_PRIMITIVE_SOURCE}|(?:^|[^0-9&])>>?\\s`)
+-/** Interpreter source has no shell redirect grammar; `>` may be a comparison or arrow. */
+-const INTERPRETER_WRITE_PRIMITIVE = new RegExp(SCRIPT_WRITE_PRIMITIVE_SOURCE)
++const SCRIPT_WRITE_PRIMITIVE = new RegExp(
++  [
++    'writeFileSync|writeFile|appendFileSync|appendFile|renameSync|rmSync|unlinkSync',
++    '|write_text|write_bytes|json\\.dump',
++    '|shutil\\.(?:copy|copy2|copyfile|move)|os\\.(?:remove|unlink|rename|replace|mkfifo|mknod|symlink|link|chmod|system)',
++    '|open(?:Sync)?\\s*\\([^)]*(?:,\\s*(?:mode\\s*=\\s*)?[\\u0027"][wax+]|[\\u0027"][^\\u0027"]*[>])',
++    '|copyFile(?:Sync)?|createWriteStream|truncateSync|mkfifo|mknod|symlinkSync|chmodSync',
++    '|File\\.write|IO\\.write|file_put_contents|Deno\\.write(?:Text)?File(?:Sync)?|Deno\\.remove(?:Sync)?',
++    '|child_process|subprocess',
++    '|(?:^|[^0-9&])>>?\\s',
++  ].join(''),
++)
+ 
+ /** Where a statement's mention of a protected path lands. */
+ type MutationVerdict = 'read' | 'write' | 'unknown'
+@@ -975,18 +975,14 @@ function scriptFilesTouched(
+       continue
+     }
+     if (file.head === 'awk' || file.head === 'gawk' || file.head === 'mawk' || file.head === 'nawk') {
+-      if (awkScriptWrites(file.content)) return true
++      if (awkScriptWrites(file.content) && mentionsProtectedPath(file.content)) return true
+       continue
+     }
+     if (INTERPRETER_HEADS.has(file.head)) {
        // The governed case CLI is executed by its interpreter (`node bin/bsim.mjs
        // status .`); its subcommand verdict already decides the invocation.
        if (/(?:^|\/)bin\/bsim(?:\.mjs|\.cmd)?$/i.test(file.path)) continue
@@ -97,11 +148,76 @@ index 14d84282..a184bd39 100644
 -      // runtime (`"jour" + "nal.md"`), so the absence of a protected literal does
 -      // not prove the script is safe. Fail closed on every write primitive; the
 -      // governed `bsim` writer and direct tool writes remain the allowed paths.
--      if (SCRIPT_WRITE_PRIMITIVE.test(file.content)) return true
+-      if (INTERPRETER_WRITE_PRIMITIVE.test(file.content)) return true
 +      if (SCRIPT_WRITE_PRIMITIVE.test(file.content) && mentionsProtectedPath(file.content)) return true
      }
    }
    return false
+diff --git b/packages/bizsim-pack/src/lib/shell.ts a/packages/bizsim-pack/src/lib/shell.ts
+index c6f6092d..b7b81684 100644
+--- b/packages/bizsim-pack/src/lib/shell.ts
++++ a/packages/bizsim-pack/src/lib/shell.ts
+@@ -1579,12 +1579,6 @@ const INTERPRETER_VALUE_FLAGS: Readonly<Record<string, ReadonlySet<string>>> = {
+   ruby: new Set(['-I', '-r', '-C']),
+   php: new Set(['-c', '-d', '-z']),
+ }
+-const INTERPRETER_PRELOAD_FLAGS: Readonly<Record<string, ReadonlySet<string>>> = {
+-  node: new Set(['-r', '--require', '--loader', '--experimental-loader', '--import']),
+-  nodejs: new Set(['-r', '--require', '--loader', '--experimental-loader', '--import']),
+-  ruby: new Set(['-r']),
+-  perl: new Set(['-M']),
+-}
+ const SCRIPT_SIZE_BUDGET = 64 * 1024
+ 
+ function scriptFileFlagValues(operands: readonly string[], shortLetter: string, longName: string): string[] {
+@@ -1655,32 +1649,6 @@ function inputRedirectPaths(args: readonly string[]): string[] {
+   return out
+ }
+ 
+-/** Code loaded by an interpreter flag before the primary script (`node -r x.js`). */
+-function interpreterPreloadPaths(head: string, args: readonly string[]): string[] {
+-  const flags = INTERPRETER_PRELOAD_FLAGS[head]
+-  if (!flags) return []
+-  const out: string[] = []
+-  for (let index = 0; index < args.length; index += 1) {
+-    const arg = args[index] ?? ''
+-    if (flags.has(arg)) {
+-      const value = args[index + 1]
+-      if (value !== undefined) { out.push(value); index += 1 }
+-      continue
+-    }
+-    for (const flag of flags) {
+-      if (flag.startsWith('--') && arg.startsWith(`${flag}=`)) {
+-        out.push(arg.slice(flag.length + 1))
+-        break
+-      }
+-      if (!flag.startsWith('--') && arg.startsWith(flag) && arg.length > flag.length) {
+-        out.push(arg.slice(flag.length))
+-        break
+-      }
+-    }
+-  }
+-  return out
+-}
+-
+ /** The script files a statement executes (`bash file`, `python3 file`, `sed -f`, `source`). */
+ function shellScriptPathsOf(head: string, args: readonly string[]): string[] {
+   const operands = plainOperands(args)
+@@ -1696,11 +1664,10 @@ function shellScriptPathsOf(head: string, args: readonly string[]): string[] {
+   }
+   if (head === 'sed' || AWK_SCRIPT_HEADS.has(head)) return scriptFileFlagValues(operands, 'f', 'file')
+   if (SCRIPT_INTERPRETER_HEADS.has(head)) {
+-    const preloads = interpreterPreloadPaths(head, args)
+-    if (operands.some(arg => /^-(?:c|e|E)$/.test(arg) || /^--eval$/.test(arg))) return preloads
+-    if (operands.some(arg => arg === '-m' || arg === '--module' || (/^-m./.test(arg) && !arg.startsWith('--')))) return preloads
++    if (operands.some(arg => /^-(?:c|e|E)$/.test(arg) || /^--eval$/.test(arg))) return []
++    if (operands.some(arg => arg === '-m' || arg === '--module' || (/^-m./.test(arg) && !arg.startsWith('--')))) return []
+     const script = interpreterFileOperand(head, operands)
+-    return [...new Set([...preloads, ...(script === null ? inputRedirectPaths(args) : [script])])]
++    return script === null ? [] : [script]
+   }
+   return []
+ }
 ```
 
 ## 修复关联
