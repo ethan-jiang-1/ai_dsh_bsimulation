@@ -2655,7 +2655,7 @@ function stageHasDisallowedPipedInterpreter(stage: string, depth = 0): boolean {
   }
   for (const statement of shellStatements(stage)) {
     if (statement.some(w => path.posix.basename(w) === 'env')
-      && statement.some(w => w === '-S' || w.startsWith('-S') || w === '--split-string' || w.startsWith('--split-string='))) {
+      && statement.some(w => /^-[^-]*S/.test(w) || w.startsWith('--s'))) {
       return true
     }
     const wrapped = wrappedShellScript(statement) ?? evalScriptOf(statement)

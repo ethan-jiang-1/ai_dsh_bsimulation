@@ -21,7 +21,7 @@
 - 失败类: shell write-fence bypass (static regex miss / missing read-only command output flags)
 - 选层理由: `tests/hitl/bash-differential.e2e.ts` runs real `/bin/bash -c` SHA-256 mutations alongside `answersWriteDecision` and `evaluateHostToolGuard`, the lowest seam that catches both parser and policy misses.
 - 台阶: 3
-- 实际跑了什么: `source tools/dev/env.sh && pnpm verify --strict-warnings` (32/32 PASS, report `runtime/reports/verify/2026-12-27T13-06-31-059Z.json`), `pnpm exec vitest run --config vitest.config.ts tests/hitl/bash-differential.e2e.ts tests/hitl/egress.spec.ts` (2/2 files, 50/50 passed; prior full `pnpm verify:closeout` on `6680759a` ran `pnpm test`: 396 files / 3758 tests PASS), `pnpm build:pack`
+- 实际跑了什么: `source tools/dev/env.sh && pnpm verify --strict-warnings` (32/32 PASS, report `runtime/reports/verify/2026-12-27T13-11-43-637Z.json`), `pnpm exec vitest run --config vitest.config.ts tests/hitl/bash-differential.e2e.ts` (14/14 passed; prior 2/2 files 50/50 passed; prior full `pnpm verify:closeout` on `6680759a` ran `pnpm test`: 396 files / 3758 tests PASS), `pnpm build:pack`
 - 证据坐标: `tests/hitl/bash-differential.e2e.ts` (`A40`–`A47`, `B14`–`B15`, `inline interpreters and readonly output flags fail closed across platforms`), `tests/hitl/write-fence-matrix.spec.ts`
 - 先红检查: `task-225`: `base64 -D -o state.json` and `python3 -c "print(1+1)"` returned `undefined` instead of `'deny'`
 - 未执行的检查: none

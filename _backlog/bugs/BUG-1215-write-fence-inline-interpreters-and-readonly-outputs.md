@@ -378,7 +378,7 @@ index 1cf73486..f9a40ab4 100644
      return true
    }
 diff --git b/packages/bizsim-pack/src/lib/shell.ts a/packages/bizsim-pack/src/lib/shell.ts
-index 6ba5522d..c6f6092d 100644
+index 34ffcb83..c6f6092d 100644
 --- b/packages/bizsim-pack/src/lib/shell.ts
 +++ a/packages/bizsim-pack/src/lib/shell.ts
 @@ -821,11 +821,7 @@ function modulePositionalOperands(afterModuleArgs: readonly string[]): string[]
@@ -551,7 +551,7 @@ index 6ba5522d..c6f6092d 100644
 -  }
 -  for (const statement of shellStatements(stage)) {
 -    if (statement.some(w => path.posix.basename(w) === 'env')
--      && statement.some(w => w === '-S' || w.startsWith('-S') || w === '--split-string' || w.startsWith('--split-string='))) {
+-      && statement.some(w => /^-[^-]*S/.test(w) || w.startsWith('--s'))) {
 -      return true
 -    }
 -    const wrapped = wrappedShellScript(statement) ?? evalScriptOf(statement)

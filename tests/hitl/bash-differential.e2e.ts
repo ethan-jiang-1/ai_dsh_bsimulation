@@ -740,6 +740,7 @@ test('inline interpreters and readonly output flags fail closed across platforms
     "printf 'console.log(1)\\n' | bash -c 'echo $(node)'",
     "printf 'console.log(1)\\n' | xargs -0 node -e",
     "printf 'console.log(1)\\n' | env -S 'bash -c node'",
+    "printf 'console.log(1)\\n' | env -iS 'bash -c node'",
     'ruby -0777e \'File.send("wr"+"ite","sta"+"te.json","{}")\'',
     'perl -0e \'open(F,chr(62),"sta"."te.json");print F "{}"\'',
     'perl -00mEvil',
