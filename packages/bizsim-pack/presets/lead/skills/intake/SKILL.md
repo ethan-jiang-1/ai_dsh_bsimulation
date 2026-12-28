@@ -38,7 +38,7 @@ description: Use when a new BP arrives and the Lead must run H0 — write the fr
    so do not run either, and do not re-spell the approval another way.
    Do not fetch before approval; `web_search` is unavailable and `web_fetch` is
    exact-URL only.
-6. Before the H0 card, share the plain-language kickoff briefing (<= 12 lines;
+6. Do NOT run `bsim check --gate frame` before H0 confirmation (`frame` gate requires `frame_run confirm`, recorded only in Step 7). Before the H0 card, share the plain-language kickoff briefing (<= 12 lines;
    see `start` / `reference/COMMUNICATION.md` §0 / §8.0). Ask one H0 card
    (`header` 确认问题 / `"Frame"`, never `H0`) with: run type, decision question,
    the frame summary (success

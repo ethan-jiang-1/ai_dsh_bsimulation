@@ -33,7 +33,15 @@ test('the registry declares params, units, and decimals', () => {
 })
 
 test('an unknown ref, missing/extra parameter, or non-finite value throws', () => {
-  assert.throws(() => computeMetric('calc.nope.v1', {}), /unknown formula_ref/)
+  assert.throws(
+    () => computeMetric('calc.nope.v1', {}),
+    (err: unknown) => {
+      assert.ok(err instanceof Error)
+      assert.match(err.message, /^unknown formula_ref: calc\.nope\.v1 \(valid: .+\)$/)
+      for (const id of Object.keys(FORMULAS)) assert.ok(err.message.includes(id), `missing valid formula id ${id}: ${err.message}`)
+      return true
+    },
+  )
   assert.throws(() => computeMetric('calc.runway.v1', { cash: 1 }), /missing parameter/)
   assert.throws(() => computeMetric('calc.runway.v1', { cash: 1, monthly_burn: 1, extra: 1 }), /unknown parameter/)
   assert.throws(() => computeMetric('calc.runway.v1', { cash: 'n/a', monthly_burn: 1 }), /not numeric/)

@@ -142,7 +142,7 @@ export function computeMetric(
   options: ComputeMetricOptions = {},
 ): ComputeMetricResult {
   const formula = Object.hasOwn(FORMULAS, formulaRef) ? FORMULAS[formulaRef] : undefined
-  if (!formula) throw new Error(`unknown formula_ref: ${formulaRef}`)
+  if (!formula) throw new Error(`unknown formula_ref: ${formulaRef} (valid: ${Object.keys(FORMULAS).join(', ')})`)
   if (!values || typeof values !== 'object' || Array.isArray(values)) {
     throw new Error(`${formulaRef} parameters must be an object`)
   }
