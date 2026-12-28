@@ -63,6 +63,7 @@
 | [2026-12-28-public-readme-and-brand-showcase](2026-12-28-public-readme-and-brand-showcase/proposal.md) | 2026-12-28 | — | 0 | 0 | 0 | The repository root `README.md` is currently English-only (129 lines, tight against a 130-line cap), mixes visitor onboarding with internal release/p… | — |
 | [2026-12-28-raise-supported-schema-min-to-v11](2026-12-28-raise-supported-schema-min-to-v11/proposal.md) | 2026-12-28 | run/legacy, run/protocol | 0 | 1 | 4 | Waves 1–4 settled four-axis orthogonal schema governance, lifecycle write safety, unified artifact schema registry validation, and read-only Cockpit … | — |
 | [2026-12-28-schema-version-and-digest-compat](2026-12-28-schema-version-and-digest-compat/proposal.md) | 2026-12-28 | artifacts/basis, run/protocol | 0 | 3 | 0 | Changing `canonicalLedger` from `JSON.stringify` to `stableStringify` without bumping `basis_digest_version` broke `basis_digest` verification across… | — |
+| [2026-12-28-test-replace-dont-layer-retirement](2026-12-28-test-replace-dont-layer-retirement/proposal.md) | 2026-12-28 | — | 0 | 0 | 0 | 20,000+ LOC of legacy cockpit contract tests (18 files, `21,007` LOC) rely on retired `client-hooks.ts` (monkey-patching React 19 private `__CLIENT_I… | R-063 |
 
 ## Sealed epochs
 

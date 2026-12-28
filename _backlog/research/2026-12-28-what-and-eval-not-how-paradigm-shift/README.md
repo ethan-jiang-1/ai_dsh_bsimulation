@@ -11,7 +11,7 @@ review_note: V2 deep diagnosis cross-checked live AST, 32 gates, 443 tests, vend
 
 > 问题：对照 06-what-and-eval-not-how（及 Matt Pocock 技能体系），面对历史 1,195 个 Bug 与 2026-12-27 真模型 organic eval 9.5% 通过率的现状，本仓在硬功夫、流程、改码思路与智能体质量观上卡在哪里，如何根本改观而非再做一轮流程加法？
 > 消费者：用户委托（2026-12-28）
-> 产出的卡：[2026-12-28-eval-live-wiring-and-oracle-truth](../../_archive/issues/2026-12-28-eval-live-wiring-and-oracle-truth.md) · [2026-12-28-agent-ux-schema-clarity-and-cut-the-how](../../_archive/issues/2026-12-28-agent-ux-schema-clarity-and-cut-the-how.md) · [2026-12-28-deep-seams-scc-collapse-and-two-axis-review](../../_archive/issues/2026-12-28-deep-seams-scc-collapse-and-two-axis-review.md) · [2026-12-28-test-replace-dont-layer-retirement](../../issues/2026-12-28-test-replace-dont-layer-retirement.md)
+> 产出的卡：[2026-12-28-eval-live-wiring-and-oracle-truth](../../_archive/issues/2026-12-28-eval-live-wiring-and-oracle-truth.md) · [2026-12-28-agent-ux-schema-clarity-and-cut-the-how](../../_archive/issues/2026-12-28-agent-ux-schema-clarity-and-cut-the-how.md) · [2026-12-28-deep-seams-scc-collapse-and-two-axis-review](../../_archive/issues/2026-12-28-deep-seams-scc-collapse-and-two-axis-review.md) · [2026-12-28-test-replace-dont-layer-retirement](../../_archive/issues/2026-12-28-test-replace-dont-layer-retirement.md)
 > 结论：已定性并显性拆为 4 张串行 Wave issue（先修量尺采集干净真模型基线 → 修提示词/schema 并做真模型 `--compare` → 破 38 文件 SCC/4 条反向边并升级双轴审查 → 退役假 React `client-hooks` 测试并禁新 `round<N>-*`）。
 > 归档：—
 

@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-28
 type: Task
+review: agent
+reviewed: 2026-12-28
+reviewer: subagent:e1bebf61-57cb-43c2-ac25-42059bb22410
+review_note: AC1: 153/168 heavy-file tests upgraded in-place to real React 19 via real-react.ts, 15 COVERED dupes deleted, round1(8)->routes-adversarial+cockpit-surface-parity, cases-current-run(1)->dsh-whole-client-cases; AC2: mutants/defect-families/READMEs synced, zero stale refs in spec-trace/gate-red-proofs; AC3: client-hooks.ts and cockpit-client-fixture.ts deleted with permanent client-harness guard; AC4: testing.md+R-063+ROUND_TEST_ALLOWLIST(31) ratchet in hygiene.ts; AC5: test:client:whole 7/7(59), test:bilingual PASS, test:checks 126/126(1090), test:mutants 89/89 KILLED, verify 32/32 PASS, 826a7f88 net -1312 LOC
 ---
 
 # Issue: Wave 4: Retire fake-React client-hooks suites into whole-client/pure tests and ban roundN-* dumps
 
-> 来源研究：[_backlog/research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md](../research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md)（特别是 [2026-12-28-repo-diagnosis-and-06-mapping.md](../research/2026-12-28-what-and-eval-not-how-paradigm-shift/2026-12-28-repo-diagnosis-and-06-mapping.md)）
+> 来源研究：[_backlog/research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md](../../research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md)（特别是 [2026-12-28-repo-diagnosis-and-06-mapping.md](../../research/2026-12-28-what-and-eval-not-how-paradigm-shift/2026-12-28-repo-diagnosis-and-06-mapping.md)）
 > 序列位置：Wave 4 / 4（`Replace, Don't Layer`：替换式删除假 React monkey-patch 测试并禁止继续叠加 `roundN-*` 轮次文件）
 
 ## 问题与期望结果
@@ -67,4 +71,4 @@ type: Task
 
 ## 落地关联
 
-- change: `test-replace-dont-layer-retirement` (proposed)
+- change: `test-replace-dont-layer-retirement` (archived 2026-12-28)
