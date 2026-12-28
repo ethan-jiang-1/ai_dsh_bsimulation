@@ -54,6 +54,12 @@ re-encoding its prose layout or pinning a basis row id / internal read path. See
 Legacy `fixtures.ts`, `oracle.ts` and `cases/` stay byte-identical for
 `PINNED_LEGACY_SHA`; organic-track repairs belong in `organic.ts`.
 
+A stage slice may end on a pending `ask_user_question`: organic slices with
+`allowPendingAsk: true` stop polling at an unanswered ask (the last `tool/*`
+event is an `ask_user_question` call without a result) and grade normally; the
+ask itself is never a timeout. `organic-h0-missing-horizon` also asserts question
+content with `requiredAskPatterns` instead of a hidden `hitlAnswers` id.
+
 ## Evidence kept, and the inconclusive band
 
 Every live trial's raw events (passing and failing) are written as JSONL under

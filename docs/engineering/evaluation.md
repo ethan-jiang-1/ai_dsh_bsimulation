@@ -128,6 +128,18 @@ into `PINNED_LEGACY_SHA`; keep them byte-identical when repairing the organic tr
 and put track-specific changes in `probes/eval/organic.ts` (or another independent
 track module). New organic hashes are expected.
 
+### Stage-slice terminal states (pending ask)
+
+A stage slice is done when its stage's observable output exists and passes the
+slice oracle — not necessarily when the model produces a final answer. When the
+product contract requires the Lead to stop at a human checkpoint (H0/H1/H2), an
+unanswered `ask_user_question` is a legitimate terminal state. Organic slices
+opt in with `allowPendingAsk: true`: the runner ends the poll on an unanswered
+`ask_user_question` (the last tool event is the call, with no matching
+`tool/result`) and grades normally — writes, gates and patterns are still all
+required. Do not simulate a human answer to avoid the ask: H1/H2 stay
+human-owned (R-023).
+
 ## What L0 does not prove
 
 L0 green does not prove the agent reasons well, the panel is independent, or the

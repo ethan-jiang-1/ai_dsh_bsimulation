@@ -199,10 +199,11 @@ test('eval hygiene scans materialized case data files across slices and rejects 
 })
 
 test('eval HITL oracle answers never enter the model-visible workspace', async () => {
-  const cases = [...loadEvalCases(), ...loadEvalCasesForTrack('organic')]
+  const legacyCases = loadEvalCases()
+  const cases = [...legacyCases, ...loadEvalCasesForTrack('organic')]
   assert.equal(cases.length, 36, 'expected both eval tracks')
-  const hitlCases = cases.filter(c => c.validateHitlAnswers)
-  assert.equal(hitlCases.length, 6, 'expected six deterministic HITL-answer cases')
+  const hitlCases = legacyCases.filter(c => c.validateHitlAnswers)
+  assert.equal(hitlCases.length, 5, 'expected five legacy deterministic HITL-answer cases (organic h0 uses requiredAskPatterns instead)')
   const first = hitlCases[0]
   assert.ok(first, 'expected at least one HITL-answer case')
   for (const c of hitlCases) {

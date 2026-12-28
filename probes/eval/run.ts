@@ -35,8 +35,10 @@ import { exportBlindAbBundle } from './blind-ab.ts'
 import { killProcessGroup, spawnDetached } from '../e2e/runtime-hygiene.ts'
 import { selfCheckOracle, type GradeTrialResult, type SelfCheckOracleResult } from './oracle.ts'
 import {
+  allowsPendingAsk,
   applyGoldSimulationForTrack,
   computeEvalSetShaForTrack,
+  endsOnPendingAsk,
   getEvalCaseForTrack,
   gradeTrialForTrack,
   loadEvalCasesForTrack,
@@ -420,6 +422,8 @@ interface WebTurnOptions {
   readonly preferSourceCli?: boolean | undefined
   readonly timeoutMs?: number | undefined
   readonly signal?: AbortSignal | undefined
+  /** Organic slice opted into a pending ask as a legal terminal state. */
+  readonly stopOnPendingAsk?: boolean | undefined
 }
 
 /** Outcome from one DSH Web host turn. */
@@ -430,6 +434,7 @@ interface WebTurnOutcome {
   readonly turnEndKind: string | null
   readonly surface: ReplaySurface
   readonly timedOut: boolean
+  readonly pendingAsk: boolean
 }
 
 function turnEndKindFromEvents(events: readonly unknown[]): string | null {
@@ -508,6 +513,7 @@ async function runWebProfileTurn({
   preferSourceCli = false,
   timeoutMs = 45_000,
   signal,
+  stopOnPendingAsk = false,
 }: WebTurnOptions): Promise<WebTurnOutcome> {
   if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error('aborted')
   const { child, output, exited } = launchWebServer(env, preferSourceCli)
@@ -545,11 +551,16 @@ async function runWebProfileTurn({
     const deadline = Date.now() + timeoutMs
     let events: unknown[] = []
     let done = false
+    let pendingAsk = false
     while (!done && Date.now() < deadline) {
       if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error('aborted')
       const snap = readSettledSessionLog(sessionsRoot, activeSessionId)
       if (snap.events.length > 0) events = snap.events
       done = snap.done
+      if (!done && stopOnPendingAsk && endsOnPendingAsk(events)) {
+        pendingAsk = true
+        done = true
+      }
       if (!done) await sleepOrAbort(150, signal)
     }
     return {
@@ -559,6 +570,7 @@ async function runWebProfileTurn({
       turnEndKind: turnEndKindFromEvents(events),
       surface: inspectReplaySurface(events),
       timedOut: !done,
+      pendingAsk,
     }
   } finally {
     signal?.removeEventListener('abort', onAbort)
@@ -917,6 +929,8 @@ export interface LiveTrialResult extends GradeTrialResult {
   readonly crashed?: boolean | undefined
   readonly error?: string | undefined
   readonly skillRead?: SkillReadVerification | null | undefined
+  /** The trial ended on an unanswered ask_user_question (organic opt-in terminal). */
+  readonly pendingAsk?: boolean | undefined
   /** Path of the retained raw transcript for a trial. */
   readonly transcript?: string
 }
@@ -1066,6 +1080,7 @@ async function runLiveSliceTrial({
       provider,
       model,
       timeoutMs,
+      stopOnPendingAsk: allowsPendingAsk(caseSpec),
     })
     const wallMs = Date.now() - started
     const finalSnapshot = await captureWorkspaceSnapshot(mat.runDir, {
@@ -1102,6 +1117,7 @@ async function runLiveSliceTrial({
         crashed: false,
         usage,
         skillRead: grade.skillRead,
+        ...(outcome.pendingAsk ? { pendingAsk: true } : {}),
       }
     // Retain every trial's raw transcript (passing and failing): mat.cleanup()
     // below removes the trial directory, and passing trials must also remain

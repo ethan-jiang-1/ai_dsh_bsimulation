@@ -64,5 +64,6 @@
         "content": "wrote sources.json"
       }
     ]
-  }
+  },
+  "allowPendingAsk": true
 }

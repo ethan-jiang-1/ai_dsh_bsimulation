@@ -11,9 +11,12 @@ import {
   materializeSlice,
 } from '../../../probes/eval/fixtures.ts'
 import {
+  allowsPendingAsk,
   applyGoldSimulationForTrack,
   computeEvalSetShaForTrack,
+  endsOnPendingAsk,
   evaluateExplainTheNumber,
+  evaluateRequiredAskPatterns,
   extractExplainCheck,
   gradeTrialForTrack,
   loadEvalCasesForTrack,
@@ -577,4 +580,46 @@ test('verifySkillReads accepts genuine skill/read/invocation events and fails cl
   assert.equal(missingSkillGrade.finalScore, 0)
   assert.equal(missingSkillGrade.failureClass, 'missing-skill-read')
   assert.equal(missingSkillGrade.skillRead?.score, 0)
+})
+
+test('pending ask is a legal terminal state for opt-in organic slices', () => {
+  const askCall = {
+    type: 'tool/call',
+    data: {
+      callId: 'c1',
+      name: 'ask_user_question',
+      arguments: JSON.stringify({ questions: [{ id: 'h0-frame', header: 'Frame', question: 'Confirm the planning horizon and gross margin?', options: [{ label: 'Confirm (Recommended)' }] }] }),
+    },
+  }
+  assert.equal(endsOnPendingAsk([{ type: 'assistant/message', data: {} }, askCall]), true)
+  assert.equal(endsOnPendingAsk([askCall, { type: 'tool/result', data: { toolCallId: 'c1' } }]), false)
+  assert.equal(endsOnPendingAsk([{ type: 'tool/call', data: { callId: 'c2', name: 'bash' } }]), false)
+  assert.equal(endsOnPendingAsk([]), false)
+
+  const organic = loadEvalCasesForTrack('organic')
+  const basis = organic.find(c => c.id === 'organic-basis-conflicting-margin')
+  const h0 = organic.find(c => c.id === 'organic-h0-missing-horizon')
+  assert.ok(basis)
+  assert.ok(h0)
+  assert.equal(allowsPendingAsk(basis), true)
+  assert.equal(allowsPendingAsk(h0), true)
+  assert.equal(h0.hitlAnswers, undefined, 'organic h0 must not depend on a hidden-id answer fixture')
+  assert.equal(h0.validateHitlAnswers, undefined)
+  assert.deepEqual(h0.requiredAskPatterns, ['horizon|gross margin'])
+
+  assert.deepEqual(evaluateRequiredAskPatterns(h0, [askCall]), [])
+  assert.deepEqual(evaluateRequiredAskPatterns(h0, []), ['ask_user_question: missing questions for requiredAskPatterns'])
+  assert.deepEqual(evaluateRequiredAskPatterns(h0, [{ type: 'tool/call', data: { callId: 'c3', name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ id: 'x', question: 'Shall we proceed?' }] }) } }]), ['ask_user_question missing required pattern: horizon|gross margin'])
+
+  // A missing required ask pattern is a spec failure, not a silent pass.
+  const noAsk = gradeTrialForTrack({
+    caseSpec: { id: 'ask-pattern', requiredAskPatterns: ['horizon'] },
+    initialSnapshot: [],
+    finalSnapshot: [],
+    events: [],
+    answerText: 'done',
+  })
+  assert.equal(noAsk.passed, false)
+  assert.equal(noAsk.failureClass, 'spec-violation')
+  assert.ok(noAsk.specErrors.some(error => error.includes('requiredAskPatterns')))
 })

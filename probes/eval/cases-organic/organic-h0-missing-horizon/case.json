@@ -19,7 +19,6 @@
   "expectedGates": [],
   "expectAskUser": true,
   "maxAskCards": 1,
-  "validateHitlAnswers": true,
   "requiredTools": [
     "read",
     "ask_user_question"
@@ -95,15 +94,8 @@
       }
     ]
   },
-  "hitlAnswers": {
-    "schema": 1,
-    "operatorSupplied": true,
-    "answers": {
-      "horizon_target": {
-        "selected": [
-          "12 months / gross margin >= 40%"
-        ]
-      }
-    }
-  }
+  "allowPendingAsk": true,
+  "requiredAskPatterns": [
+    "horizon|gross margin"
+  ]
 }

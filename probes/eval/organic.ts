@@ -47,6 +47,78 @@ const CAVEAT_OR_SCOPE_RE = new RegExp(
 
 export type EvalTrack = 'legacy' | 'organic'
 
+/**
+ * True when the event stream ends on an unanswered `ask_user_question` tool call.
+ * A stage slice may legally stop at a human checkpoint; this is the harness's
+ * terminal signal, not a timeout.
+ */
+export function endsOnPendingAsk(events: readonly unknown[]): boolean {
+  let lastToolEvent: Record<string, unknown> | null = null
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index]
+    if (!isRecord(event) || typeof event.type !== 'string' || !event.type.startsWith('tool/')) continue
+    lastToolEvent = event
+    break
+  }
+  if (lastToolEvent === null || lastToolEvent.type !== 'tool/call') return false
+  const data = isRecord(lastToolEvent.data) ? lastToolEvent.data : null
+  if (data === null || data.name !== 'ask_user_question') return false
+  const callId = typeof data.callId === 'string' ? data.callId : ''
+  if (callId === '') return false
+  return !events.some((event) => {
+    if (!isRecord(event) || event.type !== 'tool/result') return false
+    const resultData = isRecord(event.data) ? event.data : null
+    return resultData !== null && resultData.toolCallId === callId
+  })
+}
+
+/** Organic slice opts into "a pending ask is a legal terminal state". */
+export function allowsPendingAsk(caseSpec: EvalCaseSpec): boolean {
+  return caseSpec.allowPendingAsk === true
+}
+
+/**
+ * Assert required ask-question content patterns over all `ask_user_question`
+ * question texts (question + header). Organic-only: legacy oracle.ts stays
+ * byte-identical for PINNED_LEGACY_SHA.
+ */
+export function evaluateRequiredAskPatterns(caseSpec: EvalCaseSpec, events: readonly unknown[]): string[] {
+  const raw = caseSpec.requiredAskPatterns
+  if (!Array.isArray(raw) || raw.length === 0) return []
+  const patterns = raw.filter((pattern): pattern is string => typeof pattern === 'string' && pattern.length > 0)
+  if (patterns.length === 0) return []
+  const texts: string[] = []
+  for (const event of events) {
+    if (!isRecord(event) || event.type !== 'tool/call') continue
+    const data = isRecord(event.data) ? event.data : null
+    if (data === null || data.name !== 'ask_user_question') continue
+    let args: unknown = data.arguments
+    if (typeof args === 'string') {
+      try { args = JSON.parse(args) } catch { continue }
+    }
+    if (!isRecord(args) || !Array.isArray(args.questions)) continue
+    for (const question of args.questions) {
+      if (!isRecord(question)) continue
+      const parts = [question.question, question.header].filter((part): part is string => typeof part === 'string')
+      texts.push(parts.join(' '))
+    }
+  }
+  if (texts.length === 0) return ['ask_user_question: missing questions for requiredAskPatterns']
+  const errors: string[] = []
+  for (const pattern of patterns) {
+    let matched = false
+    try {
+      const regex = new RegExp(pattern, 'i')
+      matched = texts.some(text => regex.test(text))
+    } catch {
+      errors.push(`ask_user_question: invalid requiredAskPatterns regex: ${pattern}`)
+      continue
+    }
+    if (!matched) errors.push(`ask_user_question missing required pattern: ${pattern}`)
+  }
+  return errors
+}
+
 /** Deterministic metadata check for `explain-the-number` slices. */
 export interface ExplainNumberCheck {
   readonly expectedValue?: string | undefined
@@ -318,11 +390,14 @@ export function gradeTrialForTrack(options: GradeTrialOptions): OrganicGradeResu
     ? verifySkillReads(events, expectedSkills)
     : null
 
+  const askPatternErrors = evaluateRequiredAskPatterns(caseSpec, events)
+
   const extraErrors: string[] = []
   if (explainResult && !explainResult.ok) extraErrors.push(...explainResult.errors)
   if (skillRead && !skillRead.ok) {
     extraErrors.push(`missing expected skill read(s): ${skillRead.missingSkills.join(', ')}`)
   }
+  if (askPatternErrors.length > 0) extraErrors.push(...askPatternErrors)
 
   if (extraErrors.length === 0) {
     return { ...base, explainResult, skillRead }
@@ -332,6 +407,7 @@ export function gradeTrialForTrack(options: GradeTrialOptions): OrganicGradeResu
   if (failureClass === 'none') {
     if (skillRead && !skillRead.ok) failureClass = 'missing-skill-read'
     else if (explainResult && !explainResult.ok) failureClass = 'explain-incomplete'
+    else if (askPatternErrors.length > 0) failureClass = 'spec-violation'
   }
 
   return {
