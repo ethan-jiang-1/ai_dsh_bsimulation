@@ -91,6 +91,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-28-what-and-eval-not-how-paradigm-shift/](2026-12-28-what-and-eval-not-how-paradigm-shift/README.md) | 对照 06-what-and-eval-not-how（及 Matt Pocock 技能体系），面对历史 1,195 个 Bug 与 2026-12-27 真模型 organic eval 9.5% 通过率的现状，本仓在硬功夫、流程、改码思路与智能体质量观上卡在哪里，如何根本改观而非再做一轮流程加法？ | 用户委托（2026-12-28） | [活文档](2026-12-28-what-and-eval-not-how-paradigm-shift/what-and-eval-not-how-paradigm-shift.md)、[法医台账与映射](2026-12-28-what-and-eval-not-how-paradigm-shift/2026-12-28-repo-diagnosis-and-06-mapping.md)、[Eval 尸检](2026-12-28-what-and-eval-not-how-paradigm-shift/2026-12-28-live-eval-transcript-autopsy.md) |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
