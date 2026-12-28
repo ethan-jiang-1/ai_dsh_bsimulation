@@ -10,7 +10,7 @@ review_note: AC1: packages/bizsim-pack/scripts/bsim/commands/check.ts + tests/cl
 
 # Issue: Round 3 第二张：Lead 的公开 seam 仍不回答 WHAT
 
-> 来源研究：[2026-12-28-what-and-eval-round3-unanswered-ask](../_archive/research/2026-12-28-what-and-eval-round3-unanswered-ask/README.md)（主文档 §2.2 / §6、residual audit §4）
+> 来源研究：[2026-12-28-what-and-eval-round3-unanswered-ask](../research/2026-12-28-what-and-eval-round3-unanswered-ask/README.md)（主文档 §2.2 / §6、residual audit §4）
 > 序列：第一张 `round3-unanswered-ask`（pending ask 合法终态）已 `已结`；本卡是同一研究 §6 的后续。
 
 ## 问题与期望结果
