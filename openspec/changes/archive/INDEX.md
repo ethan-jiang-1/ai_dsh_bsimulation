@@ -65,6 +65,7 @@
 | [2026-12-28-raise-supported-schema-min-to-v11](2026-12-28-raise-supported-schema-min-to-v11/proposal.md) | 2026-12-28 | run/legacy, run/protocol | 0 | 1 | 4 | Waves 1–4 settled four-axis orthogonal schema governance, lifecycle write safety, unified artifact schema registry validation, and read-only Cockpit … | — |
 | [2026-12-28-schema-version-and-digest-compat](2026-12-28-schema-version-and-digest-compat/proposal.md) | 2026-12-28 | artifacts/basis, run/protocol | 0 | 3 | 0 | Changing `canonicalLedger` from `JSON.stringify` to `stableStringify` without bumping `basis_digest_version` broke `basis_digest` verification across… | — |
 | [2026-12-28-test-replace-dont-layer-retirement](2026-12-28-test-replace-dont-layer-retirement/proposal.md) | 2026-12-28 | — | 0 | 0 | 0 | 20,000+ LOC of legacy cockpit contract tests (18 files, `21,007` LOC) rely on retired `client-hooks.ts` (monkey-patching React 19 private `__CLIENT_I… | R-063 |
+| [2026-12-29-eval-pending-ask-terminal](2026-12-29-eval-pending-ask-terminal/proposal.md) | 2026-12-29 | — | 0 | 0 | 0 | A1 之后 W2 的 11 个残余失败里 **8 个 `wallMs > 180s`**：**7 个停在未回答的 `ask_user_question`**（`h0-frame` / `basis_authorize` / `deck`），1 个停在 `wait_agent`；报告只标了 2 个 … | — |
 
 ## Sealed epochs
 

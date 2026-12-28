@@ -21,10 +21,11 @@
 改为题名目录：单材料题的目录名与材料名同 stem——stem 就是这轮研究的档案标识，改名会丢引用。
 唯一例外是 `bizsim-harness-gap/`，它本来就没有日期前缀，保留原名。
 
-## 新归档（8）
+## 新归档（9）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
+| [2026-12-28-what-and-eval-round3-unanswered-ask/](2026-12-28-what-and-eval-round3-unanswered-ask/README.md) · A1 修好了量尺，但评估里没有「人」 | 两轮采纳之后，第二轮 Phase A1 修好了 oracle 量尺；W2 剩余 11/21 失败里 8 个 `wallMs>180s`、7 个停在未回答的 `ask_user_question`——第三层根因是否是 eval 没有 operator（只认隐藏 id `horizon_target` 的 H0 答案）把「守规矩地问人」判成 trial-timeout，以及把 pending ask 作为 stage slice 合法终态是否就是最小修复？ | — | 用户委托（2026-12-28，第三轮剥洋葱） | 2026-12-29 |
 | [2026-12-28-what-and-eval-round2-root-remediation/](2026-12-28-what-and-eval-round2-root-remediation/README.md) · 第一轮采纳（Wave 1–4）归档后，为何真模型 organic eval 仍仅 6/21（28.6%、4/7 切片 0/3）、1,195 个历史 Bug 背后的五大结构性虫窝未断血、B 桶流程机器仍自产 35.4% 近期 Bug 且 141K 测试仅净减 0.5%？如何对照 06-what-and-eval-not-how 与 Matt Pocock 体系做根本性改观而非继续补丁叠层？ | 第一轮采纳（Wave 1–4）归档后，为何真模型 organic eval 仍仅 6/21（28.6%、4/7 切片 0/3）、1,195 个历史 Bug 背后的五大结构性虫窝未断血、B 桶流程机器仍自产 35.4% 近期 Bug 且 141K 测试仅净减 0.5%？如何对照 06-what-and-eval-not-how 与 Matt Pocock 体系做根本性改观而非继续补丁叠层？ | 3 | 用户委托（2026-12-28） | 2026-12-28 |
 | [2026-12-28-what-and-eval-not-how-paradigm-shift/](2026-12-28-what-and-eval-not-how-paradigm-shift/README.md) · 对照 06-what-and-eval-not-how（及 Matt Pocock 技能体系），面对历史 1,195 个 Bug 与 2026-12-27 真模型 organic eval 9.5% 通过率的现状，本仓在硬功夫、流程、改码思路与智能体质量观上卡在哪里，如何根本改观而非再做一轮流程加法？ | 对照 06-what-and-eval-not-how（及 Matt Pocock 技能体系），面对历史 1,195 个 Bug 与 2026-12-27 真模型 organic eval 9.5% 通过率的现状，本仓在硬功夫、流程、改码思路与智能体质量观上卡在哪里，如何根本改观而非再做一轮流程加法？ | [活文档](2026-12-28-what-and-eval-not-how-paradigm-shift/what-and-eval-not-how-paradigm-shift.md)、[法医台账与映射](2026-12-28-what-and-eval-not-how-paradigm-shift/2026-12-28-repo-diagnosis-and-06-mapping.md)、[Eval 尸检](2026-12-28-what-and-eval-not-how-paradigm-shift/2026-12-28-live-eval-transcript-autopsy.md) | 用户委托（2026-12-28） | 2026-12-28 |
 | [2026-12-28-output-schema-compat-and-legacy-audit/](2026-12-28-output-schema-compat-and-legacy-audit/README.md) · 为什么存量历史案件打开即报错？当前产物 Schema 与版本兼容存在哪些深层断裂与漂移？今后如何建立防回归的产出 Schema 与兼容升级策略？ | 为什么存量历史案件打开即报错？当前产物 Schema 与版本兼容存在哪些深层断裂与漂移？今后如何建立防回归的产出 Schema 与兼容升级策略？ | — | 用户委托（待定性后立项） | 2026-12-28 |

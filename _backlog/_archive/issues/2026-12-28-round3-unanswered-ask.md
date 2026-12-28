@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-28
 type: Task
+review: agent
+reviewed: 2026-12-29
+reviewer: subagent:review-pending-ask
+review_note: AC1: probes/eval/organic.ts endsOnPendingAsk + tests/checks/eval/eval-organic-and-explain.test.ts | AC2: probes/eval/run.ts pollSettledTurn + report pendingAsk field | AC3: organic-basis-conflicting-margin + organic-h0-missing-horizon case.json allowPendingAsk, hitlAnswers removed | AC4: pnpm probe:eval -- --self-check --track organic PASS 7 (7ecc1d0be484); legacy PASS 29 (84ffbc3ae624); pnpm verify:fast 30 PASS; pnpm test:checks 1092 PASS; pnpm test:docs 159 PASS | AC5: docs/engineering/evaluation.md; probes/eval/README.md
 ---
 
 # Issue: Round 3：pending ask 是 stage slice 的合法终态，不是 trial-timeout
@@ -69,4 +73,4 @@ A1 之后 W2 的 11 个残余失败里 **8 个 `wallMs > 180s`**：**7 个停在
 
 ## 落地关联
 
-- change: `eval-pending-ask-terminal` (proposed)
+- change: `eval-pending-ask-terminal` (archived 2026-12-29)

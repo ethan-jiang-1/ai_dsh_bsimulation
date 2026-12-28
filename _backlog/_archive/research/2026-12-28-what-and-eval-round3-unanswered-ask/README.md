@@ -13,7 +13,7 @@ review_note: 三轮研究定案：A1 后 11 个残余失败中 8 个 wallMs>180s
 > 消费者：用户委托（2026-12-28，第三轮剥洋葱深挖）
 > 产出的卡：[2026-12-28-round3-unanswered-ask](../../issues/2026-12-28-round3-unanswered-ask.md)
 > 结论：A1 之后 11 个残余失败里 8 个是超时（7 个停在未回答的 ask_user_question、1 个 wait_agent），因为 eval 没有 operator、只认隐藏 id horizon_target 的 H0 答案；stage slice 的合法终态可以是 pending ask——把 pending ask 当合法终态、按 artifacts/gates/patterns 正常判分，是先把「测量不到」与「模型做错」分开的最小修复。
-> 归档：—
+> 归档：2026-12-29
 
 ## 材料
 

@@ -6,7 +6,7 @@ intent: 第二轮 Phase A1 修好量尺之后，用 W2 残余失败的逐 trial 
 # 06 第三轮剥洋葱：A1 修好了量尺，但评估里没有「人」
 
 > 时点：2026-12-28，HEAD `05f5ba310`（第二轮 Phase A1 归档之后）。
-> 前两轮：[一轮](../../_archive/research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md) · [二轮](../../_archive/research/2026-12-28-what-and-eval-round2-root-remediation/README.md)。
+> 前两轮：[一轮](../2026-12-28-what-and-eval-not-how-paradigm-shift/README.md) · [二轮](../2026-12-28-what-and-eval-round2-root-remediation/README.md)。
 > 本文**不复述**前两轮已落地或已提过的东西；§1 是防重复清单，§2 起才是第三层。
 
 ## 0. 一句话判断
