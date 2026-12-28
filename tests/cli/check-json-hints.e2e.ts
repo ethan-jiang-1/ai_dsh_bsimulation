@@ -83,10 +83,15 @@ test('bsim check --json matches bizsim_check hints and emits BIZSIM_GATE_FAILED 
   const auditLog = fs.readFileSync(path.join(runDir, 'logs/checks.md'), 'utf8')
   assert.match(auditLog, /check:basis\s*\|\s*FAIL/)
 
-  // Default human output remains intact without --json.
+  // Default human output remains intact without --json, and now appends the same hints.
   const humanFail = bsim(['check', runDir, '--gate', 'basis'])
   assert.equal(humanFail.status, 1)
   assert.match(humanFail.stdout, /^FAIL basis\n/)
+  assert.match(humanFail.stdout, /  hints:\n/)
+  for (const hint of cliPayload.hints) {
+    assert.ok(humanFail.stdout.includes(`${hint.file} :: ${hint.section_or_key}`), 'text hints must come from deriveGateHints')
+  }
+  assert.match(humanFail.stdout, /allowed: /)
 
   // Passing gate emits ok:true, code:null, and no hints array.
   const cliPass = bsim(['check', runDir, '--gate', 'structure', '--json'])

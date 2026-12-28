@@ -40,6 +40,15 @@ import { DECISION_OPTIONS } from '../shared/contracts.ts'
 /** Maximum repair hints returned by one `bizsim_check` invocation. */
 export const MAX_GATE_HINTS = 5
 
+/** One-line human rendering of a repair hint for the default `bsim check` text output. */
+export function formatGateHint(hint: GateRepairHint): string {
+  const allowed = hint.allowed_values !== undefined && hint.allowed_values.length > 0
+    ? ` [allowed: ${hint.allowed_values.join(', ')}]`
+    : ''
+  const command = hint.command !== undefined && hint.command !== '' ? ` (run: ${hint.command})` : ''
+  return `${hint.file} :: ${hint.section_or_key}${allowed}${command}`
+}
+
 /** One compact, constant-derived repair coordinate for a failed gate. */
 export interface GateRepairHint {
   readonly file: string
@@ -113,6 +122,14 @@ const SOURCES_HINT_RULES: readonly HintRule[] = [
     hint: {
       file: 'basis/sources.json',
       section_or_key: 'SRC-1 / ## Sources',
+      command: './bin/bsim check <run> --gate sources',
+    },
+  },
+  {
+    match: /\bschema\b/i,
+    hint: {
+      file: 'basis/sources.json',
+      section_or_key: 'schema (top-level; number 1, not schema_version)',
       command: './bin/bsim check <run> --gate sources',
     },
   },

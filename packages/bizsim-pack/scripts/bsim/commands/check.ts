@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { requireDir, validateFlags, type CliCommand } from '../args.ts'
 import { GATES, runGate } from '../../../src/lib/check.ts'
-import { deriveGateHints } from '../../../src/lib/gate-hints.ts'
+import { deriveGateHints, formatGateHint } from '../../../src/lib/gate-hints.ts'
 import { appendCheckLog } from '../../../src/lib/ledger.ts'
 import { caseFiles } from '../../../src/lib/read.ts'
 import { withGuardedCaseLock, withLock } from '../../../src/lib/state.ts'
@@ -86,6 +86,11 @@ export const check = {
     } else {
       process.stdout.write(`FAIL ${gate}\n`)
       for (const error of result.errors) process.stdout.write(`  - ${error}\n`)
+      const hints = deriveGateHints(result.gate, result.errors, result.parts ?? [])
+      if (hints.length > 0) {
+        process.stdout.write('  hints:\n')
+        for (const hint of hints) process.stdout.write(`  - ${formatGateHint(hint)}\n`)
+      }
     }
     // A failed inspection is a symptom the bundle must remember; a pass adds
     // nothing that advance will not re-evaluate. Never writes state. A typo

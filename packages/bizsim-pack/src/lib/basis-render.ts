@@ -235,6 +235,23 @@ export function writeBasisProjection(runDir: string): BasisProjectionWriteResult
     } catch (error) {
       return { ok: false, errors: [`basis/BASIS.md: ${errorMessageOf(error)}`] }
     }
+    const sourcesRes = readJsonObject(runDir, 'basis/sources.json', { rejectSymlinks: true })
+    if (sourcesRes.ok) {
+      if (sourcesRes.value.schema !== 1) return { ok: false, errors: ['basis/sources.json schema must be 1'] }
+      if (!Array.isArray(sourcesRes.value.sources)) return { ok: false, errors: ['basis/sources.json sources must be an array'] }
+      const sources: Record<string, unknown>[] = []
+      for (const [index, entry] of sourcesRes.value.sources.entries()) {
+        if (!isRecord(entry)) return { ok: false, errors: [`basis/sources.json sources[${index}] must be an object`] }
+        sources.push(entry)
+      }
+      try {
+        nextText = replaceSectionTable(nextText, 'Sources', renderSourcesTable(sources).split('\n'))
+      } catch (error) {
+        return { ok: false, errors: [`basis/BASIS.md: ${errorMessageOf(error)}`] }
+      }
+    } else if (sourcesRes.status !== 'absent') {
+      return { ok: false, errors: [`basis/sources.json: ${describeReadFailure(sourcesRes)}`] }
+    }
     try {
       writeAtomic(runDir, 'basis/BASIS.md', nextText, { rejectSymlinks: true })
     } catch (error) {

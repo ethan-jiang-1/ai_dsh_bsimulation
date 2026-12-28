@@ -77,6 +77,11 @@ test('deriveGateHints plan default names candidates/C*/PLAN.md and every default
   }
 })
 
+test('deriveGateHints names the top-level schema key for a sources.json schema error', () => {
+  const hints = deriveGateHints('sources', ['basis/sources.json schema must be 1'])
+  assert.ok(hints.some(hint => hint.file === 'basis/sources.json' && /schema/i.test(hint.section_or_key)))
+})
+
 test('shipped skills, method-library, simulate/PEV order, critic inputs, and journal ownership stay mutually consistent', () => {
   const library = read('packages/bizsim-pack/scaffold/templates/run/reference/method-library.md')
   assert.match(library, /^\| `domain-analysis` \|/m, 'method-library must list domain-analysis')

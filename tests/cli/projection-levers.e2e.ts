@@ -150,6 +150,47 @@ test('lever 1: bsim basis --seed-sources seeds SRC-1 and manifest blind spots id
   assert.equal((JSON.parse(drifted.stdout) as { code: string }).code, BIZSIM_ERROR_CODES.PROJECTION_INVALID)
 })
 
+test('lever 1b: bsim basis --write re-projects ## Sources from basis/sources.json (single owner)', () => {
+  const runDir = initViaCli('quick_review')
+  writeFrame(runDir)
+  confirmFrame(runDir)
+  advanceViaCli(runDir, ['framed', 'basis'])
+  writeFullBasisMd(runDir)
+  writeBasisJson(runDir, [
+    {
+      basis_id: 'B-001',
+      role: 'bp_number',
+      source_ref: 'SRC-1',
+      value_kind: 'number',
+      value: '100',
+      unit: 'EUR',
+      time_scope: 'now',
+      materiality: 'decision_critical',
+      use_mode: 'base',
+      status: 'usable',
+      confidence: 'high',
+      frame_ref: '',
+      route_or_revisit: 'none',
+    },
+  ])
+  const seeded = bsim(['basis', runDir, '--seed-sources', '--write', '--json'])
+  assert.equal(seeded.status, 0, seeded.stdout + seeded.stderr)
+
+  const sourcesPath = path.join(runDir, 'basis/sources.json')
+  const sourcesJson = JSON.parse(fs.readFileSync(sourcesPath, 'utf8')) as { sources: Array<Record<string, unknown>> }
+  const first = sourcesJson.sources[0]
+  assert.ok(first)
+  first.owner = 'founder'
+  fs.writeFileSync(sourcesPath, `${JSON.stringify(sourcesJson, null, 2)}\n`, 'utf8')
+
+  const projected = bsim(['basis', runDir, '--write', '--json'])
+  assert.equal(projected.status, 0, projected.stdout + projected.stderr)
+  const md = fs.readFileSync(path.join(runDir, 'basis/BASIS.md'), 'utf8')
+  assert.match(md, /\| SRC-1 \| bp \| input\/BP\.md \| founder \|/)
+  const check = bsim(['check', runDir, '--gate', 'sources', '--json'])
+  assert.equal(check.status, 0, check.stdout + check.stderr)
+})
+
 test('lever 2: bsim calc --project updates Derived Metrics and Scenario Matrix idempotently preserving prose and judgment columns', () => {
   const runDir = initViaCli('quick_review')
   writeBasis(runDir, [
