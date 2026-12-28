@@ -740,7 +740,7 @@ test('a failed locale write retries and records the interface locale', async () 
     assert.equal(posts.length, 1, 'the first locale write is attempted once before the retry timer fires')
     assert.equal(posts[0]?.locale, 'en')
     await advanceAct(620)
-    assert.ok(posts.length >= 2, 'the failed locale write is retried')
+    assert.equal(posts.length, 2, 'the failed locale write is retried exactly once after backoff')
     assert.equal(posts[posts.length - 1]?.locale, 'en', 'the retry still records the interface locale')
   } finally {
     if (mounted) await mounted.unmount()
@@ -981,10 +981,56 @@ test('a failed locale write is visible until a retry records it', async () => {
 
     fail = false
     await advanceAct(620)
-    assert.ok(posts.length >= 2, 'the retry records the locale')
+    assert.equal(posts.length, 2, 'the retry records the locale exactly once after backoff')
     assert.equal(posts[posts.length - 1]?.locale, 'en')
     assert.match(entryRoot.textContent ?? '', /Settings · Auto/, 'the entry returns to the pace after the locale is recorded')
-    assert.doesNotMatch(tabRoot.textContent ?? '', /The interface language was not written/)
+    assert.doesNotMatch(tabRoot.textContent ?? '', /Interface language was not saved/)
+  } finally {
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
+    globalThis.fetch = previousFetch
+    vi.useRealTimers()
+  }
+})
+
+test('persistent locale write failures cap retries and clear once loadSettings fetches the matching locale', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const b = boot({ locale: 'en' })
+  let remoteLocale: string | null = null
+  let postCount = 0
+  const previousFetch = globalThis.fetch
+  globalThis.fetch = async (_url, options = {}) => {
+    const method = options.method ?? 'GET'
+    if (method === 'GET') return jsonRes({ settings: settings({ locale: remoteLocale }) })
+    postCount += 1
+    return jsonRes({ error: 'locale write failed' }, 500)
+  }
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
+  try {
+    mounted = await mountReal(slotElement(b.entry, {
+      ...sessionProps(), locale: () => 'en', label: 'Settings', title: 'Run settings', open: () => {},
+    }))
+    await settleAct()
+    assert.equal(postCount, 1, 'initial attempt fires once')
+    await advanceAct(620)
+    assert.equal(postCount, 2, 'first retry fires after 500ms backoff')
+    await advanceAct(1120)
+    assert.equal(postCount, 3, 'second retry fires after 1000ms backoff')
+    await advanceAct(5000)
+    assert.equal(postCount, 3, 'retries stop after localeRetryCount reaches 2')
+    assert.match(mounted.container.textContent ?? '', /Settings · Language not recorded/)
+
+    remoteLocale = 'en'
+    await React.act(async () => {
+      await loadSettings(WORKSPACE)
+      await flushMicro()
+    })
+    assert.equal(postCount, 3, 'matching persisted locale does not trigger another POST')
+    assert.match(
+      mounted.container.textContent ?? '',
+      /Settings · Auto/,
+      'external loadSettings returning the matching locale clears localeError',
+    )
   } finally {
     if (mounted) await mounted.unmount()
     b.disposeEffects()

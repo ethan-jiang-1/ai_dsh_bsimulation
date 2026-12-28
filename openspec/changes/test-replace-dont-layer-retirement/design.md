@@ -8,7 +8,7 @@
 ## Goals / Non-Goals
 
 - Goals: eliminate deleted `client-hooks.ts` (`__CLIENT_INTERNALS` monkey-patch) and deleted `cockpit-client-fixture.ts` completely with zero assertion loss; reduce `round[0-9]*` test files (`32 -> <= 31`) and ratchet against any new `round<N>-*`; keep `test:mutants` 100% killed and `GATE_LIST <= 32`; promote `R-063`.
-- Non-Goals: no `packages/bizsim-pack/src/` changes, no `vendor/dsh/` changes, no 33rd gate.
+- Non-Goals: no `vendor/dsh/` changes, no 33rd gate, no unrelated product changes (only the two surgical conformance fixes in `settings.ts` and `lead/preset.patch.yml` surfaced by real React 19 and `pnpm test:bilingual`/`pnpm test:spec`).
 
 ## Decisions
 

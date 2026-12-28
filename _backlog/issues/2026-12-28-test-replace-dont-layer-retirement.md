@@ -59,11 +59,11 @@ type: Task
 
 ## 验收标准
 
-- [ ] AC1: 所有遗留 `client-hooks.ts` 测试中的唯一断言迁移至 `dsh-whole-client-*.vitest.ts` 或纯单元测试，零断言丢失。
-- [ ] AC2: `docs/reference/spec-trace.md`、`checks/mutants/run.ts`、`checks/quality/gate-red-proofs.json` 与 `tests/*/README.md` 同步更新且无断链。
-- [ ] AC3: 已退役 `client-hooks.ts` 与 `cockpit-client-fixture.ts` 退役删除（或若遇硬阻断已回退规划并显式列出未迁项）。
-- [ ] AC4: `docs/engineering/testing.md` 明确 `Replace, Don't Layer` 与禁新 `round<N>-*` 规则；既有卫生检查加入 `round<N>-*` 棘轮并合并消除至少 `round1-cockpit-truth-boundaries.spec.ts`。
-- [ ] AC5: `pnpm test:client:whole`、`pnpm test:spec`、`pnpm test:checks`、`pnpm test:mutants`、`pnpm verify:closeout` 全绿，且 `git diff --stat` 显示显著净删 LOC。
+- [x] AC1: 所有遗留 `client-hooks.ts` 测试中的唯一断言迁移至 `dsh-whole-client-*.vitest.ts` 或纯单元测试（经 Option A 审计与 `git diff 6ba50f74..826a7f88` 实核：7 个重文件 `168 -> 153` 项原位升级至真 React 19 `jsdom` + `tests/helpers/real-react.ts`、删除 15 项 `COVERED` 重复测试块；`round1-cockpit-truth-boundaries` 8 项迁入 `routes-adversarial` +6 与 `cockpit-surface-parity` +2；`cases-current-run` 1 项迁入 `dsh-whole-client-cases` +1），零断言丢失。
+- [x] AC2: `checks/mutants/run.ts`（`M56`/`M58` 指向 `dsh-whole-client-decision.vitest.ts`）、`probes/analyze/defect-families.json` 与 `tests/*/README.md` 已同步更新；`docs/reference/spec-trace.md` 与 `checks/quality/gate-red-proofs.json` 经 `rg` 核对无旧文件断链无需改动（`docs-links` / `doc-maps` / `spec-trace.spec.ts` PASS）。
+- [x] AC3: 已退役 `client-hooks.ts` 与 `cockpit-client-fixture.ts` 彻底删除（`git rm`，`tests/contracts/client-harness.spec.ts` 永久守卫零引用）。
+- [x] AC4: `docs/engineering/testing.md` 明确 `Replace, Don't Layer` 与禁新 `round<N>-*` 规则，`openspec/rejected/repo.md` 升格 `R-063`；`checks/gates/hygiene.ts` 加入 `ROUND_TEST_ALLOWLIST`（31 个遗留文件）棘轮并合并消除 `round1-cockpit-truth-boundaries.spec.ts`。
+- [x] AC5: `pnpm test:client:whole`（7/7, 59/59）、`pnpm test:bilingual`（node 6/6, 66/66 + client 1/1, 41/41）、`pnpm test:spec`（195/197 首轮 + 2 项修复后 5/5, 51/51 复验全绿）、`pnpm test:checks`（126/126, 1,090/1,090）、`BSIM_TEST_WORKERS=6 pnpm test:mutants`（**89/89 KILLED**）与 `pnpm verify --strict-warnings` 全绿；`826a7f88` 净删 **1,312 LOC**（`5847 ins / 7159 del`）。
 
 ## 落地关联
 

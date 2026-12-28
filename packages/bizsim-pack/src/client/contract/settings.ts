@@ -463,8 +463,6 @@ export function syncSettingsLocale(
       notifySettings(current)
     }
     clearLocaleRetry(current)
-  } else if (!options?.fromRetry && (current.localeError === locale || current.localeRetryTimer !== null)) {
-    return
   }
   if (current.localeSyncing || current.saving || !current.persisted) return
   const next = settingsLocalePatch(settingsForSave(current.persisted, current.persisted), locale)
@@ -477,6 +475,7 @@ export function syncSettingsLocale(
     clearLocaleRetry(current)
     return
   }
+  if (!options?.fromRetry && (current.localeError === locale || current.localeRetryTimer !== null)) return
   current.localeSyncing = true
   const syncGeneration = settingsGeneration.value
   const localePatch: Partial<RunSettings> = { locale: next.locale }

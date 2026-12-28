@@ -80,7 +80,15 @@ export async function mountReal(node: React.ReactElement): Promise<MountedReal> 
   const rerender = async (next: React.ReactElement): Promise<void> => {
     await React.act(async () => { root.render(next) })
   }
-  await rerender(node)
+  try {
+    await rerender(node)
+  } catch (err) {
+    await React.act(async () => { root.unmount() })
+    container.remove()
+    activeRealMounts -= 1
+    if (activeRealMounts === 0) Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', savedActEnv)
+    throw err
+  }
   return {
     container,
     rerender,

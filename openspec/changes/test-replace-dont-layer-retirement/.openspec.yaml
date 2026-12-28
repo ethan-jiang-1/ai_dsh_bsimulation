@@ -4,4 +4,5 @@ skip_specs: true
 x-conforms-to:
   - "cockpit/projection::Run settings validate, serialize, persist per workspace, and resolve to posture"
   - "agent/orchestration::User-facing run output follows the case delivery language"
+  - "agent/orchestration::Lead maintains one durable run goal that yields at human checkpoints"
 x-schema-rev: 4
