@@ -1,7 +1,7 @@
 # 第三轮候选主题「公开 seam 即可学习面」原则缺口核查
 
 > 只读核查，HEAD `05f5ba310`（2026-12-28）。除本文件外未改动任何文件；未跑真模型 eval、未跑测试。
-> 06 路径简写：`06/` = `/Users/bowhead/mattpocock-skills/_for_coding_agents/06-what-and-eval-not-how/`。
+> 06 路径简写：`06/` = `~/mattpocock-skills/_for_coding_agents/06-what-and-eval-not-how/`。
 
 ## 0. 结论（先给判断）
 
