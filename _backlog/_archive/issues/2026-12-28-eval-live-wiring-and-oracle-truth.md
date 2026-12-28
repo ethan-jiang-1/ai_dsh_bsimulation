@@ -10,7 +10,7 @@ review_note: AC1: probes/eval/run.ts + tests/checks/eval/eval-runner.test.ts; AC
 
 # Issue: Wave 1: Fix organic eval live-wiring, fixtures, and redirect oracle contradictions
 
-> 来源研究：[_backlog/research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md](../../research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md)（特别是 [2026-12-28-live-eval-transcript-autopsy.md](../../research/2026-12-28-what-and-eval-not-how-paradigm-shift/2026-12-28-live-eval-transcript-autopsy.md)）
+> 来源研究：[_backlog/_archive/research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md](../research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md)（特别是 [2026-12-28-live-eval-transcript-autopsy.md](../research/2026-12-28-what-and-eval-not-how-paradigm-shift/2026-12-28-live-eval-transcript-autopsy.md)）
 > 序列位置：Wave 1 / 4（先让量尺说真话，再采集干净的真模型 `organic` 基线，喂给 Wave 2）
 
 ## 问题与期望结果

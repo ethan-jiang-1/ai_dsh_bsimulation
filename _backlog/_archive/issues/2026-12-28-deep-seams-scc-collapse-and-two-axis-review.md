@@ -10,7 +10,7 @@ review_note: AC1: packages/bizsim-pack/src/lib/state-core.ts; AC2: packages/bizs
 
 # Issue: Wave 3: Collapse 38-file lib SCC, remove lib->host/cockpit edges, and upgrade closeout dual-axis review
 
-> 来源研究：[_backlog/research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md](../../research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md)（特别是 [2026-12-28-repo-diagnosis-and-06-mapping.md](../../research/2026-12-28-what-and-eval-not-how-paradigm-shift/2026-12-28-repo-diagnosis-and-06-mapping.md)）
+> 来源研究：[_backlog/_archive/research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md](../research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md)（特别是 [2026-12-28-repo-diagnosis-and-06-mapping.md](../research/2026-12-28-what-and-eval-not-how-paradigm-shift/2026-12-28-repo-diagnosis-and-06-mapping.md)）
 > 序列位置：Wave 3 / 4（工程硬功夫与流程减法：零新增第 33 个门禁）
 
 ## 问题与期望结果

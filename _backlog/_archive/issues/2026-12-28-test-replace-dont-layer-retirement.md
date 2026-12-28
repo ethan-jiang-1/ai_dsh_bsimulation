@@ -10,7 +10,7 @@ review_note: AC1: 153/168 heavy-file tests upgraded in-place to real React 19 vi
 
 # Issue: Wave 4: Retire fake-React client-hooks suites into whole-client/pure tests and ban roundN-* dumps
 
-> 来源研究：[_backlog/research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md](../../research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md)（特别是 [2026-12-28-repo-diagnosis-and-06-mapping.md](../../research/2026-12-28-what-and-eval-not-how-paradigm-shift/2026-12-28-repo-diagnosis-and-06-mapping.md)）
+> 来源研究：[_backlog/_archive/research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md](../research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md)（特别是 [2026-12-28-repo-diagnosis-and-06-mapping.md](../research/2026-12-28-what-and-eval-not-how-paradigm-shift/2026-12-28-repo-diagnosis-and-06-mapping.md)）
 > 序列位置：Wave 4 / 4（`Replace, Don't Layer`：替换式删除假 React monkey-patch 测试并禁止继续叠加 `roundN-*` 轮次文件）
 
 ## 问题与期望结果
