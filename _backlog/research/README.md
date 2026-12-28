@@ -91,6 +91,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-28-output-schema-compat-and-legacy-audit/](2026-12-28-output-schema-compat-and-legacy-audit/README.md) | 为什么存量历史案件打开即报错？当前产物 Schema 与版本兼容存在哪些深层断裂与漂移？今后如何建立防回归的产出 Schema 与兼容升级策略？ | 用户委托（待定性后立项） | — |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
