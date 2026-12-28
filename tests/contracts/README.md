@@ -20,6 +20,7 @@ policy suites stay under `tests/checks/`.
 |---|---|
 | `agent-preset-default.spec.ts` | the bundle sets a `lead` agent-preset base (`agent-preset-registry`) and disables `ui-agent-preset` while user overrides win |
 | `archive-authority.spec.ts` | a live page cites a decision, not an archived card, as the reason |
+| `artifact-schema-registry.spec.ts` | the 27-entry artifact schema registry, read-side version guards, brief/studio/pack/what-if drift fixes, and specimen hygiene |
 | `authority.spec.ts` | authority carriers describe the pinned submodule, not a tracked copy |
 | `checks-layout.spec.ts` | the `tests/checks/` tree is subject-grouped and its map is complete |
 | `carrier-consistency.spec.ts` | every phase is advance-reachable from a shipped skill and every gate template heading matches its gate constant |

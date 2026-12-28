@@ -4,9 +4,9 @@
 - plan_digest: <64-hex>
 - comparison_round: <n>
 - validated_by: validator
-- source_set: candidates/<candidate-id>/PLAN.md, pev/c/iter-<n>/PLAN.md
+- source_set: candidates/<candidate-id>/PLAN.md, candidates/<candidate-id>/pev/c/iter-<n>/PLAN.md
 
-validation_verdict: pass | fail
+validation_verdict: pass | fail | human_review_required
 
 ## Hook Results
 | hook_id | result | evidence |

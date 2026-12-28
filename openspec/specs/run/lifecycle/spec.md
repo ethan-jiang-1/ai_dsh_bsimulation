@@ -124,7 +124,7 @@ Case-domain commands, lifecycle moves, and identity transfers SHALL read and wri
 
 ### Requirement: Intake ingest copies and converts closed-format documents or directories into a workspace inbox
 
-`bsim ingest <source> --workspace <dir>` SHALL read external sources read-only, write `raw/*`, `extracted/*`, `BP.md`, and relative-path `manifest.json` atomically in a staging dir, and rename it into `<workspace>/runs/_inbox-<id>/`. Standalone inputs SHALL accept only `.docx`, `.pdf`, `.pptx`, `.md`, `.markdown`, and `.txt` with zero residue on failure. `assertContainedInbox()` SHALL run `validateIngestManifestShape()` (`invalid_inbox`). Extracted files carry `signals`/`notices`.
+`bsim ingest <source> --workspace <dir>` SHALL read external sources read-only, write `raw/*`, `extracted/*`, `BP.md`, and relative-path `manifest.json` (`schema: 1`) atomically into `<workspace>/runs/_inbox-<id>/`. Standalone inputs allow `.docx`/`.pdf`/`.pptx`/`.md`/`.markdown`/`.txt`. Manifest validation checks `schema: 1` when present, and all persisted artifact schemas are registered under the `pack` gate.
 
 #### Scenario: Single DOCX, PPTX, PDF, and Markdown files convert deterministically into a workspace inbox
 
@@ -145,6 +145,11 @@ Case-domain commands, lifecycle moves, and identity transfers SHALL read and wri
 
 - **WHEN** an atomic rename fails mid-ingest or `assertContainedInbox()` receives a `manifest.json` with invalid `files`, `signals`, `notices`, `omittedFromBp`, or `bpTruncated` structure
 - **THEN** ingest throws without leaving `_inbox-*`, staging, `.tmp`, or newly created empty `runs/` residue, and `assertContainedInbox()` fails closed with error code `invalid_inbox`
+
+#### Scenario: Unsupported manifest, settings, and research versions fail closed and registry stays intact
+
+- **WHEN** `manifest.json` carries `schema: 2`, `_run-settings.json` carries `v: 2`, `research/plan.json` or `results.json` carries `schema: 2`, or `pack` checks the artifact schema registry
+- **THEN** readers reject unsupported versions explicitly and the `pack` gate verifies all 27 registered artifact schemas and specimen invariants
 
 ### Requirement: Case init guards binary BPs and atomically freezes a staged inbox into input materials
 

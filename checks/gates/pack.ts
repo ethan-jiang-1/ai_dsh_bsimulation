@@ -6,6 +6,7 @@ import { collectVendorExperimentalPackages, errorMessage, errorStderrOrMessage, 
 import { readPlatformModules } from '../../tools/build/client.ts'
 import { verifyPackFreshness } from '../../tools/build/pack.ts'
 import { resolveBundledSpecimen } from '../../packages/bizsim-pack/src/cockpit/specimen.ts'
+import { ARTIFACT_SCHEMA_REGISTRY, checkArtifactSchemaRegistryIntegrity } from '../../packages/bizsim-pack/src/shared/artifact-schemas.ts'
 import { RUN_SCHEMA_VERSION } from '../../packages/bizsim-pack/src/lib/state.ts'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -721,6 +722,14 @@ function checkPackStatic(root: string): {
       }
     }
   }
+  for (const err of checkArtifactSchemaRegistryIntegrity()) {
+    errors.push(`artifact-schemas: ${err}`)
+  }
+  for (const spec of ARTIFACT_SCHEMA_REGISTRY) {
+    if (spec.templateRel && !isRegularFile(path.join(pack, spec.templateRel))) {
+      errors.push(`artifact-schemas: ${spec.id} templateRel missing: ${spec.templateRel}`)
+    }
+  }
   checkBundledSpecimens(pack, errors)
   return { errors, checkClientBundle, earlyReturn: false }
 }
@@ -766,6 +775,12 @@ function checkBundledSpecimens(pack: string, errors: string[]): void {
       errors.push(
         `specimen ${id} run_schema_version is ${String(res.state.run_schema_version)}, expected current RUN_SCHEMA_VERSION (${RUN_SCHEMA_VERSION})`,
       )
+    }
+    if (res.state.basis_digest_version !== 3) {
+      errors.push(`specimen ${id} basis_digest_version is ${String(res.state.basis_digest_version)}, expected 3`)
+    }
+    if (res.state.active_decision !== null && !/^DEC-\d+$/.test(res.state.active_decision)) {
+      errors.push(`specimen ${id} active_decision must be null or DEC-*, got ${res.state.active_decision}`)
     }
   }
 }

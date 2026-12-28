@@ -216,9 +216,7 @@ export function detectDeterministicCalc(
   options: { readonly propagateEscaped?: boolean } = {},
 ): boolean {
   const changes = isRecord(brief) && Array.isArray(brief.change) ? brief.change.filter(isRecord) : []
-  if (changes.length > 0 && changes.every(row => (
-    row.not_computed === true || (typeof row.not_computed === 'string' && row.not_computed.trim() !== '')
-  ))) {
+  if (changes.length > 0 && changes.every(row => row.not_computed === true)) {
     return false
   }
   const modelRes = readJsonObject(runDir, 'scenarios/model.json')

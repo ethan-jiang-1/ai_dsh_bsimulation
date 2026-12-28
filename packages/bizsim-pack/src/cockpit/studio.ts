@@ -486,7 +486,7 @@ function readVerdicts(
       confidence: conf,
       top_strengths: clipList(v.top_strengths),
       top_risks: clipList(v.top_risks),
-      must_answer: clipList(v.must_answer),
+      must_answer: clipList(v.must_answer ?? v.must_answer_questions),
       kill_criteria: clipList(v.kill_criteria),
       basis_refs: clipList(v.basis_refs, 10),
       dissent_note: clip(v.dissent_note ?? ''),

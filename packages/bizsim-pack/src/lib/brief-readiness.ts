@@ -173,7 +173,9 @@ export function readiness(runDir: string, options: ReadinessOptions = {}): Readi
   const notVerified = (brief.crux ?? []).filter(item => item.status === 'not_verified')
   const ownedGaps = gaps.filter(gap => gap.critical === true)
   const dissent = brief.against?.dissent ?? []
-  const hasGapPressure = notVerified.length > 0 || ownedGaps.length > 0 || dissent.some(item => !text(item.resolved_by))
+  const hasGapPressure = notVerified.length > 0
+    || ownedGaps.length > 0
+    || dissent.some(item => !(text(item.what_would_resolve) || text(item.resolved_by)))
   const process = processState(runDir, runState?.run_type ?? 'quick_review')
   const judgments = judgmentState(runDir)
 

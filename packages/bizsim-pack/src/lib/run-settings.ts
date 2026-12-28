@@ -263,6 +263,14 @@ export function readRunSettingsResult(workspace: string): ReadRunSettingsResult 
   if (!parsed.ok) {
     return { ok: false, absent: false, code: 'settings-unreadable', error: `settings file ${file} is not valid JSON: ${parsed.error.message}` }
   }
+  if ('v' in parsed.value && parsed.value.v !== 1) {
+    return {
+      ok: false,
+      absent: false,
+      code: 'settings-unreadable',
+      error: `settings file ${file} has unsupported version: ${asText(parsed.value.v)}`,
+    }
+  }
   return { ok: true, absent: false, settings: normalizeRunSettings(parsed.value) }
 }
 

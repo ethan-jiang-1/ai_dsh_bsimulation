@@ -689,7 +689,7 @@ function normalizedBriefView(raw: Record<string, unknown>): ProjectionBrief {
           lens: stringOfBrief(item.lens),
           claim: stringOfBrief(item.claim) ?? stringOfBrief(item.dissent),
           dissent: stringOfBrief(item.dissent),
-          what_would_resolve: stringOfBrief(item.what_would_resolve),
+          what_would_resolve: stringOfBrief(item.what_would_resolve ?? item.resolved_by),
           resolved_by: stringOfBrief(item.resolved_by),
         })),
         red_team: recordsOfBrief(against.red_team)?.map(item => ({

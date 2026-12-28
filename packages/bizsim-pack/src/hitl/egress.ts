@@ -1403,6 +1403,12 @@ export function webEgressDecision(scope: unknown, toolName: string, args: unknow
     )
   }
   const plan = planRes.value
+  if ('schema' in plan && plan.schema !== 1) {
+    return denyPolicy(
+      BIZSIM_ERROR_CODES.WEB_PLAN_UNREADABLE,
+      `web access denied: research plan schema must be 1 (got ${asText(plan.schema)})`,
+    )
+  }
   if (plan.status !== 'approved') {
     return denyPolicy(
       BIZSIM_ERROR_CODES.WEB_PLAN_UNAPPROVED,

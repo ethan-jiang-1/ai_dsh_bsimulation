@@ -295,6 +295,9 @@ function validateSignalShape(raw: unknown, prefix: string, errors: string[]): vo
  */
 export function validateIngestManifestShape(manifest: Readonly<Record<string, unknown>>): string[] {
   const errors: string[] = []
+  if (manifest.schema !== undefined && manifest.schema !== 1) {
+    errors.push('schema must be 1')
+  }
   if (manifest.files !== undefined) {
     if (!Array.isArray(manifest.files)) {
       errors.push('files must be an array')

@@ -108,6 +108,9 @@ function tableRow(cells: readonly unknown[]): string {
 /** Read and return `research/plan.json` for `runDir`. */
 export function readPlan(runDir: string): ResearchPlan {
   const data = readJson(runDir, PLAN_FILE)
+  if ('schema' in data && data.schema !== 1) {
+    throw new Error(`${PLAN_FILE} has unsupported schema: ${asText(data.schema)} (expected 1)`)
+  }
   const urls: ResearchPlanUrl[] = Array.isArray(data.urls)
     ? data.urls.filter(isRecord).map(entry => ({ url: asText(entry.url), purpose: asText(entry.purpose) }))
     : []
@@ -276,6 +279,9 @@ export function readResults(runDir: string): ResearchResults {
   const files = caseFiles(runDir)
   if (!files.exists(RESULTS_FILE)) return { schema: 1, results: [] }
   const data = readJson(runDir, RESULTS_FILE)
+  if ('schema' in data && data.schema !== 1) {
+    throw new Error(`${RESULTS_FILE} has unsupported schema: ${asText(data.schema)} (expected 1)`)
+  }
   return {
     schema: typeof data.schema === 'number' ? data.schema : 1,
     results: Array.isArray(data.results) ? data.results.filter(isRecord).map(normalizeResultEntry) : [],

@@ -16,7 +16,7 @@
 - simulation: what-if
 - iteration: 1
 - schema: 14
-- active_decision: D-001
+- active_decision: none
 - active_candidate: none
 
 ## Next

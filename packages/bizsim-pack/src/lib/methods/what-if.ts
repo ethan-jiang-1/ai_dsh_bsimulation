@@ -275,6 +275,24 @@ function checkDerivedV6(runDir: string, text: string, errors: string[], v13: boo
   const seen = new Set<string>()
   for (const row of rows) checkDerivedRow(row, columns, entries, basisData, seen, errors, v13)
   for (const id of entries.keys()) if (!seen.has(id)) errors.push(`scenarios/model.json derived ${id} has no Markdown row`)
+  if (model && model.drivers !== undefined) {
+    const referencedNumeric: Record<string, number> = {}
+    const domainById: Record<string, MergedDriverDomain> = {}
+    for (const entry of entries.values()) {
+      const formulaRef = typeof entry.formula_ref === 'string' ? entry.formula_ref.trim() : ''
+      const formula = Object.prototype.hasOwnProperty.call(FORMULAS, formulaRef) ? FORMULAS[formulaRef] : undefined
+      if (!formula || !isRecord(entry.inputs)) continue
+      for (const param of formula.params) {
+        const refId = typeof entry.inputs[param] === 'string' ? entry.inputs[param].trim() : ''
+        const val = basisData.values.get(refId)
+        if (!refId || val === undefined) continue
+        referencedNumeric[refId] = val
+        const rule = DRIVER_DOMAIN_RULES[`${formulaRef}:${param}`]
+        if (rule) domainById[refId] = mergeDriverDomain(domainById[refId], rule)
+      }
+    }
+    validateDeclaredDrivers(model.drivers, referencedNumeric, domainById, errors)
+  }
   if (model) checkWhatIfScenariosSection(model, text, basisData, entries, errors, v13)
 }
 
