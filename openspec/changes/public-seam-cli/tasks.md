@@ -14,7 +14,7 @@
 ## 3. Sighting
 
 - [x] 3.1 Real entry: `pnpm exec vitest run tests/lib/gates/basis-v13.e2e.ts tests/cli/check-json-hints.e2e.ts tests/cli/projection-levers.e2e.ts tests/contracts/preset-instruction-truth.spec.ts` → 27/27 PASS; `pnpm verify:fast` → PASS; `pnpm probe:eval -- --self-check --track organic` PASS 7; legacy `--self-check` PASS 29.
-- [x] 3.2 Falsifier: revert the text-hint call / Sources projection / schema rule → the new assertions go red; restore → green.
+- [ ] 3.2 Falsifier: revert the text-hint call / Sources projection / schema rule → the new assertions go red; restore → green.
 
 ## Delivery Record
 

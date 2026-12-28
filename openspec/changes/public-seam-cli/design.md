@@ -13,7 +13,7 @@
 
 ## Decisions
 
-1. **文本 hint 复用同一个 `deriveGateHints()`，不另写枚举。** `check.ts` 文本分支在 errors 之后追加 `deriveGateHints(result.gate, result.errors, result.parts ?? [])`（已有 `MAX_GATE_HINTS = 5`）。新增 `formatGateHint(hint)`（`gate-hints.ts`）把 `{file, section_or_key, allowed_values?, command?}` 渲染为一行：`<file> :: <section_or_key> [allowed: a,b,c] (run: ...)`；`--json` 输出保持不变。
+1. **文本 hint 复用同一个 `deriveGateHints()`，不另写枚举。** `check.ts` 文本分支在 errors 之后追加 `deriveGateHints(result.gate, result.errors, result.parts ?? [])`（已有 `MAX_GATE_HINTS = 5`）。新增 `formatGateHint(hint)`（`gate-hints.ts`）把 `{file, section_or_key, allowed_values?, command?}` 渲染为一行：`<file> :: <section_or_key> [allowed: a,b,c] (run: ...)`；`--json` 的 shape 不变；新增 `schema` hint 规则会让它的 `hints` 多一条（预期）。
 2. **`## Sources` 的唯一 owner 是 `basis/sources.json`。** `writeBasisProjection` 在 `## Basis Items` 投影之后，若 `basis/sources.json` 存在且 `BASIS.md` 有 `## Sources` 节，读取并校验（`schema === 1`, `sources` 数组, 每项 object）后调用已有 `renderSourcesTable(sources)`，用 `replaceSectionTable(..., 'Sources', ...)` 替换；`sources.json` 缺失或没有 `## Sources` 节则跳过（不要求先 seed、不凭空造节）；坏 JSON / 非法 schema 失败关闭。不 seed `SRC-1`（那是 `seedBasisSources` 的职责），不动 `## Coverage`（作者判断）。
 3. **`schema` 错误的 hint。** 在 `SOURCES_HINT_RULES` 增加 `/\bschema\b/i` 规则：`file: 'basis/sources.json'`, `section_or_key: 'schema (top-level; number 1, not schema_version)'`, `command: './bin/bsim check <run> --gate sources'`。`deriveGateHints` 的首条匹配仍优先于它（kind/readiness 等已有规则）。
 4. **不新增检查。** 修改只让已有 `bsim check` / `bsim basis --write` 的输出/投影更完整；guard 不新增。
