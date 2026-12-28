@@ -2,7 +2,7 @@ import path from 'node:path'
 import { caseFiles, describeReadFailure, readJsonObject } from '../read.ts'
 import { hasSection, hasSectionContent, sectionBody, sectionTable } from '../md.ts'
 import { INELIGIBLE_BASIS_STATUSES, parseStrictNumeric } from '../calc.ts'
-import { stateSchemaVersion } from '../compat.ts'
+import { effectiveStateSchemaVersion } from '../state.ts'
 import { isPlaceholderBlock, parseDocument, registerRows, type DocumentTable } from '../document.ts'
 import { asText, isRecord } from '../value.ts'
 import { readRunState, type GateCheckResult } from './read-state.ts'
@@ -45,7 +45,7 @@ function runVersion(runDir: string, errors: string[]): number {
     errors.push(result.error)
     return 0
   }
-  return stateSchemaVersion(result.state)
+  return effectiveStateSchemaVersion(runDir, result.state) ?? 0
 }
 
 /** The `FC-*` and `DP-*` ids declared in frame/GOAL.md. */

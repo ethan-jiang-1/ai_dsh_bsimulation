@@ -23,12 +23,11 @@ import {
   validateMetricUnits,
   type ComputeMetricResult,
 } from '../calc.ts'
-import { stateSchemaVersion } from '../compat.ts'
+import { effectiveStateSchemaVersion, type RunState } from '../state.ts'
 import { isPlaceholderText } from '../document.ts'
 import type { GateCheckResult } from '../gates/read-state.ts'
 import { columnIndex, sectionContentLines, sectionTable } from '../md.ts'
 import { caseFiles, describeArtifactProblem, readJsonObject } from '../read.ts'
-import type { RunState } from '../state.ts'
 import { asText, errorMessageOf, isRecord } from '../value.ts'
 import { writeAtomic } from '../write.ts'
 import {
@@ -673,7 +672,7 @@ export function checkWhatIfScenario(runDir: string, state: RunState | null): Gat
   const file = path.join(runDir, 'scenarios/SCENARIOS.md')
   if (!files.exists(file)) return { ok: false, errors: ['missing scenarios/SCENARIOS.md'] }
   const text = files.read(file)
-  const version = stateSchemaVersion(state)
+  const version = state ? (effectiveStateSchemaVersion(runDir, state) ?? 0) : 0
   const v6 = version >= 6
   const v13 = version >= 13
 

@@ -114,14 +114,16 @@ test('nextGate and phaseGates owners use the state schema version for every run 
         assert.equal(next.target, target, `${runType}/${phase}/v${version ?? 'legacy'} target`)
         assert.deepEqual(
           next.gates,
-          phaseGates(runType, target, version),
+          phaseGates(runType, target, version ?? 0),
           `${runType}/${phase}/v${version ?? 'legacy'} must use the same versioned phase gate table`,
         )
       }
     }
   }
 
-  // The version filter is observable: v8 must not gain the v9 brief gate.
+  // The version filter is observable: unversioned uses v0, v8 omits v9 brief.
+  assert.equal(phaseGates('quick_review', 'reviewed', 0).includes('brief'), false)
+  assert.equal(phaseGates('quick_review', 'reviewed', 0).includes('authorize'), false)
   assert.equal(phaseGates('quick_review', 'reviewed', 8).includes('brief'), false)
   assert.equal(phaseGates('quick_review', 'reviewed', 12).includes('brief'), true)
 })

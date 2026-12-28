@@ -23,6 +23,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | `fixtures/grammar/` | one valid document per artifact and one invalid document per grammar rule, each declaring `<!-- expect: Gnn -->` |
 | `fixtures/ingest/` | compact (<150 KiB) real-producer golden corpus (`bp-zh-en-chrome.pdf` from headless Chrome `printToPDF`, `bp-rich.docx`, `bp-deck.pptx`) for `lib/run/ingest.spec.ts` ([ingest/README](fixtures/ingest/README.md)) |
 | `fixtures/legacy-homes/` | portable legacy v7 run, schema-1 `setup.json`, stale dead-PID lock residue, and pre-upgrade viewer session fixtures ([legacy-homes/README](fixtures/legacy-homes/README.md)) |
+| `fixtures/schema-corpus/` | frozen desensitized schema-generation snapshots (`unversioned`, `v7`, `v11`, `v14`, `v6-retired`, `v15-future`) for `lib/run/schema-corpus.spec.ts` |
 
 ## Test types
 

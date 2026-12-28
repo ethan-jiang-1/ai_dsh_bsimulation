@@ -1,10 +1,9 @@
 import path from 'node:path'
 import { isRegisteredFormulaId } from '../shared/methods/registry.ts'
-import { stateSchemaVersion } from './compat.ts'
 import { latestDecision } from './decisions.ts'
 import { isPlaceholderText } from './document.ts'
 import { caseFiles, describeReadFailure, readJsonObject } from './read.ts'
-import { PHASES, sha256, type RunState } from './state.ts'
+import { PHASES, recordSchemaVersionOf, sha256, type RunState } from './state.ts'
 import { asText, errorMessageOf, isRecord, stableStringify } from './value.ts'
 import type { ProjectionBrief } from '../shared/contracts.ts'
 
@@ -101,7 +100,9 @@ export function adoptionGuardsRejection(
     if (briefRes.status !== 'absent') {
       return `cannot verify adoption guards: assessment/DECISION.json is ${briefRes.status}: ${describeReadFailure(briefRes)}`
     }
-    const schemaVersion = stateSchemaVersion(state)
+    const schemaVersion = typeof state.run_schema_version === 'number' && Number.isInteger(state.run_schema_version)
+      ? state.run_schema_version
+      : (recordSchemaVersionOf(runDir) ?? 0)
     const phase = typeof state.phase === 'string' ? state.phase : ''
     const requiresBrief = schemaVersion >= BRIEF_SCHEMA_VERSION
       && (PHASES as readonly string[]).indexOf(phase) >= (PHASES as readonly string[]).indexOf('simulated')

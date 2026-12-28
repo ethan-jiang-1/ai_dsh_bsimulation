@@ -1,0 +1,32 @@
+{
+  "run_id": "corpus-v14",
+  "run_type": "quick_review",
+  "language": "zh",
+  "run_schema_version": 14,
+  "simulation": {
+    "method": "what-if",
+    "method_version": 1
+  },
+  "basis_digest_version": 3,
+  "created_with": "dsh-bizsim-pack@0.7.3",
+  "agent_pack": {
+    "name": "dsh-bizsim-pack",
+    "version": "0.7.3",
+    "digest": "1988b98fbb22a32f88bc0234872af19fd084415773a8703fc638753945d2a040",
+    "behaviorDigest": "76b934f227ca84910c2d0bdb2d0f86661fba71c1faab647a367f6e51e39b75b2",
+    "assetsDigest": "f31ce7209274e8084a3a7c69db087a3531ec80cea522c65c33a4edc8d65dceb1"
+  },
+  "pack_accept": null,
+  "migrated_from": null,
+  "phase": "intake",
+  "status": "draft_by_agent",
+  "iteration": 0,
+  "bp_sha256": "ea38327dc6473e8615d411fb0d1e51146dbc4c70153d0f3e096c68826ee2765d",
+  "basis_digest": "4180cb9c42b407bf23ddfa3c6bff0744cebd55ae6749f9693ce64668d8420774",
+  "active_decision": null,
+  "active_candidate": null,
+  "session_id": null,
+  "created_at": "2026-12-28T01:56:27.501Z",
+  "updated_at": "2026-12-28T01:56:27.501Z",
+  "revision": 0
+}

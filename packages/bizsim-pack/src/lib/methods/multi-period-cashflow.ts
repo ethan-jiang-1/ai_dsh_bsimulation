@@ -23,10 +23,9 @@ import {
   type StudioCashflowStrategy,
 } from '../../shared/methods/multi-period-cashflow.ts'
 import { eligibleBasisForCalc } from '../calc.ts'
-import { stateSchemaVersion } from '../compat.ts'
 import type { GateCheckResult } from '../gates/read-state.ts'
 import { caseFiles, describeArtifactProblem, readJsonObject } from '../read.ts'
-import type { RunState } from '../state.ts'
+import { effectiveStateSchemaVersion, type RunState } from '../state.ts'
 import { errorMessageOf, isRecord } from '../value.ts'
 import { writeAtomic } from '../write.ts'
 import {
@@ -490,7 +489,7 @@ function verifyStoredStrategy(
 export function checkCashflowScenario(runDir: string, state: RunState | null): GateCheckResult {
   const files = caseFiles(runDir)
   const errors: string[] = []
-  const v13 = stateSchemaVersion(state) >= 13
+  const v13 = (state ? (effectiveStateSchemaVersion(runDir, state) ?? 0) : 0) >= 13
   const mdPath = path.join(runDir, 'scenarios/SCENARIOS.md')
   let matrixNames = new Set<string>()
   if (!files.exists(mdPath)) {

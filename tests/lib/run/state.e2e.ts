@@ -38,7 +38,7 @@ test('new state starts at intake with revision 0', () => {
   assert.equal(state.iteration, 0)
   assert.equal(state.active_decision, null)
   assert.equal(state.session_id, null)
-  assert.equal(state.basis_digest_version, 2)
+  assert.equal(state.basis_digest_version, 3)
 })
 
 test('new state records zh by default, accepts en, and rejects another language', () => {
@@ -75,14 +75,15 @@ test('mutateState increments revision by exactly one', () => {
   assert.equal(after.iteration, before.iteration + 1)
 })
 
-test('validateState accepts digest versions 1 and 2 and rejects others', () => {
+test('validateState accepts digest versions 1, 2, and 3 and rejects others', () => {
   const state = newState({ runId: 'r1', runType: 'quick_review', bpSha256: 'f'.repeat(64) })
   assert.equal(validateState({ ...state, basis_digest_version: 1 }), true)
   assert.equal(validateState({ ...state, basis_digest_version: 2 }), true)
+  assert.equal(validateState({ ...state, basis_digest_version: 3 }), true)
   const { basis_digest_version, ...legacy } = state
   assert.ok(basis_digest_version)
   assert.equal(validateState(legacy), true, 'an absent field is legacy version 1')
-  assert.throws(() => validateState({ ...state, basis_digest_version: 3 }), /basis_digest_version/)
+  assert.throws(() => validateState({ ...state, basis_digest_version: 4 }), /basis_digest_version/)
   assert.throws(() => validateState({ ...state, basis_digest_version: '2' }), /basis_digest_version/)
 })
 

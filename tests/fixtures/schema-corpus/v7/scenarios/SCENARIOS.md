@@ -1,0 +1,1 @@
+# Placeholder scenarios/SCENARIOS.md

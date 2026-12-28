@@ -1,0 +1,114 @@
+{
+  "schema": "decision-brief/1",
+  "call": {
+    "recommendation": "conditional_go",
+    "confidence": "medium",
+    "confidence_reason": "Price is backed by BP while renewal cohort awaits pilot data",
+    "owner": "sponsor",
+    "clock": "30d",
+    "reversibility": "two_way"
+  },
+  "criteria": {
+    "used": [
+      "unit margin > 0"
+    ],
+    "opposite_branch": "halt rollout if pilot renewal stays below 25%"
+  },
+  "crux": [
+    {
+      "id": "C-1",
+      "claim": "Unit contribution stays positive in month 1",
+      "why": "Determines cash burn before renewal",
+      "status": "verified",
+      "refs": [
+        "B-01"
+      ],
+      "formula_ref": "unit_margin = price - variable_cost"
+    }
+  ],
+  "change": [
+    {
+      "variable": "Monthly fee",
+      "current": 100,
+      "threshold": 85,
+      "effect": 15,
+      "effect_kind": "delta",
+      "unit": "CNY",
+      "period": "month",
+      "source": "B-01"
+    }
+  ],
+  "against": {
+    "dissent": [
+      {
+        "lens": "finance",
+        "claim": "Renewal cohort not yet observed",
+        "resolved_by": "pilot"
+      }
+    ],
+    "red_team": [
+      {
+        "failure_mode": "Churn spike",
+        "kill_criterion": "Month-2 retention < 25%"
+      }
+    ]
+  },
+  "gaps": [
+    {
+      "gap": "Renewal cohort data absent",
+      "impact": "Could delay break-even",
+      "owner": "ops",
+      "route": "pilot_tracking",
+      "route_kind": "evidence",
+      "due": "T+7",
+      "critical": false
+    }
+  ],
+  "instrument": {
+    "inputs": "Synthetic BP",
+    "analysis": "Static unit check",
+    "not_done": "No live pilot telemetry",
+    "panel": {
+      "nature": "quick_review",
+      "confidence": 3,
+      "scale": "1-5"
+    },
+    "validation": {
+      "assessment": "pending human review",
+      "candidate": "none",
+      "conditions": [
+        {
+          "id": "G-1",
+          "severity": "critical",
+          "status": "pending",
+          "text": "Verify pilot renewal before full rollout"
+        }
+      ]
+    }
+  },
+  "ask": {
+    "question": "Approve pilot or request more data?",
+    "options": [
+      {
+        "label": "Proceed to pilot",
+        "consequence": "Run bounded 30-day pilot",
+        "protocol_option": "adopt"
+      },
+      {
+        "label": "Revise plan",
+        "consequence": "Gather renewal data first",
+        "protocol_option": "revise"
+      }
+    ],
+    "recommended": "Proceed to pilot"
+  },
+  "provenance": {
+    "as_of": "2026-12-01T00:00:00.000Z",
+    "decisions_recorded": [
+      "DEC-001"
+    ],
+    "source_iteration": 1,
+    "source_basis_digest": "dd40169960661e16e776f0adfe8aa134b4a44850ea091977a4539eed4284a8fe"
+  },
+  "brief_digest": "bdb57e29f4dbd5299694db0615dc7dc998170f135c06b1d5b9e869cde5dc8d43"
+}

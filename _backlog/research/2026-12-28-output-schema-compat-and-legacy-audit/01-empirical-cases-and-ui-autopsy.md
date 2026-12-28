@@ -12,7 +12,7 @@ intent: 逐案模拟存量案例与 65+ 夹具，并全景盘点 Cockpit 全视�
 1. **本地开发默认工作区存量案件（6 个 `v11` 目录，对应截图左侧 5 个会话）**：
    - `runtime/default-bsim-workspace/runs/` 下全部 6 个 `case-*` 目录（均产出于 `2026-12-09`～`2026-12-11`，`dsh-bizsim-pack@0.6.0`～`0.6.2`，`run_schema_version: 11`，`basis_digest_version: 2`，无 `simulation` 字段）。
    - 同时对照运行中的隔离 Dev GUI `http://127.0.0.1:3132/bizsim/projection?run=...` 实测返回值，与进程内 `buildProjection` / `buildStudioDetail` / `buildProcessDetail` / `deriveCaseViewModel` / `deriveTrustProof` / `runGate('all')` 输出逐项对齐。
-   - **侧边栏视觉细节核实**：左侧前 3 个会话有蓝色罗盘图标、后 2 个没有，是因为 `packages/bizsim-pack/src/client/ambient/ambient.tsx:387-400` 的 `SessionRowMark` 仅在会话被点开并写入客户端被动投影缓存后渲染图标；「华东咖啡店扩张推演」共用同一个 `session_id`（`session-e2448af5-e63d-4e38-a7a5-595307388d97`），绑定了已发布的新目录 `case-coffee-pilot-c2c3` 与已替代的旧目录 `case-community-coffee-rollout`。
+   - **侧边栏视觉细节核实**：左侧前 3 个会话有蓝色罗盘图标、后 2 个没有，是因为 `packages/bizsim-pack/src/client/ambient/ambient.tsx:387-400` 的 `SessionRowMark` 仅在会话被点开并写入客户端被动投影缓存后渲染图标；「华东咖啡店扩张推演」共用同一个 `session_id`（`session-<redacted>`），绑定了已发布的新目录 `case-coffee-pilot-c2c3` 与已替代的旧目录 `case-community-coffee-rollout`。
 2. **随包只读标杆样本（1 个 `v14` 目录）**：`packages/bizsim-pack/specimens/cafe-payback`（`run_schema_version: 14`，`0.7.3`，`stress_test` / `what-if` / `closed_unpublished`，`session_id: null`）。
 3. **跨仓库与沙盒附加夹具/历史运行（65 个目录）**：扫描 `runtime/workspaces/e2e-sandbox/fixtures/`、`tests/fixtures/legacy-homes/`、`tests/fixtures/consistency-known-bad/runs/`、`runtime/story-2026-12-25/`、`runtime/archive/`、`runtime/e2e/`，重点检查 `v7`/`v8`/`v11`/`v12` 与损坏样本在现行投影、Studio、门禁下的表现。
 

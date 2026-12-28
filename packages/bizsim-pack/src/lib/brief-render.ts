@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { GrammarError, RULE, findSection, isPlaceholderBlock, keyLines, normalizeLines, parseDocument, scanStructure } from './document.ts'
 import { assertContainedPath } from './paths.ts'
-import { readState } from './state.ts'
+import { effectiveStateSchemaVersion, readState } from './state.ts'
 import { writeAtomic, writeTransaction, type RenameSyncFn } from './write.ts'
 import { caseFiles, finalFile } from './read.ts'
 import { FINAL_OUTCOME_BY_DISPOSITION, decisionRows, latestDecision } from './decisions.ts'
@@ -327,10 +327,11 @@ export function writeBrief(runDir: string, deps: { readonly rename?: RenameSyncF
   }
   if (!brief || !raw) return { ok: false, errors: ['assessment/DECISION.json is missing'] }
   const state = readState(runDir)
-  if (typeof state.run_schema_version !== 'number' || !Number.isInteger(state.run_schema_version) || state.run_schema_version < BRIEF_SCHEMA_VERSION) {
+  const schemaVersion = effectiveStateSchemaVersion(runDir, state) ?? 0
+  if (schemaVersion < BRIEF_SCHEMA_VERSION) {
     return {
       ok: false,
-      errors: [`run_schema_version ${state.run_schema_version ?? 'legacy'} is brief-legacy; --write requires v${BRIEF_SCHEMA_VERSION} and does not migrate`],
+      errors: [`run_schema_version ${state.run_schema_version ?? (schemaVersion || 'legacy')} is brief-legacy; --write requires v${BRIEF_SCHEMA_VERSION} and does not migrate`],
     }
   }
   const rawRecorded = raw.provenance?.decisions_recorded

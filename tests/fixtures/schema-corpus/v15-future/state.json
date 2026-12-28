@@ -1,0 +1,27 @@
+{
+  "run_id": "corpus-v15-future",
+  "run_type": "portfolio_review",
+  "run_schema_version": 15,
+  "basis_digest_version": 4,
+  "simulation": {
+    "method": "monte-carlo",
+    "method_version": 1
+  },
+  "created_with": "dsh-bizsim-pack@1.2.0",
+  "agent_pack": {
+    "name": "dsh-bizsim-pack",
+    "version": "1.2.0",
+    "digest": "5555555555555555555555555555555555555555555555555555555555555555"
+  },
+  "phase": "retro",
+  "status": "archived_future",
+  "iteration": 2,
+  "bp_sha256": "ea38327dc6473e8615d411fb0d1e51146dbc4c70153d0f3e096c68826ee2765d",
+  "basis_digest": "6666666666666666666666666666666666666666666666666666666666666666",
+  "active_decision": null,
+  "active_candidate": null,
+  "session_id": null,
+  "created_at": "2026-12-01T00:00:00.000Z",
+  "updated_at": "2026-12-01T00:00:00.000Z",
+  "revision": 8
+}

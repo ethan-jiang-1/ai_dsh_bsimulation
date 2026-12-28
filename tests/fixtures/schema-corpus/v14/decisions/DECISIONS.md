@@ -1,0 +1,4 @@
+# Decisions (append-only)
+
+| decision_id | type | node | option | candidate_id | owner | status | note |
+|---|---|---|---|---|---|---|---|

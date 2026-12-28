@@ -333,7 +333,7 @@ export function newState({
     language: deliveryLanguage,
     run_schema_version: RUN_SCHEMA_VERSION,
     simulation: { method: methodSpec.id, method_version: methodSpec.version },
-    basis_digest_version: 2,
+    basis_digest_version: 3,
     created_with: createdWith,
     agent_pack: agentPack,
     pack_accept: null,
@@ -409,7 +409,7 @@ function validatePackAndMigration(state: Record<string, unknown>): void {
     throw new Error('agent_pack must name, version, and digest the pack')
   }
   if (typeof state.run_schema_version === 'number' && state.run_schema_version >= 10 && !isAgentPack(state.agent_pack)) {
-    throw new Error('agent_pack must name, version, and digest the pack for run_schema_version 10')
+    throw new Error(`agent_pack must name, version, and digest the pack for run_schema_version ${asText(state.run_schema_version)}`)
   }
   if (isRecord(state.agent_pack)) {
     for (const key of ['behaviorDigest', 'assetsDigest']) {
@@ -451,9 +451,71 @@ function validateComparisonRound(state: Record<string, unknown>): void {
   }
 }
 
+function validateStateEnvelope(state: Record<string, unknown>): boolean {
+  // Phase 1: validate envelope version and run_id before version-specific enums
+  // so retired (<MIN) and future (>CURRENT) bundles are classified cleanly.
+  if ('run_schema_version' in state) {
+    if (typeof state.run_schema_version !== 'number' || !Number.isInteger(state.run_schema_version) || state.run_schema_version < 1) {
+      throw new Error('run_schema_version must be a positive integer')
+    }
+  }
+  if (typeof state.run_id !== 'string' || state.run_id.trim() === '') {
+    throw new Error('run_id must be a non-empty string')
+  }
+  // Phase 2: out-of-range schema versions preserve their envelope for compat callers.
+  if (typeof state.run_schema_version === 'number' && !isSupportedSchemaVersion(state.run_schema_version)) {
+    if (state.agent_pack !== null && state.agent_pack !== undefined && !isRecord(state.agent_pack)) {
+      throw new Error('agent_pack must be a JSON object when present')
+    }
+    return false
+  }
+  return true
+}
+
+function validateStateScalars(state: Record<string, unknown>): void {
+  if ('run_schema_version' in state) {
+    if (typeof state.created_with !== 'string' || state.created_with.trim() === '') {
+      throw new Error('created_with must be a non-empty string when run_schema_version is set')
+    }
+  }
+  if (typeof state.bp_sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(state.bp_sha256)) {
+    throw new Error('bp_sha256 must be 64 hex')
+  }
+  if (state.basis_digest !== null && (typeof state.basis_digest !== 'string' || !/^[a-f0-9]{64}$/.test(state.basis_digest))) {
+    throw new Error('basis_digest must be null or 64 hex')
+  }
+  if (
+    'basis_digest_version' in state
+    && (typeof state.basis_digest_version !== 'number' || ![1, 2, 3].includes(state.basis_digest_version))
+  ) {
+    throw new Error('basis_digest_version must be 1, 2, or 3')
+  }
+  for (const key of ['active_decision', 'active_candidate', 'session_id']) {
+    if (state[key] !== null && typeof state[key] !== 'string') {
+      throw new Error(`${key} must be a string or null`)
+    }
+  }
+  if (typeof state.session_id === 'string' && !/^session-[A-Za-z0-9-]+$/.test(state.session_id)) {
+    throw new Error('session_id must be a session-* identifier')
+  }
+  for (const key of ['created_at', 'updated_at']) {
+    const val = state[key]
+    if (typeof val !== 'string' || Number.isNaN(Date.parse(val))) {
+      throw new Error(`${key} must be an ISO-8601 timestamp`)
+    }
+  }
+  if (typeof state.iteration !== 'number' || !Number.isInteger(state.iteration) || state.iteration < 0) {
+    throw new Error('iteration must be a non-negative integer')
+  }
+  if (typeof state.revision !== 'number' || !Number.isInteger(state.revision) || state.revision < 0) {
+    throw new Error('revision must be a non-negative integer')
+  }
+}
+
 /** Validate every required field and invariant on a parsed `state.json` object. */
 export function validateState(state: unknown): state is RunState {
   if (!isRecord(state)) throw new Error('state.json must be a JSON object')
+  if (!validateStateEnvelope(state)) return true
   const required = [
     'run_id',
     'run_type',
@@ -483,49 +545,7 @@ export function validateState(state: unknown): state is RunState {
   }
   validateLanguageAndSimulation(state)
   validatePackAndMigration(state)
-  if ('run_schema_version' in state) {
-    if (typeof state.run_schema_version !== 'number' || !Number.isInteger(state.run_schema_version) || state.run_schema_version < 1) {
-      throw new Error('run_schema_version must be a positive integer')
-    }
-    if (typeof state.created_with !== 'string' || state.created_with.trim() === '') {
-      throw new Error('created_with must be a non-empty string when run_schema_version is set')
-    }
-  }
-  if (typeof state.run_id !== 'string' || state.run_id.trim() === '') {
-    throw new Error('run_id must be a non-empty string')
-  }
-  if (typeof state.bp_sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(state.bp_sha256)) {
-    throw new Error('bp_sha256 must be 64 hex')
-  }
-  if (state.basis_digest !== null && (typeof state.basis_digest !== 'string' || !/^[a-f0-9]{64}$/.test(state.basis_digest))) {
-    throw new Error('basis_digest must be null or 64 hex')
-  }
-  if (
-    'basis_digest_version' in state
-    && (typeof state.basis_digest_version !== 'number' || ![1, 2].includes(state.basis_digest_version))
-  ) {
-    throw new Error('basis_digest_version must be 1 or 2')
-  }
-  for (const key of ['active_decision', 'active_candidate', 'session_id']) {
-    if (state[key] !== null && typeof state[key] !== 'string') {
-      throw new Error(`${key} must be a string or null`)
-    }
-  }
-  if (typeof state.session_id === 'string' && !/^session-[A-Za-z0-9-]+$/.test(state.session_id)) {
-    throw new Error('session_id must be a session-* identifier')
-  }
-  for (const key of ['created_at', 'updated_at']) {
-    const val = state[key]
-    if (typeof val !== 'string' || Number.isNaN(Date.parse(val))) {
-      throw new Error(`${key} must be an ISO-8601 timestamp`)
-    }
-  }
-  if (typeof state.iteration !== 'number' || !Number.isInteger(state.iteration) || state.iteration < 0) {
-    throw new Error('iteration must be a non-negative integer')
-  }
-  if (typeof state.revision !== 'number' || !Number.isInteger(state.revision) || state.revision < 0) {
-    throw new Error('revision must be a non-negative integer')
-  }
+  validateStateScalars(state)
   validateComparisonRound(state)
   validateCrossFieldInvariants(state)
   return true

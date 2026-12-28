@@ -81,6 +81,7 @@ test('rerun is refused on a legacy run and outside the material phases', async (
   delete data.run_schema_version
   delete data.created_with
   fs.writeFileSync(stateFile, `${JSON.stringify(data, null, 2)}\n`, 'utf8')
+  fs.rmSync(path.join(legacy, 'RUN_RECORD.md'), { force: true })
   const legacyResult = await runCliInProcess(['rerun', legacy, '--reason', 'legacy'])
   assert.equal(legacyResult.status, 2)
   assert.match(legacyResult.stderr, /v4\+/)

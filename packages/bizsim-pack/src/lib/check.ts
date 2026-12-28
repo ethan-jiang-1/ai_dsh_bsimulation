@@ -16,6 +16,7 @@ import { checkScenario } from './gates/scenario.ts'
 import { checkSources } from './gates/sources.ts'
 import { checkStructure } from './gates/structure.ts'
 import { checkTrace } from './gates/trace.ts'
+import { RUN_SCHEMA_VERSION, unsupportedSchemaError } from './state.ts'
 import { errorMessageOf } from './value.ts'
 import { isArtifactReadError } from './read.ts'
 
@@ -169,6 +170,9 @@ export function runGates(
       return { ok: false, errors: [errorMessageOf(error)], parts: [], legacy: [] }
     }
   }
+  if (typeof resolvedVersion === 'number' && resolvedVersion > RUN_SCHEMA_VERSION) {
+    return { ok: false, errors: [unsupportedSchemaError(resolvedVersion)], parts: [], legacy: [] }
+  }
   const parts = gates.flatMap((name): NamedGateResult[] => {
     if (name === 'all' || name === 'full') return evaluate(runDir, GATE_NAMES, resolvedVersion, options).parts
     return [evaluateGate(runDir, name, resolvedVersion, options)]
@@ -188,6 +192,9 @@ export function runGate(runDir: string, gate: string): RunGateResult {
     version = runSchemaVersion(runDir)
   } catch (error) {
     return { gate, ok: false, errors: [isArtifactReadError(error) ? errorMessageOf(error) : `gate crashed: ${errorMessageOf(error)}`] }
+  }
+  if (typeof version === 'number' && version > RUN_SCHEMA_VERSION) {
+    return { gate, ok: false, errors: [unsupportedSchemaError(version)] }
   }
   if (gate === 'all' || gate === 'full') {
     const result = evaluate(runDir, GATE_NAMES, version)

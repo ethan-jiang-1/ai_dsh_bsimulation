@@ -7,7 +7,7 @@
     "method": "what-if",
     "method_version": 1
   },
-  "basis_digest_version": 2,
+  "basis_digest_version": 3,
   "created_with": "dsh-bizsim-pack@0.7.3",
   "agent_pack": {
     "name": "dsh-bizsim-pack",

@@ -24,7 +24,7 @@ export function planDigest(runDir: string, candidateId: string): string {
 }
 
 /** The ledger identity for the digest: readiness/review are review state, not material identity. */
-function canonicalLedger(text: string): string {
+function canonicalLedger(text: string, version: number): string {
   const parsed = parseJsonObject(text, 'basis/sources.json')
   if (!parsed.ok) throw digestDataError(parsed.error.message)
   const data = parsed.value
@@ -41,7 +41,8 @@ function canonicalLedger(text: string): string {
     delete identity.reviewed_by
     return identity
   })
-  return stableStringify({ schema: data.schema, sources })
+  const payload = { schema: data.schema, sources }
+  return version >= 3 ? stableStringify(payload) : JSON.stringify(payload)
 }
 
 /**
@@ -99,6 +100,6 @@ export function basisDigest(runDir: string): string {
   const text = canonicalBasisText(basisRes.value, version)
   const json = jsonRes.value
   const sources = path.join(runDir, 'basis/sources.json')
-  const ledger = files.exists(sources) ? canonicalLedger(files.read(sources)) : ''
+  const ledger = files.exists(sources) ? canonicalLedger(files.read(sources), version) : ''
   return sha256(`${text}\n${json}\n${ledger}\n`)
 }

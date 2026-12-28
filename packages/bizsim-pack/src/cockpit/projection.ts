@@ -13,7 +13,14 @@ import {
   latestDecision,
   pendingBlockRequest,
 } from '../lib/ledger.ts'
-import { readState, type RunState } from '../lib/state.ts'
+import {
+  effectiveStateSchemaVersion,
+  isSupportedSchemaVersion,
+  readState,
+  unsupportedSchemaError,
+  type RunState,
+} from '../lib/state.ts'
+import { compareAgentPack } from '../lib/pack-id.ts'
 import { readQuestionSafe } from '../lib/navigation.ts'
 import { detectDeterministicCalc } from '../lib/pack.ts'
 import { phaseGates } from '../lib/check.ts'
@@ -821,6 +828,99 @@ export interface BuildProjectionOptions {
   readonly sessionId?: string | null | undefined
 }
 
+/** Short-circuit projection for retired (`<MIN`) or future (`>CURRENT`) case schemas. */
+function buildUnsupportedSchemaProjection(
+  runDir: string,
+  state: RunState,
+  effectiveVersion: number | null,
+): RunProjection {
+  const sink: ArtifactSink = { readErrors: [], gateErrors: [] }
+  const finalInfo = finalProjection(runDir, sink)
+  const cmp = compareAgentPack(state.agent_pack, undefined, state.pack_accept)
+  const recordedVersion = typeof state.agent_pack?.version === 'string' ? state.agent_pack.version : null
+  const acceptedVersion = typeof state.pack_accept?.version === 'string' ? state.pack_accept.version : null
+  const rawQuestion = readQuestionSafe(runDir)
+  const question = rawQuestion && rawQuestion !== '(H0 pending)' ? rawQuestion : null
+  const timestamp = typeof state.updated_at === 'string' ? state.updated_at : ''
+  const unsupportedMsg = unsupportedSchemaError(effectiveVersion)
+  const readErrors = sink.readErrors.map(line => portableProjectionText(runDir, line))
+  const errors = [unsupportedMsg, ...sink.gateErrors, ...sink.readErrors]
+    .map(line => portableProjectionText(runDir, line))
+  const runType = typeof state.run_type === 'string' ? state.run_type : 'quick_review'
+  const phase = typeof state.phase === 'string' ? state.phase : 'intake'
+  const status = typeof state.status === 'string' ? state.status : 'draft_by_agent'
+  return {
+    run: {
+      id: state.run_id,
+      path: path.resolve(runDir),
+      type: runType,
+      phase,
+      status,
+      revision: typeof state.revision === 'number' ? state.revision : 0,
+      question,
+      iteration: typeof state.iteration === 'number' ? state.iteration : 0,
+      schema: effectiveVersion,
+      updated_at: timestamp,
+      as_of: timestamp,
+    },
+    observed_at: timestamp,
+    simulation: { method: null, method_version: null },
+    readiness: {
+      state: 'legacy',
+      completeness: 'legacy',
+      evidence: 'legacy',
+      judgments: 'legacy',
+      missing: [],
+      errors: [unsupportedMsg],
+    },
+    brief: null,
+    missing: [],
+    process: {
+      level: processLevel(runType),
+      steps: [],
+      refusals: [unsupportedMsg],
+      gates: [],
+      conditions: [],
+    },
+    ask: { question: null, options: [], recommended: null, hitl: null, recorded: null },
+    provenance: { source_digest: null, sources: [], reviewed_by: null, as_of: timestamp },
+    reliability: {
+      evidence: { state: 'unknown' },
+      panel: { state: 'na' },
+      validation: { state: 'na' },
+    },
+    audit: { dids: 0, sources: 0, decisions: 0, checks: 0 },
+    final: finalInfo,
+    session: typeof state.session_id === 'string' && state.session_id ? 'linked' : 'unlinked',
+    legacy: true,
+    pack_compat: {
+      status: 'incompatible',
+      recordedVersion,
+      installedVersion: cmp.current.version,
+      acceptedVersion,
+      recoverable: false,
+      commands: [],
+    },
+    blockers: [{ kind: 'pack_compat', code: 'incompatible', message: unsupportedMsg, recoverable: false }],
+    candidates: { comparisonSet: [], retryRound: 0, retryExhausted: false, items: [] },
+    research: { status: 'absent', urlCount: 0, approved: false },
+    publish: {
+      published: false,
+      closedUnpublished: status === 'closed_unpublished',
+      verified: false,
+      finalExists: finalInfo.exists,
+      receiptCount: 0,
+    },
+    lineage: { parentRun: null, iteration: typeof state.iteration === 'number' ? state.iteration : 0, rerunCount: 0 },
+    decisions: [],
+    feedback_notes: { count: 0, pendingBlock: null, entries: [] },
+    materials: null,
+    has_deterministic_calc: false,
+    errors,
+    readErrors,
+  }
+}
+
 /**
  * Read-only v2 projection: the brief plus the evidence around it. It reads only
  * known bundle files, writes nothing, and never scans a runs root.
@@ -828,6 +928,10 @@ export interface BuildProjectionOptions {
 export function buildProjection(runDir: string, options: BuildProjectionOptions = {}): RunProjection {
   if (!isRunDir(runDir)) throw new Error('not a BizSim run bundle (state.json and RUN_RECORD.md required)')
   const state = readState(runDir)
+  const effectiveVersion = effectiveStateSchemaVersion(runDir, state)
+  if (!isSupportedSchemaVersion(effectiveVersion)) {
+    return buildUnsupportedSchemaProjection(runDir, state, effectiveVersion)
+  }
   const status = briefStatus(runDir)
   const readiness = status.readiness
   const brief = readiness.state === 'legacy' ? null : (status.brief ?? null)
@@ -872,7 +976,7 @@ export function buildProjection(runDir: string, options: BuildProjectionOptions 
       revision: state.revision,
       question,
       iteration: state.iteration,
-      schema: state.run_schema_version ?? null,
+      schema: effectiveVersion ?? null,
       updated_at: state.updated_at,
       as_of: state.updated_at,
     },
@@ -885,7 +989,7 @@ export function buildProjection(runDir: string, options: BuildProjectionOptions 
       level: processLevel(state.run_type),
       steps: processEvidence(runDir, state, panel, sink),
       refusals,
-      gates: phaseGates(state.run_type, state.phase, state.run_schema_version),
+      gates: phaseGates(state.run_type, state.phase, effectiveVersion ?? 0),
       conditions: brief?.instrument?.validation?.conditions ?? [],
     },
     ask: {

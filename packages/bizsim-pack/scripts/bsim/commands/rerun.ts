@@ -3,10 +3,9 @@ import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
 import { latestDecision } from '../../../src/lib/decisions.ts'
 import { archivedDecisionLines, checkAppend, journalAppend } from '../../../src/lib/ledger.ts'
 import { templateDir } from '../../../src/lib/paths.ts'
-import { stateSchemaVersion } from '../../../src/lib/compat.ts'
 import { askEvidenceInvalidationEntries, prepareAskEvidenceInvalidation } from '../../../src/lib/ask-receipt.ts'
 import { preparePresentEvidenceInvalidation, presentEvidenceInvalidationEntries } from '../../../src/lib/present-receipt.ts'
-import { mutateStateWithAudit, readState, withLock } from '../../../src/lib/state.ts'
+import { effectiveStateSchemaVersion, mutateStateWithAudit, readState, withLock } from '../../../src/lib/state.ts'
 import { rotateRunIterationDirs } from '../../../src/lib/write.ts'
 
 const ARCHIVE_DIRS = ['assessment', 'candidates', 'pev', 'panel', 'work', 'scenarios', 'deliverables', 'decisions']
@@ -25,7 +24,7 @@ export const rerun = {
     assertAgentPack(runDir)
     return withLock(runDir, () => {
       const state = readState(runDir)
-      if (stateSchemaVersion(state) < 4) {
+      if ((effectiveStateSchemaVersion(runDir, state) ?? 0) < 4) {
         throw new Error('rerun requires a v4+ run; start a new run for a legacy bundle')
       }
       if (!['simulated', 'reviewed', 'validated'].includes(state.phase)) {

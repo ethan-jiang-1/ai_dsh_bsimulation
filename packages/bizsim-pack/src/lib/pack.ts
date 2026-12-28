@@ -6,9 +6,8 @@ import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from './re
 import { GrammarError, RULE, parseDocument, unfencedText } from './document.ts'
 import { topHeaderValue } from './md.ts'
 import { readQuestionSafe } from './navigation.ts'
-import { stateSchemaVersion } from './compat.ts'
 import { readPosture } from './posture.ts'
-import { languageOf, readState, type RunLanguage, type RunState } from './state.ts'
+import { effectiveStateSchemaVersion, languageOf, readState, type RunLanguage, type RunState } from './state.ts'
 import { errorMessageOf, isRecord } from './value.ts'
 import {
   renderExecutiveBriefExport,
@@ -310,7 +309,7 @@ function collectBriefGateDiagnostics(runDir: string, state: RunState, brief: Dec
 export function renderDecisionPack(runDir: string, options: RenderDecisionPackOptions = {}): RenderDecisionPackResult {
   const state = readState(runDir)
   const language = languageOf(state)
-  const schemaVersion = stateSchemaVersion(state)
+  const schemaVersion = effectiveStateSchemaVersion(runDir, state) ?? 0
   const mode = options.mode ?? 'full_pack'
   const includeAuditProvenance = options.clean !== true && options.mode === undefined
   const runId = typeof state.run_id === 'string' && state.run_id.trim() ? state.run_id : path.basename(runDir)
@@ -377,7 +376,7 @@ export function renderCleanBriefExport(
     if (isContainmentError(error)) throw error
     return { ok: false, reason: 'unreadable-state', errors: [errorMessageOf(error)] }
   }
-  const schemaVersion = stateSchemaVersion(state)
+  const schemaVersion = effectiveStateSchemaVersion(runDir, state) ?? 0
   if (schemaVersion < 9) return { ok: false, reason: 'schema-legacy', errors: [] }
 
   const decisionRes = readJsonObject(runDir, 'assessment/DECISION.json')

@@ -70,3 +70,7 @@ type: Task
 - why_this_many: 按 OpenSpec 能力边界（<=2 capabilities/change）拆为两步：先落底层协议/摘要版本与冻结语料防线，再落历史门禁版本分流与 adopt 护栏解死锁
 - not_split_because: 每步均处于同一受保护协议/门禁合同面内，再细拆会割裂单侧契约与语料验证
 - landing_order: 1. schema-version-and-digest-compat -> 2. historical-gate-version-gating-and-adoption-guard
+
+## 落地关联
+
+- change: `schema-version-and-digest-compat` (archived 2026-12-28)

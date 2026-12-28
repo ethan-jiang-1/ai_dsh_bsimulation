@@ -104,6 +104,7 @@
 | [2026-12-27-write-fence-interpreter-script-fail-closed](2026-12-27-write-fence-interpreter-script-fail-closed/proposal.md) | 2026-12-27 | platform/host-runtime | 0 | 1 | 0 | The host tool guard lets a bound case run an interpreter script file that contains a write primitive when the script text does not contain a protecte… | — |
 | [2026-12-27-write-path-atomicity](2026-12-27-write-path-atomicity/proposal.md) | 2026-12-27 | run/lifecycle, run/protocol | 3 | 1 | 0 | After `cockpit-contract-truth` locked `_run-settings.json` and `state-truthful-types` tightened runtime state types, four concurrent/atomicity write-… | — |
 | [2026-12-28-public-readme-and-brand-showcase](2026-12-28-public-readme-and-brand-showcase/proposal.md) | 2026-12-28 | — | 0 | 0 | 0 | The repository root `README.md` is currently English-only (129 lines, tight against a 130-line cap), mixes visitor onboarding with internal release/p… | — |
+| [2026-12-28-schema-version-and-digest-compat](2026-12-28-schema-version-and-digest-compat/proposal.md) | 2026-12-28 | artifacts/basis, run/protocol | 0 | 3 | 0 | Changing `canonicalLedger` from `JSON.stringify` to `stableStringify` without bumping `basis_digest_version` broke `basis_digest` verification across… | — |
 
 ## Sealed epochs
 

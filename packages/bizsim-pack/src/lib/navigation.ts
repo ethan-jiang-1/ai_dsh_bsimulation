@@ -3,7 +3,7 @@ import { DECISION_OPTIONS, comparisonSet, decisionRejection, latestDecision, ret
 import { postureSummary } from './posture.ts'
 import { finalFile } from './read.ts'
 import { readQuestion, readQuestionSafe } from './run-question.ts'
-import { readState, simulationMethodOf, type RunState } from './state.ts'
+import { effectiveStateSchemaVersion, readState, simulationMethodOf, type RunState } from './state.ts'
 
 export { readQuestion, readQuestionSafe }
 
@@ -176,15 +176,16 @@ export function nextGate(
   state: Pick<RunState, 'run_type' | 'phase' | 'status' | 'run_schema_version'>,
 ): CompassGateTarget {
   if (state.status === 'blocked' || state.status === 'superseded') return { target: null, gates: [] }
-  if (state.phase === 'intake') return { target: 'framed', gates: ['frame'] }
+  const version = state.run_schema_version ?? 0
+  if (state.phase === 'intake') return { target: 'framed', gates: phaseGates(state.run_type, 'framed', version) }
   if (state.phase === 'framed') return { target: 'basis', gates: [] }
-  if (state.phase === 'basis') return { target: 'simulated', gates: phaseGates(state.run_type, 'simulated', state.run_schema_version) }
+  if (state.phase === 'basis') return { target: 'simulated', gates: phaseGates(state.run_type, 'simulated', version) }
   if (state.phase === 'simulated') {
-    return { target: 'reviewed', gates: phaseGates(state.run_type, 'reviewed', state.run_schema_version) }
+    return { target: 'reviewed', gates: phaseGates(state.run_type, 'reviewed', version) }
   }
-  if (state.phase === 'candidates') return { target: 'validated', gates: phaseGates(state.run_type, 'validated', state.run_schema_version) }
+  if (state.phase === 'candidates') return { target: 'validated', gates: phaseGates(state.run_type, 'validated', version) }
   if (state.phase === 'validated') {
-    return { target: 'closed', gates: phaseGates(state.run_type, 'closed', state.run_schema_version) }
+    return { target: 'closed', gates: phaseGates(state.run_type, 'closed', version) }
   }
   if (state.phase === 'reviewed') {
     // The caller renders the decision branch; without facts, no advance gate.
@@ -194,12 +195,13 @@ export function nextGate(
 }
 
 /** The gate set for a reviewed state, once its route is known. */
-function reviewedGate(state: RunState, facts: CompassFacts = {}): CompassGateTarget {
+function reviewedGate(state: RunState, facts: CompassFacts = {}, versionOverride?: number): CompassGateTarget {
   if (state.status === 'blocked' || state.status === 'superseded' || facts.routeExhausted) return { target: null, gates: [] }
   if (facts.reviewRoute === 'stop') return { target: null, gates: [] }
+  const version = versionOverride ?? state.run_schema_version ?? 0
   const canDispose = acceptedDecisionOptions(state, 'candidate_disposition', facts).length > 0
   if (facts.reviewRoute === 'finalize' || (facts.candidateDisposition && canDispose)) {
-    return { target: 'closed', gates: phaseGates(state.run_type, 'closed', state.run_schema_version) }
+    return { target: 'closed', gates: phaseGates(state.run_type, 'closed', version) }
   }
   if (facts.reviewRoute === 'candidates') return { target: 'candidates', gates: ['review'] }
   return { target: null, gates: [] }
@@ -217,10 +219,12 @@ export function deriveCompass(
     candidateDisposition: null,
     routeExhausted: false,
   }
+  let version = current.run_schema_version ?? 0
   try {
+    version = effectiveStateSchemaVersion(runDir, current) ?? 0
     facts = { ...readCompassFacts(runDir), routeExhausted: routeExhausted(runDir) }
   } catch {
-    /* a malformed ledger must not block regenerating the compass */
+    /* a malformed ledger or RUN_RECORD.md must not block regenerating the compass */
   }
   if (pending?.type === 'review_route' && typeof pending.option === 'string') facts.reviewRoute = pending.option
   if (pending?.type === 'candidate_disposition' && typeof pending.option === 'string') {
@@ -228,7 +232,9 @@ export function deriveCompass(
   }
   const skill = phaseSkill(current, facts)
   const action = nextAction(current, facts)
-  const gate = current.phase === 'reviewed' ? reviewedGate(current, facts) : nextGate(current)
+  const gate = current.phase === 'reviewed'
+    ? reviewedGate(current, facts, version)
+    : nextGate(version === current.run_schema_version ? current : { ...current, run_schema_version: version })
   const finalState = finalFile(runDir).isFile ? 'exists' : 'not yet'
   const language = typeof current.language === 'string' && ['zh', 'en'].includes(current.language) ? current.language : 'zh'
   const gateText = gate.target

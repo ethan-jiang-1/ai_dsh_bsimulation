@@ -6,7 +6,7 @@ import { DECISION_OPTIONS, comparisonSet, decisionRejection, latestDecision, ret
 import { hasDecisionTypeAt } from '../ledger.ts'
 import { stateSchemaVersion } from '../compat.ts'
 import { phaseGates } from './phase-gates.ts'
-import { readState, sha256, simulationMethodOf, type RunState } from '../state.ts'
+import { effectiveStateSchemaVersion, readState, sha256, simulationMethodOf, type RunState } from '../state.ts'
 import { getNodeSimulationMethod } from '../methods/registry.ts'
 import { postureSummary } from '../posture.ts'
 import { readQuestionSafe } from '../run-question.ts'
@@ -105,10 +105,11 @@ function reviewedGateText(state: RunState, runDir: string): string {
   )
   let target: string | null = null
   let gates: string[] = []
+  const version = effectiveStateSchemaVersion(runDir, state) ?? 0
   if (reviewRoute !== 'stop') {
     if (reviewRoute === 'finalize' || (candidateDisposition && canDispose)) {
       target = 'closed'
-      gates = phaseGates(state.run_type, 'closed', state.run_schema_version)
+      gates = phaseGates(state.run_type, 'closed', version)
     } else if (reviewRoute === 'candidates') {
       target = 'candidates'
       gates = ['review']
@@ -133,7 +134,7 @@ function expectedGateLine(state: RunState, runDir: string): string | null {
     validated: 'closed',
   }
   const target = nextByPhase[state.phase]
-  const gates = phaseGates(state.run_type, target, state.run_schema_version)
+  const gates = phaseGates(state.run_type, target, effectiveStateSchemaVersion(runDir, state) ?? 0)
   const text = gates.length ? gates.map(name => `\`${name}\``).join(' + ') : 'none'
   return `${target}: ${text}`
 }
