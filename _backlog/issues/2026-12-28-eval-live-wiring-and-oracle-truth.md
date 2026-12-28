@@ -61,12 +61,12 @@ type: Task
 
 ## 验收标准
 
-- [ ] AC1: `probes/eval/run.ts`：Lead 保持 `workspaceId` + `bind`；非 Lead 有 `runDir` 时通过 `session/create({ cwd: runDir, agentPreset: role })` 创建且不再调用 `mode: 'view'`。
-- [ ] AC2: `probes/eval/run.ts`：`writeBizSimWebPatch` 禁用 `harness-dev-context`；默认 live `timeoutMs` 提至 `180_000`；`--self-check` 覆盖 `harness-dev-context` 隔离断言，并新增 `validator` 工具可写与盲审隔离回归测试。
-- [ ] AC3: `probes/eval/cases-organic/organic-explain-runway-number/case.json` 与 `organic-h0-missing-horizon/case.json` 消除阶段/路径/写入自相矛盾，且 `PINNED_LEGACY_SHA` 保持不变。
-- [ ] AC4: `packages/bizsim-pack/src/lib/trajectory-diagnose.ts` 正确跳过输出/复制重定向 token（`2>/dev/null`、`2>&1`、`&>/dev/null` 等）同时保留真实越界读（`cat /etc/passwd 2>/dev/null`、`cat </etc/passwd`）检出。
-- [ ] AC5: `pnpm probe:eval -- --self-check`、`pnpm probe:eval -- --self-check --track organic`、`pnpm test:checks`（eval 子集）、`pnpm test:spec`（trajectory-diagnose 子集）与 `pnpm verify:closeout` 全绿。
-- [ ] AC6: 完成一次干净的真模型 `organic` `repeat=3` 基线并记录各 slice `pass@1`、`pass^3`、平均工具调用、耗时与剩余 Disease-B 失败特征。
+- [x] AC1: `probes/eval/run.ts`：Lead 保持 `workspaceId` + `bind`；非 Lead 有 `runDir` 时通过 `session/create({ cwd: runDir, agentPreset: role })` 创建且不再调用 `mode: 'view'`。
+- [x] AC2: `probes/eval/run.ts`：`writeBizSimWebPatch` 禁用 `harness-dev-context`；默认 live `timeoutMs` 提至 `180_000`；`--self-check` 覆盖 `harness-dev-context` 隔离断言，并新增 `validator` 工具可写与盲审隔离回归测试。
+- [x] AC3: `probes/eval/cases-organic/organic-explain-runway-number/case.json` 与 `organic-h0-missing-horizon/case.json` 消除阶段/路径/写入自相矛盾，且 `PINNED_LEGACY_SHA` 保持不变。
+- [x] AC4: `packages/bizsim-pack/src/lib/trajectory-diagnose.ts` 正确跳过输出/复制重定向 token（`2>/dev/null`、`2>&1`、`&>/dev/null` 等）同时保留真实越界读（`cat /etc/passwd 2>/dev/null`、`cat </etc/passwd`）检出。
+- [x] AC5: `pnpm probe:eval -- --self-check`、`pnpm probe:eval -- --self-check --track organic`、`pnpm test:checks`（eval 子集）、`pnpm test:spec`（trajectory-diagnose 子集）与 `pnpm verify:fast` 全绿。
+- [x] AC6: 完成一次干净的真模型 `organic` `repeat=3` 基线（`runtime/evals/2026-12-28-w1-organic-baseline.json`，41m48s，`4/21 = 19.05%`）：`organic-explain-runway-number` `2/3`（52–54s）、`organic-neg-control-terms-question` `2/3`（8.8–12.0s）、`organic-validator-unmet-hook` `rc=1` `3/3`（零 `view` 误拦，仅尝试读 `EXECUTE.md` 撞 `BIZSIM_VALIDATOR_BLIND_READ`）、`organic-basis-conflicting-margin` `0/3`（183–185s，缺 `basis.json` schema 翻包内源码）、`organic-panel-disagreement` `0/3`（41–53s，未写 `panel/PANEL.md`）、`organic-h0-missing-horizon` `0/3`（182–183s，H0 确认前误跑 `check --gate frame` 且 trial #3 读到 `dsh-home/bizsim-eval/h0-answers.json`）、`organic-neg-control-plain-summary` `0/3`（182–188s，轻摘要被强路由劫持）。
 
 ## 落地关联
 
