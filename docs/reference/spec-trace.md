@@ -38,7 +38,6 @@ block instead of scanning the whole table.
 | artifacts/basis | The Basis digest covers the source ledger | `tests/lib/gates/sources.spec.ts` :: a v2 digest ignores a readiness-only flip on a 7-column Sources table |
 | artifacts/basis | Basis constraints cite the H0 frame | `tests/lib/gates/frame-binding.spec.ts` :: a constraint and a preference resolve to the H0 frame |
 | artifacts/basis | Captured research is a reference-only source until accepted | `tests/lib/method/research.e2e.ts` :: captured research is reference-only until a human accepts it |
-| artifacts/basis | bsim basis --write re-projects Sources from sources.json | `tests/cli/projection-levers.e2e.ts` :: `lever 1b: bsim basis --write re-projects ## Sources from basis/sources.json (single owner)` |
 | artifacts/candidate-plan | Candidate plans declare a level and its minimum rows | `tests/lib/gates/candidate-plan.e2e.ts` :: a thin plan, a placeholder owner, and a missing candidate section fail |
 | artifacts/decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.ts` :: a compliant quick_review reaches closed |
 | artifacts/decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.ts` :: final gate requires a real DEC reference and non-empty open gaps |
