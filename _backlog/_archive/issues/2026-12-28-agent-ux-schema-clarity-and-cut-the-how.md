@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-28
 type: Task
+review: agent
+reviewed: 2026-12-28
+reviewer: subagent
+review_note: AC1: packages/bizsim-pack/presets/lead/preset.patch.yml; AC2: packages/bizsim-pack/presets/lead/skills/basis/SKILL.md; AC3: snapshots/surface/assembled.json; AC4: runtime/evals/2026-12-28-w2-organic-after.json
 ---
 
 # Issue: Wave 2: Fix Lead plain-Q&A routing, basis/panel schema clarity, and calc hints (verified by live --compare)
 
-> 来源研究：[_backlog/research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md](../research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md)（特别是 [2026-12-28-live-eval-transcript-autopsy.md](../research/2026-12-28-what-and-eval-not-how-paradigm-shift/2026-12-28-live-eval-transcript-autopsy.md)）
+> 来源研究：[_backlog/research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md](../../research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md)（特别是 [2026-12-28-live-eval-transcript-autopsy.md](../../research/2026-12-28-what-and-eval-not-how-paradigm-shift/2026-12-28-live-eval-transcript-autopsy.md)）
 > 序列位置：Wave 2 / 4（依赖 Wave 1 产出的干净真模型 `organic` 基线，并用同模型/同参数 `--compare` 验证真模型改进）
 
 ## 问题与期望结果
@@ -80,4 +84,4 @@ type: Task
 
 ## 落地关联
 
-- change: `agent-ux-schema-clarity-and-cut-the-how` (proposed)
+- change: `agent-ux-schema-clarity-and-cut-the-how` (archived 2026-12-28)
