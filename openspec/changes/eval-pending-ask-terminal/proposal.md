@@ -8,13 +8,13 @@ A1 之后 W2 的 11 个残余失败里 **8 个 `wallMs > 180s`**：**7 个停在
 
 - 入口: `pnpm probe:eval -- --track organic` 与 `pnpm probe:eval -- --self-check --track organic`
 - 看到: 声明 `allowPendingAsk` 的 organic slice 在未回答的 `ask_user_question` 处提前结束轮询（不再等 180s），按正常 grade 判分；`organic-h0-missing-horizon` 不再依赖隐藏 id `horizon_target`；未 opt-in 的 slice 与 legacy 29 条不变。
-- 反例: 去掉 pending-ask 检测或 `allowPendingAsk` → 对应单测红；artifacts 未达标的 pending-ask trial 被判 pass → 新增测试红；legacy `PINNED_LEGACY_SHA` / self-check 变化 → 红。
+- 反例: 去掉 `endsOnPendingAsk` 的未答检测或 `pollSettledTurn` 的 stopOnPendingAsk 分支 → 新单测红；artifacts 未达标的 pending-ask trial 仍判 fail；legacy `PINNED_LEGACY_SHA` / self-check 变化 → 红。
 
 ## What Changes
 
-- `probes/eval/organic.ts` 新增 `endsOnPendingAsk(events)`（未回答的 `ask_user_question` 是最后一个 tool 事件）、`allowsPendingAsk(caseSpec)`、`evaluateRequiredAskPatterns(caseSpec, events)`。
-- `probes/eval/run.ts` 的 `runWebProfileTurn` 在 opt-in slice 上遇到 pending ask 就提前结束轮询并返回 `pendingAsk`；`run.ts` 的正常 grade 路径记录 `pendingAsk`，不再被 `timedOut` 强制 `passed:false`/`trial-timeout`。
-- `organic-basis-conflicting-margin` 与 `organic-h0-missing-horizon` 的 `case.json` 加 `allowPendingAsk: true`；h0 删 `validateHitlAnswers` + `hitlAnswers`，用 organic-only 的 `requiredAskPatterns: ["horizon|gross margin"]` 保住「问对问题」。
+- `probes/eval/organic.ts` 新增 `endsOnPendingAsk(events)`（最后一个 turn 边界后存在无 `tool/result` 的 `ask_user_question` 调用；支持同批其它 call/result 与 DSH 的 `message.source.callId` 结果形状）、`allowsPendingAsk(caseSpec)`。
+- `probes/eval/run.ts` 抽出可单测的 `pollSettledTurn`：opt-in slice 在 pending ask 处提前结束轮询并返回 `pendingAsk`；正常 grade 路径记录 `pendingAsk`（并写入 report 的 trial 行），不再被 `timedOut` 强制 `passed:false`/`trial-timeout`。
+- `organic-basis-conflicting-margin` 与 `organic-h0-missing-horizon` 的 `case.json` 加 `allowPendingAsk: true`；h0 删 `validateHitlAnswers` + `hitlAnswers`（隐藏键），不新增措辞 oracle。
 - 单测 + 文档：`docs/engineering/evaluation.md` 与 `probes/eval/README.md` 记下「stage slice 的合法终态可以是 pending ask」。
 - 明确不做：不模拟 operator 自动答题（`R-023` 让 H1/H2 归人）；不改产品 prompt/skill；不改 `probes/eval/oracle.ts`/`fixtures.ts`/`cases/`；不改 legacy 29 条；不新增 gate；不动 `plain-summary` fixture 文案。
 

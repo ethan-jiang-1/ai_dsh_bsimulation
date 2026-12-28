@@ -55,10 +55,10 @@ Legacy `fixtures.ts`, `oracle.ts` and `cases/` stay byte-identical for
 `PINNED_LEGACY_SHA`; organic-track repairs belong in `organic.ts`.
 
 A stage slice may end on a pending `ask_user_question`: organic slices with
-`allowPendingAsk: true` stop polling at an unanswered ask (the last `tool/*`
-event is an `ask_user_question` call without a result) and grade normally; the
-ask itself is never a timeout. `organic-h0-missing-horizon` also asserts question
-content with `requiredAskPatterns` instead of a hidden `hitlAnswers` id.
+`allowPendingAsk: true` stop polling at an unanswered ask (any `ask_user_question`
+call after the last turn boundary without a matching `tool/result`) and grade
+normally; the ask itself is never a timeout. `organic-h0-missing-horizon` no
+longer depends on a hidden `hitlAnswers` id.
 
 ## Evidence kept, and the inconclusive band
 

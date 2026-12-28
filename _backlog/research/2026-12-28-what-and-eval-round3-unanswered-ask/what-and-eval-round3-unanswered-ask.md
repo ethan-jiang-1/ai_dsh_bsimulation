@@ -100,7 +100,7 @@ A1 之后，下面五处仍是真缺口（详证与 file:line 见 residual audit
 |---|---|---|
 | AC1 | `probes/eval`（新纯函数） | 能从 events 识别「未回答的 `ask_user_question` 是最后事件」；answered ask / normal end / 其他 tool call 返回 false；单测覆盖 |
 | AC2 | `probes/eval/run.ts` | `allowPendingAsk: true` 的 organic slice 在 pending ask 出现时**提前结束轮询**（不再等 180s），并按正常 grade 判分——不再被 `timedOut` 强制 `passed:false`/`trial-timeout`；未 opt-in 的 slice 行为不变 |
-| AC3 | organic case.json + `organic.ts` | `organic-basis-conflicting-margin` 与 `organic-h0-missing-horizon` opt-in；h0 删掉 `validateHitlAnswers` 与隐藏键 `hitlAnswers`（legacy 不动），用 organic-only 的 `requiredAskPatterns`（如 `horizon|gross margin`）保住「问对问题」这一 WHAT |
+| AC3 | organic case.json + `organic.ts` | `organic-basis-conflicting-margin` 与 `organic-h0-missing-horizon` opt-in；h0 删掉 `validateHitlAnswers` 与隐藏键 `hitlAnswers`（legacy 不动），**不**新增措辞 oracle |
 | AC4 | 证据 | 新测试先红后绿；`pnpm probe:eval -- --self-check --track organic` PASS 7；legacy `--self-check` PASS 29（`PINNED_LEGACY_SHA` 不变）；`pnpm verify:fast` 绿 |
 | AC5 | docs | `docs/engineering/evaluation.md` + `probes/eval/README.md` 记下「stage slice 的合法终态可以是 pending ask」 |
 

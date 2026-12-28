@@ -203,7 +203,7 @@ test('eval HITL oracle answers never enter the model-visible workspace', async (
   const cases = [...legacyCases, ...loadEvalCasesForTrack('organic')]
   assert.equal(cases.length, 36, 'expected both eval tracks')
   const hitlCases = legacyCases.filter(c => c.validateHitlAnswers)
-  assert.equal(hitlCases.length, 5, 'expected five legacy deterministic HITL-answer cases (organic h0 uses requiredAskPatterns instead)')
+  assert.equal(hitlCases.length, 5, 'expected five legacy deterministic HITL-answer cases (organic h0 no longer uses validateHitlAnswers)')
   const first = hitlCases[0]
   assert.ok(first, 'expected at least one HITL-answer case')
   for (const c of hitlCases) {

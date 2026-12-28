@@ -16,7 +16,6 @@ import {
   computeEvalSetShaForTrack,
   endsOnPendingAsk,
   evaluateExplainTheNumber,
-  evaluateRequiredAskPatterns,
   extractExplainCheck,
   gradeTrialForTrack,
   loadEvalCasesForTrack,
@@ -29,6 +28,7 @@ import { checkScenario } from '../../../packages/bizsim-pack/src/lib/gates/scena
 import { checkSources } from '../../../packages/bizsim-pack/src/lib/gates/sources.ts'
 import {
   main as evalMain,
+  pollSettledTurn,
   runLiveEval,
   type LiveTrialResult,
 } from '../../../probes/eval/run.ts'
@@ -582,17 +582,22 @@ test('verifySkillReads accepts genuine skill/read/invocation events and fails cl
   assert.equal(missingSkillGrade.skillRead?.score, 0)
 })
 
-test('pending ask is a legal terminal state for opt-in organic slices', () => {
+test('pending ask is a legal terminal state for opt-in organic slices', async () => {
   const askCall = {
     type: 'tool/call',
     data: {
       callId: 'c1',
       name: 'ask_user_question',
-      arguments: JSON.stringify({ questions: [{ id: 'h0-frame', header: 'Frame', question: 'Confirm the planning horizon and gross margin?', options: [{ label: 'Confirm (Recommended)' }] }] }),
+      arguments: JSON.stringify({ questions: [{ id: 'h0-frame', header: 'Frame', question: 'Confirm the frame?', options: [{ label: 'Confirm (Recommended)' }] }] }),
     },
   }
+  const answeredResult = { type: 'tool/result', data: { message: { source: { callId: 'c1' }, toolCallId: 'c1', content: [] } } }
+  const siblingResult = { type: 'tool/result', data: { message: { source: { callId: 'c2' } } } }
+
   assert.equal(endsOnPendingAsk([{ type: 'assistant/message', data: {} }, askCall]), true)
-  assert.equal(endsOnPendingAsk([askCall, { type: 'tool/result', data: { toolCallId: 'c1' } }]), false)
+  assert.equal(endsOnPendingAsk([askCall, answeredResult]), false)
+  assert.equal(endsOnPendingAsk([askCall, { type: 'tool/call', data: { callId: 'c2', name: 'read' } }, siblingResult]), true)
+  assert.equal(endsOnPendingAsk([askCall, { type: 'turn/end', data: {} }]), false)
   assert.equal(endsOnPendingAsk([{ type: 'tool/call', data: { callId: 'c2', name: 'bash' } }]), false)
   assert.equal(endsOnPendingAsk([]), false)
 
@@ -605,21 +610,60 @@ test('pending ask is a legal terminal state for opt-in organic slices', () => {
   assert.equal(allowsPendingAsk(h0), true)
   assert.equal(h0.hitlAnswers, undefined, 'organic h0 must not depend on a hidden-id answer fixture')
   assert.equal(h0.validateHitlAnswers, undefined)
-  assert.deepEqual(h0.requiredAskPatterns, ['horizon|gross margin'])
+  assert.equal(h0.requiredAskPatterns, undefined, 'no prose-wording oracle replaces the hidden id')
 
-  assert.deepEqual(evaluateRequiredAskPatterns(h0, [askCall]), [])
-  assert.deepEqual(evaluateRequiredAskPatterns(h0, []), ['ask_user_question: missing questions for requiredAskPatterns'])
-  assert.deepEqual(evaluateRequiredAskPatterns(h0, [{ type: 'tool/call', data: { callId: 'c3', name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ id: 'x', question: 'Shall we proceed?' }] }) } }]), ['ask_user_question missing required pattern: horizon|gross margin'])
+  // The poll loop stops before sleeping when an opt-in slice has a pending ask.
+  let polls = 0
+  const pending = await pollSettledTurn({
+    readSnapshot: () => { polls += 1; return { events: [askCall], done: false } },
+    deadline: Date.now() + 60_000,
+    stopOnPendingAsk: true,
+    sleep: async () => { throw new Error('pending ask must stop before sleeping') },
+  })
+  assert.equal(pending.pendingAsk, true)
+  assert.equal(pending.done, true)
+  assert.equal(polls, 1)
 
-  // A missing required ask pattern is a spec failure, not a silent pass.
-  const noAsk = gradeTrialForTrack({
-    caseSpec: { id: 'ask-pattern', requiredAskPatterns: ['horizon'] },
+  // Without the opt-in the same snapshot is not terminal and the loop keeps polling to a real end.
+  let reads = 0
+  const nonTerminal = await pollSettledTurn({
+    readSnapshot: () => { reads += 1; return reads < 2 ? { events: [askCall], done: false } : { events: [askCall], done: true } },
+    deadline: Date.now() + 60_000,
+    stopOnPendingAsk: false,
+    sleep: async () => {},
+  })
+  assert.equal(nonTerminal.pendingAsk, false)
+  assert.equal(nonTerminal.done, true)
+  assert.equal(reads, 2)
+
+  // A pending-ask terminal does not waive the slice's artifact requirements.
+  const missing = gradeTrialForTrack({
+    caseSpec: { id: 'pending-ask-missing', allowPendingAsk: true, expectedWrites: ['basis/BASIS.md'] },
     initialSnapshot: [],
     finalSnapshot: [],
-    events: [],
+    events: [askCall],
     answerText: 'done',
   })
-  assert.equal(noAsk.passed, false)
-  assert.equal(noAsk.failureClass, 'spec-violation')
-  assert.ok(noAsk.specErrors.some(error => error.includes('requiredAskPatterns')))
+  assert.equal(missing.passed, false)
+
+  // The report row persists the terminal marker (observable, not just an in-memory field).
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-pending-ask-'))
+  try {
+    const out = await runLiveEval(
+      {
+        track: 'organic',
+        cases: ['organic-basis-conflicting-margin'],
+        pilot: true,
+        repeat: 1,
+        out: path.join(tmp, 'report.json'),
+        quiet: true,
+        trialExecutor: async () => ({ ...makePassTrial(120, usageSample(2, 1, 100, 10)), pendingAsk: true }),
+      },
+      { DEEPSEEK_API_KEY: 'test-key-placeholder' },
+    )
+    assert.equal(out.status, 'COMPLETED')
+    assert.equal(out.report.cases[0]?.trials[0]?.pendingAsk, true)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
 })

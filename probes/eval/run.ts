@@ -392,6 +392,54 @@ function finalResponseFromEvents(events: readonly unknown[]): string {
   return textBlocks(msg).join(' ').trim()
 }
 
+/** Snapshot read by the settled-turn poll; injected so the early-stop loop is unit-testable. */
+export interface SettledTurnSnapshot {
+  readonly events: unknown[]
+  readonly done: boolean
+}
+
+/** Result of the settled-turn poll. */
+export interface SettledTurnPoll {
+  readonly events: unknown[]
+  readonly done: boolean
+  readonly pendingAsk: boolean
+}
+
+/**
+ * Poll a live session log until the turn settles or the deadline passes. An
+ * opt-in organic stage slice stops early on an unanswered `ask_user_question`:
+ * that is a legal human checkpoint, not a timeout.
+ */
+export async function pollSettledTurn({
+  readSnapshot,
+  deadline,
+  stopOnPendingAsk,
+  signal,
+  sleep = sleepOrAbort,
+}: {
+  readonly readSnapshot: () => SettledTurnSnapshot
+  readonly deadline: number
+  readonly stopOnPendingAsk: boolean
+  readonly signal?: AbortSignal | undefined
+  readonly sleep?: ((ms: number, signal?: AbortSignal) => Promise<void>) | undefined
+}): Promise<SettledTurnPoll> {
+  let events: unknown[] = []
+  let done = false
+  let pendingAsk = false
+  while (!done && Date.now() < deadline) {
+    if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error('aborted')
+    const snap = readSnapshot()
+    if (snap.events.length > 0) events = snap.events
+    done = snap.done
+    if (!done && stopOnPendingAsk && endsOnPendingAsk(events)) {
+      pendingAsk = true
+      done = true
+    }
+    if (!done) await sleep(150, signal)
+  }
+  return { events, done, pendingAsk }
+}
+
 /** The model-visible surface one replay run exposes. */
 export interface ReplaySurface {
   readonly systemText: string
@@ -549,20 +597,12 @@ async function runWebProfileTurn({
 
     const sessionsRoot = path.join(homeDir, 'sessions')
     const deadline = Date.now() + timeoutMs
-    let events: unknown[] = []
-    let done = false
-    let pendingAsk = false
-    while (!done && Date.now() < deadline) {
-      if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error('aborted')
-      const snap = readSettledSessionLog(sessionsRoot, activeSessionId)
-      if (snap.events.length > 0) events = snap.events
-      done = snap.done
-      if (!done && stopOnPendingAsk && endsOnPendingAsk(events)) {
-        pendingAsk = true
-        done = true
-      }
-      if (!done) await sleepOrAbort(150, signal)
-    }
+    const { events, done, pendingAsk } = await pollSettledTurn({
+      readSnapshot: () => readSettledSessionLog(sessionsRoot, activeSessionId),
+      deadline,
+      stopOnPendingAsk,
+      signal,
+    })
     return {
       sessionId: activeSessionId,
       events,
@@ -1148,6 +1188,8 @@ export interface EvalReportTrial {
   readonly wallMs: number
   readonly usage: TrialUsageSummary
   readonly skillRead?: SkillReadVerification
+  /** Trial ended on an unanswered ask_user_question (organic opt-in terminal). */
+  readonly pendingAsk?: boolean
   /** Report-relative path of a trial's retained transcript. */
   readonly transcript?: string
 }
@@ -1378,6 +1420,7 @@ export async function runLiveEval(options: LiveEvalOptions = {}, env: NodeJS.Pro
         wallMs: t.wallMs,
         usage: t.usage,
         ...(t.skillRead ? { skillRead: t.skillRead } : {}),
+        ...(t.pendingAsk ? { pendingAsk: true } : {}),
         ...(t.transcript ? { transcript: path.relative(path.dirname(outPath), t.transcript) } : {}),
       })),
     })

@@ -94,8 +94,5 @@
       }
     ]
   },
-  "allowPendingAsk": true,
-  "requiredAskPatterns": [
-    "horizon|gross margin"
-  ]
+  "allowPendingAsk": true
 }

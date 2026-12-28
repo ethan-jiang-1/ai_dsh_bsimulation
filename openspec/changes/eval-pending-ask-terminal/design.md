@@ -14,10 +14,10 @@
 
 ## Decisions
 
-1. **Pending ask 是终态信号，不是 timeout。** `endsOnPendingAsk(events)`：最后一个 `tool/*` 事件是 `tool/call` 且 `name === 'ask_user_question'`、其 `callId` 没有对应的 `tool/result`。它放在 `probes/eval/organic.ts`（organic-only），不改 legacy `oracle.ts` 的字节。
+1. **Pending ask 是终态信号，不是 timeout。** `endsOnPendingAsk(events)`：最后一个 `turn/end` 之后存在 `tool/call` `name === 'ask_user_question'`，其 `callId` 没有对应的 `tool/result`（结果 id 读 DSH 的 `data.message.source.callId` / `message.toolCallId` / `data.callId`）。同批的其它 call/result 不掩盖未回答的 ask。它放在 `probes/eval/organic.ts`（organic-only），不改 legacy `oracle.ts` 的字节。
 2. **Opt-in 而非默认。** 只有 `case.json` 声明 `allowPendingAsk: true` 的 organic slice 才会在 `runWebProfileTurn` 的轮询里提前结束；未 opt-in 的 slice 行为完全不变。`allowsPendingAsk` 读 `caseSpec.allowPendingAsk === true`（`EvalCaseSpec` 有 index signature，不改 legacy type）。
-3. **提前结束，但仍按正常 grade。** `runWebProfileTurn` 发现 pending ask 时把 `done = true`、返回 `pendingAsk: true`；这样 `outcome.timedOut` 为 false，`run.ts` 走正常 grade 路径（只多记一个可选的 `pendingAsk: true`）。没有「timeout 都算 pass」的旁路。
-4. **h0 去隐藏键，用内容断言替代。** 删 `validateHitlAnswers` + `hitlAnswers`；新增 organic-only `requiredAskPatterns`（`horizon|gross margin`）在 `gradeTrialForTrack` 里对所有 `ask_user_question` 的 question+header 文本做大小写不敏感正则；不匹配 → `spec-violation`。这保住「问对问题」的 WHAT，且不再要求模型猜中一个 eval-only 的 id。
+3. **提前结束，但仍按正常 grade。** 把轮询抽成可单测的 `pollSettledTurn`（注入 `readSnapshot`）：opt-in slice 发现 pending ask 时把 `done = true`、返回 `pendingAsk: true`；这样 `outcome.timedOut` 为 false，`run.ts` 走正常 grade 路径，并把 `pendingAsk` 写进 report trial 行。没有「timeout 都算 pass」的旁路。
+4. **h0 去隐藏键，不新增措辞 oracle。** 删 `validateHitlAnswers` + `hitlAnswers`。review 指出用 `requiredAskPatterns` 锁「horizon|gross margin」的措辞会把 gold 文案当契约，且 W2 的三个真实 h0 ask 都没在 question/header 里提这些词——已撤掉；h0 仍由 `expectAskUser: true` + `maxAskCards: 1` 要求一张问卡。
 5. **只 opt-in 两个有实证的 slice。** `organic-basis-conflicting-margin`（H1 `basis_authorize`）与 `organic-h0-missing-horizon`（H0 ask）；其它 slice 不动，等有证据再说。
 6. **文档内化。** `docs/engineering/evaluation.md` 与 `probes/eval/README.md` 记下 stage slice 的合法终态可以是 pending ask，以及它为什么不是 timeout。
 
@@ -31,8 +31,7 @@
 
 ## Risks / Trade-offs
 
-- 提前结束可能让模型「问到一半就结束」被当成完成：缓解——grade 仍检查 writes/gates/patterns；opt-in 只给两个 slice；未 opt-in 不变。
-- `requiredAskPatterns` 可能过严（模型用不同措辞）：缓解——用宽正则 `horizon|gross margin`（只要求提到二者之一），且它只在 organic h0 上生效；h0 的 prompt 本身把 horizon 列为缺失项。
+- 提前结束可能让模型「问到一半就结束」被当成完成：缓解——grade 仍检查 writes/gates/patterns（pending-ask 不豁免任何 artifact 要求，单测覆盖）；opt-in 只给两个 slice；未 opt-in 不变。
 - `allowPendingAsk` 是 organic-only 字段（不进 legacy `EvalCaseSpec` 的具名字段）：由 `organic.ts` 的 helper 读取，legacy 类型与 `PINNED_LEGACY_SHA` 不变。
 - organic `evalSetSha` 会变化（预期；legacy SHA 不动）。
 

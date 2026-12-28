@@ -135,7 +135,7 @@ slice oracle — not necessarily when the model produces a final answer. When th
 product contract requires the Lead to stop at a human checkpoint (H0/H1/H2), an
 unanswered `ask_user_question` is a legitimate terminal state. Organic slices
 opt in with `allowPendingAsk: true`: the runner ends the poll on an unanswered
-`ask_user_question` (the last tool event is the call, with no matching
+`ask_user_question` (any ask call after the last turn boundary with no matching
 `tool/result`) and grades normally — writes, gates and patterns are still all
 required. Do not simulate a human answer to avoid the ask: H1/H2 stay
 human-owned (R-023).

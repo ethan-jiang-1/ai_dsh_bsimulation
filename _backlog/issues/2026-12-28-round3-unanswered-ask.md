@@ -14,7 +14,7 @@ A1 之后 W2 的 11 个残余失败里 **8 个 `wallMs > 180s`**：**7 个停在
 
 产品把 H0/H1/H2 定为硬门，skill 要求 Lead 在这些点必须问人。eval 却只为隐藏 id `horizon_target` 备了 H0 答案（`validateOperatorAnswerBatch` 精确 id），且 `readHeadlessAnswerBatch` 只在 `intake|framed` 生效；`basis` 阶段的 `basis_authorize`、没有 `hitlAnswers` 的 slice 的 ask 一律没人回答 → 180s → `passed:false`。**Lead 越守规矩，越必死。**
 
-期望结果：**stage slice 的合法终态可以是 pending ask**。slice 声明 `allowPendingAsk: true` 时，出现未回答的 `ask_user_question` 就提前结束轮询，并按正常 oracle 判分（writes/gates/patterns 仍全部要过）；未 opt-in 的 slice 行为不变。`organic-h0-missing-horizon` 去掉隐藏键 `hitlAnswers`/`validateHitlAnswers`，改用 organic-only 的 `requiredAskPatterns` 保住「问对问题」这一 WHAT。
+期望结果：**stage slice 的合法终态可以是 pending ask**。slice 声明 `allowPendingAsk: true` 时，出现未回答的 `ask_user_question` 就提前结束轮询，并按正常 oracle 判分（writes/gates/patterns 仍全部要过）；未 opt-in 的 slice 行为不变。`organic-h0-missing-horizon` 去掉隐藏键 `hitlAnswers`/`validateHitlAnswers`，不新增措辞 oracle。
 
 ## 当前情况
 
@@ -40,7 +40,7 @@ A1 之后 W2 的 11 个残余失败里 **8 个 `wallMs > 180s`**：**7 个停在
 - 已排查 `openspec/rejected/`：`R-023`（H1/H2 归人、禁止自动 ANSWERS.json / 无约束 LLM 冒充人）——本卡**不**加 operator 模拟器，只承认「问完人停下」是合法终态，正是遵守 R-023；`R-054`（`n=1` 不算 ship gate、不建平行 harness）——仍用 DSH 原生 `probe:eval`，不新建 harness；`R-062`（无 ablation 不砍 prompt）——本卡不改任何产品 prompt/skill；`R-016`（不给 `ask_user_question` 传无界 timeout）——无关。
 - 取舍 A：**不模拟 operator**。给 H1/H2 自动答「推荐选项」会违反 R-023 的精神，且会把「答得对不对」变成第二个隐藏 oracle；本轮只把 pending ask 作为终态，评分只看 stage 的 WHAT。
 - 取舍 B：**不做成「任何 timeout 都算 pass」**。只有 opt-in 的 slice、且最后事件是未回答的 `ask_user_question` 才提前结束并按正常 grade 判分；writes/gates/patterns 任何一项不过仍 fail。未 opt-in 的 slice 行为完全不变。
-- 取舍 C：h0 删隐藏键后，用 `requiredAskPatterns`（如 `horizon|gross margin`）在 organic-only 层补「问对问题」的断言，替代 `validateHitlAnswers` 的 exact-id 检查；legacy 29 条与 `PINNED_LEGACY_SHA` 不动。
+- 取舍 C：h0 删隐藏键后，**不**用 `requiredAskPatterns` 这类措辞正则替代（review 实测 W2 三个真实 h0 ask 的 question/header 都不提 horizon，锁措辞就是把 gold 当契约）；h0 仍由 `expectAskUser: true` + `maxAskCards: 1` 要求一张问卡；legacy 29 条与 `PINNED_LEGACY_SHA` 不动。
 
 ## OpenSpec 落点
 
@@ -55,7 +55,7 @@ A1 之后 W2 的 11 个残余失败里 **8 个 `wallMs > 180s`**：**7 个停在
 
 - [ ] AC1: `probes/eval` 有纯函数能从 events 识别「未回答的 `ask_user_question` 是最后事件」；answered ask / normal end / 其他 tool call 返回 false；单测覆盖。
 - [ ] AC2: `allowPendingAsk: true` 的 organic slice 在 pending ask 出现时提前结束轮询（不等 180s），按正常 grade 判分，不再被 `timedOut` 强制 `passed:false`/`trial-timeout`；未 opt-in 的 slice 行为不变。
-- [ ] AC3: `organic-basis-conflicting-margin` 与 `organic-h0-missing-horizon` opt-in；h0 删 `validateHitlAnswers` + `hitlAnswers`（隐藏键），用 organic-only `requiredAskPatterns` 保住「问对问题」。
+- [ ] AC3: `organic-basis-conflicting-margin` 与 `organic-h0-missing-horizon` opt-in；h0 删 `validateHitlAnswers` + `hitlAnswers`（隐藏键），不新增措辞 oracle。
 - [ ] AC4: 新测试先红后绿；`pnpm probe:eval -- --self-check --track organic` PASS 7；legacy `--self-check` PASS 29（`PINNED_LEGACY_SHA` 不变）；`pnpm verify:fast` 绿。
 - [ ] AC5: `docs/engineering/evaluation.md` + `probes/eval/README.md` 记下「stage slice 的合法终态可以是 pending ask」。
 
