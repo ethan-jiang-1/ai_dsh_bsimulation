@@ -47,10 +47,10 @@ test('a schema outside the supported range fails closed', () => {
   })
   const gate = checkAgentPack(runDir)
   assert.equal(gate.ok, false)
-  assert.match(gate.errors.join('; '), /v7\.\.v14/)
+  assert.match(gate.errors.join('; '), /v11\.\.v14/)
   const advance = bsim(['advance', runDir, '--to', 'framed'])
   assert.equal(advance.status, 2)
-  assert.match(advance.stderr, /v7\.\.v14/)
+  assert.match(advance.stderr, /v11\.\.v14/)
   const accept = bsim(['accept-pack', runDir])
   assert.equal(accept.status, 2)
   assert.match(accept.stderr, /outside this pack's supported range/)
@@ -148,10 +148,12 @@ test('migrate-case refuses a missing source, a nested target, and an occupied ta
 test('accept-pack fingerprints a legacy run with null previous fields', () => {
   const runDir = freshRun()
   mutateState(runDir, (state) => {
-    state.run_schema_version = 9
+    delete state.run_schema_version
+    delete state.created_with
     state.pack_accept = null
     delete state.agent_pack
   })
+  fs.rmSync(path.join(runDir, 'RUN_RECORD.md'), { force: true })
   const result = bsim(['accept-pack', runDir])
   assert.equal(result.status, 0, result.stderr)
   const state = readState(runDir)
@@ -258,13 +260,15 @@ test('an accept-pack whose audit append fails leaves no pack_accept', () => {
   assert.match(accepted.stderr, /G20: cannot commit logs\/checks\.md: it is not a regular file/)
 })
 
-test('unpinned v9 accept-pack records name, rejects repeat, and terminal cases refuse accept-pack', () => {
+test('unpinned legacy accept-pack records name, rejects repeat, and terminal cases refuse accept-pack', () => {
   const unpinned = freshRun()
   mutateState(unpinned, (state) => {
-    state.run_schema_version = 9
+    delete state.run_schema_version
+    delete state.created_with
     state.pack_accept = null
     delete state.agent_pack
   })
+  fs.rmSync(path.join(unpinned, 'RUN_RECORD.md'), { force: true })
   const first = bsim(['accept-pack', unpinned])
   assert.equal(first.status, 0, first.stderr)
   assert.equal(readState(unpinned).pack_accept?.name, 'dsh-bizsim-pack')

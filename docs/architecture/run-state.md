@@ -253,9 +253,9 @@ A list row's question is `RUN.md` `## Decision question`; a fresh case shows
 `(H0 pending)` until H0 writes it. `CURRENT.md` is the compass for the same
 question and next action.
 
-A run without `run_schema_version` is **legacy**. A v9 run has no
-`agent_pack`; the pack gate reports it as `unpinned`, not PASS. A v10+ run
-requires the pack identity. The pack gate supports `v7..v14`; a same-schema
+A run without `run_schema_version` is **legacy**. Runs on `v7..v10` are
+retired below `SUPPORTED_SCHEMA_MIN = 11` (read-only `incompatible` in Cockpit;
+mutators and compatibility gates fail closed). The pack gate supports `v11..v14`; a same-schema
 digest difference is refused until `bsim accept-pack <case>` records the current
 identity in `state.pack_accept`, and an unsupported schema stays fail-closed.
 `bsim migrate-case <old> <new>` copies a case forward; the old directory is

@@ -50,10 +50,6 @@ interface ScenarioModel {
   derived: [DerivedRow]
 }
 
-interface StateView {
-  run_schema_version: number
-}
-
 interface DecisionView {
   confidence_reason: string
 }
@@ -156,18 +152,20 @@ test('check reports a failed audit append without changing the gate result', () 
 test('brief --write refuses a legacy run without a brief', () => {
   const runDir = freshRun()
   const file = path.join(runDir, 'state.json')
-  const state = JSON.parse(fs.readFileSync(file, 'utf8')) as StateView
-  state.run_schema_version = 8
+  const state = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>
+  delete state.run_schema_version
   fs.writeFileSync(file, JSON.stringify(state, null, 2))
+  fs.rmSync(path.join(runDir, 'RUN_RECORD.md'), { force: true })
   assert.throws(() => brief.run({ positional: ['brief', runDir], flags: { write: true } }), /DECISION\.json|legacy|requires/)
 })
 
 test('check prints LEGACY for a legacy brief gate', () => {
   const runDir = freshRun()
   const file = path.join(runDir, 'state.json')
-  const state = JSON.parse(fs.readFileSync(file, 'utf8')) as StateView
-  state.run_schema_version = 8
+  const state = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>
+  delete state.run_schema_version
   fs.writeFileSync(file, JSON.stringify(state, null, 2))
+  fs.rmSync(path.join(runDir, 'RUN_RECORD.md'), { force: true })
   assert.equal(check.run({ positional: ['check', runDir], flags: { gate: 'brief' } }), 0)
 })
 

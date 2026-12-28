@@ -128,7 +128,7 @@ test('buildProjection reports the legacy what-if simulation method', () => {
   const runDir = freshRun({ type: 'decision_review' })
   const file = path.join(runDir, 'state.json')
   const state = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>
-  state.run_schema_version = 9
+  state.run_schema_version = 11
   delete state.simulation
   fs.writeFileSync(file, JSON.stringify(state, null, 2))
   const parsed = readState(runDir)

@@ -107,8 +107,6 @@ law. Each one either follows from a rule here, or stays as an exception.
 | A run's identity record is write-once (run/lifecycle) | Case law: semantic |
 | Case entry and discovery are relocatable outside DSH-owned roots (run/lifecycle) | Case law: semantic |
 | Brief rendering is deterministic, grammar-safe, and normalized (artifacts/decision-brief) | Case law: semantic |
-| v8 runs keep phase-aware structure without brief artifacts (run/legacy) | Case law: legacy |
-| v7 runs keep their 19-file structure gate and root shims (run/legacy) | Case law: legacy |
 | Pack identity records behavior and assets separately as one tuple (platform/distribution) | Case law: not a document rule |
 
 Review question for a new requirement: **is it a rule here, or is it case law?**

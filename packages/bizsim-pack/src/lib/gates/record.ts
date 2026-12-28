@@ -79,7 +79,8 @@ function checkRecordInner(runDir: string): GateCheckResult {
   for (const key of new Set(duplicates)) errors.push(`RUN_RECORD.md Identity repeats the ${key} row`)
   for (const field of required) {
     const actual = data.get(field)
-    if (actual !== expected[field]) errors.push(`RUN_RECORD.${field} is ${actual ?? 'missing'}, expected ${expected[field]}`)
+    const shown = typeof expected[field] === 'string' ? expected[field] : '[invalid]'
+    if (actual !== expected[field]) errors.push(`RUN_RECORD.${field} is ${actual ?? 'missing'}, expected ${shown}`)
   }
   return { ok: errors.length === 0, errors }
 }

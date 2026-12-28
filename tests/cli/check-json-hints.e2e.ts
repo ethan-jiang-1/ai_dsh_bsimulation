@@ -98,8 +98,9 @@ test('bsim check --json matches bizsim_check hints and emits BIZSIM_GATE_FAILED 
   assert.deepEqual(passPayload.errors, [])
   assert.equal(passPayload.hints, undefined)
 
-  // Legacy-skipped gate within supported v7..v14 range emits legacy:true and ok:true cleanly in --json.
-  mutateState(runDir, (s) => { s.run_schema_version = 7 })
+  // Legacy-skipped gate on unversioned legacy run emits legacy:true and ok:true cleanly in --json.
+  mutateState(runDir, (s) => { delete s.run_schema_version })
+  fs.rmSync(path.join(runDir, 'RUN_RECORD.md'), { force: true })
   const legacyRes = bsim(['check', runDir, '--gate', 'brief', '--json'])
   assert.equal(legacyRes.status, 0, legacyRes.stderr)
   const legacyPayload = JSON.parse(legacyRes.stdout) as CheckJsonPayload

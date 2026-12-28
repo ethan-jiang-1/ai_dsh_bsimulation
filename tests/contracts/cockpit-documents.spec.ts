@@ -635,7 +635,8 @@ function makeCaseDir({ runId = 'case-guard', symlinkDeliverables = false, withDe
   fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify({
     run_id: runId,
     run_type: 'quick_review',
-    run_schema_version: 9,
+    run_schema_version: 11,
+    agent_pack: { name: 'dsh-bizsim-pack', version: '0.7.3', digest: '0'.repeat(64) },
     created_with: '0.5.6',
     phase: 'reviewed',
     iteration: 1,

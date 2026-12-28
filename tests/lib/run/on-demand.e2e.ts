@@ -108,13 +108,14 @@ test('a v8 run keeps its structure gate without the brief', () => {
   const runDir = freshRun({ type: 'quick_review' })
   const record = path.join(runDir, 'RUN_RECORD.md')
   fs.writeFileSync(record, fs.readFileSync(record, 'utf8').replace(/\|\s*run_schema_version\s*\|\s*\d+\s*\|/, '| run_schema_version | 8 |'), 'utf8')
-  mutateState(runDir, (state) => { state.run_schema_version = 8 })
   writeBasis(runDir)
   writeScenarios(runDir)
   writeAssessment(runDir)
+  fs.rmSync(path.join(runDir, 'assessment/DECISION.json'), { force: true })
   mutateState(runDir, (state) => {
     state.phase = 'simulated'
     state.basis_digest = basisDigest(runDir)
+    state.run_schema_version = 8
   })
   writeCurrent(runDir, readState(runDir))
   assert.equal(fs.existsSync(path.join(runDir, 'assessment/DECISION.json')), false, 'a v8 run must not need the v9 brief')

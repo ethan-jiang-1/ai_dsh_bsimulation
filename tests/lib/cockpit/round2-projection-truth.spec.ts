@@ -108,27 +108,26 @@ test('publish.verified requires a FINAL.md receipt for the current session', () 
   assert.equal(published.publish.verified, true)
 })
 
-test('v8 projection.process.gates uses the versioned phase-gate table', () => {
+test('unversioned legacy and v11-v12 projection.process.gates use the versioned phase-gate table', () => {
   const root = tempDir('bsim-round2-gates-')
   const runDir = path.join(root, 'runs', 'case-v8-gates')
   initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'Versioned gates?' })
   mutateState(runDir, (state) => {
     state.phase = 'reviewed'
     state.status = 'human_review_needed'
-    state.run_schema_version = 8
   })
-  writeCurrent(runDir)
-
-  const v8 = buildProjection(runDir)
-  assert.deepEqual(v8.process.gates, phaseGates('quick_review', 'reviewed', 8))
-  assert.deepEqual(v8.process.gates, ['authorize', 'structure', 'assessment', 'scenario'])
-  assert.equal(v8.process.gates.includes('brief'), false)
-
-  for (const version of [9, 10, 11, 12]) {
+  for (const version of [11, 12]) {
     mutateState(runDir, (state) => { state.run_schema_version = version })
     writeCurrent(runDir)
     assert.deepEqual(buildProjection(runDir).process.gates, phaseGates('quick_review', 'reviewed', version))
   }
+  const statePath = path.join(runDir, 'state.json')
+  const raw = JSON.parse(fs.readFileSync(statePath, 'utf8')) as Record<string, unknown>
+  raw.run_schema_version = 8
+  fs.writeFileSync(statePath, `${JSON.stringify(raw, null, 2)}\n`, 'utf8')
+  const retired = buildProjection(runDir)
+  assert.equal(retired.pack_compat.status, 'incompatible')
+  assert.deepEqual(retired.process.gates, [])
 })
 
 // BUG-1037 regression

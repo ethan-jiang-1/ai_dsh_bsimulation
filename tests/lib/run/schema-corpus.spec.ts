@@ -5,7 +5,18 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts'
-import { newState, readState, recordSchemaVersionOf, effectiveStateSchemaVersion } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import {
+  SUPPORTED_SCHEMA_MIN,
+  describeSupportedSchemaRange,
+  effectiveStateSchemaVersion,
+  isSupportedSchemaVersion,
+  mutateState,
+  newState,
+  readState,
+  recordSchemaVersionOf,
+} from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { acceptPackForRun } from '../../../packages/bizsim-pack/src/lib/pack-accept.ts'
+import { migrateCase } from '../../../packages/bizsim-pack/scripts/bsim/commands/migrate.ts'
 import { checkAgentPack } from '../../../packages/bizsim-pack/src/lib/gates/agent-pack.ts'
 import { phaseGates, runGate, runGates } from '../../../packages/bizsim-pack/src/lib/check.ts'
 import { nextGate } from '../../../packages/bizsim-pack/src/lib/navigation.ts'
@@ -21,7 +32,6 @@ import { checkSources } from '../../../packages/bizsim-pack/src/lib/gates/source
 import { checkScenario } from '../../../packages/bizsim-pack/src/lib/gates/scenario.ts'
 import { briefDigest, renderBriefText, writeBrief } from '../../../packages/bizsim-pack/src/lib/brief.ts'
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
-import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -477,5 +487,44 @@ test('checkPanel fails closed on corrupt state.json instead of swallowing the th
     assert.match(res.errors.join('; '), /state:/)
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('T-028: SUPPORTED_SCHEMA_MIN is 11; retired v7..v10 fail closed while v11..v14 stay supported', () => {
+  assert.equal(SUPPORTED_SCHEMA_MIN, 11)
+  assert.equal(describeSupportedSchemaRange(), 'v11..v14')
+  for (const retired of [6, 7, 8, 9, 10]) assert.equal(isSupportedSchemaVersion(retired), false)
+  for (const active of [11, 12, 13, 14]) assert.equal(isSupportedSchemaVersion(active), true)
+
+  const v7Copy = copyFixture('v7')
+  const migTarget = path.join(path.dirname(v7Copy), 'ws', 'runs', 'case-migrated-v7')
+  try {
+    const pack = checkAgentPack(v7Copy)
+    assert.equal(pack.ok, false)
+    assert.match(pack.errors.join('; '), /v11\.\.v14/)
+    assert.throws(() => mutateState(v7Copy, (s) => { s.iteration += 1 }), /v11\.\.v14/)
+    assert.throws(() => acceptPackForRun(v7Copy), /v11\.\.v14/)
+    assert.throws(() => migrateCase.run({ positional: ['migrate-case', v7Copy, migTarget], flags: {} }), /v11\.\.v14/)
+    const proj = buildProjection(v7Copy)
+    assert.equal(proj.pack_compat.status, 'incompatible')
+    assert.equal(proj.pack_compat.recoverable, false)
+  } finally {
+    fs.rmSync(path.dirname(v7Copy), { recursive: true, force: true })
+  }
+
+  for (const retired of [7, 8, 9, 10]) {
+    const dir = seedV14ReviewedWithOpenCriticalGuard()
+    const mig = path.join(path.dirname(dir), `case-mig-v${retired}`)
+    try {
+      mutateState(dir, (s) => { s.run_schema_version = retired })
+      assert.equal(checkAgentPack(dir).ok, false)
+      assert.match(checkAgentPack(dir).errors.join('; '), /v11\.\.v14/)
+      assert.throws(() => mutateState(dir, (s) => { s.iteration += 1 }), /v11\.\.v14/)
+      assert.throws(() => acceptPackForRun(dir), /v11\.\.v14/)
+      assert.throws(() => migrateCase.run({ positional: ['migrate-case', dir, mig], flags: {} }), /v11\.\.v14/)
+      assert.equal(buildProjection(dir).pack_compat.status, 'incompatible')
+    } finally {
+      fs.rmSync(path.dirname(path.dirname(path.dirname(dir))), { recursive: true, force: true })
+    }
   }
 })

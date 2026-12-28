@@ -75,8 +75,8 @@ test('checkpointAskDecision enforces phase legality, blocked/pendingBlock state,
   assert.equal(checkpointAsk(qrRun, 'ask_user_question', askArgs('h1_candidates'))?.info.code, 'BIZSIM_CHECKPOINT_ASK_GUARD_DENIED')
 
   // Schema v8 (< BRIEF_SCHEMA_VERSION=9) exempts absent DECISION.json on h2_disposition adopt; v9+ refuses absent/malformed/unguarded.
-  mutateState(qrRun, (s) => { s.run_schema_version = 8 })
   appendDecision(qrRun, { type: 'review_route', option: 'finalize', owner: 'operator' })
+  mutateState(qrRun, (s) => { s.run_schema_version = 8 })
   assert.equal(checkpointAsk(qrRun, 'ask_user_question', askArgs('h2_disposition', ['adopt'])), null)
 
   // Basis authorization valid at basis, rejected after simulated.

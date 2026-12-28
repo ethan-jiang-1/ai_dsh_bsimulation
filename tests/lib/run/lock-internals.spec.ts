@@ -48,7 +48,7 @@ test('newState rejects an unknown run type', () => {
 test('validateState rejects an unversioned agent pack and a malformed behavior digest', () => {
   const state = newState({ runId: 'x', runType: 'quick_review', bpSha256: 'e'.repeat(64) })
   assert.throws(
-    () => validateState({ ...state, run_schema_version: 10, agent_pack: null }),
+    () => validateState({ ...state, run_schema_version: 11, agent_pack: null }),
     /agent_pack must name/,
   )
   assert.throws(

@@ -84,7 +84,7 @@ designs for the `run` domain (`run/protocol`, `run/lifecycle`, `run/evidence`,
 - **Seam**: `protocol | state`
 - **Rejected**: Treating `behaviorDigest` mismatch as automatic run incompatibility, silently auto-migrating older v7/v8 runs in place, silently reopening closed cases, or auto-deleting old cases / DSH session logs.
 - **Why**: Every prompt tweak changes `behaviorDigest` without breaking schema compatibility; silent in-place mutation destroys auditability of historical cases (`T-011`, `T-018`).
-- **Instead**: Gate compatibility by supported schema/gate version (`v7..v14`), require explicit `bsim accept-pack` / `bsim migrate-case`, and keep reopen/retention trigger-gated (`T-011`, `T-018`).
+- **Instead**: Gate compatibility by supported schema/gate version (`v11..v14`), require explicit `bsim accept-pack` / `bsim migrate-case`, and keep reopen/retention trigger-gated (`T-011`, `T-018`).
 - **Reopen when**: `T-011` or `T-018` fires in `openspec/triggers.md`, or `SUPPORTED_SCHEMA_MIN` rises via controlled retirement.
 - **Origin**: `2026-10-27-case-compat-and-migration`, `2026-10-24-legacy-runs-core` (Legacy: D38, D59, D69)
 

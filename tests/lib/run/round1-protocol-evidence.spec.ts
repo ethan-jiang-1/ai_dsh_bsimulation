@@ -464,9 +464,9 @@ test('publishRun refuses a seq: null receipt even when the session log is unread
 })
 
 // BUG-999 regression
-test('publishRun refuses blocked and superseded runs across v7-v12', () => {
+test('publishRun refuses blocked and superseded runs across v11-v14 and rejects retired v7-v10', () => {
   const root = tempDir('bug999')
-  for (const schema of [7, 8, 9, 12]) {
+  for (const schema of [11, 12, 13, 14]) {
     for (const badStatus of ['blocked', 'superseded', 'draft_by_agent']) {
       const runDir = path.join(root, 'ws', 'runs', `case-999-${schema}-${badStatus}`)
       initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'q' })
@@ -476,6 +476,10 @@ test('publishRun refuses blocked and superseded runs across v7-v12', () => {
       assert.throws(() => publishRun(runDir), /blocked|superseded|closed_unpublished/i, `v${schema} ${badStatus}`)
     }
   }
+  const retiredDir = path.join(root, 'ws', 'runs', 'case-999-v7-retired')
+  initRun({ runDir: retiredDir, bpPath: BP, runType: 'quick_review', question: 'q' })
+  setState(retiredDir, { run_schema_version: 7, phase: 'closed', status: 'blocked' })
+  assert.throws(() => publishRun(retiredDir), /v11\.\.v14/)
 })
 
 // BUG-1001 regression

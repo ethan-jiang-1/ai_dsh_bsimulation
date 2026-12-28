@@ -134,15 +134,20 @@ test('legacy-homes corpus materializes cleanly for v7 bundles, schema-1 setup, s
     __PACK_DIGEST__: digest,
   })
 
-  // 1. Legacy v7 run bundle
-  assert.equal(checkAgentPack(v7Run).ok, true)
-  assert.equal(buildProjection(v7Run).legacy, true)
+  // 1. Retired v7 run bundle (< SUPPORTED_SCHEMA_MIN = 11): fail-closed on compat/mutations, read-only safe
+  const v7Pack = checkAgentPack(v7Run)
+  assert.equal(v7Pack.ok, false)
+  assert.match(v7Pack.errors.join('; '), /v11\.\.v14/)
+  const v7Proj = buildProjection(v7Run)
+  assert.equal(v7Proj.legacy, true)
+  assert.equal(v7Proj.pack_compat.status, 'incompatible')
   const [wsView] = readCases([ws])
   assert.ok(wsView, 'readCases must return the legacy workspace row')
   assert.equal(wsView.runs[0]?.ready, 'legacy')
   const statusRes = bsim(['status', v7Run], { DSH_HOME: home, BSIM_HOME: home })
   assert.equal(statusRes.status, 0, statusRes.stderr)
   assert.match(statusRes.stdout, /case-legacy-v7/)
+  assert.throws(() => mutateState(v7Run, (next) => { next.iteration += 1 }), /outside this pack's supported range/)
 
   // 2. Schema-1 setup.json read-compatibility & doctor --data --json
   const registry = readSetupRegistry(home)
@@ -158,12 +163,14 @@ test('legacy-homes corpus materializes cleanly for v7 bundles, schema-1 setup, s
     `doctor must accept schema-1 setup.json: ${docRes.stdout} ${docRes.stderr}`,
   )
 
-  // 3. Stale dead-PID .bsim.lock + .reclaim cleanup on live mutation
-  copyDirWithTokens(path.join(LEGACY_FIXTURES, 'stale-claim'), v7Run, {})
-  const updated = mutateState(v7Run, (next) => { next.iteration += 1 })
-  assert.equal(updated.iteration, 2)
-  assert.equal(fs.existsSync(path.join(v7Run, '.bsim.lock')), false)
-  assert.equal(fs.existsSync(path.join(v7Run, '.bsim.lock.reclaim')), false)
+  // 3. Stale dead-PID .bsim.lock + .reclaim cleanup on live mutation (supported run)
+  const liveRun = path.join(ws, 'runs', 'case-live-reclaim')
+  initRun({ runDir: liveRun, bpPath: BP, runType: 'quick_review' })
+  copyDirWithTokens(path.join(LEGACY_FIXTURES, 'stale-claim'), liveRun, {})
+  const updated = mutateState(liveRun, (next) => { next.iteration += 1 })
+  assert.equal(updated.iteration, 1)
+  assert.equal(fs.existsSync(path.join(liveRun, '.bsim.lock')), false)
+  assert.equal(fs.existsSync(path.join(liveRun, '.bsim.lock.reclaim')), false)
 
   // 4. Pre-upgrade blank non-transient viewer session with cwd === runDir
   const rawSession = fs.readFileSync(

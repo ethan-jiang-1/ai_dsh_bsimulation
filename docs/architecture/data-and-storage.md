@@ -122,8 +122,8 @@ the source only with explicit `--move`. The old directory is never rewritten.
 
 ## Migration and compatibility
 
-`run_schema_version` is the hard compatibility unit: the pack supports `v7..v14`
-(current `RUN_SCHEMA_VERSION = 14`, `SUPPORTED_SCHEMA_MIN = 7`), and a run
+`run_schema_version` is the hard compatibility unit: the pack supports `v11..v14`
+(current `RUN_SCHEMA_VERSION = 14`, `SUPPORTED_SCHEMA_MIN = 11`), and a run
 outside the range fails closed. A same-schema behavior-digest difference is
 refused until `bsim accept-pack <run>` records the current identity in
 `state.pack_accept`. `bsim migrate-case <old> <new>` copies a supported run
@@ -139,13 +139,14 @@ Asset tiers and version layers:
   the current `RUN_SCHEMA_VERSION` (`14`), keep `session_id: null`, and pass all
   14 `SPECIMEN_GATES` (enforced by the existing `pack` gate).
 - **Compatibility test fixtures** (`tests/fixtures/legacy-homes/v7-case`,
-  `tests/fixtures/consistency-known-bad`): deliberately frozen at `v7`/`v11` to
-  prove `SUPPORTED_SCHEMA_MIN` and `R-028`.
+  `tests/fixtures/schema-corpus`, `tests/fixtures/consistency-known-bad`):
+  deliberately frozen (`v7` retired pre-floor proving `< SUPPORTED_SCHEMA_MIN`
+  fail-closed rejection; `v11` proving the supported floor and `R-028`).
 - **Recorded session snapshots** (`snapshots/session/lead-bsim-init`): evolve
   with the current `RUN_SCHEMA_VERSION`.
 - **Local `runtime/` runs and real historical user cases**: never silently
   auto-migrated in place (`R-028`; retirement gated by `T-028`).
-- **Three version layers**: `run_schema_version` (`v7..v14`) governs hard run
+- **Three version layers**: `run_schema_version` (`v11..v14`) governs hard run
   compatibility; structured sub-schemas (`decision-brief/1`, `bizsim-studio/1`,
   `method_version: 1`) evolve additively in place and bump `run_schema_version`
   only on breaking changes; `agent_pack` (`version`, `behaviorDigest`,

@@ -158,6 +158,10 @@ test('buildProjection emits read-only v9 middle-state fields and StudioSourceIte
   assert.deepEqual(incompat.pack_compat.commands, [])
 
   patchStateJson(runDir, (s) => { s.run_schema_version = 9; s.agent_pack = undefined; s.pack_accept = undefined })
+  assert.equal(buildProjection(runDir).pack_compat.status, 'incompatible')
+
+  patchStateJson(runDir, (s) => { delete s.run_schema_version; s.agent_pack = undefined; s.pack_accept = undefined })
+  fs.writeFileSync(path.join(runDir, 'RUN_RECORD.md'), '# Run\n', 'utf8')
   const legacy = buildProjection(runDir)
   assert.equal(legacy.pack_compat.status, 'legacy')
   assert.equal(legacy.pack_compat.recoverable, true)

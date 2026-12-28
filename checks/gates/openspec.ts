@@ -103,6 +103,8 @@ const MAX_DELTA_BLOCKS = 6
 
 export function supportedSchemaMin(root: string = repoRoot()): number {
   const candidates = [
+    root ? path.join(root, 'packages/bizsim-pack/src/lib/state.ts') : null,
+    path.join(repoRoot(), 'packages/bizsim-pack/src/lib/state.ts'),
     root ? path.join(root, 'packages/bizsim-pack/src/lib/compat.ts') : null,
     path.join(repoRoot(), 'packages/bizsim-pack/src/lib/compat.ts'),
   ].filter((c): c is string => Boolean(c))

@@ -46,13 +46,14 @@ test('a pack mismatch fails the gate and refuses a state write', () => {
   assert.equal(readState(runDir).phase, 'intake')
 })
 
-test('a v9 run is unpinned, not passed as compatible', () => {
+test('an unversioned legacy run is unpinned, not passed as compatible, and v9 fails closed', () => {
   const runDir = freshRun()
   const file = path.join(runDir, 'state.json')
   const state = JSON.parse(fs.readFileSync(file, 'utf8')) as StateJson
   delete state.agent_pack
-  state.run_schema_version = 9
+  delete state.run_schema_version
   fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`)
+  fs.rmSync(path.join(runDir, 'RUN_RECORD.md'), { force: true })
   writeCurrent(runDir)
   const gate = checkAgentPack(runDir)
   assert.equal(gate.ok, true)
@@ -61,6 +62,11 @@ test('a v9 run is unpinned, not passed as compatible', () => {
   assert.doesNotThrow(() => assertAgentPack(runDir))
   const status = bsim(['status', runDir])
   assert.match(status.stderr, /unpinned/)
+
+  state.run_schema_version = 9
+  fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`)
+  assert.equal(checkAgentPack(runDir).ok, false)
+  assert.match(checkAgentPack(runDir).errors.join('; '), /v11\.\.v14/)
 })
 
 test('a different agent_pack name or asset digest is a mismatch', () => {

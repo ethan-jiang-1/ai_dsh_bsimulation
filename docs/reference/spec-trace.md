@@ -157,10 +157,6 @@ block instead of scanning the whole table.
 | run/gates | Derived CURRENT.md compass is singular, complete, and gate-aligned | `tests/lib/run/state.e2e.ts` :: CURRENT.md fails when the Question or posture diverges and when a field repeats |
 | run/gates | Surface-source gate enforces model-surface byte ceilings and KV-Cache prefix hygiene | `tests/checks/gates/surface-source.test.ts` :: surface-source enforces byte ceilings and KV-Cache prefix redlines (Pass -> Fail -> Pass) |
 | run/legacy | Unversioned legacy runs keep filtered gates without migration | `tests/cli/frame-decision.e2e.ts` :: a legacy run without H0 confirm stays pending and cannot advance |
-| run/legacy | v8 runs keep phase-aware structure without brief artifacts | `tests/lib/run/on-demand.e2e.ts` :: a v8 run keeps its structure gate without the brief |
-| run/legacy | v8 runs keep their frame and on-demand artifact boundaries | `tests/lib/run/on-demand.e2e.ts` :: a v8 init has no later-phase real artifacts |
-| run/legacy | v7 runs keep their 19-file structure gate and root shims | `tests/lib/run/on-demand.e2e.ts` :: the reference move keeps the v7 root shims beside reference/ |
-| run/legacy | v8 runs keep the twelve-section FINAL contract | `tests/lib/gates/brief.e2e.ts` :: a v8 FINAL keeps the twelve-section list and needs no region |
 | run/lifecycle | Run-set listing and derived index use case language without selecting a latest | `tests/cli/runs.e2e.ts` :: list shows every run without selecting a latest |
 | run/lifecycle | A run's identity record is write-once | `tests/lib/run/run-record.spec.ts` :: init writes a matching identity record and a versioned state |
 | run/lifecycle | Rerun executes an atomic material iteration with collision rollback | `tests/lib/run/failure-rerun.e2e.ts` :: rerun leaves iteration directories untouched and retryable when state/compass commit fails |

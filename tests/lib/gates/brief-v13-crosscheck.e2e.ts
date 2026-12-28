@@ -389,13 +389,18 @@ test('bsim brief --sync-facts populates objective facts while preserving human j
   assert.equal((updated.ask as { question: string }).question, 'Run 14-day pilot?')
 
   // Refuses v8 and closed runs.
-  mutateState(runDir, (s) => { s.run_schema_version = 8 })
-  assert.notEqual(bsim(['brief', runDir, '--sync-facts']).status, 0)
   mutateState(runDir, (s) => { s.run_schema_version = 13; s.phase = 'closed' })
+  assert.notEqual(bsim(['brief', runDir, '--sync-facts']).status, 0)
+  mutateState(runDir, (s) => { s.phase = 'simulated' })
+  const stateFile = path.join(runDir, 'state.json')
+  const rawState = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as Record<string, unknown>
+  rawState.run_schema_version = 8
+  fs.writeFileSync(stateFile, `${JSON.stringify(rawState, null, 2)}\n`, 'utf8')
   assert.notEqual(bsim(['brief', runDir, '--sync-facts']).status, 0)
 
   // Refuses symlinked DECISION.json without modifying target.
-  mutateState(runDir, (s) => { s.phase = 'simulated' })
+  rawState.run_schema_version = 13
+  fs.writeFileSync(stateFile, `${JSON.stringify(rawState, null, 2)}\n`, 'utf8')
   const targetFile = path.join(path.dirname(runDir), 'outside-decision.json')
   const originalContent = '{"untouched":true}\n'
   fs.writeFileSync(targetFile, originalContent, 'utf8')
