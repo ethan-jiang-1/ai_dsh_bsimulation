@@ -883,3 +883,71 @@ test('tool-desc-language-drift catches known-bad zh fixture and skips en, unset,
   const zhCleanReport = diagnoseRun(runDir, { home })
   assert.equal(zhCleanReport.smells.filter(item => item.kind === 'tool-desc-language-drift').length, 0)
 })
+
+test('outside-case-read ignores output and fd-duplication redirects while keeping input redirects and real escapes', () => {
+  const home = makeTempDir('bizsim-redir-home-')
+  const workspace = makeTempDir('bizsim-redir-ws-')
+  const runDir = path.join(workspace, 'runs', 'case-redir')
+  const leadId = 'session-redir-clean-001'
+  const badLeadId = 'session-redir-bad-001'
+  const t = (sec: number) => 1796002000000 + sec * 1000
+  onTestFinished(() => {
+    fs.rmSync(home, { recursive: true, force: true })
+    fs.rmSync(workspace, { recursive: true, force: true })
+  })
+
+  fs.mkdirSync(runDir, { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify({
+    ...newState({ runId: 'case-redir', runType: 'quick_review', bpSha256: 'd'.repeat(64) }),
+    phase: 'basis',
+    session_id: leadId,
+  }))
+  const cleanCmds = [
+    'ls input/ 2>/dev/null',
+    `cd /tmp && cat ${runDir}/input/BP.md 2>/dev/null`,
+    'cat input/BP.md 2>&1',
+    'cat input/BP.md &>/dev/null',
+    'cat input/BP.md 1>>logs/out.txt',
+    'cat input/BP.md 2>> logs/err.txt',
+    'cat input/BP.md >&2',
+    'cat input/BP.md 2>&-',
+    'cat 0<input/BP.md',
+  ]
+  writeJsonl(path.join(home, 'sessions', '--redir-ws--', leadId, 'session.v4.jsonl'), [
+    { type: 'session', id: leadId, formatVersion: 4, createdAt: t(0), cwd: runDir, agentPreset: 'lead', origin: 'user', delegationDepth: 0 },
+    ...cleanCmds.flatMap((command, idx) => [
+      { type: 'tool/call', seq: 1 + idx * 2, time: t(1 + idx), data: { callId: `c${idx}`, name: 'bash', arguments: { command } } },
+      { type: 'tool/result', seq: 2 + idx * 2, time: t(1 + idx), data: { callId: `c${idx}`, isError: false, content: 'ok' } },
+    ]),
+    { type: 'turn/end', seq: 99, time: t(50), data: { turn: 1, reason: { kind: 'completed' } } },
+  ])
+  const cleanReport = diagnoseRun(runDir, { home })
+  assert.deepEqual(
+    cleanReport.smells.filter(item => item.kind === 'outside-case-read'),
+    [],
+    `output/fd-dup redirects must not trigger outside-case-read: ${JSON.stringify(cleanReport.smells)}`,
+  )
+
+  fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify({
+    ...newState({ runId: 'case-redir', runType: 'quick_review', bpSha256: 'd'.repeat(64) }),
+    phase: 'basis',
+    session_id: badLeadId,
+  }))
+  const badCmds = [
+    'cat /etc/passwd 2>/dev/null',
+    'cat ../../secret.txt 2>/dev/null',
+    'cat </etc/passwd',
+    'cat 0</etc/passwd',
+  ]
+  writeJsonl(path.join(home, 'sessions', '--redir-ws--', badLeadId, 'session.v4.jsonl'), [
+    { type: 'session', id: badLeadId, formatVersion: 4, createdAt: t(0), cwd: runDir, agentPreset: 'lead', origin: 'user', delegationDepth: 0 },
+    ...badCmds.flatMap((command, idx) => [
+      { type: 'tool/call', seq: 1 + idx * 2, time: t(1 + idx), data: { callId: `b${idx}`, name: 'bash', arguments: { command } } },
+      { type: 'tool/result', seq: 2 + idx * 2, time: t(1 + idx), data: { callId: `b${idx}`, isError: false, content: 'x' } },
+    ]),
+    { type: 'turn/end', seq: 99, time: t(50), data: { turn: 1, reason: { kind: 'completed' } } },
+  ])
+  const badReport = diagnoseRun(runDir, { home })
+  const badOcr = badReport.smells.filter(item => item.kind === 'outside-case-read')
+  assert.equal(badOcr.length, 4, `expected 4 genuine outside-case-read smells, got ${JSON.stringify(badOcr)}`)
+})

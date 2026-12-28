@@ -58,7 +58,7 @@ type: Task
 
 ## 验收标准
 
-- [ ] `lead/preset.patch.yml` 明确区分纯概念问答/轻量概览与实质阶段推进，保留 `R-017` 硬契约短语并同步更新 `snapshots/session/lead-short/system-prompt.expected.md`。
-- [ ] `basis/SKILL.md` 内含与真实 `bsim basis` 校验器一致的最小 `basis.json` schema 示例；`simulate/SKILL.md` 明确既有 verdicts 直接 `panel tally --write`；`calc.ts` 未知 `formula_ref` 报错列出合法 ID（保留 `unknown formula_ref:` 前缀）。
-- [ ] `patchBytes` 与 `skillBodyBytes` 不超上限；`tests/contracts/presets.spec.ts`、`tests/contracts/carrier-consistency.spec.ts`、`tests/evidence/`、`pnpm verify:closeout` 全绿。
-- [ ] 完成同模型/同参数 `organic` `repeat=3` 的 `--compare` 报告（对比 Wave 1 干净基线），记录 `pass@1`、`pass^3`、平均工具调用、耗时与 `Mb` 变化。
+- [ ] AC1: `lead/preset.patch.yml` 明确区分纯概念问答/轻量概览与实质阶段推进，保留 `R-017` 硬契约短语并同步更新 `snapshots/session/lead-short/system-prompt.expected.md`。
+- [ ] AC2: `basis/SKILL.md` 内含与真实 `bsim basis` 校验器一致的最小 `basis.json` schema 示例；`simulate/SKILL.md` 明确既有 verdicts 直接 `panel tally --write`；`calc.ts` 未知 `formula_ref` 报错列出合法 ID（保留 `unknown formula_ref:` 前缀）。
+- [ ] AC3: `patchBytes` 与 `skillBodyBytes` 不超上限；`tests/contracts/presets.spec.ts`、`tests/contracts/carrier-consistency.spec.ts`、`tests/evidence/`、`pnpm verify:closeout` 全绿。
+- [ ] AC4: 完成同模型/同参数 `organic` `repeat=3` 的 `--compare` 报告（对比 Wave 1 干净基线），记录 `pass@1`、`pass^3`、平均工具调用、耗时与 `Mb` 变化。

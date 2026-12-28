@@ -61,8 +61,8 @@ HEAD `252bcdd9` 实时 AST 导入图审计发现三类结构性硬伤与一类�
 
 ## 验收标准
 
-- [ ] `state-core.ts` 抽取完成，38 文件 `src/lib/` 值 SCC 与 `gates/read-state <-> gates/record` 环全部清零；`state.ts` 导出表面与 `module-surface.spec.ts` 一致。
-- [ ] `tool-trace-rules.ts` 抽取完成，`src/lib/` 指向 `host`/`cockpit`/`client` 的 4 条反向边清零，`host/trace-log.ts` 保持兼容 re-export，`trajectory-diagnose.ts` 的 `projectors` 由调用方显式注入。
-- [ ] `src/lib/brief.ts` 门面注释与跨层调用方对齐；`checks/gates/openspec.ts` 与 `checks/mutants/run.ts`（M76/M77）同步更新并实跑 `pnpm test:mutants` 全杀。
-- [ ] `tools/openspec/closeout.ts#renderReviewPacket` 升级为双轴新鲜上下文审查协议并有 `tests/checks/dev/` 测试；`openspec/methods/issues-to-openspec.md` 与 `docs/engineering/evaluation.md` 更新；`GATE_LIST <= 32`。
-- [ ] `pnpm build:pack`、`pnpm test:spec -- tests/contracts/module-surface.spec.ts`、`pnpm test:checks`、`pnpm test:mutants`、`pnpm verify:closeout` 全绿。
+- [ ] AC1: `state-core.ts` 抽取完成，38 文件 `src/lib/` 值 SCC 与 `gates/read-state <-> gates/record` 环全部清零；`state.ts` 导出表面与 `module-surface.spec.ts` 一致。
+- [ ] AC2: `tool-trace-rules.ts` 抽取完成，`src/lib/` 指向 `host`/`cockpit`/`client` 的 4 条反向边清零，`host/trace-log.ts` 保持兼容 re-export，`trajectory-diagnose.ts` 的 `projectors` 由调用方显式注入。
+- [ ] AC3: `src/lib/brief.ts` 门面注释与跨层调用方对齐；`checks/gates/openspec.ts` 与 `checks/mutants/run.ts`（M76/M77）同步更新并实跑 `pnpm test:mutants` 全杀。
+- [ ] AC4: `tools/openspec/closeout.ts#renderReviewPacket` 升级为双轴新鲜上下文审查协议并有 `tests/checks/dev/` 测试；`openspec/methods/issues-to-openspec.md` 与 `docs/engineering/evaluation.md` 更新；`GATE_LIST <= 32`。
+- [ ] AC5: `pnpm build:pack`、`pnpm test:spec -- tests/contracts/module-surface.spec.ts`、`pnpm test:checks`、`pnpm test:mutants`、`pnpm verify:closeout` 全绿。

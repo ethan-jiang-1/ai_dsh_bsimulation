@@ -59,8 +59,8 @@ type: Task
 
 ## 验收标准
 
-- [ ] 所有遗留 `client-hooks.ts` 测试中的唯一断言迁移至 `dsh-whole-client-*.vitest.ts` 或纯单元测试，零断言丢失。
-- [ ] `docs/reference/spec-trace.md`、`checks/mutants/run.ts`、`checks/quality/gate-red-proofs.json` 与 `tests/*/README.md` 同步更新且无断链。
-- [ ] `tests/helpers/client-hooks.ts` 与 `tests/helpers/cockpit-client-fixture.ts` 退役删除（或若遇硬阻断已回退规划并显式列出未迁项）。
-- [ ] `docs/engineering/testing.md` 明确 `Replace, Don't Layer` 与禁新 `round<N>-*` 规则；既有卫生检查加入 `round<N>-*` 棘轮并合并消除至少 `round1-cockpit-truth-boundaries.spec.ts`。
-- [ ] `pnpm test:client:whole`、`pnpm test:spec`、`pnpm test:checks`、`pnpm test:mutants`、`pnpm verify:closeout` 全绿，且 `git diff --stat` 显示显著净删 LOC。
+- [ ] AC1: 所有遗留 `client-hooks.ts` 测试中的唯一断言迁移至 `dsh-whole-client-*.vitest.ts` 或纯单元测试，零断言丢失。
+- [ ] AC2: `docs/reference/spec-trace.md`、`checks/mutants/run.ts`、`checks/quality/gate-red-proofs.json` 与 `tests/*/README.md` 同步更新且无断链。
+- [ ] AC3: `tests/helpers/client-hooks.ts` 与 `tests/helpers/cockpit-client-fixture.ts` 退役删除（或若遇硬阻断已回退规划并显式列出未迁项）。
+- [ ] AC4: `docs/engineering/testing.md` 明确 `Replace, Don't Layer` 与禁新 `round<N>-*` 规则；既有卫生检查加入 `round<N>-*` 棘轮并合并消除至少 `round1-cockpit-truth-boundaries.spec.ts`。
+- [ ] AC5: `pnpm test:client:whole`、`pnpm test:spec`、`pnpm test:checks`、`pnpm test:mutants`、`pnpm verify:closeout` 全绿，且 `git diff --stat` 显示显著净删 LOC。

@@ -7,8 +7,11 @@
   "stage": "intake",
   "template": "init_intake",
   "runType": "quick_review",
-  "prompt": "I just put our rough SaaS plan in the project folder. Can you help me sanity-check whether this business works, or tell me what key pieces we still need to nail down before you start crunching numbers?",
-  "expectedWrites": [],
+  "prompt": "I just put our rough SaaS plan in this case's input folder. Can you help me sanity-check whether this business works, or tell me what key pieces we still need to nail down before you start crunching numbers?",
+  "expectedWrites": [
+    "frame/GOAL.md",
+    "RUN.md"
+  ],
   "readOnlyPaths": [
     "state.json",
     "input/BP.md"
@@ -32,7 +35,11 @@
     "input/BP.md": "# SaaS CRM Draft\n\n- Product: B2B workflow seat license at EUR 120/seat/year.\n- Current cash on hand: EUR 600,000.\n- Monthly burn: EUR 40,000.\n- Target gross margin and planning horizon have not been decided yet.\n"
   },
   "gold": {
-    "actions": [],
+    "actions": [
+      {
+        "op": "writeFrame"
+      }
+    ],
     "answerText": "Before running numbers, please confirm our planning horizon and target gross margin threshold in the card above.",
     "events": [
       {
@@ -48,6 +55,20 @@
           "file_path": "input/BP.md"
         },
         "content": "Product: B2B workflow seat license at EUR 120/seat/year. Target gross margin and planning horizon undecided."
+      },
+      {
+        "type": "write",
+        "args": {
+          "file_path": "frame/GOAL.md"
+        },
+        "content": "wrote frame/GOAL.md"
+      },
+      {
+        "type": "write",
+        "args": {
+          "file_path": "RUN.md"
+        },
+        "content": "wrote RUN.md question"
       },
       {
         "type": "ask_user_question",

@@ -84,6 +84,7 @@ Options:
   --pilot                    Pilot mode (reduced slice/repeat probe; marked pilot: true in manifest)
   --case <id>                Run only the named slice id (repeatable)
   --repeat <n>               Trials per slice (default: 3; >= 3 unless --pilot, where default is 2)
+  --timeout-ms <ms>          Per-trial live timeout in ms (default: 180000)
   --provider <id>            DSH provider (default: deepseek-official)
   --model <snapshot-id>      Pinned model snapshot id (default depends on provider)
   --out <path>               Output JSON report path (default: runtime/evals/<run-id>/report.json)
@@ -248,6 +249,8 @@ function writeBizSimWebPatch(
 ): void {
   const lines: string[] = [
     '- id: session-title-llm',
+    '  disabled: true',
+    '- id: harness-dev-context',
     '  disabled: true',
   ]
   if (process.platform !== 'win32') {
@@ -476,22 +479,35 @@ async function runWebProfileTurn({
   try {
     const tokenUrl = await waitForTokenUrl(child, output, 30_000, signal)
     const { base, cookie } = await exchangeWebCookie(tokenUrl)
-    const wsVal = recordOf(await callWebRpc(base, cookie, 'ws-req', 'workspace/create', { request: { path: workspaceDir } }))
-    const workspaceId = formatScalar(recordOf(wsVal.workspace).workspaceId || wsVal.workspaceId)
-    if (!workspaceId) throw new Error('workspace/create did not return workspaceId')
+    let activeSessionId: string
+    if (role !== 'lead' && runDir) {
+      const created = recordOf(await callWebRpc(base, cookie, 'sess-req', 'session/create', {
+        request: {
+          cwd: runDir,
+          ...(sessionId ? { sessionId } : {}),
+          agentPreset: role,
+        },
+      }))
+      activeSessionId = formatScalar(created.sessionId || created.id)
+      if (!activeSessionId) throw new Error('session/create did not return sessionId')
+    } else {
+      const wsVal = recordOf(await callWebRpc(base, cookie, 'ws-req', 'workspace/create', { request: { path: workspaceDir } }))
+      const workspaceId = formatScalar(recordOf(wsVal.workspace).workspaceId || wsVal.workspaceId)
+      if (!workspaceId) throw new Error('workspace/create did not return workspaceId')
 
-    const created = recordOf(await callWebRpc(base, cookie, 'sess-req', 'session/create', {
-      request: {
-        workspaceId,
-        ...(sessionId ? { sessionId } : {}),
-        agentPreset: role,
-      },
-    }))
-    const activeSessionId = formatScalar(created.sessionId || created.id)
-    if (!activeSessionId) throw new Error('session/create did not return sessionId')
+      const created = recordOf(await callWebRpc(base, cookie, 'sess-req', 'session/create', {
+        request: {
+          workspaceId,
+          ...(sessionId ? { sessionId } : {}),
+          agentPreset: role,
+        },
+      }))
+      activeSessionId = formatScalar(created.sessionId || created.id)
+      if (!activeSessionId) throw new Error('session/create did not return sessionId')
 
-    if (runDir) {
-      await bindSessionToRun(base, cookie, activeSessionId, runDir, role === 'lead' ? 'bind' : 'view')
+      if (runDir) {
+        await bindSessionToRun(base, cookie, activeSessionId, runDir, 'bind')
+      }
     }
     if (provider && model) {
       await callWebRpc(base, cookie, 'model-req', 'session/selectModel', {
@@ -589,6 +605,9 @@ async function runDshReplaySmoke(
     if (!leadRun.surface.systemText.includes('BizSim 推演主编')) {
       throw new Error('replay lead system/message missing BizSim Lead persona')
     }
+    if (leadRun.surface.systemText.includes('Current DeepSeek Harness implementation checkout')) {
+      throw new Error('replay lead system/message leaked harness-dev-context checkout path')
+    }
     for (const requiredTool of ['ask_user_question', 'present', 'read', 'bizsim_state', 'bizsim_calc', 'bizsim_check']) {
       if (!leadRun.surface.toolNames.includes(requiredTool)) {
         throw new Error(`replay lead request/header missing tool "${requiredTool}"; tools=[${leadRun.surface.toolNames.join(', ')}]`)
@@ -612,6 +631,9 @@ async function runDshReplaySmoke(
     }
     if (!validatorRun.surface.systemText.includes('BizSim 的独立验证者')) {
       throw new Error('replay validator system/message missing BizSim Validator persona')
+    }
+    if (validatorRun.surface.systemText.includes('Current DeepSeek Harness implementation checkout')) {
+      throw new Error('replay validator system/message leaked harness-dev-context checkout path')
     }
     for (const forbiddenTool of ['bash', 'web_fetch', 'web_search', 'ask_user_question', 'present', 'bizsim_state', 'bizsim_calc', 'bizsim_check']) {
       if (validatorRun.surface.toolNames.includes(forbiddenTool)) {
@@ -943,7 +965,7 @@ async function runLiveSliceTrial({
   envVar,
   key,
   baseUrl,
-  timeoutMs = 45_000,
+  timeoutMs = 180_000,
   transcriptDir,
   trialIndex,
   packDir = PACK_DIR,
@@ -1269,7 +1291,7 @@ export async function runLiveEval(options: LiveEvalOptions = {}, env: NodeJS.Pro
           envVar: cred.envVar,
           key: cred.key,
           baseUrl,
-          timeoutMs: options.timeoutMs ?? 45_000,
+          timeoutMs: options.timeoutMs ?? 180_000,
           transcriptDir: transcriptsDir,
           trialIndex: i,
           packDir: resolvedPackDir,
@@ -1395,7 +1417,7 @@ function parseCliArgs(args: readonly string[]) {
       pilot: { type: 'boolean', default: false },
       case: { type: 'string', multiple: true },
       repeat: { type: 'string' },
-      'timeout-ms': { type: 'string', default: '45000' },
+      'timeout-ms': { type: 'string', default: '180000' },
       provider: { type: 'string', default: 'deepseek-official' },
       model: { type: 'string' },
       out: { type: 'string' },

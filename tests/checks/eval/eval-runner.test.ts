@@ -7,6 +7,8 @@ import path from 'node:path'
 import { checkEvalHygiene, computeEvalSetSha, loadEvalCases, materializeSlice } from '../../../probes/eval/fixtures.ts'
 import { loadEvalCasesForTrack } from '../../../probes/eval/organic.ts'
 import { main as evalMain, resolveCredentialConfig, runLiveEval, writeTrialTranscript } from '../../../probes/eval/run.ts'
+import { evaluateHostToolGuard } from '../../../packages/bizsim-pack/src/hitl/role-guard.ts'
+import { BIZSIM_ERROR_CODES } from '../../../packages/bizsim-pack/src/shared/contracts.ts'
 import { ROOT } from '../../helpers/paths.ts'
 
 const RUNNER = path.join(ROOT, 'probes/eval/run.ts')
@@ -230,4 +232,35 @@ test('eval HITL oracle answers never enter the model-visible workspace', async (
   )
   assert.equal(seeded.ok, false, 'hygiene must reject an answer file seeded into initialFiles')
   assert.match(seeded.errors.join('; '), /human\/ANSWERS\.json/)
+})
+
+test('standalone validator session created on runDir can load skill and write VALIDATE.md while blind reads stay denied', async () => {
+  const valCase = loadEvalCasesForTrack('organic').find(c => c.id === 'organic-validator-unmet-hook')
+  assert.ok(valCase)
+  const mat = await materializeSlice(valCase)
+  try {
+    const ctx = { get: () => null }
+    const agent = {
+      session: {
+        id: 'session-val-standalone',
+        header: { id: 'session-val-standalone', cwd: mat.runDir, agentPreset: 'validator' },
+      },
+    }
+    const skillDeny = evaluateHostToolGuard(ctx, { agent, name: 'skill', arguments: { name: 'pev-validate' } })
+    assert.equal(skillDeny, undefined, `standalone validator skill call must be allowed: ${JSON.stringify(skillDeny)}`)
+    const writeDeny = evaluateHostToolGuard(ctx, {
+      agent,
+      name: 'write',
+      arguments: { file_path: path.join(mat.runDir, 'pev/a/iter-1/VALIDATE.md'), content: '# VALIDATE\n' },
+    })
+    assert.equal(writeDeny, undefined, `standalone validator VALIDATE.md write must be allowed: ${JSON.stringify(writeDeny)}`)
+    const blindDeny = evaluateHostToolGuard(ctx, {
+      agent,
+      name: 'read',
+      arguments: { file_path: path.join(mat.runDir, 'pev/a/iter-1/EXECUTE.md') },
+    })
+    assert.equal(blindDeny?.info?.code, BIZSIM_ERROR_CODES.VALIDATOR_BLIND_READ)
+  } finally {
+    mat.cleanup()
+  }
 })

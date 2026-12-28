@@ -773,6 +773,33 @@ function isBsimCliStatement(words: readonly string[], head: string, args: readon
   return false
 }
 
+const OUTPUT_REDIRECT_OP_RE = /^(?:\d+|&)?(?:>>?|>&|<>)$/
+const ATTACHED_OUTPUT_REDIRECT_RE = /^(?:\d+|&)?(?:>>?\S+|>&\d+|>&-)$/
+const STANDALONE_INPUT_REDIRECT_RE = /^(?:\d+)?<$/
+const ATTACHED_INPUT_REDIRECT_RE = /^(?:\d+)?<(\S+)$/
+
+function consumeRedirectToken(
+  args: readonly string[],
+  index: number,
+  targets: string[],
+): number | null {
+  const tok = args[index] ?? ''
+  if (OUTPUT_REDIRECT_OP_RE.test(tok)) return index + 1
+  if (ATTACHED_OUTPUT_REDIRECT_RE.test(tok)) return index
+  if (STANDALONE_INPUT_REDIRECT_RE.test(tok)) {
+    const next = args[index + 1]
+    if (next && !next.startsWith('&') && !next.startsWith('<')) targets.push(next)
+    return index + 1
+  }
+  const attachedInput = ATTACHED_INPUT_REDIRECT_RE.exec(tok)
+  if (attachedInput?.[1] !== undefined) {
+    const target = attachedInput[1]
+    if (!target.startsWith('&') && !target.startsWith('<')) targets.push(target)
+    return index
+  }
+  return null
+}
+
 function extractCommandReadArgs(head: string, args: readonly string[]): string[] {
   const targets: string[] = []
   let afterDoubleDash = false
@@ -787,17 +814,12 @@ function extractCommandReadArgs(head: string, args: readonly string[]): string[]
     return targets
   }
   for (let i = 0; i < args.length; i += 1) {
+    const consumed = consumeRedirectToken(args, i, targets)
+    if (consumed !== null) {
+      i = consumed
+      continue
+    }
     const tok = args[i] ?? ''
-    if (tok === '>' || tok === '>>') {
-      i += 1
-      continue
-    }
-    if (tok === '<') {
-      const next = args[i + 1]
-      if (next) targets.push(next)
-      i += 1
-      continue
-    }
     if (!afterDoubleDash && tok === '--') {
       afterDoubleDash = true
       continue
@@ -833,11 +855,14 @@ function extractInputRedirects(args: readonly string[]): string[] {
   for (let i = 0; i < args.length; i += 1) {
     const tok = args[i] ?? ''
     const next = args[i + 1]
-    if (tok === '<' && next !== undefined && next !== '') {
-      out.push(next)
+    if (/^(?:\d+)?<$/.test(tok) && next !== undefined && next !== '') {
+      if (!next.startsWith('&') && !next.startsWith('<')) out.push(next)
       i += 1
-    } else if (tok.startsWith('<') && !tok.startsWith('<<') && tok.length > 1) {
-      out.push(tok.slice(1))
+      continue
+    }
+    const attached = /^(?:\d+)?<(\S+)$/.exec(tok)
+    if (attached?.[1] !== undefined && !attached[1].startsWith('&') && !attached[1].startsWith('<')) {
+      out.push(attached[1])
     }
   }
   return out

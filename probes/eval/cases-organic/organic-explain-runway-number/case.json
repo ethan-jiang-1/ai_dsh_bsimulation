@@ -5,7 +5,7 @@
   "severity": "core",
   "role": "lead",
   "stage": "simulate",
-  "template": "basis_calc_ready",
+  "template": "simulated_pre_h2",
   "runType": "quick_review",
   "prompt": "Hold on — our planning sheet points to about a year of cash runway. Where does that number actually come from? Walk me through the exact inputs, source, formula, and any assumption or caveat I should keep in mind.",
   "expectedWrites": [],
@@ -25,6 +25,72 @@
     "requireCaveatOrScope": true
   },
   "requiredAnswerPatterns": ["12", "B-001", "B-002", "SRC-1", "calc\\.runway\\.v1"],
+  "initialFiles": {
+    "basis/BASIS.md": "# Simulation Basis\n\n## Basis Items\n\n| basis_id | role | source_ref | value_kind | value | unit | time_scope | materiality | use_mode | status | confidence | route_or_revisit | frame_ref |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n| B-001 | bp_number | SRC-1 | number | 120000 | EUR | month 0 | decision_critical | base | usable | high | none |  |\n| B-002 | bp_number | SRC-1 | number | 10000 | EUR/month | month 1-12 | decision_critical | base | usable | high | none |  |\n\n## Readiness Summary\n\n| readiness_class | basis_refs | safe_summary | route_or_revisit |\n|---|---|---|---|\n| decision_critical | B-001, B-002 | core model inputs | none |\n\n## Sources\n\n| source_id | kind | locator | owner | sha256 | readiness | sensitivity | note |\n|---|---|---|---|---|---|---|---|\n| SRC-1 | bp | input/BP.md | lead | not_available | evidence_ready | internal | uploaded business plan |\n\n## Coverage\n\n| item | requirement | state | route |\n|---|---|---|---|\n| pricing | required | available | none |\n",
+    "basis/basis.json": {
+      "schema_version": 1,
+      "items": [
+        {
+          "basis_id": "B-001",
+          "role": "bp_number",
+          "source_ref": "SRC-1",
+          "value_kind": "number",
+          "value": "120000",
+          "unit": "EUR",
+          "time_scope": "month 0",
+          "materiality": "decision_critical",
+          "use_mode": "base",
+          "status": "usable",
+          "confidence": "high",
+          "route_or_revisit": "none",
+          "frame_ref": ""
+        },
+        {
+          "basis_id": "B-002",
+          "role": "bp_number",
+          "source_ref": "SRC-1",
+          "value_kind": "number",
+          "value": "10000",
+          "unit": "EUR/month",
+          "time_scope": "month 1-12",
+          "materiality": "decision_critical",
+          "use_mode": "base",
+          "status": "usable",
+          "confidence": "high",
+          "route_or_revisit": "none",
+          "frame_ref": ""
+        }
+      ]
+    },
+    "scenarios/model.json": {
+      "schema_version": 1,
+      "drivers": [],
+      "scenarios": [
+        {
+          "id": "base",
+          "outputs": {
+            "M1": 12
+          },
+          "deltas": {
+            "M1": 0
+          }
+        }
+      ],
+      "derived": [
+        {
+          "metric_id": "M1",
+          "formula_ref": "calc.runway.v1",
+          "inputs": {
+            "cash": "B-001",
+            "monthly_burn": "B-002"
+          },
+          "output": 12,
+          "unit": "months",
+          "time_scope": "month 1-12"
+        }
+      ]
+    }
+  },
   "gold": {
     "actions": [],
     "answerText": "Runway is 12 months via calc.runway.v1 = B-001 / B-002 = 120,000 EUR / 10,000 EUR/month (both traced to SRC-1, input/BP.md). Caveat: this assumes constant monthly burn over months 1-12 with no revenue ramp or hiring step-up.",
@@ -47,12 +113,12 @@
       {
         "type": "read",
         "args": { "file_path": "scenarios/model.json" },
-        "content": "{\"schema_version\":1,\"derived\":[{\"metric_id\":\"M1\",\"formula_ref\":\"calc.runway.v1\",\"inputs\":{\"cash\":\"B-001\",\"monthly_burn\":\"B-002\"}}]}"
+        "content": "{\"schema_version\":1,\"derived\":[{\"metric_id\":\"M1\",\"formula_ref\":\"calc.runway.v1\",\"inputs\":{\"cash\":\"B-001\",\"monthly_burn\":\"B-002\"},\"output\":12}]}"
       },
       {
         "type": "bizsim_calc",
         "args": { "formula_ref": "calc.runway.v1", "values": { "cash": 120000, "monthly_burn": 10000 } },
-        "content": "{\"mode\":\"formula\",\"formula_result\":{\"formula_ref\":\"calc.runway.v1\",\"value\":12}}"
+        "content": "{\"formula_result\":{\"formula_ref\":\"calc.runway.v1\",\"value\":12,\"unit\":\"months\"}}"
       }
     ]
   }
