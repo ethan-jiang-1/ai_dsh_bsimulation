@@ -12,7 +12,7 @@ Every `B-*` row SHALL appear in `basis/BASIS.md` and `basis/basis.json` with uni
 #### Scenario: bsim basis --write projects Basis Items from basis.json under lock before freeze
 
 - **WHEN** `bsim basis <run> --write` runs at `phase === 'basis'` with `basis_digest === null` versus before `basis`, after freeze, on terminal/blocked runs, on grammar-broken `BASIS.md`, or on symlinked `basis.json`/`BASIS.md`
-- **THEN** the valid call replaces `## Basis Items` and, when `basis/sources.json` exists, re-projects `## Sources` from it under lock preserving sibling sections, while every disallowed phase, frozen state, grammar fault, or symlink fails closed leaving disk unchanged
+- **THEN** the valid call replaces `## Basis Items` under lock preserving sibling sections, while every disallowed phase, frozen state, grammar fault, or symlink fails closed leaving disk unchanged
 
 #### Scenario: v13 Basis view agreement, contradiction rules, and 5-state calculator admission with conditional_refs
 
@@ -23,9 +23,14 @@ Every `B-*` row SHALL appear in `basis/BASIS.md` and `basis/basis.json` with uni
 
 ### Requirement: bsim basis --write re-projects Sources from sources.json
 
-`bsim basis <run> --write` SHALL re-project `## Sources` from `basis/sources.json` under the same lock and guards as `## Basis Items` (the source ledger is the single owner of that view). When `basis/sources.json` is absent it SHALL leave `## Sources` unchanged; malformed JSON or an invalid schema SHALL fail closed.
+`bsim basis <run> --write` SHALL re-project `## Sources` from `basis/sources.json` under the same lock and guards as `## Basis Items` (the source ledger is the single owner of that view) when the section exists. When `basis/sources.json` is absent, or `BASIS.md` has no `## Sources` section, it SHALL leave the document unchanged beyond `## Basis Items`; malformed JSON or an invalid schema SHALL fail closed.
 
 #### Scenario: bsim basis --write re-projects ## Sources from sources.json
 
-- **WHEN** `bsim basis <run> --write` runs at `phase === 'basis'` after `basis/sources.json` changed while `BASIS.md ## Sources` is stale, versus with no `basis/sources.json`
-- **THEN** the valid call replaces `## Sources` rows from `basis/sources.json` under lock preserving other sections so `bsim check --gate sources` passes, while a missing `sources.json` leaves `## Sources` unchanged
+- **WHEN** `bsim basis <run> --write` runs at `phase === 'basis'` after `basis/sources.json` changed while `BASIS.md ## Sources` is stale
+- **THEN** the valid call replaces `## Sources` rows from `basis/sources.json` under lock preserving other sections so `bsim check --gate sources` passes
+
+#### Scenario: Sources projection leaves absent views unchanged and fails closed on malformed input
+
+- **WHEN** `bsim basis <run> --write` runs with no `basis/sources.json`, with a `BASIS.md` that has no `## Sources` section, or with malformed JSON / a non-1 schema
+- **THEN** the absent cases still project `## Basis Items` and leave `## Sources` untouched, while malformed JSON/schema exits non-zero leaving disk unchanged

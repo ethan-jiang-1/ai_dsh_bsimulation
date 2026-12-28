@@ -14,7 +14,7 @@
 ## Decisions
 
 1. **文本 hint 复用同一个 `deriveGateHints()`，不另写枚举。** `check.ts` 文本分支在 errors 之后追加 `deriveGateHints(result.gate, result.errors, result.parts ?? [])`（已有 `MAX_GATE_HINTS = 5`）。新增 `formatGateHint(hint)`（`gate-hints.ts`）把 `{file, section_or_key, allowed_values?, command?}` 渲染为一行：`<file> :: <section_or_key> [allowed: a,b,c] (run: ...)`；`--json` 输出保持不变。
-2. **`## Sources` 的唯一 owner 是 `basis/sources.json`。** `writeBasisProjection` 在 `## Basis Items` 投影之后，若 `basis/sources.json` 存在，读取并校验（`schema === 1`, `sources` 数组, 每项 object）后调用已有 `renderSourcesTable(sources)`，用 `replaceSectionTable(..., 'Sources', ...)` 替换；`sources.json` 缺失则跳过（不要求先 seed）；坏 JSON / 非法 schema 失败关闭。不 seed `SRC-1`（那是 `seedBasisSources` 的职责），不动 `## Coverage`（作者判断）。
+2. **`## Sources` 的唯一 owner 是 `basis/sources.json`。** `writeBasisProjection` 在 `## Basis Items` 投影之后，若 `basis/sources.json` 存在且 `BASIS.md` 有 `## Sources` 节，读取并校验（`schema === 1`, `sources` 数组, 每项 object）后调用已有 `renderSourcesTable(sources)`，用 `replaceSectionTable(..., 'Sources', ...)` 替换；`sources.json` 缺失或没有 `## Sources` 节则跳过（不要求先 seed、不凭空造节）；坏 JSON / 非法 schema 失败关闭。不 seed `SRC-1`（那是 `seedBasisSources` 的职责），不动 `## Coverage`（作者判断）。
 3. **`schema` 错误的 hint。** 在 `SOURCES_HINT_RULES` 增加 `/\bschema\b/i` 规则：`file: 'basis/sources.json'`, `section_or_key: 'schema (top-level; number 1, not schema_version)'`, `command: './bin/bsim check <run> --gate sources'`。`deriveGateHints` 的首条匹配仍优先于它（kind/readiness 等已有规则）。
 4. **不新增检查。** 修改只让已有 `bsim check` / `bsim basis --write` 的输出/投影更完整；guard 不新增。
 
@@ -27,7 +27,7 @@
 
 ## Risks / Trade-offs
 
-- 文本输出新增 hint 行可能让现有断言 `^FAIL basis\n` 仍成立（我们在其后追加），但会改变完整输出的字节：e2e 只做 `match` 的断言不受影响；新断言覆盖 hint。
+- 文本输出新增 hint 行可能让现有断言 `^FAIL basis\n` 仍成立（我们在其后追加），但会改变完整输出的字节：e2e 只做 `match` 的断言不受影响；新断言覆盖 hint。`--json` 的 shape 不变，但 `hints` 内容因新增 schema 规则而多一条（预期）。
 - `writeBasisProjection` 读取 `sources.json` 新增失败面：缺失时跳过，坏 JSON/schema 失败关闭，与 `seedBasisSources` 的既有校验一致；不动 phase/freeze 守卫。
 - `schema` hint 的 `/schema/` 正则可能命中其它 sources 错误：作为 fallback 规则放最后，已有更具体的规则先匹配；只影响 hint 文案，不影响 gate 结果。
 

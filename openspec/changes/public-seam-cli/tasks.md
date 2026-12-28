@@ -2,7 +2,7 @@
 
 ## 1. Text check hints + schema hint
 
-- [x] 1.1 Add red e2e assertions in `tests/cli/check-json-hints.e2e.ts`: default `bsim check` failure text includes `hints:` and the same file/allowed values as `--json` hints; `--json` payload unchanged.
+- [x] 1.1 Add red e2e assertions in `tests/cli/check-json-hints.e2e.ts`: default `bsim check` failure text includes `hints:` and the same file/allowed values as `--json` hints, for `basis` and `sources`; `--json` payload unchanged.
 - [x] 1.2 Add `formatGateHint` and a `schema` rule to `packages/bizsim-pack/src/lib/gate-hints.ts`; append `deriveGateHints()` hints to the text branch of `packages/bizsim-pack/scripts/bsim/commands/check.ts` (≤5, after the error lines).
 - [x] 1.3 Add a gate-hints test for `basis/sources.json schema must be 1` naming the top-level `schema` key (in `tests/contracts/preset-instruction-truth.spec.ts`).
 
@@ -13,7 +13,7 @@
 
 ## 3. Sighting
 
-- [x] 3.1 Real entry: `pnpm exec vitest run tests/cli/check-json-hints.e2e.ts tests/cli/projection-levers.e2e.ts tests/contracts/preset-instruction-truth.spec.ts` → PASS; `pnpm verify:fast` → PASS; `pnpm probe:eval -- --self-check --track organic` PASS 7; legacy `--self-check` PASS 29.
+- [x] 3.1 Real entry: `pnpm exec vitest run tests/lib/gates/basis-v13.e2e.ts tests/cli/check-json-hints.e2e.ts tests/cli/projection-levers.e2e.ts tests/contracts/preset-instruction-truth.spec.ts` → 27/27 PASS; `pnpm verify:fast` → PASS; `pnpm probe:eval -- --self-check --track organic` PASS 7; legacy `--self-check` PASS 29.
 - [x] 3.2 Falsifier: revert the text-hint call / Sources projection / schema rule → the new assertions go red; restore → green.
 
 ## Delivery Record

@@ -189,6 +189,23 @@ test('lever 1b: bsim basis --write re-projects ## Sources from basis/sources.jso
   assert.match(md, /\| SRC-1 \| bp \| input\/BP\.md \| founder \|/)
   const check = bsim(['check', runDir, '--gate', 'sources', '--json'])
   assert.equal(check.status, 0, check.stdout + check.stderr)
+
+  // No sources.json: --write still succeeds and leaves ## Sources unchanged.
+  const mdBeforeAbsent = fs.readFileSync(path.join(runDir, 'basis/BASIS.md'), 'utf8')
+  fs.rmSync(sourcesPath)
+  const absent = bsim(['basis', runDir, '--write', '--json'])
+  assert.equal(absent.status, 0, absent.stdout + absent.stderr)
+  assert.equal(fs.readFileSync(path.join(runDir, 'basis/BASIS.md'), 'utf8'), mdBeforeAbsent)
+
+  // Malformed JSON and a non-1 schema fail closed without touching the markdown.
+  fs.writeFileSync(sourcesPath, '{ not json\n', 'utf8')
+  const malformed = bsim(['basis', runDir, '--write', '--json'])
+  assert.equal(malformed.status, 2)
+  assert.equal(fs.readFileSync(path.join(runDir, 'basis/BASIS.md'), 'utf8'), mdBeforeAbsent)
+  fs.writeFileSync(sourcesPath, JSON.stringify({ schema: 2, sources: [] }), 'utf8')
+  const badSchema = bsim(['basis', runDir, '--write', '--json'])
+  assert.equal(badSchema.status, 2)
+  assert.equal(fs.readFileSync(path.join(runDir, 'basis/BASIS.md'), 'utf8'), mdBeforeAbsent)
 })
 
 test('lever 2: bsim calc --project updates Derived Metrics and Scenario Matrix idempotently preserving prose and judgment columns', () => {

@@ -7,7 +7,7 @@
 ## 可观察断言
 
 - 入口: `./bin/bsim check <run> --gate <gate>` 的默认文本输出；`./bin/bsim basis <run> --write`
-- 看到: 文本 check 失败在 errors 后附上至多 5 条 `deriveGateHints()` 的 hint（与 `--json`/`bizsim_check` 同源）；`basis --write` 从 `basis/sources.json` 重新投影 `## Sources`（缺 sources 文件则不动）；`sources.json schema must be 1` 的 hint 点名顶层 `schema` 键。
+- 看到: 文本 check 失败在 errors 后附上至多 5 条 `deriveGateHints()` 的 hint（与 `--json`/`bizsim_check` 同源）；`basis --write` 从 `basis/sources.json` 重新投影 `## Sources`（缺 sources 文件或缺 `## Sources` 节则跳过，坏 JSON/schema 失败关闭）；`sources.json schema must be 1` 的 hint 点名顶层 `schema` 键。
 - 反例: 去掉文本分支的 `deriveGateHints()` 调用 → `tests/cli/check-json-hints.e2e.ts` 新断言红；去掉 `## Sources` 投影 → `tests/cli/projection-levers.e2e.ts` 新断言红；去掉 `schema` hint 规则 → gate-hints 测试红。
 
 ## What Changes

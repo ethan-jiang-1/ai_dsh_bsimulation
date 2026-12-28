@@ -245,7 +245,9 @@ export function writeBasisProjection(runDir: string): BasisProjectionWriteResult
         sources.push(entry)
       }
       try {
-        nextText = replaceSectionTable(nextText, 'Sources', renderSourcesTable(sources).split('\n'))
+        if (findSection(parseDocument(nextText), 'Sources') !== null) {
+          nextText = replaceSectionTable(nextText, 'Sources', renderSourcesTable(sources).split('\n'))
+        }
       } catch (error) {
         return { ok: false, errors: [`basis/BASIS.md: ${errorMessageOf(error)}`] }
       }

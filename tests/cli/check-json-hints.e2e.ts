@@ -93,6 +93,13 @@ test('bsim check --json matches bizsim_check hints and emits BIZSIM_GATE_FAILED 
   }
   assert.match(humanFail.stdout, /allowed: /)
 
+  // A second gate's text failure (sources) also carries its own gate hints.
+  const sourcesFail = bsim(['check', runDir, '--gate', 'sources'])
+  assert.equal(sourcesFail.status, 1)
+  assert.match(sourcesFail.stdout, /^FAIL sources\n/)
+  assert.match(sourcesFail.stdout, /  hints:\n/)
+  assert.match(sourcesFail.stdout, /basis\/sources\.json|basis\/BASIS\.md/)
+
   // Passing gate emits ok:true, code:null, and no hints array.
   const cliPass = bsim(['check', runDir, '--gate', 'structure', '--json'])
   assert.equal(cliPass.status, 0, cliPass.stderr)
