@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-28
 type: Task
+review: agent
+reviewed: 2026-12-28
+reviewer: subagent:a127c95f-63a8-45b1-b3a7-eb2a510b804a
+review_note: AC1: packages/bizsim-pack/src/lib/state-core.ts; AC2: packages/bizsim-pack/src/lib/tool-trace-rules.ts; AC3: packages/bizsim-pack/src/lib/brief.ts; AC4: tools/openspec/closeout.ts; AC5: tests/contracts/module-surface.spec.ts
 ---
 
 # Issue: Wave 3: Collapse 38-file lib SCC, remove lib->host/cockpit edges, and upgrade closeout dual-axis review
 
-> 来源研究：[_backlog/research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md](../research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md)（特别是 [2026-12-28-repo-diagnosis-and-06-mapping.md](../research/2026-12-28-what-and-eval-not-how-paradigm-shift/2026-12-28-repo-diagnosis-and-06-mapping.md)）
+> 来源研究：[_backlog/research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md](../../research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md)（特别是 [2026-12-28-repo-diagnosis-and-06-mapping.md](../../research/2026-12-28-what-and-eval-not-how-paradigm-shift/2026-12-28-repo-diagnosis-and-06-mapping.md)）
 > 序列位置：Wave 3 / 4（工程硬功夫与流程减法：零新增第 33 个门禁）
 
 ## 问题与期望结果
@@ -69,4 +73,4 @@ HEAD `252bcdd9` 实时 AST 导入图审计发现三类结构性硬伤与一类�
 
 ## 落地关联
 
-- change: `deep-seams-scc-collapse-and-two-axis-review` (proposed)
+- change: `deep-seams-scc-collapse-and-two-axis-review` (archived 2026-12-28)
