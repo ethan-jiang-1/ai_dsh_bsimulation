@@ -91,6 +91,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-28-what-and-eval-round3-unanswered-ask/](2026-12-28-what-and-eval-round3-unanswered-ask/README.md) | 两轮采纳之后，第二轮 Phase A1 修好了 oracle 量尺；W2 剩余 11/21 失败里 8 个 `wallMs>180s`、7 个停在未回答的 `ask_user_question`——第三层根因是否是 eval 没有 operator（只认隐藏 id `horizon_target` 的 H0 答案）把「守规矩地问人」判成 trial-timeout，以及把 pending ask 作为 stage slice 合法终态是否就是最小修复？ | 用户委托（2026-12-28，第三轮剥洋葱） | — |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
