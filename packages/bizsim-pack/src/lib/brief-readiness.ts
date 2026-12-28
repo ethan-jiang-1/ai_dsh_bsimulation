@@ -114,9 +114,10 @@ export function readiness(runDir: string, options: ReadinessOptions = {}): Readi
       errors: [`assessment/DECISION.json: ${briefError}`],
     }
   }
+  const schemaVersion = runState ? (effectiveStateSchemaVersion(runDir, runState) ?? 0) : null
   const result = validation ?? (
     brief
-      ? validateBrief(brief, { runType: runState?.run_type, state: runState })
+      ? validateBrief(brief, { runType: runState?.run_type, state: runState, schemaVersion })
       : { errors: ['brief: missing assessment/DECISION.json'], missing: ['brief'] }
   )
   const errors = result.errors
@@ -212,8 +213,9 @@ export function briefStatus(runDir: string): BriefStatusResult {
       digest: null,
     }
   }
+  const schemaVersion = effectiveStateSchemaVersion(runDir, state) ?? 0
   const validation = raw
-    ? validateBrief(raw, { runType: state.run_type, state })
+    ? validateBrief(raw, { runType: state.run_type, state, schemaVersion })
     : { errors: ['brief: missing assessment/DECISION.json'], missing: ['brief'] }
   const stateResult = readiness(runDir, { state, brief, validation })
   let digest: string | null = null

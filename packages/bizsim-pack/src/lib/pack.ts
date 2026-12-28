@@ -279,10 +279,11 @@ function collectBriefGateDiagnostics(runDir: string, state: RunState, brief: Dec
   readonly degraded: boolean
   readonly errors: string[]
 } {
-  const invalid = validateBrief(raw, { runType: state.run_type, state })
+  const schemaVersion = effectiveStateSchemaVersion(runDir, state) ?? 0
+  const invalid = validateBrief(raw, { runType: state.run_type, state, schemaVersion })
   let bindingErrors: string[] = []
   try {
-    bindingErrors = briefBindingErrors(runDir, brief, briefDigest(runDir, raw), { optional: true })
+    bindingErrors = briefBindingErrors(runDir, brief, briefDigest(runDir, raw), { optional: true, schemaVersion })
   } catch (error) {
     bindingErrors = [`assessment/DECISION.json: ${errorMessageOf(error)}`]
   }

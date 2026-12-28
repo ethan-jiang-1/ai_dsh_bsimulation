@@ -3,7 +3,7 @@ import { RECOMMENDATIONS } from '../brief-core.ts'
 import { isPlaceholderText, labeledLines, parseDocument, unfencedText } from '../document.ts'
 import { sectionBody, sectionContentLines, topHeaderValue } from '../md.ts'
 import { caseFiles, describeReadFailure, readJsonObject } from '../read.ts'
-import { effectiveStateSchemaVersion, readState } from '../state.ts'
+import { RUN_SCHEMA_VERSION, effectiveStateSchemaVersion, readState, unsupportedSchemaError } from '../state.ts'
 import { asText, errorMessageOf, isRecord } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
 import { gateData } from './gate-data.ts'
@@ -388,12 +388,19 @@ function checkPanelInner(runDir: string): GateCheckResult {
   }
   let runId: string | null = null
   let v14 = false
-  try {
-    const state = readState(runDir)
-    runId = state.run_id
-    v14 = (effectiveStateSchemaVersion(runDir, state) ?? 0) >= 14
-  } catch {
-    runId = null
+  if (files.kind(path.join(runDir, 'state.json')) !== 'missing') {
+    try {
+      const state = readState(runDir)
+      const version = effectiveStateSchemaVersion(runDir, state) ?? 0
+      if (version > RUN_SCHEMA_VERSION) {
+        errors.push(unsupportedSchemaError(version))
+      } else {
+        runId = state.run_id
+        v14 = version >= 14
+      }
+    } catch (error) {
+      errors.push(`state: ${errorMessageOf(error)}`)
+    }
   }
   const basisCheck = v14 ? loadValidBasisIds(runDir) : { ids: null, error: null }
   if (basisCheck.error) errors.push(basisCheck.error)

@@ -9,7 +9,7 @@ import { caseFiles, readJsonObject } from '../read.ts'
 import { hasSectionContent, sectionTable } from '../md.ts'
 import { parseDocument, registerColumn, registerTable } from '../document.ts'
 import { readEvidencePosture } from '../posture.ts'
-import { effectiveStateSchemaVersion, type RunState } from '../state.ts'
+import { RUN_SCHEMA_VERSION, effectiveStateSchemaVersion, type RunState } from '../state.ts'
 import { asText, isRecord } from '../value.ts'
 import { readVersionedGateState, type GateCheckResult } from './read-state.ts'
 
@@ -57,6 +57,7 @@ export const COVERAGE_COLUMNS = ['item', 'requirement', 'state', 'route'] as con
 export const COVERAGE_REQUIREMENTS = ['required', 'useful'] as const
 export const COVERAGE_STATES = ['available', 'partial', 'missing'] as const
 const COVERAGE_ROUTES = /^(?:human_now|hard_stop|research_batch|revisit:\s*\d{4}-\d{2}-\d{2})$/i
+const LEGACY_COVERAGE_ROUTES = /^(?:human_now|hard_stop|research_batch|revisit:\s*\S+)$/i
 
 function tokens(value: unknown): string[] {
   return asText(value)
@@ -240,8 +241,9 @@ interface CoverageRowEntry {
   readonly state: string
 }
 
-function checkCoverage(runDir: string, errors: string[]): CoverageRowEntry[] {
+function checkCoverage(runDir: string, errors: string[], version = RUN_SCHEMA_VERSION): CoverageRowEntry[] {
   const files = caseFiles(runDir)
+  const routeRe = version >= 12 ? COVERAGE_ROUTES : LEGACY_COVERAGE_ROUTES
   const file = path.join(runDir, 'basis/BASIS.md')
   // `checkSourceTable` already names a missing BASIS; do not crash the gate
   // with a raw ENOENT on the follow-up read.
@@ -279,7 +281,7 @@ function checkCoverage(runDir: string, errors: string[]): CoverageRowEntry[] {
     if (!(COVERAGE_STATES as readonly string[]).includes(coverageState)) {
       errors.push(`coverage ${item} has unknown state "${coverageState}"`)
     }
-    if (requirement === 'required' && coverageState === 'missing' && !COVERAGE_ROUTES.test(route)) {
+    if (requirement === 'required' && coverageState === 'missing' && !routeRe.test(route)) {
       errors.push(`coverage ${item} is required+missing but its route is not human_now, hard_stop, research_batch, or revisit:`)
     }
   }
@@ -419,7 +421,8 @@ function checkSourcesInner(runDir: string): GateCheckResult {
   const ledger = checkLedger(runDir, errors, state)
   checkSourceTable(runDir, ledger.ids, ledger.byId, errors, state)
   checkBpOnlyUrlSources(runDir, state, ledger.byId, errors)
-  const coverageRows = checkCoverage(runDir, errors)
+  const version = effectiveStateSchemaVersion(runDir, state) ?? 0
+  const coverageRows = checkCoverage(runDir, errors, version)
   checkIngestManifestCoverage(runDir, coverageRows, errors)
   checkBasisRefs(runDir, ledger.ids, errors)
   checkDecisionRefs(runDir, ledger.ids, errors)

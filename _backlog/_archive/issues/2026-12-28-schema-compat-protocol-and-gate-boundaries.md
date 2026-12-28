@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-28
 type: Task
+review: user
+reviewed: 2026-12-28
+reviewer: human:bowhead
+review_note: AC1: tests/lib/run/schema-corpus.spec.ts + tests/lib/cockpit/specimen.spec.ts (v2 JSON.stringify restored, v3 stableStringify default, cafe-payback v3); AC2: tests/lib/run/schema-corpus.spec.ts (two-phase readState, >CURRENT fail-closed, incompatible projection); AC3: tests/lib/run/schema-corpus.spec.ts + tests/contracts/owner-pair-parity.spec.ts (effectiveStateSchemaVersion + v0 fallback + frozen corpus); AC4: tests/lib/run/schema-corpus.spec.ts (v12+ formula_ref/revisit, v13+ conditional_refs, v14-only byte brief body); AC5: tests/lib/run/schema-corpus.spec.ts + tests/lib/run/round1-protocol-evidence.spec.ts (H2 adopt-scoped guards, checkPanel corrupt state fail-closed, checkFinal decision-brief/1); AC6: read-only empirical audit on all 6 runtime/default-bsim-workspace/runs/ v11 cases (6/6 digestMatch, 6/6 basisOk, 6/6 sourcesOk, 6/6 ready_with_gaps, 5/6 briefOk, 4/6 zero projErrors, zero disk writes).
 ---
 
 # Issue: 修复产物 Schema 协议、摘要算法与历史门禁边界（Wave 1）
@@ -74,3 +78,4 @@ type: Task
 ## 落地关联
 
 - change: `schema-version-and-digest-compat` (archived 2026-12-28)
+- change: `historical-gate-version-gating-and-adoption-guard` (archived 2026-12-28)

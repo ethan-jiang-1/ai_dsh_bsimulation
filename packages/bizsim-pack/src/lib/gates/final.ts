@@ -3,9 +3,9 @@ import { decisionRows, hasDecisionTypeAt, latestDecision } from '../ledger.ts'
 import { FINAL_OUTCOME_BY_DISPOSITION, candidateDispositionProblem } from '../decisions.ts'
 import { caseFiles, finalFile, isArtifactReadError, readJsonObject, type CaseFilesHandle } from '../read.ts'
 import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.ts'
-import { effectiveStateSchemaVersion, readState, type RunState } from '../state.ts'
+import { RUN_SCHEMA_VERSION, effectiveStateSchemaVersion, readState, type RunState } from '../state.ts'
 import { briefDigest, readBrief, readRegion, regionDigest, renderBriefText, type DecisionBrief, type ParsedBriefRecord } from '../brief.ts'
-import { adoptionGuardsRejection } from '../brief-core.ts'
+import { BRIEF_SCHEMA, adoptionGuardsRejection, hasActiveAdoptDisposition } from '../brief-core.ts'
 import { GrammarError, isPlaceholderBlock, isPlaceholderText, parseDocument, registerColumn, registerTable, unfencedText } from '../document.ts'
 import { asText, errorMessageOf, isRecord } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
@@ -270,7 +270,7 @@ function checkFinalInner(runDir: string): GateCheckResult {
   }
   const version = state === null ? 0 : (effectiveStateSchemaVersion(runDir, state) ?? 0)
   const v9 = version >= 9
-  if (state) {
+  if (state && hasActiveAdoptDisposition(runDir)) {
     const guardRejection = adoptionGuardsRejection(runDir, state)
     if (guardRejection) errors.push(guardRejection)
   }
@@ -300,13 +300,18 @@ function checkFinalInner(runDir: string): GateCheckResult {
       if (!brief || !raw) {
         errors.push('FINAL brief digest cannot be checked: assessment/DECISION.json is missing or invalid')
       } else if (!threw) {
+        if (raw.schema !== BRIEF_SCHEMA) {
+          errors.push(`FINAL brief schema must be ${BRIEF_SCHEMA} (got ${asText(raw.schema, 'missing')})`)
+        }
         const expectedDigest = briefDigest(runDir, raw)
         if (actual !== expectedDigest) {
           errors.push('FINAL brief digest does not match the authored brief (re-render with bsim brief --write)')
         }
-        const expectedBody = readRegion(renderBriefText(brief, expectedDigest))?.body ?? null
-        if (expectedBody !== null && region.body !== expectedBody) {
-          errors.push('FINAL brief region does not match the authored brief (re-render with bsim brief --write)')
+        if (version >= RUN_SCHEMA_VERSION) {
+          const expectedBody = readRegion(renderBriefText(brief, expectedDigest))?.body ?? null
+          if (expectedBody !== null && region.body !== expectedBody) {
+            errors.push('FINAL brief region does not match the authored brief (re-render with bsim brief --write)')
+          }
         }
       }
     } else if (!threw) {

@@ -3,7 +3,7 @@ import { isRegisteredFormulaId } from '../shared/methods/registry.ts'
 import { latestDecision } from './decisions.ts'
 import { isPlaceholderText } from './document.ts'
 import { caseFiles, describeReadFailure, readJsonObject } from './read.ts'
-import { PHASES, recordSchemaVersionOf, sha256, type RunState } from './state.ts'
+import { PHASES, RUN_SCHEMA_VERSION, recordSchemaVersionOf, sha256, type RunState } from './state.ts'
 import { asText, errorMessageOf, isRecord, stableStringify } from './value.ts'
 import type { ProjectionBrief } from '../shared/contracts.ts'
 
@@ -45,7 +45,14 @@ export interface BriefValidationResult {
 
 export interface ValidateBriefOptions {
   readonly runType?: string | undefined
-  readonly state?: Pick<RunState, 'iteration' | 'basis_digest'> | null | undefined
+  readonly schemaVersion?: number | null | undefined
+  readonly state?: Pick<RunState, 'iteration' | 'basis_digest' | 'run_schema_version'> | null | undefined
+}
+
+/** True when the run currently holds an active H2 `candidate_disposition: adopt` row. */
+export function hasActiveAdoptDisposition(runDir: string): boolean {
+  const row = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated', 'closed'])
+  return row?.option === 'adopt'
 }
 
 /**
@@ -260,7 +267,7 @@ function validateCriteria(criteria: Record<string, unknown>, runType: string, fa
   }
 }
 
-function validateCrux(crux: readonly unknown[], runType: string, fail: FailFn): void {
+function validateCrux(crux: readonly unknown[], runType: string, fail: FailFn, requireRegisteredFormula: boolean): void {
   if (crux.length === 0) fail('crux', 'needs at least one item')
   const claims = new Set<string>()
   const ids = new Set<string>()
@@ -285,7 +292,7 @@ function validateCrux(crux: readonly unknown[], runType: string, fail: FailFn): 
       } else {
         const trimmedRef = rawFormulaRef.trim()
         if (trimmedRef !== '') {
-          if (!isRegisteredFormulaId(trimmedRef)) {
+          if (requireRegisteredFormula && !isRegisteredFormulaId(trimmedRef)) {
             fail(`${where}.formula_ref`, 'must be a registered closed formula ID')
           } else {
             hasValidFormula = true
@@ -327,7 +334,7 @@ function hasFiniteOrText(value: unknown): boolean {
   return (typeof value === 'number' && Number.isFinite(value)) || Boolean(text(value))
 }
 
-function validateChange(change: readonly unknown[], runType: string, fail: FailFn): void {
+function validateChange(change: readonly unknown[], runType: string, fail: FailFn, requireRegisteredFormula: boolean): void {
   if (change.length === 0) fail('change', 'needs at least one row')
   const variables = new Set<string>()
   for (const [index, item] of change.entries()) {
@@ -351,7 +358,12 @@ function validateChange(change: readonly unknown[], runType: string, fail: FailF
         fail(`${where}.${optKey}`, 'must be a string')
       }
     }
-    if (typeof item.formula_ref === 'string' && item.formula_ref.trim() !== '' && !isRegisteredFormulaId(item.formula_ref.trim())) {
+    if (
+      requireRegisteredFormula
+      && typeof item.formula_ref === 'string'
+      && item.formula_ref.trim() !== ''
+      && !isRegisteredFormulaId(item.formula_ref.trim())
+    ) {
       fail(`${where}.formula_ref`, 'must be a registered closed formula ID')
     }
   }
@@ -530,6 +542,11 @@ function checkScalarLines(value: unknown, where: string, fail: FailFn): void {
 /** Run the one validation pass over a parsed brief shape; no prose grading. */
 function validateBriefShape(brief: Record<string, unknown>, options: ValidateBriefOptions = {}): BriefValidationResult {
   const { runType = 'quick_review', state = null } = options
+  const effectiveVersion = options.schemaVersion
+    ?? (typeof state?.run_schema_version === 'number' && Number.isInteger(state.run_schema_version)
+      ? state.run_schema_version
+      : RUN_SCHEMA_VERSION)
+  const requireRegisteredFormula = effectiveVersion >= 12
   const errors: string[] = []
   const missing: string[] = []
   const fail: FailFn = (field, message) => {
@@ -547,8 +564,8 @@ function validateBriefShape(brief: Record<string, unknown>, options: ValidateBri
   checkScalarLines(brief, '', fail)
   validateCall(isRecord(brief.call) ? brief.call : {}, runType, fail)
   validateCriteria(isRecord(brief.criteria) ? brief.criteria : {}, runType, fail)
-  validateCrux(array(brief.crux), runType, fail)
-  validateChange(array(brief.change), runType, fail)
+  validateCrux(array(brief.crux), runType, fail, requireRegisteredFormula)
+  validateChange(array(brief.change), runType, fail, requireRegisteredFormula)
   validateAgainst(isRecord(brief.against) ? brief.against : {}, runType, fail)
   validateGaps(array(brief.gaps), fail)
   validateInstrument(isRecord(brief.instrument) ? brief.instrument : null, fail)

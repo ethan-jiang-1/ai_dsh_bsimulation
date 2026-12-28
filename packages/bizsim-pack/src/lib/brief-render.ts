@@ -20,6 +20,7 @@ import {
   briefDigest,
   briefPath,
   adoptionGuardsRejection,
+  hasActiveAdoptDisposition,
   readBrief,
   text,
   validateBrief,
@@ -344,10 +345,12 @@ export function writeBrief(runDir: string, deps: { readonly rename?: RenameSyncF
   } catch (error) {
     return { ok: false, errors: [errorMessageOf(error)] }
   }
-  const validation = validateBrief(synced, { runType: state.run_type, state })
+  const validation = validateBrief(synced, { runType: state.run_type, state, schemaVersion })
   if (validation.errors.length > 0) return { ok: false, errors: validation.errors }
-  const guardRejection = adoptionGuardsRejection(runDir, state)
-  if (guardRejection) return { ok: false, errors: [guardRejection] }
+  if (hasActiveAdoptDisposition(runDir)) {
+    const guardRejection = adoptionGuardsRejection(runDir, state)
+    if (guardRejection) return { ok: false, errors: [guardRejection] }
+  }
   const digest = briefDigest(runDir, synced)
   const block = renderBriefText(parseValidatedBrief(synced)?.value ?? brief, digest)
   if (/(?::|\|)\s*undefined(?:\s*[—|]|\s*$)/m.test(block) || block.includes('[object Object]')) {

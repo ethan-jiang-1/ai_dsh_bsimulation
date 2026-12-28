@@ -429,7 +429,7 @@ function checkWhatIfScenariosSection(
       if (!sameMetricMap(stored.deltas, expected.deltas)) {
         errors.push(`scenarios/model.json scenario ${expected.id} deltas do not match computed values`)
       }
-      if (!sameSortedRefs(stored.conditional_refs, expected.conditional_refs ?? [])) {
+      if (v13 && !sameSortedRefs(stored.conditional_refs, expected.conditional_refs ?? [])) {
         errors.push(`scenarios/model.json scenario ${expected.id} conditional_refs do not match computed values`)
       }
     }

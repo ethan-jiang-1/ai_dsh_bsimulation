@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { caseFiles, finalFile, isArtifactReadError } from '../read.ts'
 import { sectionBody } from '../md.ts'
-import { effectiveStateSchemaVersion, readState, type RunState } from '../state.ts'
+import { RUN_SCHEMA_VERSION, effectiveStateSchemaVersion, readState, type RunState } from '../state.ts'
 import {
   BRIEF_SCHEMA_VERSION,
   assessmentPath,
@@ -12,7 +12,7 @@ import {
   renderBriefText,
   type DecisionBrief,
 } from '../brief.ts'
-import { adoptionGuardsRejection } from '../brief-core.ts'
+import { adoptionGuardsRejection, hasActiveAdoptDisposition } from '../brief-core.ts'
 import { GrammarError, isPlaceholderText } from '../document.ts'
 import { candidateDispositionProblem, decisionRows } from '../decisions.ts'
 import { asText, errorMessageOf } from '../value.ts'
@@ -79,11 +79,12 @@ export function briefBindingErrors(
   runDir: string,
   brief: DecisionBrief,
   digest: string,
-  options: { readonly optional?: boolean | undefined } = {},
+  options: { readonly optional?: boolean | undefined; readonly schemaVersion?: number | null | undefined } = {},
 ): string[] {
   const errors: string[] = []
   checkConfirmedDecisions(runDir, brief, errors)
-  const expectedBody = readRegion(renderBriefText(brief, digest))?.body ?? null
+  const checkExactBody = (options.schemaVersion ?? RUN_SCHEMA_VERSION) >= RUN_SCHEMA_VERSION
+  const expectedBody = checkExactBody ? (readRegion(renderBriefText(brief, digest))?.body ?? null) : null
   regionErrors(runDir, assessmentPath(runDir), 'ASSESSMENT.md', digest, errors, expectedBody, options.optional === true)
   const final = finalFile(runDir)
   if (!final.isFile && final.exists) {
@@ -122,7 +123,8 @@ function checkBriefInner(runDir: string): GateCheckResult {
   } catch (error) {
     return { ok: false, errors: [`state: ${errorMessageOf(error)}`] }
   }
-  if ((effectiveStateSchemaVersion(runDir, state) ?? 0) < BRIEF_SCHEMA_VERSION) {
+  const version = effectiveStateSchemaVersion(runDir, state) ?? 0
+  if (version < BRIEF_SCHEMA_VERSION) {
     return {
       ok: true,
       errors: [],
@@ -142,13 +144,15 @@ function checkBriefInner(runDir: string): GateCheckResult {
     const why = status.readiness.errors?.length ? `: ${status.readiness.errors.slice(0, 3).join('; ')}` : ''
     errors.push(`readiness not_ready${why}`)
   }
-  const guardRejection = adoptionGuardsRejection(runDir, state)
-  if (guardRejection) errors.push(guardRejection)
+  if (hasActiveAdoptDisposition(runDir)) {
+    const guardRejection = adoptionGuardsRejection(runDir, state)
+    if (guardRejection) errors.push(guardRejection)
+  }
   const dispositionProblem = candidateDispositionProblem(runDir)
   if (dispositionProblem) errors.push(dispositionProblem)
 
   const digest = status.digest ?? ''
-  errors.push(...briefBindingErrors(runDir, status.brief, digest))
+  errors.push(...briefBindingErrors(runDir, status.brief, digest, { schemaVersion: version }))
   const crossCheck = crossCheckBrief(runDir, status.brief, state)
   errors.push(...crossCheck.errors)
   const final = finalFile(runDir)
