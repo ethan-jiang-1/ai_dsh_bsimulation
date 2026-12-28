@@ -169,11 +169,11 @@ test('receipt-backed publishRun honors since_rerun invalidation marker timestamp
   process.env.DSH_HOME = home
   try {
     const runDir = caseWithSession()
+    writeFinal(runDir)
     mutateState(runDir, (state) => {
       state.phase = 'closed'
       state.status = 'closed_unpublished'
     })
-    writeFinal(runDir)
     const finalFile = path.join(runDir, 'deliverables/FINAL.md')
     const invalidatedAtMs = Date.parse('2026-12-21T12:00:00.000Z')
     const marker = path.join(runDir, 'logs', 'present.invalidated.json')

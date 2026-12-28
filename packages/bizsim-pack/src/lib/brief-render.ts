@@ -313,6 +313,28 @@ function syncRecordedDecisions(runDir: string, brief: ParsedBriefRecord): Parsed
   return { ...brief, provenance: { ...(brief.provenance ?? {}), decisions_recorded: merged } }
 }
 
+function readOpenBriefState(
+  runDir: string,
+  action: string,
+): { readonly ok: true; readonly state: ReturnType<typeof readState> } | { readonly ok: false; readonly errors: readonly string[] } {
+  let state
+  try {
+    state = readState(runDir)
+  } catch (error) {
+    return { ok: false, errors: [`state: ${errorMessageOf(error)}`] }
+  }
+  if (
+    state.phase === 'closed'
+    || state.status === 'blocked'
+    || state.status === 'superseded'
+    || state.status === 'accepted_working_view'
+    || state.status === 'closed_unpublished'
+  ) {
+    return { ok: false, errors: [`cannot ${action} on ${state.phase} (${state.status}) run`] }
+  }
+  return { ok: true, state }
+}
+
 /**
  * Render the brief into ASSESSMENT (required) and FINAL (when it exists).
  * Returns the digest and the files written; refuses before writing anything.
@@ -327,7 +349,9 @@ export function writeBrief(runDir: string, deps: { readonly rename?: RenameSyncF
     return { ok: false, errors: [errorMessageOf(error)] }
   }
   if (!brief || !raw) return { ok: false, errors: ['assessment/DECISION.json is missing'] }
-  const state = readState(runDir)
+  const open = readOpenBriefState(runDir, 'write brief')
+  if (!open.ok) return { ok: false, errors: [...open.errors] }
+  const { state } = open
   const schemaVersion = effectiveStateSchemaVersion(runDir, state) ?? 0
   if (schemaVersion < BRIEF_SCHEMA_VERSION) {
     return {
@@ -459,15 +483,8 @@ function syncHumanDecisionRecordSection(docText: string, runDir: string): { text
  * Caller must hold `withGuardedCaseLock`.
  */
 export function syncFinalSections(runDir: string): SyncFinalSectionsResult {
-  let state
-  try {
-    state = readState(runDir)
-  } catch (error) {
-    return { ok: false, errors: [`state: ${errorMessageOf(error)}`] }
-  }
-  if (state.phase === 'closed' || state.status === 'blocked' || state.status === 'superseded' || state.status === 'accepted_working_view' || state.status === 'closed_unpublished') {
-    return { ok: false, errors: [`cannot sync deliverables/FINAL.md on ${state.phase} (${state.status}) run`] }
-  }
+  const open = readOpenBriefState(runDir, 'sync deliverables/FINAL.md')
+  if (!open.ok) return open
   const disposition = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated'])
   if (!disposition) {
     return { ok: false, errors: ['cannot sync deliverables/FINAL.md: no H2 candidate_disposition recorded at reviewed or validated'] }

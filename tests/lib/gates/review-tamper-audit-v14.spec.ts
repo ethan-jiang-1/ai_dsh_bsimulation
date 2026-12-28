@@ -342,8 +342,9 @@ test('v14 publish enforces session_verified when log is readable while preservin
   const runDir = freshRun({ type: 'stress_test' })
   const wsDir = path.dirname(path.dirname(runDir))
   const sid = 'session-pub-v14-0001'
-  mutateState(runDir, (s) => { s.session_id = sid; s.phase = 'closed'; s.status = 'closed_unpublished'; s.basis_digest = 'c'.repeat(64) })
+  mutateState(runDir, (s) => { s.session_id = sid; s.basis_digest = 'c'.repeat(64) })
   writeFinal(runDir)
+  mutateState(runDir, (s) => { s.phase = 'closed'; s.status = 'closed_unpublished' })
   writePevLane(runDir, 'pev/a', 1, 'pass')
   const finalPath = path.join(runDir, 'deliverables/FINAL.md')
   appendPresentReceipt(runDir, makePresentReceipt({ sessionId: sid, seq: 10, callId: 'call-pub-1', caseDir: runDir, file: finalPath }))

@@ -12,7 +12,7 @@ import path from 'node:path'
 import { CASHFLOW_FORMULA_IDS, roundCashflow2 } from '../shared/methods/multi-period-cashflow.ts'
 import { parseStrictNumeric } from '../shared/what-if.ts'
 import type { SensitivityRow } from '../shared/contracts.ts'
-import { array, briefPath, readBrief, text, type DecisionBrief, type ParsedBriefRecord } from './brief-core.ts'
+import { BRIEF_SCHEMA, array, briefPath, readBrief, text, type DecisionBrief, type ParsedBriefRecord } from './brief-core.ts'
 import { comparisonSet, decisionRows, iterationNumber } from './decisions.ts'
 import { GrammarError } from './document.ts'
 import { headerValue, sectionTable } from './md.ts'
@@ -714,7 +714,13 @@ export function syncBriefFacts(runDir: string): SyncBriefFactsResult {
   if (version < 9) {
     return { ok: false, errors: [`run_schema_version ${state.run_schema_version ?? 'legacy'} does not support --sync-facts (requires v9+)`], updated: [] }
   }
-  if (state.phase === 'closed' || state.status === 'superseded') {
+  if (
+    state.phase === 'closed'
+    || state.status === 'blocked'
+    || state.status === 'superseded'
+    || state.status === 'accepted_working_view'
+    || state.status === 'closed_unpublished'
+  ) {
     return { ok: false, errors: [`cannot sync brief facts on ${state.phase} (${state.status}) run`], updated: [] }
   }
   const decisionFile = briefPath(runDir)
@@ -732,6 +738,17 @@ export function syncBriefFacts(runDir: string): SyncBriefFactsResult {
     return { ok: false, errors: [errorMessageOf(error)], updated: [] }
   }
   if (!raw) return { ok: false, errors: ['assessment/DECISION.json is missing'], updated: [] }
+  const rawSchema: unknown = raw.schema
+  if (rawSchema !== BRIEF_SCHEMA) {
+    const schemaLabel = typeof rawSchema === 'string'
+      ? rawSchema
+      : (rawSchema === undefined ? 'missing' : JSON.stringify(rawSchema))
+    return {
+      ok: false,
+      errors: [`assessment/DECISION.json schema must be "${BRIEF_SCHEMA}" (got "${schemaLabel}")`],
+      updated: [],
+    }
+  }
 
   const next: Record<string, unknown> = structuredClone(raw)
   const updated: string[] = []

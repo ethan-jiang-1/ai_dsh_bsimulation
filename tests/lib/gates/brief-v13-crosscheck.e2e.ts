@@ -2,7 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { REGION_END, REGION_START, writeBrief } from '../../../packages/bizsim-pack/src/lib/brief.ts'
+import { REGION_END, REGION_START, syncBriefFacts, writeBrief } from '../../../packages/bizsim-pack/src/lib/brief.ts'
 import { checkBrief } from '../../../packages/bizsim-pack/src/lib/gates/brief.ts'
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { runCashflowCalc } from '../../../packages/bizsim-pack/src/lib/methods/multi-period-cashflow.ts'
@@ -463,4 +463,39 @@ test('v12 run stays exempt from four-way brief cross-check', () => {
   const res = checkBrief(runDir)
   assert.equal(res.ok, true, res.errors.join('; '))
   assert.equal((res.crossCheck as { applied: boolean }).applied, false)
+})
+
+test('syncBriefFacts refuses blocked, terminal, and non-v1 brief schema leaving DECISION.json untouched', () => {
+  for (const patch of [
+    { label: 'blocked', apply: (s: ReturnType<typeof readState>) => { s.status = 'blocked' } },
+    { label: 'closed_unpublished', apply: (s: ReturnType<typeof readState>) => { s.phase = 'closed'; s.status = 'closed_unpublished' } },
+    { label: 'accepted_working_view', apply: (s: ReturnType<typeof readState>) => { s.phase = 'closed'; s.status = 'accepted_working_view' } },
+    { label: 'superseded', apply: (s: ReturnType<typeof readState>) => { s.status = 'superseded' } },
+  ]) {
+    const runDir = freshRun({ type: 'stress_test' })
+    writeAssessmentShell(runDir)
+    const briefPath = path.join(runDir, 'assessment/DECISION.json')
+    const brief = { schema: 'decision-brief/1', call: {}, provenance: {} }
+    fs.writeFileSync(briefPath, `${JSON.stringify(brief, null, 2)}\n`, 'utf8')
+    mutateState(runDir, patch.apply)
+    const before = fs.readFileSync(briefPath, 'utf8')
+    const res = syncBriefFacts(runDir)
+    assert.equal(res.ok, false, `${patch.label}: syncBriefFacts must refuse`)
+    assert.match(res.errors.join('; '), /cannot sync brief facts/)
+    assert.equal(fs.readFileSync(briefPath, 'utf8'), before, `${patch.label}: DECISION.json mutated`)
+  }
+
+  for (const badSchema of ['decision-brief/2', undefined] as const) {
+    const runDir = freshRun({ type: 'stress_test' })
+    writeAssessmentShell(runDir)
+    const briefPath = path.join(runDir, 'assessment/DECISION.json')
+    const brief: Record<string, unknown> = { call: {}, provenance: {} }
+    if (badSchema !== undefined) brief.schema = badSchema
+    fs.writeFileSync(briefPath, `${JSON.stringify(brief, null, 2)}\n`, 'utf8')
+    const before = fs.readFileSync(briefPath, 'utf8')
+    const res = syncBriefFacts(runDir)
+    assert.equal(res.ok, false, `schema=${String(badSchema)}: syncBriefFacts must refuse`)
+    assert.match(res.errors.join('; '), /decision-brief\/1/)
+    assert.equal(fs.readFileSync(briefPath, 'utf8'), before, `schema=${String(badSchema)}: DECISION.json mutated`)
+  }
 })

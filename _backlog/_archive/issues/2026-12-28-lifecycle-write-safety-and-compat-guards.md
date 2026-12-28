@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-28
 type: Task
+review: user
+reviewed: 2026-12-28
+reviewer: human:bowhead
+review_note: AC1: pack-id.spec.ts + compat.e2e.ts (unpinned accept-pack matches, name persisted, repeat exits 2); AC2: compat.e2e.ts + routes-adversarial.spec.ts (terminal-case refusal CLI + HTTP 400); AC3: compat.e2e.ts + commands-errors.spec.ts (zero-write status, v14-only manual drift); AC4: compat.e2e.ts + failure-rerun.e2e.ts (v14-only migrate-case manuals, <9 rerun skips DECISION.template.json); AC5: brief.e2e.ts + brief-v13-crosscheck.e2e.ts (writeBrief and syncBriefFacts refuse terminal/blocked and non-v1 schema zero-write).
 ---
 
 # Issue: 修复生命周期写动词安全守卫与历史兼容边界（Wave 2）
 
-> 来源调研：[_backlog/research/2026-12-28-output-schema-compat-and-legacy-audit/README.md](../research/2026-12-28-output-schema-compat-and-legacy-audit/README.md)
+> 来源调研：[_backlog/research/2026-12-28-output-schema-compat-and-legacy-audit/README.md](../../research/2026-12-28-output-schema-compat-and-legacy-audit/README.md)
 
 ## 问题与期望结果
 
@@ -77,3 +81,4 @@ Wave 1（commit `8b17571a`、`a9b98446`）已完成并归档；人类负责人 `
 ## 落地关联
 
 - change: `pack-compat-and-lifecycle-write-safety` (archived 2026-12-28)
+- change: `brief-write-terminal-and-schema-guards` (archived 2026-12-28)

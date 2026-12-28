@@ -93,12 +93,18 @@ export function syncEvidenceHeaders(runDir: string): void {
       && fs.existsSync(path.join(runDir, 'assessment/DECISION.json'))
       && text.includes(REGION_START)
     ) {
-      if (state.phase !== 'closed' && state.status !== 'superseded') {
+      if (
+        state.phase !== 'closed'
+        && state.status !== 'blocked'
+        && state.status !== 'superseded'
+        && state.status !== 'accepted_working_view'
+        && state.status !== 'closed_unpublished'
+      ) {
         const synced = syncBriefFacts(runDir)
         if (!synced.ok) throw new Error(`syncEvidenceHeaders syncBriefFacts: ${synced.errors.join('; ')}`)
+        const res = writeBrief(runDir)
+        if (!res.ok) throw new Error(`syncEvidenceHeaders writeBrief: ${res.errors.join('; ')}`)
       }
-      const res = writeBrief(runDir)
-      if (!res.ok) throw new Error(`syncEvidenceHeaders writeBrief: ${res.errors.join('; ')}`)
     }
   }
   const pevA = path.join(runDir, 'pev/a')

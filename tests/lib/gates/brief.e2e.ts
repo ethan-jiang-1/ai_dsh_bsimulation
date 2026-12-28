@@ -831,3 +831,33 @@ test('validateBrief rejects object change effect, empty against rows, and stale 
   }).errors.join('; ')
   assert.match(staleErrors, /provenance\.source_iteration/)
 })
+
+test('writeBrief refuses terminal and blocked runs leaving brief files byte-identical', () => {
+  const cases: Array<{ label: string; phase: 'closed' | 'reviewed'; status: 'closed_unpublished' | 'accepted_working_view' | 'blocked' | 'superseded' }> = [
+    { label: 'closed_unpublished', phase: 'closed', status: 'closed_unpublished' },
+    { label: 'accepted_working_view', phase: 'closed', status: 'accepted_working_view' },
+    { label: 'blocked', phase: 'reviewed', status: 'blocked' },
+    { label: 'superseded', phase: 'reviewed', status: 'superseded' },
+  ]
+  for (const item of cases) {
+    const runDir = assessedRun('decision_review')
+    writeFinal(runDir)
+    mutateState(runDir, (s) => {
+      s.phase = item.phase
+      s.status = item.status
+    })
+    const assessmentPath = path.join(runDir, 'assessment/ASSESSMENT.md')
+    const finalPath = path.join(runDir, 'deliverables/FINAL.md')
+    const decisionPath = path.join(runDir, 'assessment/DECISION.json')
+    const beforeAssessment = fs.readFileSync(assessmentPath, 'utf8')
+    const beforeFinal = fs.readFileSync(finalPath, 'utf8')
+    const beforeDecision = fs.readFileSync(decisionPath, 'utf8')
+
+    const res = writeBrief(runDir)
+    assert.equal(res.ok, false, `${item.label}: writeBrief must refuse`)
+    assert.match(res.errors.join('; '), new RegExp(item.status))
+    assert.equal(fs.readFileSync(assessmentPath, 'utf8'), beforeAssessment, `${item.label}: ASSESSMENT.md mutated`)
+    assert.equal(fs.readFileSync(finalPath, 'utf8'), beforeFinal, `${item.label}: FINAL.md mutated`)
+    assert.equal(fs.readFileSync(decisionPath, 'utf8'), beforeDecision, `${item.label}: DECISION.json mutated`)
+  }
+})
