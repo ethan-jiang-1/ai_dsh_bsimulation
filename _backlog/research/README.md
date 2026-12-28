@@ -91,7 +91,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-28-what-and-eval-round2-root-remediation/](2026-12-28-what-and-eval-round2-root-remediation/README.md) | 第一轮采纳（Wave 1–4）归档后，为何真模型 organic eval 仍仅 6/21（28.6%、4/7 切片 0/3）、1,195 个历史 Bug 背后的五大结构性虫窝未断血、B 桶流程机器仍自产 35.4% 近期 Bug 且 141K 测试仅净减 0.5%？如何对照 06-what-and-eval-not-how 与 Matt Pocock 体系做根本性改观而非继续补丁叠层？ | 用户委托（2026-12-28） | 3 |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 

@@ -5,7 +5,7 @@ intent: 在第一轮（Wave 1–4）基础上剥洋葱深挖至根因层，正�
 
 # `06-what-and-eval-not-how` 二轮剥洋葱：关停五大 Bug 工厂与根本改观蓝图
 
-> 定位：本文件是第二轮 `调研中` 深挖的综合定案稿，**绝不重复**已归档第一轮（[2026-12-28-what-and-eval-not-how-paradigm-shift](../../_archive/research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md)）的已落项。所有数字、源码坐标与 transcript 证据均汇总于配套台账：[2026-12-28-wave2-eval-autopsy-and-bug-factories.md](2026-12-28-wave2-eval-autopsy-and-bug-factories.md)。本轮未修改任何产品代码、测试、`openspec/`、`docs/` 或 `vendor/dsh/`。
+> 定位：本文件是第二轮 `调研中` 深挖的综合定案稿，**绝不重复**已归档第一轮（[2026-12-28-what-and-eval-not-how-paradigm-shift](../2026-12-28-what-and-eval-not-how-paradigm-shift/README.md)）的已落项。所有数字、源码坐标与 transcript 证据均汇总于配套台账：[2026-12-28-wave2-eval-autopsy-and-bug-factories.md](2026-12-28-wave2-eval-autopsy-and-bug-factories.md)。本轮未修改任何产品代码、测试、`openspec/`、`docs/` 或 `vendor/dsh/`。
 
 ## 0. 一句话总判断与第一轮 → 第二轮“剥洋葱”差量
 

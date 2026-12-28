@@ -6,7 +6,7 @@ intent: 记录 HEAD（feaf4a77）在一轮 Wave 1–4 归档后的四组一手�
 # Wave 2 真模型 Eval 尸检、五大 Bug 工厂与二轮源码法医台账（HEAD `feaf4a77`）
 
 > 基线：`feaf4a77`（`2026-12-28`，第一轮 Wave 1–4 全部归档之后）。所有路径与行号均基于当前 `HEAD` 源码、`runtime/evals/` 原始报告/transcript、`probes/analyze/defect-families.json`、`_backlog/_archive/escape-stats.json`、`_backlog/_archive/bugs/BUG-1151..1215` 与 `~/mattpocock-skills/` 只读实测。
-> 配套活文档：[what-and-eval-round2-root-remediation.md](what-and-eval-round2-root-remediation.md)；第一轮已归档研究：[2026-12-28-what-and-eval-not-how-paradigm-shift](../../_archive/research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md)。
+> 配套活文档：[what-and-eval-round2-root-remediation.md](what-and-eval-round2-root-remediation.md)；第一轮已归档研究：[2026-12-28-what-and-eval-not-how-paradigm-shift](../2026-12-28-what-and-eval-not-how-paradigm-shift/README.md)。
 
 ## 1. Wave 2 真模型 `organic` Eval（`6/21 = 28.57%`, `pass^3 = 1/7`）逐片尸检
 

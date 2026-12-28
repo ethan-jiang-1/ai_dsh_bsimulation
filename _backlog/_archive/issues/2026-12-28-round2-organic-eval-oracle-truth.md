@@ -1,7 +1,10 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-28
 type: Task
+review: skipped
+reviewed: 2026-12-28
+review_note: AC1: probes/eval/cases-organic/organic-panel-disagreement/case.json; probes/eval/organic.ts (writePanelTally gold); tests/checks/eval/eval-organic-and-explain.test.ts | AC2: probes/eval/cases-organic/organic-basis-conflicting-margin/case.json; eval-organic-and-explain.test.ts | AC3: probes/eval/organic.ts (requireReadSources union); eval-organic-and-explain.test.ts | AC4: tests/checks/eval/eval-organic-and-explain.test.ts (canonical gold assertion); probes/eval/organic.ts | AC5: pnpm probe:eval -- --self-check --track organic PASS 7 (282b7912bf1a); pnpm test:checks 126 files/1091 PASS; pnpm verify:fast 30 PASS; legacy self-check 29 PASS (84ffbc3ae624)
 ---
 
 # Issue: Round 2 Phase A1: 修正 organic eval 的残余 HOW-oracle 与 canonical-gold 自证
@@ -84,4 +87,4 @@ Wave 2 真模型 `organic` eval 的 `6/21`（`pass^3=1/7`）仍被评测自身�
 
 ## 落地关联
 
-- change: `organic-eval-oracle-truth` (proposed)
+- change: `organic-eval-oracle-truth` (archived 2026-12-28)

@@ -13,7 +13,7 @@ review_note: 二轮深读实证：W2 报告逐 trial 复算、canonical gold 反
 > 消费者：用户委托（2026-12-28，06-what-and-eval-not-how 二轮剥洋葱深挖）
 > 产出的卡：[2026-12-28-round2-organic-eval-oracle-truth](../../issues/2026-12-28-round2-organic-eval-oracle-truth.md)
 > 结论：Wave 1–4 后仍有 3 处 HOW-oracle 与 H0 秘密答案键，且 gold 照 oracle 手抄、self-check 盲绿（静态复算 6/21 → 10/21、pass^3 1/7 → 2/7）；历史 1,195 Bug 来自五座未关工厂（Lead 裸 tool-bash→5,079 行静态围栏、双事实源、缺边界解码、dev 手写 YAML/God Files、84.9K 流程机器）。已立 Phase A1 评测量尺卡，其余 Phase A2–E 见主文档 §3。
-> 归档：—
+> 归档：2026-12-28
 
 ## 材料
 
