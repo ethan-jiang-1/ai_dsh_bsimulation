@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts'
 import { bsim, initViaCli, reviewedViaCli, runCliInProcess, writeCandidate } from '../../helpers/run.ts'
 import { comparisonSet } from '../../../packages/bizsim-pack/src/lib/decisions.ts'
@@ -90,6 +90,13 @@ test('rerun is refused on a legacy run and outside the material phases', async (
   const early = await runCliInProcess(['rerun', intake, '--reason', 'too early'])
   assert.equal(early.status, 2)
   assert.match(early.stderr, /simulated\|reviewed\|validated/)
+
+  const v8 = atSimulated()
+  mutateState(v8, (s) => { s.run_schema_version = 8 })
+  fs.rmSync(path.join(v8, 'assessment/DECISION.template.json'), { force: true })
+  const v8Res = await runCliInProcess(['rerun', v8, '--reason', 'v8 material update'])
+  assert.equal(v8Res.status, 0, v8Res.stderr)
+  assert.equal(fs.existsSync(path.join(v8, 'assessment/DECISION.template.json')), false, 'v8 rerun must not inject v9+ DECISION.template.json')
 })
 
 test('a material rerun starts a fresh comparison round', async () => {

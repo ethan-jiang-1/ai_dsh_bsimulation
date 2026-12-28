@@ -107,6 +107,12 @@ export function acceptPackForRun(runDir: string): RunState {
     if (!isSupportedSchema(version)) {
       throw codedError('unsupported-schema', unsupportedSchemaError(version))
     }
+    if (state.phase === 'closed' || state.status === 'superseded') {
+      throw codedError(
+        'terminal-case',
+        `terminal case (${state.phase}/${state.status}) cannot accept a pack update`,
+      )
+    }
     const comparison = compareAgentPack(state.agent_pack, current, state.pack_accept)
     if (comparison.status === 'match') {
       throw codedError(
@@ -123,6 +129,7 @@ export function acceptPackForRun(runDir: string): RunState {
     const at = nowIso()
     return mutateStateWithAudit(runDir, (draft) => {
       draft.pack_accept = {
+        name: current.name,
         digest: current.digest,
         behavior_digest: current.behaviorDigest,
         assets_digest: current.assetsDigest,

@@ -111,6 +111,7 @@ export interface AgentPackState {
 }
 
 export interface PackAcceptRecord {
+  readonly name?: string | undefined
   readonly version?: string | undefined
   readonly digest: string
   readonly behavior_digest?: string | undefined

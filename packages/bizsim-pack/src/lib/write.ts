@@ -297,7 +297,10 @@ export function rotateRunIterationDirs(
   oldIteration: number | string,
   dirs: readonly string[],
   templateRoot: string,
-  options: { readonly snapshotFiles?: readonly string[] | undefined } = {},
+  options: {
+    readonly snapshotFiles?: readonly string[] | undefined
+    readonly skipTemplateFiles?: readonly string[] | undefined
+  } = {},
 ): { history: ContainedPath; undo: () => void } {
   const historyRel = `history/iter-${oldIteration}`
   const history = assertRealPath(runDir, historyRel, { label: 'rerun history' }).target
@@ -412,12 +415,21 @@ export function rotateRunIterationDirs(
       snapshotCopied.push(rel)
       fs.copyFileSync(path.join(runDir, rel), dst)
     }
+    const skipTemplates = new Set(options.skipTemplateFiles ?? [])
     for (const name of dirs) {
       const source = path.join(templateRoot, name)
       if (!fs.existsSync(source)) continue
       // Record before cpSync so undo() removes partial output if copying throws mid-directory (BUG-1005).
       copied.push(name)
-      fs.cpSync(source, path.join(runDir, name), { recursive: true, force: true })
+      fs.cpSync(source, path.join(runDir, name), {
+        recursive: true,
+        force: true,
+        ...(skipTemplates.size > 0
+          ? {
+            filter: (entry: string): boolean => !skipTemplates.has(path.relative(templateRoot, entry).replaceAll(path.sep, '/')),
+          }
+          : {}),
+      })
     }
   } catch (error) {
     undo()

@@ -1244,4 +1244,20 @@ test('domain refusals carry stable .code values and routes map them without rege
   assert.equal(badSchema.status, 400)
   assert.equal(badSchema.json?.code, 'accept-pack-refused')
   assert.equal(badSchema.json?.error, 'case schema version is outside this pack\'s supported range')
+
+  const closedRun = path.join(runs, 'case-closed-term')
+  initRun({ runDir: closedRun, bpPath: BP, runType: 'decision_review' })
+  mutateState(closedRun, (draft) => {
+    draft.phase = 'closed'
+    draft.status = 'closed_unpublished'
+    if (draft.agent_pack) (draft.agent_pack as { behaviorDigest: string | null }).behaviorDigest = 'e'.repeat(64)
+  })
+  checkCode(() => acceptPackForRun(closedRun), 'terminal-case', /terminal/)
+  const closedResp = await callRoute(routes, '/bizsim/case/accept-pack', {
+    method: 'POST',
+    body: { run: closedRun },
+  })
+  assert.equal(closedResp.status, 400)
+  assert.equal(closedResp.json?.code, 'accept-pack-refused')
+  assert.equal(closedResp.json?.error, 'terminal case cannot accept a pack update')
 })

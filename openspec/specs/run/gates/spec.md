@@ -108,7 +108,7 @@ before reading receipts, and any publish refusal SHALL append a
 
 ### Requirement: A current-schema case requires the decision brief
 
-A current-schema case SHALL require `assessment/DECISION.json` from `simulated` onward and `## Decision brief` at `final` (unreadable/non-object JSON fails as unreadable). On `v13+`, `checkBrief` runs four-way cross-check against `basis.json`, scenarios (`conditional_refs` on `v13+` only), `panel/verdicts/*.json`, and PEV findings. On `v12+`, `required`+`missing` coverage requires dated `revisit: YYYY-MM-DD`; corrupt `state.json` fails `panel` closed.
+A current-schema case (current `run_schema_version` (v14)) SHALL require `assessment/DECISION.json` from `simulated` onward and `## Decision brief` at `final` (unreadable/non-object JSON fails as unreadable). On `v13+`, `checkBrief` runs four-way cross-check against `basis.json`, scenarios (`conditional_refs` on `v13+` only), `panel/verdicts/*.json`, and PEV findings. On `v12+`, `required`+`missing` coverage requires dated `revisit: YYYY-MM-DD`; corrupt `state.json` fails `panel` closed.
 
 #### Scenario: Current-schema brief presence and unreadable-vs-missing distinction
 

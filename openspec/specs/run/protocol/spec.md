@@ -139,7 +139,7 @@ Public research SHALL run only from plain-object `research/plan.json` (`status: 
 
 ### Requirement: Case compass, entry skill, and bounded entry are derived from state
 
-`CURRENT.md` SHALL derive deterministically from `state.json` (route/posture-aware, byte-identical), resolving schema version from `state.json` with `RUN_RECORD.md` fallback and treating unversioned runs as v0 (never defaulting to current schema) across compass, gate selection, and projections. Entry skill resolution SHALL map every reachable state to its Lead skill, and `AGENTS.md` SHALL stay within its byte budget.
+`CURRENT.md` SHALL derive deterministically from `state.json` using explicit schema resolution (`v0` when unversioned). `bsim status` SHALL lock and rewrite `CURRENT.md` only on supported, non-terminal (`phase != closed`, `status != superseded`), pack-matched or pack-accepted cases, and SHALL check manual drift only on active current-schema runs. Entry skill resolution maps every reachable state to a shipped skill.
 
 #### Scenario: Compass derivation, entry skill resolution, and bounded router stay aligned
 
@@ -148,8 +148,13 @@ Public research SHALL run only from plain-object `research/plan.json` (`status: 
 
 #### Scenario: Unversioned and record-fallback runs resolve explicit schema versions without defaulting to current
 
-- **WHEN** an unversioned run (no `run_schema_version` in `state.json` or `RUN_RECORD.md`) or a state missing `run_schema_version` whose `RUN_RECORD.md` declares `v11` derives next gates or builds a projection
-- **THEN** the unversioned run receives `v0` gates (omitting `brief`, `plan`, `record`, and `frame`), and the record-fallback run resolves to `v11`
+- **WHEN** an unversioned run or a state missing `run_schema_version` whose `RUN_RECORD.md` declares `v11` derives next gates or builds a projection
+- **THEN** the unversioned run receives `v0` gates and the record-fallback run resolves to `v11`
+
+#### Scenario: bsim status performs zero writes on terminal, drifted, unpinned, or out-of-range cases
+
+- **WHEN** `bsim status` runs on a `closed`, `superseded`, mismatched, unpinned, or unsupported-schema case versus a healthy matched active case
+- **THEN** the former leaves `CURRENT.md` untouched without taking `.bsim.lock`, emits no manual drift warning on `<14` cases, and the healthy active case refreshes `CURRENT.md`
 
 ### Requirement: A case records its delivery language
 

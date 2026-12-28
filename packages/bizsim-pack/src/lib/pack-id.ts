@@ -218,7 +218,7 @@ function caseDigest(recorded: RecordedPackIdentity, current: PackIdentity): {
 
 function acceptedMatches(
   accepted: AcceptedPackRecord | null | undefined,
-  recorded: RecordedPackIdentity,
+  recorded: RecordedPackIdentity | null | undefined,
   current: PackIdentity,
 ): boolean {
   if (!accepted) return false
@@ -230,7 +230,7 @@ function acceptedMatches(
   if (accepted.assets_digest !== undefined && (accepted.assets_digest ?? null) !== (current.assetsDigest || null)) {
     return false
   }
-  if (recorded.behaviorDigest) {
+  if (recorded?.behaviorDigest) {
     if (accepted.behavior_digest !== undefined) {
       return accepted.behavior_digest === current.behaviorDigest
     }
@@ -249,7 +249,12 @@ export function compareAgentPack(
   current: PackIdentity = packIdentity(),
   accepted: AcceptedPackRecord | null | undefined = null,
 ): CompareAgentPackResult {
-  if (!recorded) return { status: 'unpinned', current }
+  if (!recorded) {
+    if (acceptedMatches(accepted, null, current)) {
+      return { status: 'accepted', recorded: {}, current, accepted: accepted ?? {}, digest: 'full' }
+    }
+    return { status: 'unpinned', current }
+  }
   const digest = caseDigest(recorded, current)
   // Identity is the whole tuple: name, version, behavior digest, asset digest.
   // A behaviour match alone let a renamed or asset-swapped pack pass.
@@ -272,11 +277,10 @@ export function describeAgentPack(result: CompareAgentPackResult): string | null
     return `agent pack is unpinned (legacy run); current ${b.name}@${b.version}`
   }
   const a = result.recorded
-  const recName = a.name ?? 'unknown'
-  const recVersion = a.version ?? 'unknown'
+  const recLabel = !a.name && !a.version ? 'unpinned' : `${a.name ?? 'unknown'}@${a.version ?? 'unknown'}`
   const short = (value: unknown): string => (typeof value === 'string' ? value.slice(0, 12) : 'missing')
   if (result.status === 'accepted') {
-    return `agent pack accepted: case ${recName}@${recVersion}, current ${b.name}@${b.version} (${short(result.accepted.digest ?? b.digest)}); writes continue under the accepted identity`
+    return `agent pack accepted: case ${recLabel}, current ${b.name}@${b.version} (${short(result.accepted.digest ?? b.digest)}); writes continue under the accepted identity`
   }
-  return `agent pack mismatch: case ${recName}@${recVersion} (${short(a.behaviorDigest ?? a.digest)}), current ${b.name}@${b.version} (${short(b.behaviorDigest)}); run bsim accept-pack <case> (or installed CLI scripts/bsim/cli.mjs accept-pack <case>) to continue under this pack, or install the case's pack`
+  return `agent pack mismatch: case ${recLabel} (${short(a.behaviorDigest ?? a.digest)}), current ${b.name}@${b.version} (${short(b.behaviorDigest)}); run bsim accept-pack <case> (or installed CLI scripts/bsim/cli.mjs accept-pack <case>) to continue under this pack, or install the case's pack`
 }

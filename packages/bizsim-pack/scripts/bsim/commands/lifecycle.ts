@@ -2,7 +2,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { optionalText, requireDir, requireText, statusOf, validateFlags, type CliCommand } from '../args.ts'
 import { caseFiles } from '../../../src/lib/read.ts'
+import { isSupportedSchema } from '../../../src/lib/compat.ts'
 import { assertAgentPack, checkAgentPack } from '../../../src/lib/gates/agent-pack.ts'
+import { compareAgentPack, packIdentity } from '../../../src/lib/pack-id.ts'
 import { basisDigest } from '../../../src/lib/digest.ts'
 import { initRun } from '../../../src/lib/init.ts'
 import { appendCheckLog, checkAppend, pendingBlockRequest } from '../../../src/lib/ledger.ts'
@@ -10,13 +12,13 @@ import { latestDecision, reviewRouteProblem } from '../../../src/lib/decisions.t
 import { traceSummaryDocument } from '../../../src/lib/trace.ts'
 import { describeManualDrift } from '../../../src/lib/manual.ts'
 import { publishRun } from '../../../src/lib/publish.ts'
-import { PHASES, isTransitionAllowed, mutateStateWithAudit, readState, withLock, writeCurrent, type RunState } from '../../../src/lib/state.ts'
+import { PHASES, RUN_SCHEMA_VERSION, effectiveStateSchemaVersion, isTransitionAllowed, mutateStateWithAudit, readState, withLock, writeCurrent, type RunState } from '../../../src/lib/state.ts'
 import { getSharedSimulationMethod } from '../../../src/shared/methods/registry.ts'
 import { DEFAULT_SIMULATION_METHOD } from '../../../src/shared/methods/types.ts'
 import { postureFromSettings, readRunSettingsResult, resolveDeliveryLanguage, runSettingsPath } from '../../../src/lib/run-settings.ts'
 import { phaseGates, runGates } from '../../../src/lib/check.ts'
 import { runSchemaVersion } from '../../../src/lib/gates/read-state.ts'
-import { packRoot } from '../../../src/lib/paths.ts'
+import { archivedReplacementHint, packRoot } from '../../../src/lib/paths.ts'
 import { errorCodeOf, errorMessageOf } from '../../../src/lib/value.ts'
 import {
   assertCaseSlug,
@@ -26,6 +28,7 @@ import {
   writeRunSetMarker,
 } from '../../../src/lib/case-create.ts'
 import { assertNoLegacyCasesEnv, assertWorkspace, runSetDir } from '../workspace.ts'
+import { isDirectoryPath } from '../../../src/lib/workspace.ts'
 import { assertContainedInbox, assertSafeTextBpBuffer } from '../../../src/lib/ingest.ts'
 
 /** CLI command for `bsim init ...`. */
@@ -154,20 +157,38 @@ export const status = {
   run({ positional, flags }) {
     validateFlags(flags, status.flags)
     const runDir = requireDir(positional[1])
-    // Serialize with advance: a status that reads state before a commit and
-    // writes CURRENT after it would publish a stale phase.
-    const state = withLock(runDir, () => {
-      const current = readState(runDir)
-      writeCurrent(runDir, current)
-      return current
-    })
+    // Preserve withLock's not-a-run contract for missing or non-directory paths
+    // before reading state.json unlocked (BUG-778).
+    if (!isDirectoryPath(runDir)) {
+      const archived = archivedReplacementHint(runDir)
+      if (archived) throw new Error(archived)
+      throw new Error(`not a run directory: ${runDir} (state.json and RUN_RECORD.md required)`)
+    }
+    // Inspect unlocked first: terminal, out-of-range, unpinned, or drifted runs
+    // must stay strictly zero-write (no lock file, no CURRENT.md rewrite).
+    const initial = readState(runDir)
+    const effectiveVersion = effectiveStateSchemaVersion(runDir, initial) ?? 0
+    const isTerminal = initial.phase === 'closed' || initial.status === 'superseded'
+    const packMatch = compareAgentPack(initial.agent_pack, packIdentity(), initial.pack_accept)
+    const canRefreshCompass = isSupportedSchema(effectiveVersion)
+      && !isTerminal
+      && (packMatch.status === 'match' || packMatch.status === 'accepted')
+    // Serialize with advance on active matched/accepted runs so CURRENT.md never
+    // publishes a stale snapshot over a concurrent commit.
+    const state = canRefreshCompass
+      ? withLock(runDir, () => {
+        const current = readState(runDir)
+        writeCurrent(runDir, current)
+        return current
+      })
+      : initial
     const pack = checkAgentPack(runDir)
     if (!pack.ok) {
       for (const error of pack.errors) process.stderr.write(`bsim: ${error}\n`)
     } else if (pack.note) {
       process.stderr.write(`bsim: ${pack.note}\n`)
     }
-    if (state.phase !== 'closed') {
+    if (!isTerminal && effectiveVersion === RUN_SCHEMA_VERSION) {
       const drift = describeManualDrift(runDir)
       if (drift) process.stderr.write(`bsim: ${drift}\n`)
     }

@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { compareAgentPack, packIdentity, shippedFiles } from '../../../packages/bizsim-pack/src/lib/pack-id.ts'
+import { compareAgentPack, describeAgentPack, packIdentity, shippedFiles } from '../../../packages/bizsim-pack/src/lib/pack-id.ts'
 
 const PACK = path.resolve(fileURLToPath(new URL('../../..', import.meta.url)), 'packages/bizsim-pack')
 
@@ -226,4 +226,31 @@ test('compareAgentPack applies the same identity tuple rule before and after acc
     compareAgentPack(recorded, { ...cur, version: '9.9.9' }, accepted).status,
     'mismatch',
   )
+})
+
+test('compareAgentPack matches accepted identity for unpinned cases and formats unpinned labels cleanly', () => {
+  const cur = packIdentity()
+  const accepted = {
+    name: cur.name,
+    version: cur.version,
+    digest: cur.digest,
+    behavior_digest: cur.behaviorDigest,
+    assets_digest: cur.assetsDigest,
+  }
+  const matched = compareAgentPack(undefined, cur, accepted)
+  assert.equal(matched.status, 'accepted')
+  assert.equal(compareAgentPack(undefined, cur, { ...accepted, digest: '0'.repeat(64) }).status, 'unpinned')
+  assert.equal(compareAgentPack(undefined, cur, null).status, 'unpinned')
+
+  const line = describeAgentPack(matched) ?? ''
+  assert.match(line, /agent pack accepted: case unpinned/)
+  assert.doesNotMatch(line, /unknown@unknown/)
+  const mismatchMissing = describeAgentPack({
+    status: 'mismatch',
+    recorded: {},
+    current: cur,
+    digest: 'full',
+  }) ?? ''
+  assert.match(mismatchMissing, /case unpinned/)
+  assert.doesNotMatch(mismatchMissing, /unknown@unknown/)
 })

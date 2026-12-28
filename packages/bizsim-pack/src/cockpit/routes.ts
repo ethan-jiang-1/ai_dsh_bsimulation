@@ -730,6 +730,7 @@ const ACCEPT_PACK_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   'pack-already-matched': 'case already matches the running pack',
   'pack-already-accepted': 'case already accepted the running pack',
   'unsupported-schema': 'case schema version is outside this pack\'s supported range',
+  'terminal-case': 'terminal case cannot accept a pack update',
 }
 
 function mappedMessage(table: Readonly<Record<string, string>>, code: string | undefined): string | undefined {

@@ -24,7 +24,8 @@ export const rerun = {
     assertAgentPack(runDir)
     return withLock(runDir, () => {
       const state = readState(runDir)
-      if ((effectiveStateSchemaVersion(runDir, state) ?? 0) < 4) {
+      const version = effectiveStateSchemaVersion(runDir, state) ?? 0
+      if (version < 4) {
         throw new Error('rerun requires a v4+ run; start a new run for a legacy bundle')
       }
       if (!['simulated', 'reviewed', 'validated'].includes(state.phase)) {
@@ -43,6 +44,7 @@ export const rerun = {
       const askInvalidation = prepareAskEvidenceInvalidation(runDir, state.session_id, old)
       const rotation = rotateRunIterationDirs(runDir, old, ARCHIVE_DIRS, templateDir(), {
         snapshotFiles: ['basis/basis.json', 'basis/sources.json'],
+        ...(version < 9 ? { skipTemplateFiles: ['assessment/DECISION.template.json'] } : {}),
       })
       let next
       try {

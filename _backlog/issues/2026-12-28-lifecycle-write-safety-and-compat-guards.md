@@ -73,3 +73,7 @@ Wave 1（commit `8b17571a`、`a9b98446`）已完成并归档；人类负责人 `
 - why_this_many: 按 OpenSpec 能力边界拆为两步：先修 pack 兼容与生命周期命令写守卫（`run/lifecycle` + `run/protocol`），再修简报写入口终态/阻塞态与 schema 守卫（`artifacts/decision-brief`）
 - not_split_because: 同一变更内相关守卫共享测试夹具与契约边界，避免碎片化
 - landing_order: 1. pack-compat-and-lifecycle-write-safety -> 2. brief-write-terminal-and-schema-guards
+
+## 落地关联
+
+- change: `pack-compat-and-lifecycle-write-safety` (archived 2026-12-28)

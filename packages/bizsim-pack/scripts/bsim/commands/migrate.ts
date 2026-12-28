@@ -22,7 +22,7 @@ import { scanFences } from '../../../src/lib/document.ts'
 import { sectionBody } from '../../../src/lib/md.ts'
 import { declaredRecordVersion } from '../../../src/lib/gates/record.ts'
 import { caseFiles, isArtifactReadError } from '../../../src/lib/read.ts'
-import { nowIso, readState, writeCurrent, writeStateAtomic } from '../../../src/lib/state.ts'
+import { RUN_SCHEMA_VERSION, effectiveStateSchemaVersion, nowIso, readState, writeCurrent, writeStateAtomic } from '../../../src/lib/state.ts'
 import { writeAtomic } from '../../../src/lib/write.ts'
 
 const SKIP = new Set(['state.json', 'RUN.md', 'RUN_RECORD.md', 'CURRENT.md', '.bsim.lock'])
@@ -107,13 +107,16 @@ export const migrateCase = {
             for (const name of ['RUN.md', 'RUN_RECORD.md']) {
               copyKernelFile(path.join(templateDir(), name), path.join(staging, name))
             }
-            for (const name of MANUAL_FILES) {
-              const from = path.join(packRoot(), 'scaffold', name)
-              if (pathExists(from)) copyKernelFile(from, path.join(staging, name))
-            }
-            if (pathExists(path.join(staging, 'reference/PHASES.md'))) {
-              for (const name of referenceFiles()) {
-                copyKernelFile(path.join(templateDir(), 'reference', name), path.join(staging, 'reference', name))
+            const sourceVersion = effectiveStateSchemaVersion(rawSource, state)
+            if (sourceVersion === RUN_SCHEMA_VERSION) {
+              for (const name of MANUAL_FILES) {
+                const from = path.join(packRoot(), 'scaffold', name)
+                if (pathExists(from)) copyKernelFile(from, path.join(staging, name))
+              }
+              if (pathExists(path.join(staging, 'reference/PHASES.md'))) {
+                for (const name of referenceFiles()) {
+                  copyKernelFile(path.join(templateDir(), 'reference', name), path.join(staging, 'reference', name))
+                }
               }
             }
             writeRunCli(staging)
