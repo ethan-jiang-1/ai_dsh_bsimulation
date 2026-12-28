@@ -66,6 +66,7 @@
 | [2026-12-28-schema-version-and-digest-compat](2026-12-28-schema-version-and-digest-compat/proposal.md) | 2026-12-28 | artifacts/basis, run/protocol | 0 | 3 | 0 | Changing `canonicalLedger` from `JSON.stringify` to `stableStringify` without bumping `basis_digest_version` broke `basis_digest` verification across… | — |
 | [2026-12-28-test-replace-dont-layer-retirement](2026-12-28-test-replace-dont-layer-retirement/proposal.md) | 2026-12-28 | — | 0 | 0 | 0 | 20,000+ LOC of legacy cockpit contract tests (18 files, `21,007` LOC) rely on retired `client-hooks.ts` (monkey-patching React 19 private `__CLIENT_I… | R-063 |
 | [2026-12-29-eval-pending-ask-terminal](2026-12-29-eval-pending-ask-terminal/proposal.md) | 2026-12-29 | — | 0 | 0 | 0 | A1 之后 W2 的 11 个残余失败里 **8 个 `wallMs > 180s`**：**7 个停在未回答的 `ask_user_question`**（`h0-frame` / `basis_authorize` / `deck`），1 个停在 `wait_agent`；报告只标了 2 个 … | — |
+| [2026-12-29-public-seam-cli](2026-12-29-public-seam-cli/proposal.md) | 2026-12-29 | artifacts/basis, run/gates | 1 | 2 | 0 | 第一张卡 `round3-unanswered-ask` 之后，W2 残余失败里还剩一组「Lead 的公开 seam 不回答 WHAT」的真实根因：`bsim check` 默认文本输出只打 `FAIL` + errors，不调 `deriveGateHints()`（`scripts/bsim/… | — |
 
 ## Sealed epochs
 
