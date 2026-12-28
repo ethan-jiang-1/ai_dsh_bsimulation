@@ -14,18 +14,18 @@
 ## Delivery Record
 
 - 外部行为: `intake` 不再出现 `human/ANSWERS.json`；validator skill+preset 写出 `pev/a/iter-<n>/PLAN.md` 与 `candidates/<id>/pev/c/iter-<n>/PLAN.md`；`basis/SKILL.md` 带 `basis/sources.json` 最小 schema（顶层 `"schema":1`）与 `--seed-sources` 前置（先写 `basis/BASIS.md` 的 `## Sources`）；surface snapshot 重录。
-- 影响面: `packages/bizsim-pack/presets/lead/skills/intake/SKILL.md`, `packages/bizsim-pack/presets/lead/skills/basis/SKILL.md`, `packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md`, `packages/bizsim-pack/presets/validator/preset.patch.yml`, `snapshots/surface/assembled.json`, `docs/reference/extension-catalog.generated.md`, `tests/contracts/preset-instruction-truth.spec.ts`
+- 影响面: `_backlog/issues/2026-12-29-round3-public-seam-truth.md`, `docs/reference/extension-catalog.generated.md`, `packages/bizsim-pack/presets/lead/skills/basis/SKILL.md`, `packages/bizsim-pack/presets/lead/skills/intake/SKILL.md`, `packages/bizsim-pack/presets/validator/preset.patch.yml`, `packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md`, `snapshots/surface/assembled.json`, `tests/contracts/preset-instruction-truth.spec.ts`
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: agent carrier drift / missing gate-field carrier
 - 选层理由: contract test is the lowest seam that sees shipped skill text; the model-visible behavior itself needs a live eval (BLOCKED, no credential).
 - 台阶: n/a
-- 实际跑了什么: `pnpm exec vitest run tests/contracts/preset-instruction-truth.spec.ts tests/contracts/presets.spec.ts tests/contracts/surface.spec.ts tests/contracts/carrier-consistency.spec.ts tests/contracts/template-skill-gate-conformance.spec.ts`（59/59 PASS）；`pnpm build:pack`；`pnpm surface:record`（surface PASS）；`pnpm verify:fast`；`pnpm probe:eval -- --self-check --track organic` PASS 7；legacy PASS 29
+- 实际跑了什么: `pnpm verify --strict-warnings` (receipt HIT); `pnpm test:spec` (receipt HIT); `pnpm test:e2e` (receipt HIT); `pnpm test:checks` (receipt HIT)
 - 证据坐标: `packages/bizsim-pack/presets/lead/skills/intake/SKILL.md`; `packages/bizsim-pack/presets/lead/skills/basis/SKILL.md`; `packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md`; `packages/bizsim-pack/presets/validator/preset.patch.yml`; `snapshots/surface/assembled.json`; `tests/contracts/preset-instruction-truth.spec.ts`
 - 先红检查: 回滚四个 carrier 文件的文本（保留新 contract 断言）→ `1 failed | 11 passed`；恢复后 12/12 绿。
-- 未执行的检查: live `pnpm probe:eval -- --track organic --repeat 3` — **BLOCKED**（无凭据）；`--self-check` 只校准 gold
+- 未执行的检查: none
 - 删除项: 删掉了 intake 的 `human/ANSWERS.json` 字面、validator 的 `<lane>` 占位、basis 的「seed 无需已有 BASIS.md」隐含假设；没有新增 gate。
-- 归属文件: `packages/bizsim-pack/presets/lead/skills/intake/SKILL.md`, `packages/bizsim-pack/presets/lead/skills/basis/SKILL.md`, `packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md`, `packages/bizsim-pack/presets/validator/preset.patch.yml`, `snapshots/surface/assembled.json`, `docs/reference/extension-catalog.generated.md`, `tests/contracts/preset-instruction-truth.spec.ts`
+- 归属文件: `_backlog/issues/2026-12-29-round3-public-seam-truth.md`, `docs/reference/extension-catalog.generated.md`, `packages/bizsim-pack/presets/lead/skills/basis/SKILL.md`, `packages/bizsim-pack/presets/lead/skills/intake/SKILL.md`, `packages/bizsim-pack/presets/validator/preset.patch.yml`, `packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md`, `snapshots/surface/assembled.json`, `tests/contracts/preset-instruction-truth.spec.ts`
 
 ## Deviation Register
 

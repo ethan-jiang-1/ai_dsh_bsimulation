@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
 type: Task
+review: agent
+reviewed: 2026-12-29
+reviewer: subagent:review-public-seam-skills
+review_note: AC1: packages/bizsim-pack/scripts/bsim/commands/check.ts + tests/cli/check-json-hints.e2e.ts | AC2: packages/bizsim-pack/src/lib/basis-render.ts + tests/cli/projection-levers.e2e.ts | AC3: packages/bizsim-pack/src/lib/gate-hints.ts + tests/contracts/preset-instruction-truth.spec.ts | AC4: packages/bizsim-pack/presets/lead/skills/intake/SKILL.md + packages/bizsim-pack/presets/lead/skills/basis/SKILL.md + packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md + snapshots/surface/assembled.json | AC5: pnpm probe:eval -- --self-check --track organic PASS 7 (7ecc1d0be484); legacy PASS 29 (84ffbc3ae624); pnpm verify:fast 30 PASS
 ---
 
 # Issue: Round 3 第二张：Lead 的公开 seam 仍不回答 WHAT
@@ -76,5 +80,5 @@ type: Task
 
 ## 落地关联
 
-- change: `public-seam-cli` (proposed)
-- change: `public-seam-skills` (proposed)
+- change: `public-seam-cli` (archived 2026-12-29)
+- change: `public-seam-skills` (archived 2026-12-29)
