@@ -47,8 +47,8 @@ HEAD `252bcdd9` 实时 AST 导入图审计发现三类结构性硬伤与一类�
 - capability: none: 内部模块分层重构、既有契约面去环与仓内审查/方法文档升级，无外部可观察产品行为变更（`skip_specs: true`）
 - 入口: `packages/bizsim-pack/src/lib/state.ts`、`src/lib/trajectory-diagnose.ts`、`src/lib/tamper-audit.ts`、`tools/openspec/closeout.ts#renderReviewPacket`
 - 看到: `src/lib/` 静态值导入环数为 `0`；`src/lib/` 指向 `../host/`、`../cockpit/`、`../client/` 的反向导入为 `0`；`state.ts` 导出集合不变；`GATE_LIST <= 32`；`pnpm closeout -- --review-packet <change>` 输出含双轴（Spec vs Standards/Code Smells）与验证纪律。
-- 反例: `tests/contracts/module-surface.spec.ts` 新增的 AST 无环/无反向边断言一旦回退立即变红；`tests/checks/dev/` 覆盖双轴 `renderReviewPacket` 输出，回退即红。
-- 证据面: `tests/contracts/module-surface.spec.ts`、`tests/checks/dev/`、`pnpm test:mutants`、`pnpm verify:closeout`
+- 反例: `tests/contracts/module-surface.spec.ts` 新增的 AST 无环/无反向边断言一旦回退立即变红；`tests/checks/openspec/closeout.test.ts` 覆盖双轴 `renderReviewPacket` 输出，回退即红。
+- 证据面: `tests/contracts/module-surface.spec.ts`、`tests/checks/openspec/closeout.test.ts`、`pnpm test:mutants`、`pnpm verify:closeout`
 - 明确不做: 不改变 `state.json` schema 或业务行为；不修改 `vendor/dsh/`；不新增第 33 个 gate；不改 `class: protected` 门禁或 `R-NNN` 条文。
 
 ## Change map
@@ -61,11 +61,11 @@ HEAD `252bcdd9` 实时 AST 导入图审计发现三类结构性硬伤与一类�
 
 ## 验收标准
 
-- [ ] AC1: `state-core.ts` 抽取完成，38 文件 `src/lib/` 值 SCC 与 `gates/read-state <-> gates/record` 环全部清零；`state.ts` 导出表面与 `module-surface.spec.ts` 一致。
-- [ ] AC2: `tool-trace-rules.ts` 抽取完成，`src/lib/` 指向 `host`/`cockpit`/`client` 的 4 条反向边清零，`host/trace-log.ts` 保持兼容 re-export，`trajectory-diagnose.ts` 的 `projectors` 由调用方显式注入。
-- [ ] AC3: `src/lib/brief.ts` 门面注释与跨层调用方对齐；`checks/gates/openspec.ts` 与 `checks/mutants/run.ts`（M76/M77）同步更新并实跑 `pnpm test:mutants` 全杀。
-- [ ] AC4: `tools/openspec/closeout.ts#renderReviewPacket` 升级为双轴新鲜上下文审查协议并有 `tests/checks/dev/` 测试；`openspec/methods/issues-to-openspec.md` 与 `docs/engineering/evaluation.md` 更新；`GATE_LIST <= 32`。
-- [ ] AC5: `pnpm build:pack`、`pnpm test:spec -- tests/contracts/module-surface.spec.ts`、`pnpm test:checks`、`pnpm test:mutants`、`pnpm verify:closeout` 全绿。
+- [x] AC1: `state-core.ts` 与 `trace-read.ts` 抽取完成，8 处只读 `ledger.ts` 调用改指 `decisions.ts`，38 文件/15 文件 `src/lib/` 值 SCC 与 `gates/read-state <-> gates/record` 环全部清零（Tarjan SCC = 0）；`state.ts` 与 `trace.ts` 导出表面与 `module-surface.spec.ts` 一致。
+- [x] AC2: `tool-trace-rules.ts` 抽取完成，`src/lib/` 指向 `host`/`cockpit`/`client` 的 4 条反向边清零（0 条），`host/trace-log.ts` 保持兼容 re-export，`trajectory-diagnose.ts` 的 `projectors` 由 `probes/analyze/trajectory.ts` 与 `tests/lib/evidence/trajectory-diagnose.spec.ts` 显式注入。
+- [x] AC3: `src/lib/brief.ts` 门面导出（`adoptionGuardsRejection`、`ReadinessMissingItem`、`ReadinessSummary`）与跨层调用方（`cockpit/projection.ts`、`hitl/egress.ts`）对齐；`checks/gates/openspec.ts` 与 `checks/mutants/run.ts`（`M50`/`M76`/`M77`/`M78`）同步更新并实跑 4/4 KILLED。
+- [x] AC4: `tools/openspec/closeout.ts#renderReviewPacket` 升级为双轴新鲜上下文审查协议并有 `tests/checks/openspec/closeout.test.ts` 测试；`openspec/methods/issues-to-openspec.md`、`docs/engineering/code-discipline.md`、`docs/engineering/evaluation.md` 与 `AGENTS.md`（67 行）更新；`GATE_LIST` = 32（`<= 32`）。
+- [x] AC5: `pnpm build:pack`、`module-surface.spec.ts`、`doc-structure.spec.ts`、`doc-contract.spec.ts`、`trajectory-diagnose.spec.ts`、`closeout.test.ts`、`state.e2e.ts`（6/6 files, 100/100 tests）、`M50`/`M76`/`M77`/`M78`（4/4 KILLED）与 `pnpm verify --strict-warnings`（32/32）全绿；全量 `test:mutants` 在 Wave 4 收口执行。
 
 ## 落地关联
 

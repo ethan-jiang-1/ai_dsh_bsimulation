@@ -15,7 +15,7 @@
 ## 3. Sighting
 
 - [x] 3.1 Real entry: `pnpm build:pack`, `module-surface.spec.ts`, `trajectory-diagnose.spec.ts`, `closeout.test.ts`, `state.e2e.ts`, `doc-structure.spec.ts`, `doc-contract.spec.ts` (`6/6` files, `100/100` tests)
-- [ ] 3.2 Falsifier: `M76`, `M77`, `M78` killed on committed HEAD; AST cycle/reverse-edge guard rejects synthetic cycles/edges
+- [x] 3.2 Falsifier: `M76`, `M77`, `M78` (plus `M50`) killed on committed HEAD (`dae6b782`); AST cycle/reverse-edge guard rejects synthetic cycles/edges
 
 ## Delivery Record
 
@@ -26,10 +26,10 @@
 - 失败类: module cycle / reverse layering / facade drift / mutant path drift / review checklist drift
 - 选层理由: AST import-graph invariants and export surface pinning run deterministically in `module-surface.spec.ts`; mutant kills verify `state-core.ts` / `state.ts` split; `closeout.test.ts` locks review packet contract
 - 台阶: 2
-- 实际跑了什么: `pnpm build:pack`, 6 vitest suites (`100/100` tests), `pnpm verify --strict-warnings` (running/verifying below); `M76`/`M77`/`M78` run immediately after checkpoint commit
+- 实际跑了什么: `pnpm build:pack`, 6 vitest suites (`100/100` tests), `pnpm verify --strict-warnings` (`32/32`), `checks/mutants/run.ts --only M50/M76/M77/M78` (`4/4` KILLED on `dae6b782`), fresh-context Dual-Axis Review (`VERDICT: APPROVED`)
 - 证据坐标: `tests/contracts/module-surface.spec.ts`, `tests/checks/openspec/closeout.test.ts`, `tests/lib/evidence/trajectory-diagnose.spec.ts`
 - 先红检查: AST Tarjan SCC test caught the remaining 15-file cycle (`check.ts`, `gates/*`, `ledger.ts`, `navigation.ts`, `run-question.ts`, `state.ts`, `trace.ts`) after `state-core.ts` extraction; resolved cleanly by rewiring 8 read-only `ledger.ts` callers to `decisions.ts` and extracting `trace-read.ts`
-- 未执行的检查: `test:mutants` (`M76`/`M77`/`M78` pending clean commit; full `test:mutants` runs in Wave 4)
+- 未执行的检查: full `pnpm test:mutants` (deferred to Wave 4 after mutant suite rewires)
 - 删除项: removed static `state.ts -> navigation.ts` back-edge from pure state helpers, removed `gates/read-state.ts -> gates/record.ts` cycle, removed 8 unnecessary `ledger.ts` read edges, removed 4 `src/lib/ -> ../host|cockpit/` reverse edges, replaced flat review checklist with Dual-Axis Fresh-Context Review
 
 ## Deviation Register
