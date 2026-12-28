@@ -10,7 +10,7 @@ review_note: AC1: tests/lib/run/schema-corpus.spec.ts + tests/cli/cross-consumer
 
 # Issue: T-028 滑动窗口退场：将 SUPPORTED_SCHEMA_MIN 从 v7 提升至 v11
 
-> 来源调研：[_backlog/research/2026-12-28-output-schema-compat-and-legacy-audit/README.md](../../research/2026-12-28-output-schema-compat-and-legacy-audit/README.md)
+> 来源调研：[_backlog/_archive/research/2026-12-28-output-schema-compat-and-legacy-audit/README.md](../research/2026-12-28-output-schema-compat-and-legacy-audit/README.md)
 
 ## 问题与期望结果
 

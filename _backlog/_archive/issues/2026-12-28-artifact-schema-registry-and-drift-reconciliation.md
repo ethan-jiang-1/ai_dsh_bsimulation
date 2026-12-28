@@ -10,7 +10,7 @@ review_note: AC1: tests/contracts/artifact-schema-registry.spec.ts + checks/gate
 
 # Issue: 建立统一产物 Schema 注册表并消除生产/校验/消费漂移（Wave 3）
 
-> 来源调研：[_backlog/research/2026-12-28-output-schema-compat-and-legacy-audit/README.md](../../research/2026-12-28-output-schema-compat-and-legacy-audit/README.md)
+> 来源调研：[_backlog/_archive/research/2026-12-28-output-schema-compat-and-legacy-audit/README.md](../research/2026-12-28-output-schema-compat-and-legacy-audit/README.md)
 
 ## 问题与期望结果
 

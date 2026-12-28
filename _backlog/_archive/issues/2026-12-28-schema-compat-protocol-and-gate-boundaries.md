@@ -10,7 +10,7 @@ review_note: AC1: tests/lib/run/schema-corpus.spec.ts + tests/lib/cockpit/specim
 
 # Issue: 修复产物 Schema 协议、摘要算法与历史门禁边界（Wave 1）
 
-> 来源调研：[_backlog/research/2026-12-28-output-schema-compat-and-legacy-audit/README.md](../../research/2026-12-28-output-schema-compat-and-legacy-audit/README.md)
+> 来源调研：[_backlog/_archive/research/2026-12-28-output-schema-compat-and-legacy-audit/README.md](../research/2026-12-28-output-schema-compat-and-legacy-audit/README.md)
 
 ## 问题与期望结果
 
@@ -29,7 +29,7 @@ review_note: AC1: tests/lib/run/schema-corpus.spec.ts + tests/lib/cockpit/specim
 
 ## 当前情况
 
-调研结论已落盘于 `_backlog/research/2026-12-28-output-schema-compat-and-legacy-audit/README.md` 及其 4 份材料文件，并获人类负责人 `human: bowhead`（`2026-12-28`）批准推进 Wave 1（`class: protected`）。
+调研结论已落盘于 `_backlog/_archive/research/2026-12-28-output-schema-compat-and-legacy-audit/README.md` 及其 4 份材料文件，并获人类负责人 `human: bowhead`（`2026-12-28`）批准推进 Wave 1（`class: protected`）。
 
 ## 未决问题
 

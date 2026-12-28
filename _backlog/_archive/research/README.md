@@ -21,10 +21,11 @@
 改为题名目录：单材料题的目录名与材料名同 stem——stem 就是这轮研究的档案标识，改名会丢引用。
 唯一例外是 `bizsim-harness-gap/`，它本来就没有日期前缀，保留原名。
 
-## 新归档（5）
+## 新归档（6）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
+| [2026-12-28-output-schema-compat-and-legacy-audit/](2026-12-28-output-schema-compat-and-legacy-audit/README.md) · 为什么存量历史案件打开即报错？当前产物 Schema 与版本兼容存在哪些深层断裂与漂移？今后如何建立防回归的产出 Schema 与兼容升级策略？ | 为什么存量历史案件打开即报错？当前产物 Schema 与版本兼容存在哪些深层断裂与漂移？今后如何建立防回归的产出 Schema 与兼容升级策略？ | — | 用户委托（待定性后立项） | 2026-12-28 |
 | [2026-12-28-dsh-plugin-readme-and-brand-showcase/](2026-12-28-dsh-plugin-readme-and-brand-showcase/README.md) · 优秀的 DSH 插件与开源 AI 桌面/Agent 项目在根部 README 上有哪些典型风格流派？结合 BizSim on DSH 自身的产品定位、指南针品牌识别与既有机械门禁，应如何选型并重塑对外发布级开源门面？ | 优秀的 DSH 插件与开源 AI 桌面/Agent 项目在根部 README 上有哪些典型风格流派？结合 BizSim on DSH 自身的产品定位、指南针品牌识别与既有机械门禁，应如何选型并重塑对外发布级开源门面？ | 7 份（总览 + A–E 五类风格样板 + BizSim 现状与门禁审计） | [2026-12-28-public-readme-and-brand-showcase.md](../issues/2026-12-28-public-readme-and-brand-showcase.md) | 2026-12-28 |
 | [2026-12-27-ai-era-comment-prose-and-agent-control/](2026-12-27-ai-era-comment-prose-and-agent-control/README.md) · 对照 pstack 08_why-no-comments、AI 时代低质量注释研究与主流 Agent 控制流派（含 DSH），本仓传统代码、智能体提示词/配置与流程文档三层现状如何，应汲取什么、警惕什么？ | 对照 pstack 08_why-no-comments、AI 时代低质量注释研究与主流 Agent 控制流派（含 DSH），本仓传统代码、智能体提示词/配置与流程文档三层现状如何，应汲取什么、警惕什么？ | 3 份 | [2026-12-27-agent-surface-truth-and-leak-guard](../issues/2026-12-27-agent-surface-truth-and-leak-guard.md) · [2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync](../issues/2026-12-27-code-ast-jsdoc-truth-and-doc-fact-sync.md) | 2026-12-27 |
 | [2026-12-26-case-format-version-and-example-upgrade/](2026-12-26-case-format-version-and-example-upgrade/README.md) · 如何治理存量运行例子与随包样本的版本脱节，并制定今后输出格式、版本演进与防漂移计划？ | 如何治理存量运行例子与随包样本的版本脱节，并制定今后输出格式、版本演进与防漂移计划？ | [现状与议题](2026-12-26-case-format-version-and-example-upgrade/case-format-version-and-example-upgrade.md) | — | 2026-12-27 |

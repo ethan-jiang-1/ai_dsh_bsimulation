@@ -10,7 +10,7 @@ review_note: AC1: pack-id.spec.ts + compat.e2e.ts (unpinned accept-pack matches,
 
 # Issue: 修复生命周期写动词安全守卫与历史兼容边界（Wave 2）
 
-> 来源调研：[_backlog/research/2026-12-28-output-schema-compat-and-legacy-audit/README.md](../../research/2026-12-28-output-schema-compat-and-legacy-audit/README.md)
+> 来源调研：[_backlog/_archive/research/2026-12-28-output-schema-compat-and-legacy-audit/README.md](../research/2026-12-28-output-schema-compat-and-legacy-audit/README.md)
 
 ## 问题与期望结果
 
