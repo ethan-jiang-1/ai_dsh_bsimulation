@@ -43,6 +43,17 @@ slice loop and announces it on stderr (`[self-check] isolated DSH_HOME <path>`),
 throwaway slice never reads the caller's session store. A run that exceeds its budget
 prints `no verdict` and exits 1 instead of staying silent.
 
+## Oracle and gold authoring (WHAT, not HOW)
+
+`--self-check` calibrates the oracle against each slice's gold; it does not by itself
+prove that a legitimate product path can pass. Per-slice gold must be produced through
+the same canonical product writer as a model path (for example `bsim panel tally
+--write`), and the oracle must reuse the product contract/gate owner instead of
+re-encoding its prose layout or pinning a basis row id / internal read path. See the
+[evaluation contract](../../docs/engineering/evaluation.md#oracle-authoring-rules-what-not-how).
+Legacy `fixtures.ts`, `oracle.ts` and `cases/` stay byte-identical for
+`PINNED_LEGACY_SHA`; organic-track repairs belong in `organic.ts`.
+
 ## Evidence kept, and the inconclusive band
 
 Every live trial's raw events (passing and failing) are written as JSONL under

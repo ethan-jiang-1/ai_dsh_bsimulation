@@ -16,6 +16,7 @@ Wave 2 的 organic eval 仍被三处评测自身的 HOW-oracle 压低：`organic
 - 将 `organic-basis-conflicting-margin` 的约束断言改为不锁 B-* 编号的语义正则；保留 gold/行为判据。
 - 将 `explain` 的 `requireReadSources` 与 ECG `readSources` 对齐（`BASIS.md` 或 `sources.json` 任一成功读取）；仍 fail closed 当两者皆无。
 - 增加永久测试：canonical gold、重复读取口径一致、B 行重排不被误杀；保持 legacy 29 slice 及 `PINNED_LEGACY_SHA` 字节不动。
+- 内化长期规则为永久文档：`docs/engineering/evaluation.md` 增 “Oracle authoring rules (WHAT, not HOW)”，`probes/eval/README.md` 指明 self-check 的边界与 canonical gold 要求。
 - 明确不做：不改产品 `packages/bizsim-pack/{src,scripts,presets,scaffold}` 的行为或提示词；不跑真模型 live eval；不修 H0 headless 答案键（另卡）；不新增第 33 个 gate。
 
 ## Capabilities
@@ -30,7 +31,7 @@ Wave 2 的 organic eval 仍被三处评测自身的 HOW-oracle 压低：`organic
 
 ## Impact
 
-- Owner files: `probes/eval/cases-organic/organic-panel-disagreement/case.json`, `probes/eval/cases-organic/organic-basis-conflicting-margin/case.json`, `probes/eval/fixtures.ts`, `probes/eval/organic.ts`, `tests/checks/eval/eval-organic-and-explain.test.ts`
+- Owner files: `probes/eval/cases-organic/organic-panel-disagreement/case.json`, `probes/eval/cases-organic/organic-basis-conflicting-margin/case.json`, `probes/eval/organic.ts`, `probes/eval/run.ts`, `tests/checks/eval/eval-organic-and-explain.test.ts`, `docs/engineering/evaluation.md`, `probes/eval/README.md`
 - Compatibility: `legacy` 29 slices 与 `PINNED_LEGACY_SHA` 不变；organic `evalSetSha` 因 case 更新而变化（预期）
 - Acceptance: `pnpm probe:eval -- --self-check --track organic`；定向 eval checks；`pnpm verify:fast`
 

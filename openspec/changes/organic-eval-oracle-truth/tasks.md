@@ -12,6 +12,7 @@
 - [x] 2.1 The organic panel gold now calls the product `writePanelTally(runDir)`; the gold test asserts the file has `## Consensus` / `## Dissent` headings and no legacy `Consensus:` inline line, and still grades PASS.
 - [x] 2.2 Added the canonical-shaped PANEL.md section regression in `tests/checks/eval/eval-organic-and-explain.test.ts` (and kept the gold canonical-file assertion); no change to `eval-oracle.test.ts`.
 - [x] 2.3 Added the "neither sources.json nor BASIS.md succeeded" negative for the explain slice; the old "missing sources.json fails closed" expectation was replaced by “reading BASIS.md with its `## Sources` table satisfies grounding”, matching ECG.
+- [x] 2.4 Internalized the durable lesson: `docs/engineering/evaluation.md` has “Oracle authoring rules (WHAT, not HOW)” (contract check, canonical gold, one evidence predicate, legacy fingerprint boundary) and `probes/eval/README.md` links to it.
 
 ## 3. Sighting
 
@@ -21,7 +22,7 @@
 ## Delivery Record
 
 - 外部行为: organic eval oracle now uses canonical panel sections and semantic basis rows instead of legacy inline-label / row-id assumptions; explain source grounding matches ECG; organic panel gold is regenerated through the product `writePanelTally` writer. Legacy 29-slice track unchanged.
-- 影响面: `probes/eval/cases-organic/organic-panel-disagreement/case.json`, `probes/eval/cases-organic/organic-basis-conflicting-margin/case.json`, `probes/eval/organic.ts`, `probes/eval/run.ts`, `tests/checks/eval/eval-organic-and-explain.test.ts`, `_backlog/issues/2026-12-28-round2-organic-eval-oracle-truth.md`, `_backlog/research/2026-12-28-what-and-eval-round2-root-remediation/README.md`, `openspec/changes/organic-eval-oracle-truth/proposal.md`, `openspec/changes/organic-eval-oracle-truth/design.md`, `openspec/changes/organic-eval-oracle-truth/tasks.md`, `openspec/changes/organic-eval-oracle-truth/.openspec.yaml`
+- 影响面: `probes/eval/cases-organic/organic-panel-disagreement/case.json`, `probes/eval/cases-organic/organic-basis-conflicting-margin/case.json`, `probes/eval/organic.ts`, `probes/eval/run.ts`, `tests/checks/eval/eval-organic-and-explain.test.ts`, `docs/engineering/evaluation.md`, `probes/eval/README.md`, `_backlog/issues/2026-12-28-round2-organic-eval-oracle-truth.md`, `_backlog/research/2026-12-28-what-and-eval-round2-root-remediation/README.md`, `openspec/changes/organic-eval-oracle-truth/proposal.md`, `openspec/changes/organic-eval-oracle-truth/design.md`, `openspec/changes/organic-eval-oracle-truth/tasks.md`, `openspec/changes/organic-eval-oracle-truth/.openspec.yaml`
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: eval oracle drift / organic eval-set mismatch
@@ -32,7 +33,7 @@
 - 先红检查: old HEAD patterns replayed in node: panel canonical output → `[false,false]`; old basis constraint regex against `| B-005 | constraint | ... FC-1 |` → `false`; old `requireReadSources` (sources.json only) rejected the W2 T2/T3 BASIS.md-only reads; new tests encode all three and pass after the fix.
 - 未执行的检查: 真模型 live `pnpm probe:eval -- --track organic`（未运行；本 change 只改 harness 断言/gold）；全量 `pnpm test` 与 `pnpm test:mutants`（未运行；触及面是 `probes/eval` + `tests/checks/eval`，按 fast-landing 用 targeted eval checks + full `test:checks` + `verify:fast`）
 - 删除项: 删除了 `B-003`/`B-002` 行号锁与 `sources.json`-only 的 read-source 断言；没有删除 `fixtures.ts` 里的 legacy inline gold 文本（该文件被 legacy `evalSetSha` 覆盖，改动会破坏 `PINNED_LEGACY_SHA`），只在 organic 轨用产品 writer 重写 panel gold；不新增 gate。
-- 归属文件: `probes/eval/cases-organic/organic-panel-disagreement/case.json`, `probes/eval/cases-organic/organic-basis-conflicting-margin/case.json`, `probes/eval/organic.ts`, `probes/eval/run.ts`, `tests/checks/eval/eval-organic-and-explain.test.ts`
+- 归属文件: `probes/eval/cases-organic/organic-panel-disagreement/case.json`, `probes/eval/cases-organic/organic-basis-conflicting-margin/case.json`, `probes/eval/organic.ts`, `probes/eval/run.ts`, `tests/checks/eval/eval-organic-and-explain.test.ts`, `docs/engineering/evaluation.md`, `probes/eval/README.md`
 
 ## Deviation Register
 

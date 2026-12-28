@@ -104,6 +104,30 @@ Three non-negotiable eval rules (internalized alongside `R-054`):
    but any change claiming live model behavior improvement without credentials
    or `repeat >= 3` evidence must declare `BLOCKED` / `未执行` explicitly.
 
+### Oracle authoring rules (WHAT, not HOW)
+
+An oracle is a contract check, not a re-encoding of one implementation. It asserts
+an externally observable answer, a product gate verdict, or a machine-readable field,
+and reuses the product's own parser/gate owner instead of mirroring its prose layout
+in a second regex. It must not require an internal read path, a basis row id, or a
+particular heading unless the product contract itself owns that surface.
+
+Per-slice gold must be produced through the same canonical product writer as a model
+path (for example `bsim panel tally --write`) and `--self-check` must prove that path
+passes. Gold hand-written in the oracle's preferred format is an oracle mirror, not
+calibration; a self-check that passes only that mirror is not evidence that a
+legitimate path can pass.
+
+One fact is one evidence predicate: explain-the-number grounding and ECG must accept
+the same canonical views of a fact (for example `basis/sources.json` or
+`basis/BASIS.md ## Sources`), rather than adding a stricter parallel check for the
+same evidence.
+
+The legacy `probes/eval/fixtures.ts`, `oracle.ts` and `cases/` are fingerprinted
+into `PINNED_LEGACY_SHA`; keep them byte-identical when repairing the organic track
+and put track-specific changes in `probes/eval/organic.ts` (or another independent
+track module). New organic hashes are expected.
+
 ## What L0 does not prove
 
 L0 green does not prove the agent reasons well, the panel is independent, or the

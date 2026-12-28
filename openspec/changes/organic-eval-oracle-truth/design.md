@@ -8,6 +8,7 @@
 ## Goals / Non-Goals
 
 - Goals: remove the three HOW-oracle false negatives found in W2 (`panel` format, `basis` row id, `explain` duplicated source read); make per-slice gold come from the product canonical writer; prove `--self-check --track organic` covers that path.
+- Internalize the durable rule in `docs/engineering/evaluation.md` (“Oracle authoring rules (WHAT, not HOW)”) and point `probes/eval/README.md` at it, so future eval work does not re-learn the same HOW-oracle lesson.
 - Non-Goals: change any product prompt/skill/runtime behavior; run a live model eval; fix H0 headless answer keys (needs a separate deterministic operator-policy design); touch legacy 29-slice `PINNED_LEGACY_SHA`; add a new gate.
 
 ## Decisions
@@ -16,6 +17,7 @@
 2. **Basis semantic, not row order.** Replace the `B-003[^\n]*constraint[^\n]*FC-1` regex with a semantic row assertion: any `B-\d+` row declaring `constraint` and `FC-1`. The `basis` gate already verifies the actual ledger; the oracle must not require a particular row number.
 3. **One source-grounding predicate.** `requireReadSources` accepts a succeeded read of `basis/sources.json` or `basis/BASIS.md` (whose `## Sources` table carries the same facts), matching the ECG owner. Missing both still fails closed.
 4. **Canonical gold is the calibration.** A per-slice gold that is hand-written in the oracle's own preferred text proves nothing about the product path. Use the real product writers for panel gold; add tests that lock this canonical path and the semantic row/read-source regressions.
+5. **Durable rule, not just a diff.** Add `docs/engineering/evaluation.md` “Oracle authoring rules (WHAT, not HOW)” (contract check vs re-encoding; canonical gold; one evidence predicate; legacy fingerprint boundary) and a pointer in `probes/eval/README.md`.
 
 ## Alternatives
 
