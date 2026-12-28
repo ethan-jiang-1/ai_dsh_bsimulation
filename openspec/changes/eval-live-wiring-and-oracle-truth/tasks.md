@@ -15,7 +15,7 @@
 ## Delivery Record
 
 - 外部行为: fixes five Disease-A eval/fixture/diagnosis defects so live organic eval reports genuine product behavior
-- 影响面: `probes/eval/run.ts`, `probes/eval/cases-organic/`, `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`, `docs/reference/spec-trace.md`, `tests/checks/eval/`, `tests/lib/evidence/trajectory-diagnose.spec.ts`
+- 影响面: `probes/eval/run.ts`, `probes/eval/organic.ts`, `probes/eval/cases-organic/`, `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`, `tests/checks/eval/`, `tests/lib/evidence/trajectory-diagnose.spec.ts`
 - 验收面: L0, L2, L3
 - 证据等级: deterministic test
 - 失败类: harness wiring / fixture mismatch / parser false positive / prompt leakage
