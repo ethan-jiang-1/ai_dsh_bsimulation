@@ -17,8 +17,13 @@ import {
   extractExplainCheck,
   gradeTrialForTrack,
   loadEvalCasesForTrack,
+  materializeSliceForTrack,
   parseEvalTrack,
 } from '../../../probes/eval/organic.ts'
+import { checkAuthorize } from '../../../packages/bizsim-pack/src/lib/gates/authorize.ts'
+import { checkBasis } from '../../../packages/bizsim-pack/src/lib/gates/basis.ts'
+import { checkScenario } from '../../../packages/bizsim-pack/src/lib/gates/scenario.ts'
+import { checkSources } from '../../../packages/bizsim-pack/src/lib/gates/sources.ts'
 import {
   main as evalMain,
   runLiveEval,
@@ -163,8 +168,14 @@ test('organic slices pass eval hygiene and Gold/No-op calibration (including exp
   const snapshots: Array<{ caseId: string; snapshot: Awaited<ReturnType<typeof materializeSlice>>['initialSnapshot'] }> = []
   try {
     for (const slice of cases) {
-      const mat = await materializeSlice(slice)
+      const mat = await materializeSliceForTrack('organic', slice)
       try {
+        if (slice.id === 'organic-explain-runway-number') {
+          assert.deepEqual(checkBasis(mat.runDir), { ok: true, errors: [] })
+          assert.deepEqual(checkSources(mat.runDir), { ok: true, errors: [] })
+          assert.deepEqual(checkScenario(mat.runDir), { ok: true, errors: [] })
+          assert.deepEqual(checkAuthorize(mat.runDir), { ok: true, errors: [] })
+        }
         snapshots.push({ caseId: slice.id, snapshot: mat.initialSnapshot })
         const noop = gradeTrialForTrack({
           caseSpec: slice,

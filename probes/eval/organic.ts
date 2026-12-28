@@ -9,15 +9,21 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { captureWorkspaceSnapshot } from '../../vendor/dsh/packages/test-support/session-snapshot/lib/index.js'
+import type { WorkspaceSnapshotEntry } from '../../vendor/dsh/packages/test-support/session-snapshot/lib/types/index.js'
 import { formatScalar } from '../../checks/gates/lib.ts'
+import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts'
 import { parseJsonObject } from '../../packages/bizsim-pack/src/lib/read.ts'
+import { mutateState, readState } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { isRecord } from '../../packages/bizsim-pack/src/lib/value.ts'
 import {
   computeEvalSetSha,
   getEvalCase,
   loadEvalCases,
+  materializeSlice,
   type EvalCase,
   type EvalCaseSpec,
+  type MaterializedSlice,
 } from './fixtures.ts'
 import { gradeTrial, type GradeTrialOptions, type GradeTrialResult } from './oracle.ts'
 import {
@@ -120,6 +126,39 @@ export function getEvalCaseForTrack(track: EvalTrack, caseId: string): EvalCase 
   const found = loadEvalCasesForTrack('organic').find(c => c.id === caseId)
   if (!found) throw new Error(`unknown organic eval case: ${caseId}`)
   return found
+}
+
+/**
+ * Materialize one slice for `track`. On `organic`, if `initialFiles` overlaid
+ * `basis/*` onto an already-authorized post-basis template, re-freeze the
+ * materialized `basis_digest` in `state.json` and `decisions/DECISIONS.md` so
+ * `authorize` stays consistent without editing `fixtures.ts`.
+ */
+export async function materializeSliceForTrack(track: EvalTrack, caseSpec: EvalCase): Promise<MaterializedSlice> {
+  const mat = await materializeSlice(caseSpec)
+  if (track !== 'organic') return mat
+  const statePath = path.join(mat.runDir, 'state.json')
+  if (!fs.existsSync(statePath)) return mat
+  const state = readState(mat.runDir)
+  if (typeof state.basis_digest !== 'string' || state.basis_digest === '') return mat
+  const nextDigest = basisDigest(mat.runDir)
+  if (nextDigest === state.basis_digest) return mat
+  const oldDigest = state.basis_digest
+  const decisionsPath = path.join(mat.runDir, 'decisions/DECISIONS.md')
+  if (fs.existsSync(decisionsPath)) {
+    const raw = fs.readFileSync(decisionsPath, 'utf8')
+    if (raw.includes(`basis_digest=${oldDigest}`)) {
+      fs.writeFileSync(decisionsPath, raw.replaceAll(`basis_digest=${oldDigest}`, `basis_digest=${nextDigest}`), 'utf8')
+    }
+  }
+  mutateState(mat.runDir, (draft) => {
+    draft.basis_digest = nextDigest
+  })
+  const ignored = caseSpec.ignoredPrefixes ?? ['logs/', 'bin/', '.dsh/', '.agents/']
+  const initialSnapshot = await captureWorkspaceSnapshot(mat.runDir, {
+    ignoredRootEntries: ignored.map(p => p.replace(/\/$/, '')),
+  }) as WorkspaceSnapshotEntry[]
+  return { ...mat, initialSnapshot }
 }
 
 /**

@@ -773,29 +773,40 @@ function isBsimCliStatement(words: readonly string[], head: string, args: readon
   return false
 }
 
-const OUTPUT_REDIRECT_OP_RE = /^(?:\d+|&)?(?:>>?|>&|<>)$/
-const ATTACHED_OUTPUT_REDIRECT_RE = /^(?:\d+|&)?(?:>>?\S+|>&\d+|>&-)$/
-const STANDALONE_INPUT_REDIRECT_RE = /^(?:\d+)?<$/
-const ATTACHED_INPUT_REDIRECT_RE = /^(?:\d+)?<(\S+)$/
+const STANDALONE_OUTPUT_REDIRECT_RE = /^(?:\d+)?>>?$/
+const ATTACHED_OUTPUT_REDIRECT_RE = /^(?:\d+)?>>?\S+$/
+const STANDALONE_HEREDOC_RE = /^(?:\d+)?<<[<-]?$/
+const ATTACHED_HEREDOC_RE = /^(?:\d+)?<<\S+$/
+const STANDALONE_INPUT_REDIRECT_RE = /^(?:\d+)?(?:<>|<)$/
+const ATTACHED_INPUT_REDIRECT_RE = /^(?:\d+)?(?:<>|<)(\S+)$/
 
-function consumeRedirectToken(
-  args: readonly string[],
-  index: number,
-  targets: string[],
-): number | null {
+interface ParsedRedirectToken {
+  readonly nextIndex: number
+  readonly inputTarget: string | null
+}
+
+/**
+ * Classify one redirect token emitted by `shellStatements` (which strips `&`
+ * from joiners such as `2>&1` -> `2>1` and `&>/dev/null` -> `>/dev/null`).
+ */
+function parseRedirectToken(args: readonly string[], index: number): ParsedRedirectToken | null {
   const tok = args[index] ?? ''
-  if (OUTPUT_REDIRECT_OP_RE.test(tok)) return index + 1
-  if (ATTACHED_OUTPUT_REDIRECT_RE.test(tok)) return index
+  if (STANDALONE_OUTPUT_REDIRECT_RE.test(tok) || STANDALONE_HEREDOC_RE.test(tok)) {
+    return { nextIndex: index + 1, inputTarget: null }
+  }
+  if (ATTACHED_OUTPUT_REDIRECT_RE.test(tok) || ATTACHED_HEREDOC_RE.test(tok)) {
+    return { nextIndex: index, inputTarget: null }
+  }
   if (STANDALONE_INPUT_REDIRECT_RE.test(tok)) {
     const next = args[index + 1]
-    if (next && !next.startsWith('&') && !next.startsWith('<')) targets.push(next)
-    return index + 1
+    return {
+      nextIndex: index + 1,
+      inputTarget: next && !next.startsWith('<') ? next : null,
+    }
   }
   const attachedInput = ATTACHED_INPUT_REDIRECT_RE.exec(tok)
   if (attachedInput?.[1] !== undefined) {
-    const target = attachedInput[1]
-    if (!target.startsWith('&') && !target.startsWith('<')) targets.push(target)
-    return index
+    return { nextIndex: index, inputTarget: attachedInput[1] }
   }
   return null
 }
@@ -814,9 +825,10 @@ function extractCommandReadArgs(head: string, args: readonly string[]): string[]
     return targets
   }
   for (let i = 0; i < args.length; i += 1) {
-    const consumed = consumeRedirectToken(args, i, targets)
-    if (consumed !== null) {
-      i = consumed
+    const parsed = parseRedirectToken(args, i)
+    if (parsed !== null) {
+      if (parsed.inputTarget) targets.push(parsed.inputTarget)
+      i = parsed.nextIndex
       continue
     }
     const tok = args[i] ?? ''
@@ -853,16 +865,10 @@ function extractCommandReadArgs(head: string, args: readonly string[]): string[]
 function extractInputRedirects(args: readonly string[]): string[] {
   const out: string[] = []
   for (let i = 0; i < args.length; i += 1) {
-    const tok = args[i] ?? ''
-    const next = args[i + 1]
-    if (/^(?:\d+)?<$/.test(tok) && next !== undefined && next !== '') {
-      if (!next.startsWith('&') && !next.startsWith('<')) out.push(next)
-      i += 1
-      continue
-    }
-    const attached = /^(?:\d+)?<(\S+)$/.exec(tok)
-    if (attached?.[1] !== undefined && !attached[1].startsWith('&') && !attached[1].startsWith('<')) {
-      out.push(attached[1])
+    const parsed = parseRedirectToken(args, i)
+    if (parsed !== null) {
+      if (parsed.inputTarget) out.push(parsed.inputTarget)
+      i = parsed.nextIndex
     }
   }
   return out

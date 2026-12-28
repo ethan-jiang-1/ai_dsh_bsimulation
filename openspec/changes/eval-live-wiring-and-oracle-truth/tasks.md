@@ -21,12 +21,12 @@
 - 失败类: harness wiring / fixture mismatch / parser false positive / prompt leakage
 - 选层理由: parser bug caught in `trajectory-diagnose.spec.ts`; standalone worker binding and `harness-dev-context` isolation verified via real DSH Web replay in `--self-check` plus live organic baseline
 - 台阶: 2 + live L3.5
-- 实际跑了什么: `pnpm build:pack`; `pnpm exec vitest run tests/lib/evidence/trajectory-diagnose.spec.ts tests/checks/eval/eval-runner.test.ts tests/checks/eval/eval-organic-and-explain.test.ts`; `pnpm probe:eval -- --self-check`; `pnpm probe:eval -- --self-check --track organic`; `pnpm verify:closeout`
-- 证据坐标: `tests/lib/evidence/trajectory-diagnose.spec.ts`, `tests/checks/eval/eval-runner.test.ts`, `runtime/evals/2026-12-28-w1-organic-baseline.json` (captured post-archive)
-- 先红检查: `vitest run tests/lib/evidence/trajectory-diagnose.spec.ts` failed RED `2 !== 4` on `cat </etc/passwd` and `cat 0</etc/passwd` prior to A4 fix
-- 未执行的检查: live `pnpm probe:eval -- --track organic --repeat 3` baseline runs immediately after Wave 1 archive; `test:mutants` deferred to Wave 3/4
-- 删除项: removed erroneous `mode: 'view'` binding for standalone non-Lead eval turns in `probes/eval/run.ts`
-- 归属文件: `probes/eval/run.ts`, `probes/eval/cases-organic/organic-explain-runway-number/case.json`, `probes/eval/cases-organic/organic-h0-missing-horizon/case.json`, `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`, `tests/checks/eval/eval-runner.test.ts`, `tests/lib/evidence/trajectory-diagnose.spec.ts`
+- 实际跑了什么: `pnpm build:pack`; `pnpm exec vitest run tests/lib/evidence/trajectory-diagnose.spec.ts tests/checks/eval/eval-runner.test.ts tests/checks/eval/eval-organic-and-explain.test.ts`; `pnpm probe:eval -- --self-check`; `pnpm probe:eval -- --self-check --track organic`; `pnpm verify:fast`
+- 证据坐标: `tests/lib/evidence/trajectory-diagnose.spec.ts`, `tests/checks/eval/eval-runner.test.ts`, `tests/checks/eval/eval-organic-and-explain.test.ts`, `runtime/evals/2026-12-28-w1-organic-baseline.json` (captured post-archive)
+- 先红检查: `vitest run tests/lib/evidence/trajectory-diagnose.spec.ts` failed RED `2 !== 4` on `cat </etc/passwd` and `cat 0</etc/passwd` prior to A4 fix; fresh-context review caught 3 blockers (`<>` redirects, `organic-explain-runway-number` gate drift, vacuous `harness-dev-context` assertion), all fixed and re-verified
+- 未执行的检查: live `pnpm probe:eval -- --track organic --repeat 3` baseline runs immediately after Wave 1 archive; `test:mutants` runs in Wave 3/4
+- 删除项: removed erroneous `mode: 'view'` binding for standalone non-Lead eval turns in `probes/eval/run.ts`; removed duplicated redirect regexes in `src/lib/trajectory-diagnose.ts` (`extractInputRedirects` shares `parseRedirectToken`) and dead `>&` branches
+- 归属文件: `probes/eval/run.ts`, `probes/eval/organic.ts`, `probes/eval/cases-organic/organic-explain-runway-number/case.json`, `probes/eval/cases-organic/organic-h0-missing-horizon/case.json`, `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`, `tests/checks/eval/eval-runner.test.ts`, `tests/checks/eval/eval-organic-and-explain.test.ts`, `tests/lib/evidence/trajectory-diagnose.spec.ts`
 
 ## Deviation Register
 

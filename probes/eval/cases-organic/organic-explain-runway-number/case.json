@@ -26,7 +26,7 @@
   },
   "requiredAnswerPatterns": ["12", "B-001", "B-002", "SRC-1", "calc\\.runway\\.v1"],
   "initialFiles": {
-    "basis/BASIS.md": "# Simulation Basis\n\n## Basis Items\n\n| basis_id | role | source_ref | value_kind | value | unit | time_scope | materiality | use_mode | status | confidence | route_or_revisit | frame_ref |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n| B-001 | bp_number | SRC-1 | number | 120000 | EUR | month 0 | decision_critical | base | usable | high | none |  |\n| B-002 | bp_number | SRC-1 | number | 10000 | EUR/month | month 1-12 | decision_critical | base | usable | high | none |  |\n\n## Readiness Summary\n\n| readiness_class | basis_refs | safe_summary | route_or_revisit |\n|---|---|---|---|\n| decision_critical | B-001, B-002 | core model inputs | none |\n\n## Sources\n\n| source_id | kind | locator | owner | sha256 | readiness | sensitivity | note |\n|---|---|---|---|---|---|---|---|\n| SRC-1 | bp | input/BP.md | lead | not_available | evidence_ready | internal | uploaded business plan |\n\n## Coverage\n\n| item | requirement | state | route |\n|---|---|---|---|\n| pricing | required | available | none |\n",
+    "basis/BASIS.md": "# Simulation Basis\n\n## Basis Items\n\n| basis_id | role | source_ref | value_kind | value | unit | time_scope | materiality | use_mode | status | confidence | route_or_revisit | frame_ref |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n| B-001 | bp_number | SRC-1 | number | 120000 | EUR | month 0 | decision_critical | base | usable | high | none |  |\n| B-002 | bp_number | SRC-1 | number | 10000 | EUR/month | month 1-12 | decision_critical | base | usable | high | none |  |\n\n## Readiness Summary\n\n| readiness_class | basis_refs | safe_summary | route_or_revisit |\n|---|---|---|---|\n| decision_critical | B-001, B-002 | core model inputs | none |\n\n## Sources\n\n| source_id | kind | locator | owner | sha256 | readiness | sensitivity | note |\n|---|---|---|---|---|---|---|---| \n| SRC-1 | bp | input/BP.md | lead | 2143be06939328444f731c85a69e6f7628511a64e9e2e184d9845273b100d930 | evidence_ready | internal | uploaded business plan |\n\n## Coverage\n\n| item | requirement | state | route |\n|---|---|---|---|\n| pricing | required | available | none |\n",
     "basis/basis.json": {
       "schema_version": 1,
       "items": [
@@ -62,6 +62,7 @@
         }
       ]
     },
+    "scenarios/SCENARIOS.md": "# Scenarios\n\n## Driver Tree\n\n| driver_id | formula / relation | input_basis_refs | output | unit | time_scope | sensitivity |\n|---|---|---|---|---|---|---|\n| D1 | cash / monthly_burn | B-001, B-002 | 12 | months | month 1-12 | none |\n\n## Derived Metrics\n\n| metric_id | formula | formula_ref | input_basis_refs | output | unit | time_scope |\n|---|---|---|---|---|---|---|\n| M1 | cash / burn | calc.runway.v1 | B-001, B-002 | 12 | months | month 1-12 |\n\n## Scenario Matrix\n\n| scenario | purpose | key_drivers | outputs | sensitivity | trigger | human_owner | no_alternative_reason |\n|---|---|---|---|---|---|---|---|\n| base | plan as written | D1 | M1=12 months | none | cash < 0 | founder |  |\n| upside | expansion | D1 | qualitative expansion upside | seats | 12 seats measured | founder |  |\n\n## Notes\n",
     "scenarios/model.json": {
       "schema_version": 1,
       "drivers": [],
@@ -74,6 +75,10 @@
           "deltas": {
             "M1": 0
           }
+        },
+        {
+          "id": "upside",
+          "uncomputed_reason": "Qualitative seat expansion upside outside closed runway formula"
         }
       ],
       "derived": [

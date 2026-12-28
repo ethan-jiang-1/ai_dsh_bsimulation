@@ -6,7 +6,14 @@ import os from 'node:os'
 import path from 'node:path'
 import { checkEvalHygiene, computeEvalSetSha, loadEvalCases, materializeSlice } from '../../../probes/eval/fixtures.ts'
 import { loadEvalCasesForTrack } from '../../../probes/eval/organic.ts'
-import { main as evalMain, resolveCredentialConfig, runLiveEval, writeTrialTranscript } from '../../../probes/eval/run.ts'
+import {
+  main as evalMain,
+  resolveCredentialConfig,
+  runLiveEval,
+  sessionCreateRequestForTurn,
+  writeBizSimWebPatch,
+  writeTrialTranscript,
+} from '../../../probes/eval/run.ts'
 import { evaluateHostToolGuard } from '../../../packages/bizsim-pack/src/hitl/role-guard.ts'
 import { BIZSIM_ERROR_CODES } from '../../../packages/bizsim-pack/src/shared/contracts.ts'
 import { ROOT } from '../../helpers/paths.ts'
@@ -262,5 +269,40 @@ test('standalone validator session created on runDir can load skill and write VA
     assert.equal(blindDeny?.info?.code, BIZSIM_ERROR_CODES.VALIDATOR_BLIND_READ)
   } finally {
     mat.cleanup()
+  }
+})
+
+test('eval session creation plan keeps Lead on workspaceId+bind, runs workers on cwd=runDir, and disables harness-dev-context', () => {
+  const leadPlan = sessionCreateRequestForTurn({
+    role: 'lead',
+    workspaceId: 'ws-1',
+    runDir: '/tmp/ws/runs/case-1',
+    sessionId: 'sess-lead',
+  })
+  assert.deepEqual(leadPlan, {
+    request: { workspaceId: 'ws-1', sessionId: 'sess-lead', agentPreset: 'lead' },
+    bindMode: 'bind',
+  })
+
+  for (const role of ['validator', 'analyst', 'critic', 'panelist']) {
+    const workerPlan = sessionCreateRequestForTurn({
+      role,
+      workspaceId: 'ws-1',
+      runDir: '/tmp/ws/runs/case-1',
+    })
+    assert.deepEqual(workerPlan, {
+      request: { cwd: '/tmp/ws/runs/case-1', agentPreset: role },
+      bindMode: null,
+    })
+  }
+
+  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-patch-'))
+  try {
+    fs.mkdirSync(path.join(tmpHome, 'profiles/bizsim'), { recursive: true })
+    writeBizSimWebPatch(tmpHome, {})
+    const patch = fs.readFileSync(path.join(tmpHome, 'profiles/bizsim/cordis.patch.yml'), 'utf8')
+    assert.match(patch, /- id: harness-dev-context\n  disabled: true/)
+  } finally {
+    fs.rmSync(tmpHome, { recursive: true, force: true })
   }
 })

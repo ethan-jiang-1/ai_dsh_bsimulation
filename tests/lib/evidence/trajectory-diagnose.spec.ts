@@ -912,6 +912,9 @@ test('outside-case-read ignores output and fd-duplication redirects while keepin
     'cat input/BP.md >&2',
     'cat input/BP.md 2>&-',
     'cat 0<input/BP.md',
+    `cat <>${runDir}/input/BP.md`,
+    'cat <<EOF',
+    'cat <<<hello',
   ]
   writeJsonl(path.join(home, 'sessions', '--redir-ws--', leadId, 'session.v4.jsonl'), [
     { type: 'session', id: leadId, formatVersion: 4, createdAt: t(0), cwd: runDir, agentPreset: 'lead', origin: 'user', delegationDepth: 0 },
@@ -938,6 +941,12 @@ test('outside-case-read ignores output and fd-duplication redirects while keepin
     'cat ../../secret.txt 2>/dev/null',
     'cat </etc/passwd',
     'cat 0</etc/passwd',
+    'cat <> /etc/passwd',
+    'cat <>/etc/passwd',
+    'echo hi <> /etc/passwd',
+    'echo hi <>/etc/passwd',
+    'echo hi < /etc/passwd',
+    'echo hi 0</etc/passwd',
   ]
   writeJsonl(path.join(home, 'sessions', '--redir-ws--', badLeadId, 'session.v4.jsonl'), [
     { type: 'session', id: badLeadId, formatVersion: 4, createdAt: t(0), cwd: runDir, agentPreset: 'lead', origin: 'user', delegationDepth: 0 },
@@ -949,5 +958,5 @@ test('outside-case-read ignores output and fd-duplication redirects while keepin
   ])
   const badReport = diagnoseRun(runDir, { home })
   const badOcr = badReport.smells.filter(item => item.kind === 'outside-case-read')
-  assert.equal(badOcr.length, 4, `expected 4 genuine outside-case-read smells, got ${JSON.stringify(badOcr)}`)
+  assert.equal(badOcr.length, 10, `expected 10 genuine outside-case-read smells, got ${JSON.stringify(badOcr)}`)
 })

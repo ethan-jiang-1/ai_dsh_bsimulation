@@ -28,7 +28,6 @@ import { BP } from '../../tests/helpers/bundle/env.ts'
 import {
   applyGoldSimulation,
   checkEvalHygiene,
-  materializeSlice,
   REPO_ROOT,
   type EvalCase,
   type EvalHygieneResult,
@@ -41,6 +40,7 @@ import {
   getEvalCaseForTrack,
   gradeTrialForTrack,
   loadEvalCasesForTrack,
+  materializeSliceForTrack,
   parseEvalTrack,
   type EvalTrack,
 } from './organic.ts'
@@ -235,7 +235,7 @@ async function setupIsolatedBizSimWebHome(
   await runDshSetup(env, ['plugin', '--profile', 'bizsim', 'add', `link:${packDir}`], options)
 }
 
-function writeBizSimWebPatch(
+export function writeBizSimWebPatch(
   homeDir: string,
   {
     replayFile,
@@ -458,6 +458,43 @@ function launchWebServer(env: NodeJS.ProcessEnv, preferSourceCli: boolean): {
   return { child, output: () => buffer, exited }
 }
 
+/**
+ * Build the `session/create` plan for one eval turn: Lead sessions stay on the
+ * project workspace and bind via `/bizsim/session/enter` (`R-020`), while
+ * standalone non-Lead worker turns run directly on `cwd: runDir` with no
+ * read-only `view` mark.
+ */
+export function sessionCreateRequestForTurn({
+  role,
+  workspaceId,
+  runDir,
+  sessionId = null,
+}: {
+  readonly role: string
+  readonly workspaceId?: string | undefined
+  readonly runDir: string | null
+  readonly sessionId?: string | null | undefined
+}): { readonly request: Record<string, unknown>; readonly bindMode: 'bind' | null } {
+  if (role !== 'lead' && runDir) {
+    return {
+      request: {
+        cwd: runDir,
+        ...(sessionId ? { sessionId } : {}),
+        agentPreset: role,
+      },
+      bindMode: null,
+    }
+  }
+  return {
+    request: {
+      ...(workspaceId ? { workspaceId } : {}),
+      ...(sessionId ? { sessionId } : {}),
+      agentPreset: role,
+    },
+    bindMode: runDir ? 'bind' : null,
+  }
+}
+
 async function runWebProfileTurn({
   workspaceDir,
   runDir,
@@ -479,35 +516,21 @@ async function runWebProfileTurn({
   try {
     const tokenUrl = await waitForTokenUrl(child, output, 30_000, signal)
     const { base, cookie } = await exchangeWebCookie(tokenUrl)
-    let activeSessionId: string
-    if (role !== 'lead' && runDir) {
-      const created = recordOf(await callWebRpc(base, cookie, 'sess-req', 'session/create', {
-        request: {
-          cwd: runDir,
-          ...(sessionId ? { sessionId } : {}),
-          agentPreset: role,
-        },
-      }))
-      activeSessionId = formatScalar(created.sessionId || created.id)
-      if (!activeSessionId) throw new Error('session/create did not return sessionId')
-    } else {
+    let workspaceId: string | undefined
+    if (role === 'lead' || !runDir) {
       const wsVal = recordOf(await callWebRpc(base, cookie, 'ws-req', 'workspace/create', { request: { path: workspaceDir } }))
-      const workspaceId = formatScalar(recordOf(wsVal.workspace).workspaceId || wsVal.workspaceId)
+      workspaceId = formatScalar(recordOf(wsVal.workspace).workspaceId || wsVal.workspaceId)
       if (!workspaceId) throw new Error('workspace/create did not return workspaceId')
+    }
+    const plan = sessionCreateRequestForTurn({ role, workspaceId, runDir, sessionId })
+    const created = recordOf(await callWebRpc(base, cookie, 'sess-req', 'session/create', {
+      request: plan.request,
+    }))
+    const activeSessionId = formatScalar(created.sessionId || created.id)
+    if (!activeSessionId) throw new Error('session/create did not return sessionId')
 
-      const created = recordOf(await callWebRpc(base, cookie, 'sess-req', 'session/create', {
-        request: {
-          workspaceId,
-          ...(sessionId ? { sessionId } : {}),
-          agentPreset: role,
-        },
-      }))
-      activeSessionId = formatScalar(created.sessionId || created.id)
-      if (!activeSessionId) throw new Error('session/create did not return sessionId')
-
-      if (runDir) {
-        await bindSessionToRun(base, cookie, activeSessionId, runDir, 'bind')
-      }
+    if (plan.bindMode && runDir) {
+      await bindSessionToRun(base, cookie, activeSessionId, runDir, plan.bindMode)
     }
     if (provider && model) {
       await callWebRpc(base, cookie, 'model-req', 'session/selectModel', {
@@ -605,8 +628,13 @@ async function runDshReplaySmoke(
     if (!leadRun.surface.systemText.includes('BizSim 推演主编')) {
       throw new Error('replay lead system/message missing BizSim Lead persona')
     }
-    if (leadRun.surface.systemText.includes('Current DeepSeek Harness implementation checkout')) {
-      throw new Error('replay lead system/message leaked harness-dev-context checkout path')
+    const leadHeader = recordOf(leadRun.events.find(event => recordOf(event).type === 'session'))
+    if (formatScalar(leadHeader.cwd) === '' || fs.realpathSync(formatScalar(leadHeader.cwd)) !== fs.realpathSync(replayWork)) {
+      throw new Error(`replay lead session header cwd mismatch: got ${JSON.stringify(leadHeader.cwd)}`)
+    }
+    if (leadRun.surface.systemText.includes('DeepSeek Harness implementation checkout')
+      || JSON.stringify(leadRun.events).includes('Current DeepSeek Harness implementation checkout')) {
+      throw new Error('replay lead events leaked harness-dev-context checkout guidance or path')
     }
     for (const requiredTool of ['ask_user_question', 'present', 'read', 'bizsim_state', 'bizsim_calc', 'bizsim_check']) {
       if (!leadRun.surface.toolNames.includes(requiredTool)) {
@@ -632,8 +660,13 @@ async function runDshReplaySmoke(
     if (!validatorRun.surface.systemText.includes('BizSim 的独立验证者')) {
       throw new Error('replay validator system/message missing BizSim Validator persona')
     }
-    if (validatorRun.surface.systemText.includes('Current DeepSeek Harness implementation checkout')) {
-      throw new Error('replay validator system/message leaked harness-dev-context checkout path')
+    const validatorHeader = recordOf(validatorRun.events.find(event => recordOf(event).type === 'session'))
+    if (formatScalar(validatorHeader.cwd) === '' || fs.realpathSync(formatScalar(validatorHeader.cwd)) !== fs.realpathSync(replayRunDir)) {
+      throw new Error(`replay validator session header cwd mismatch: got ${JSON.stringify(validatorHeader.cwd)}`)
+    }
+    if (validatorRun.surface.systemText.includes('DeepSeek Harness implementation checkout')
+      || JSON.stringify(validatorRun.events).includes('Current DeepSeek Harness implementation checkout')) {
+      throw new Error('replay validator events leaked harness-dev-context checkout guidance or path')
     }
     for (const forbiddenTool of ['bash', 'web_fetch', 'web_search', 'ask_user_question', 'present', 'bizsim_state', 'bizsim_calc', 'bizsim_check']) {
       if (validatorRun.surface.toolNames.includes(forbiddenTool)) {
@@ -740,7 +773,7 @@ export async function runSelfCheck(
         throw options.signal.reason instanceof Error ? options.signal.reason : new Error('self-check aborted')
       }
       step(`slice ${index + 1}/${cases.length} ${caseSpec.id}`)
-      const mat = await materializeSlice(caseSpec)
+      const mat = await materializeSliceForTrack(track, caseSpec)
       if (sampleWorkspacePaths.length < 3) sampleWorkspacePaths.push(mat.runDir)
       materializedSnapshots.push({ caseId: caseSpec.id, snapshot: mat.initialSnapshot })
       try {
@@ -862,6 +895,7 @@ export async function runSelfCheck(
 /** Options for one live slice trial. */
 export interface LiveSliceTrialOptions {
   readonly caseSpec: EvalCase
+  readonly track?: EvalTrack | undefined
   readonly provider: string
   readonly model: string
   readonly envVar: string
@@ -960,6 +994,7 @@ export function transcriptsDirFor(outPath: string): string {
 
 async function runLiveSliceTrial({
   caseSpec,
+  track = 'legacy',
   provider,
   model,
   envVar,
@@ -971,7 +1006,7 @@ async function runLiveSliceTrial({
   packDir = PACK_DIR,
   ablate = [],
 }: LiveSliceTrialOptions): Promise<LiveTrialResult> {
-  const mat = await materializeSlice(caseSpec)
+  const mat = await materializeSliceForTrack(track, caseSpec)
   const trialHome = path.join(mat.tmpRoot, 'dsh-home')
   fs.mkdirSync(trialHome, { recursive: true })
   const env = buildIsolatedEnv(trialHome, {
@@ -1286,6 +1321,7 @@ export async function runLiveEval(options: LiveEvalOptions = {}, env: NodeJS.Pro
       try {
         trialResult = await executeTrial({
           caseSpec: slice,
+          track,
           provider,
           model: modelSnapshotId,
           envVar: cred.envVar,
