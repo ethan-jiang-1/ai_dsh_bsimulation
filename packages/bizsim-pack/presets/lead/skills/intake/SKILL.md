@@ -48,7 +48,7 @@ description: Use when a new BP arrives and the Lead must run H0 — write the fr
    candidate-drafting authorization choice.
    Recommended option first.
 7. On confirm: `./bin/bsim decide <run> --type frame_run --option confirm`
-   (`--owner operator` when the answer came from `human/ANSWERS.json`). Add
+   (`--owner operator` when the answer was operator-supplied). Add
    `--authorize-candidates` only when the human explicitly chose to authorize
    candidate drafting in that same H0 answer; never from an operator-prepared
    answer or an omitted/timed-out one. Then `./bin/bsim advance <run> --to framed`.

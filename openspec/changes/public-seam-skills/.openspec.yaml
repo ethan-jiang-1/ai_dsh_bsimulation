@@ -1,0 +1,5 @@
+schema: bizsim
+created: 2026-12-29
+skip_specs: true
+x-conforms-to: "agent/orchestration::Lead maintains one durable run goal that yields at human checkpoints"
+x-schema-rev: 4

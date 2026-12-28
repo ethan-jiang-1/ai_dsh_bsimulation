@@ -5,7 +5,7 @@ description: Use when the Lead assigns a PEV lane and the validator must check t
 
 # PEV validation
 
-1. Read `pev/<lane>/iter-<n>/PLAN.md` (lanes start at `iter-1`, never `iter-0`); enumerate its hooks and output contract.
+1. Read `pev/a/iter-<n>/PLAN.md` for the assessment lane, or `candidates/<id>/pev/c/iter-<n>/PLAN.md` for a candidate lane (iterations start at `iter-1`, never `iter-0`); enumerate its hooks and output contract.
    The PLAN carries `source_iteration` and either `source_basis_digest` (PEV-A)
    or `plan_digest` (and `comparison_round` when `>= 1`) (PEV-C); copy those
    values into VALIDATE unchanged.

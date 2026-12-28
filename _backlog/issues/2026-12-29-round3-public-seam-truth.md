@@ -77,3 +77,4 @@ type: Task
 ## 落地关联
 
 - change: `public-seam-cli` (proposed)
+- change: `public-seam-skills` (proposed)

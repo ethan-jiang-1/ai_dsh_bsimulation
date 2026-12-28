@@ -77,6 +77,21 @@ test('deriveGateHints plan default names candidates/C*/PLAN.md and every default
   }
 })
 
+test('shipped skill carriers name real validator lanes and the sources schema without the answer-file lure', () => {
+  const intake = read('packages/bizsim-pack/presets/lead/skills/intake/SKILL.md')
+  assert.doesNotMatch(intake, /human\/ANSWERS\.json/, 'intake must not name the protected answer file')
+  const validator = read('packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md')
+  assert.match(validator, /pev\/a\/iter-<n>\/PLAN\.md/)
+  assert.match(validator, /candidates\/<id>\/pev\/c\/iter-<n>\/PLAN\.md/)
+  const validatorPreset = read('packages/bizsim-pack/presets/validator/preset.patch.yml')
+  assert.match(validatorPreset, /pev\/a\/iter-<n>\/PLAN\.md/)
+  const basis = read('packages/bizsim-pack/presets/lead/skills/basis/SKILL.md')
+  assert.match(basis, /"schema":\s*1/)
+  assert.match(basis, /--seed-sources/)
+  assert.match(basis, /## Sources/)
+  assert.match(basis, /basis\/BASIS\.md/)
+})
+
 test('deriveGateHints names the top-level schema key for a sources.json schema error', () => {
   const hints = deriveGateHints('sources', ['basis/sources.json schema must be 1'])
   assert.ok(hints.some(hint => hint.file === 'basis/sources.json' && /schema/i.test(hint.section_or_key)))
