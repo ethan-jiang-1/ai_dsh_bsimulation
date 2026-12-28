@@ -145,6 +145,8 @@ export interface CashflowLevers {
   readonly fixedCostScale?: number | undefined
   readonly capexScale?: number | undefined
   readonly arDaysDelta?: number | undefined
+  /** Optional strategy ID scoping `arDaysDelta` so other strategies remain untouched. */
+  readonly arDaysDeltaStrategyId?: string | undefined
 }
 
 /** Resolved numeric anchors bound from frozen `basis/basis.json`. */
@@ -543,9 +545,14 @@ export function evaluateCashflowModel(
     ? 0
     : assertFiniteNumber(levers.arDaysDelta, 'levers.arDaysDelta')
 
+  const scopedStrategy = typeof levers.arDaysDeltaStrategyId === 'string' && levers.arDaysDeltaStrategyId.trim() !== ''
+    ? levers.arDaysDeltaStrategyId.trim().toLowerCase()
+    : null
   const seen = new Set<string>()
   const strategies: CashflowComputedStrategy[] = []
   for (const strategy of input.strategies) {
+    const rawId = typeof strategy.id === 'string' ? strategy.id.trim().toLowerCase() : ''
+    const strategyArDelta = scopedStrategy !== null && rawId !== scopedStrategy ? 0 : arDaysDelta
     const computed = computeCashflowStrategy(strategy, {
       periodUnit,
       horizonPeriods,
@@ -554,7 +561,7 @@ export function evaluateCashflowModel(
       revenueScale,
       fixedCostScale,
       capexScale,
-      arDaysDelta,
+      arDaysDelta: strategyArDelta,
     })
     if (seen.has(computed.id)) {
       throw new Error(`duplicate strategy id in scenarios/timeseries.json: ${computed.id}`)

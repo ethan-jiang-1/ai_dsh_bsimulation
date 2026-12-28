@@ -11,7 +11,7 @@ review_note: 用户于 2026-12-28 批准四轴正交 Schema 治理、Pre-MVP 滑
 
 > 问题：为什么存量历史案件打开即报错？当前产物 Schema 与版本兼容存在哪些深层断裂与漂移？今后如何建立防回归的产出 Schema 与兼容升级策略？
 > 消费者：用户委托（已定性，Wave 1 立项推进）
-> 产出的卡：2026-12-28-schema-compat-protocol-and-gate-boundaries, 2026-12-28-lifecycle-write-safety-and-compat-guards, 2026-12-28-artifact-schema-registry-and-drift-reconciliation
+> 产出的卡：2026-12-28-schema-compat-protocol-and-gate-boundaries, 2026-12-28-lifecycle-write-safety-and-compat-guards, 2026-12-28-artifact-schema-registry-and-drift-reconciliation, 2026-12-28-cockpit-readonly-ux-and-process-polish
 > 结论：确立四轴正交产物 Schema 治理、读写分离、Pre-MVP 有界滑动窗口（保活有价值 v11 案 + 后续 T-028 提窗退场 v7..v10）与冻结语料回归机制，分 4 波推进落地。
 > 归档：—
 

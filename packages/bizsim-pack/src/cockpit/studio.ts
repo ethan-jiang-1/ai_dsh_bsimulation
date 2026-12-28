@@ -434,7 +434,7 @@ function matchSubagentForLens(
 ): ChildSubagentSummary | null {
   const norm = lens.trim().toLowerCase()
   if (!norm || subagents.length === 0) return null
-  const available = subagents.filter(s => !usedIds.has(s.sessionId))
+  const available = subagents.filter(s => !usedIds.has(s.sessionId) && (!('available' in s) || s.available !== false))
   const exactRoles = new Set([norm, `panelist-${norm}`, `bizsim-panelist-${norm}`, `panelist:${norm}`, `panelist/${norm}`])
   const exact = available.filter(s => exactRoles.has(s.role.trim().toLowerCase()))
   if (exact.length === 1 && exact[0]) {

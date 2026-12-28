@@ -156,6 +156,7 @@ function evaluateFromStudioCashflow(
   fixedCostPct: number,
   capexPct: number,
   arDaysDelta: number,
+  arDaysDeltaStrategyId?: string,
 ): { readonly evaluated: CashflowEvaluationResult | null; readonly error: string | null } {
   try {
     return {
@@ -177,7 +178,7 @@ function evaluateFromStudioCashflow(
           revenueScale: revenuePct / 100,
           fixedCostScale: fixedCostPct / 100,
           capexScale: capexPct / 100,
-          ...(arDaysDelta !== 0 ? { arDaysDelta } : {}),
+          ...(arDaysDelta !== 0 ? { arDaysDelta, ...(arDaysDeltaStrategyId ? { arDaysDeltaStrategyId } : {}) } : {}),
         },
       ),
       error: null,
@@ -546,7 +547,7 @@ export function CashflowLab(props: StudioLabProps): ReactElement | null {
   const activeStrategy = (activeStrategyId ? cashflow.strategies.find(s => s.id === activeStrategyId) : undefined) ?? defaultStrategy
   const showArSlider = hasWorkingCapitalTerms(activeStrategy)
   const effectiveArDelta = showArSlider ? arDaysDelta : 0
-  const result = evaluateFromStudioCashflow(cashflow, revenuePct, fixedCostPct, capexPct, effectiveArDelta)
+  const result = evaluateFromStudioCashflow(cashflow, revenuePct, fixedCostPct, capexPct, effectiveArDelta, activeStrategy?.id)
   if (!result.evaluated) {
     return result.error
       ? (

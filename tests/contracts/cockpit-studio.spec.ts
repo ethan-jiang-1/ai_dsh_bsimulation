@@ -1794,7 +1794,16 @@ test('dual-sandbox-studio-upgrade: IterationDiffCard gates on iteration >= 2 and
     final: { exists: false },
   }
 
-  // iteration 1 -> diff card hidden
+  // iteration 0 -> diff card hidden; iteration 1 -> diff card rendered (first rerun)
+  const iter0Doc = expand(decisionDocument({
+    t: tEn,
+    cwd: '/ws',
+    sessionId: 'session-parent-1',
+    studio: studioWithDiff,
+    p: { ...baseProj, run: { ...baseProj.run, iteration: 0 } },
+  }))
+  assert.doesNotMatch(sharedTextOf(iter0Doc), /Round comparison/)
+
   const iter1Doc = expand(decisionDocument({
     t: tEn,
     cwd: '/ws',
@@ -1802,7 +1811,7 @@ test('dual-sandbox-studio-upgrade: IterationDiffCard gates on iteration >= 2 and
     studio: studioWithDiff,
     p: { ...baseProj, run: { ...baseProj.run, iteration: 1 } },
   }))
-  assert.doesNotMatch(sharedTextOf(iter1Doc), /Round comparison/)
+  assert.match(sharedTextOf(iter1Doc), /Round comparison/)
 
   // iteration 2 -> diff card rendered (EN + ZH) + subagent link opens subagentchat resource
   const iter2En = expand(decisionDocument({
@@ -1834,4 +1843,68 @@ test('dual-sandbox-studio-upgrade: IterationDiffCard gates on iteration >= 2 and
     p: { ...baseProj, run: { ...baseProj.run, iteration: 2 } },
   }))
   assert.match(sharedTextOf(iter2Zh), /本轮对比/)
+})
+
+test('Wave 4 studio fixes: unavailable subagents skipped, seat normalization + other bucket, localized basis unavailable, strategy-scoped AR slider', async () => {
+  const { canonicalSeatLabel } = await import('../../packages/bizsim-pack/src/client/contract/trust-proof.ts')
+  const { IterationDiffCard } = await import('../../packages/bizsim-pack/src/client/decision/iteration-diff-card.tsx')
+  const { PanelSpectrumMatrix } = await import('../../packages/bizsim-pack/src/client/decision/charts.tsx')
+  const { evaluateCashflowModel } = await import('../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts')
+  const tZh = (key: string) => ZH[key] ?? key
+  assert.equal(canonicalSeatLabel(tZh, 'customer-ceo'), ZH['seat.customer_ceo'])
+  assert.equal(canonicalSeatLabel(tZh, 'skeptic'), ZH['seat.skeptic'])
+
+  const unavailDiff = expand(IterationDiffCard({
+    t: tZh,
+    iteration: 1,
+    diff: {
+      available: true,
+      from: 0,
+      to: 1,
+      basis: { available: false, note: 'raw english note', changes: [] },
+      metrics: [],
+      panel: [],
+      decision: { changed: false, beforeRecommendation: null, afterRecommendation: null, beforeConfidence: null, afterConfidence: null },
+    },
+  }))
+  assert.doesNotMatch(sharedTextOf(unavailDiff), /raw english note/)
+  assert.match(sharedTextOf(unavailDiff), new RegExp(ZH['studio.iterDiffBasisUnavailable']!))
+
+  const matrix = expand(PanelSpectrumMatrix({
+    t: tZh,
+    verdicts: [
+      { lens: 'cfo', verdict: 'support', bucket: 'support', confidence: 4 },
+      { lens: 'skeptic', verdict: 'abstain', bucket: 'other', confidence: 3 },
+    ],
+  }))
+  assert.match(sharedTextOf(matrix), /其他 1/)
+
+  const arRes = evaluateCashflowModel({
+    schema: 'bizsim-timeseries/1',
+    currency: 'CNY',
+    period_unit: 'month',
+    horizon_periods: 3,
+    opening_cash_basis_ref: 'B-001',
+    strategies: [
+      {
+        id: 'base',
+        label: 'Base',
+        periods: [
+          { t: 1, revenue: 100, gross_margin: 0.5, fixed_opex: 20, ar_days: 30 },
+          { t: 2, revenue: 100, gross_margin: 0.5, fixed_opex: 20, ar_days: 30 },
+          { t: 3, revenue: 100, gross_margin: 0.5, fixed_opex: 20, ar_days: 30 },
+        ],
+      },
+      {
+        id: 'pilot',
+        label: 'Pilot',
+        periods: [
+          { t: 1, revenue: 100, gross_margin: 0.5, fixed_opex: 20, ar_days: 30 },
+          { t: 2, revenue: 100, gross_margin: 0.5, fixed_opex: 20, ar_days: 30 },
+          { t: 3, revenue: 100, gross_margin: 0.5, fixed_opex: 20, ar_days: 30 },
+        ],
+      },
+    ],
+  }, { opening_cash: 100 }, { arDaysDelta: 30, arDaysDeltaStrategyId: 'pilot' })
+  assert.notEqual(arRes.strategies[0]?.summary.ending_cash, arRes.strategies[1]?.summary.ending_cash)
 })

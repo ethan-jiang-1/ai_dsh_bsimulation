@@ -5,7 +5,7 @@ import { reportClientWarn } from '../contract/diagnostics.ts'
 import { DshButton, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../contract/dsh-primitives.tsx'
 import { localeOf, nextStepLabel, projectionState, toneForReadiness, toneForRecommendation } from '../contract/format.ts'
 import { briefNotReady, isUnreadableBrief, objectRows, renderCaseStatusOrNotReady } from './brief-not-ready.tsx'
-import { CompatBreakerBanners, renderFullDossier } from './dossier-sections.tsx'
+import { gateFileNames, renderCaseCompatBanners, renderFullDossier } from './dossier-sections.tsx'
 import {
   AskOptions,
   EvidenceFooter,
@@ -37,7 +37,7 @@ import { isResumedSession } from '../contract/viewer-lock.ts'
 import { decodeCasesResponse } from '../contract/wire.ts'
 import { EvidenceCoverageBar } from './charts.tsx'
 
-export { briefNotReady }
+export { briefNotReady, gateFileNames }
 
 export interface BriefProps extends HubSectionViewProps {
   session?: SessionSummary | undefined
@@ -146,14 +146,7 @@ function BriefPulse(props: {
             </div>
           </div>
 
-          {CompatBreakerBanners({
-            t,
-            syncStale: vm.syncStale,
-            compat: p.pack_compat,
-            breaker: p.breaker,
-            runPath: p.run?.path ?? null,
-            readonly: props.readonly,
-          })}
+          {renderCaseCompatBanners({ t, p, vm, readonly: props.readonly })}
 
           {vm.status === 'not_ready'
             ? (
@@ -595,17 +588,6 @@ function useAutoBindCase(props: {
 }
 
 export type BriefDocumentProps = BriefPreviewRenderProps
-
-/** The artifacts named by gate errors, unique and order-stable ("human/FEEDBACK.md"). */
-export function gateFileNames(errors: readonly string[]): string {
-  const names: string[] = []
-  for (const line of errors) {
-    const name = line.split(':')[0]?.trim() ?? ''
-    if (!name || names.includes(name)) continue
-    names.push(name)
-  }
-  return names.join(' · ')
-}
 
 export function briefDocument(props: BriefDocumentProps): ReactElement {
   const t = props.t

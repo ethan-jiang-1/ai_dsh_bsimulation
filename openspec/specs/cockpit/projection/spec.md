@@ -42,7 +42,7 @@ The `/bizsim/*` read routes SHALL be read-only (`405` on other verbs), accept on
 
 ### Requirement: Process projection narrates phases, gate state, and child subagents read-only
 
-`detail=process` SHALL return a bounded read-only process document narrating eight phases, folding gate detail, summarizing closed runs as delivered (clearing superseded check failures), attaching blocked exceptions only to the active phase, deriving step state without throwing on unreadable artifacts, and discovering bare-UUID child subagents via live-preferred `ctx.sessionQuery.traceSession` (bounded fallback to `listChildSubagents`), marking unavailable ones disabled.
+`detail=process` SHALL return a bounded read-only process document over eight phases, clearing `check:trace` on `advance:closed PASS`, keeping historical (`< RUN_SCHEMA_VERSION`) closed delivered runs as `done` (current-schema tamper still `blocked`), exempting terminal `pev` fail exceptions, degrading unreadable artifacts without throwing, and preferring live `ctx.sessionQuery.traceSession`.
 
 #### Scenario: Process detail degrades unreadable artifacts, clears superseded failures, and discovers bare-UUID children
 
@@ -53,6 +53,11 @@ The `/bizsim/*` read routes SHALL be read-only (`405` on other verbs), accept on
 
 - **WHEN** `/bizsim/projection?detail=process` serves a run whose session has live/persisted descendants in `ctx.sessionQuery.traceSession`, versus when `sessionQuery` is absent or throws/times out
 - **THEN** online `detail=process` surfaces bounded flattened subagents from `traceSession` (keeping `buildProcessDetail` synchronous), and falls back to `listChildSubagents` with a `bizsim:cockpit` warning on failure
+
+#### Scenario: Historical closed runs clear check:trace and ignore external FAIL noise and terminal PEV failures
+
+- **WHEN** `detail=process` inspects a `v11` closed `accepted_working_view` run with later external `FAIL` rows or `pev.verdict === 'fail'`, versus a current `v14` closed run with post-publish `check:brief FAIL`
+- **THEN** the `v11` closed run stays `done` with `exception: null`, `advance:closed PASS` clears prior `check:trace FAIL`, and the `v14` post-publish tamper still reports `blocked`
 
 ### Requirement: Run settings validate, serialize, persist per workspace, and resolve to posture
 
@@ -234,7 +239,7 @@ gate SHALL report an empty `readErrors`, so a view can name the failure truthful
 
 ### Requirement: Read-only projection exposes middle-state lifecycle, compatibility, blockers, decisions, and breaker metadata
 
-`buildProjection(runDir)` and `GET /bizsim/projection` SHALL stay read-only while emitting `observed_at`, `run.status`, `run.revision`, `simulation.method`, `pack_compat`, `blockers[]`, `candidates`, `research`, `publish`, `lineage`, `decisions[]`, `feedback_notes`, optional `breaker` (`kind`/`gate`/`warning`), `reliability.validation` (`hooks_passed`, `hooks_total`, `findings_by_severity`), and fail-closed `materials` receipts.
+`buildProjection(runDir)` and `GET /bizsim/projection` SHALL stay read-only while emitting `observed_at`, `run.status`, `run.revision`, `simulation.method`, `pack_compat`, `blockers[]`, `candidates`, `research`, `publish`, `lineage`, `decisions[]`, `feedback_notes`, optional `breaker`, `reliability.validation`, and fail-closed `materials` receipts. Terminal runs (`closed`/`superseded`) omit `compatible_drift` blockers and mark them non-recoverable.
 
 #### Scenario: Expanded v9 projection captures middle states and active breaker without writing disk
 
@@ -250,6 +255,11 @@ gate SHALL report an empty `readErrors`, so a view can name the failure truthful
 
 - **WHEN** `VALIDATE.md` contains `## Hook results` and `## Findings` (empty or populated), versus absent tables or grammar errors
 - **THEN** `reliability.validation` populates `hooks_passed`, `hooks_total`, and `findings_by_severity` read-only, degrading cleanly to `null` (or zeroes for an empty `## Findings` table) without discarding `verdict`
+
+#### Scenario: Terminal runs suppress compatible_drift blockers and mark drift non-recoverable
+
+- **WHEN** `buildProjection()` inspects a `closed` or `superseded` case whose `agent_pack` drifted within supported schema
+- **THEN** `pack_compat.recoverable` is `false` and `blockers[]` omits the `compatible_drift` entry
 
 ### Requirement: Cockpit client JSON responses are narrowed at the wire boundary
 

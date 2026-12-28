@@ -361,7 +361,8 @@ export function deriveHeroProvenance(projection?: ProjectionData | null, studio?
 export function canonicalSeatLabel(t: Translator, lens?: string | null): string {
   const raw = typeof lens === 'string' ? lens.trim() : ''
   if (!raw) return ''
-  return tr(t, `seat.${raw.toLowerCase()}`, raw)
+  const key = raw.toLowerCase().replace(/[\s-]+/g, '_')
+  return tr(t, `seat.${key}`, raw)
 }
 
 /** Return the dictionary key for a human decision checkpoint type. */

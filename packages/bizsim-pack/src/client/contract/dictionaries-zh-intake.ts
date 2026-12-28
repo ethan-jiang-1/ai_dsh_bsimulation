@@ -131,6 +131,7 @@ export const ZH_INTAKE: Record<string, string> = {
   'studio.panelSupport': '支持',
   'studio.panelConditional': '有条件',
   'studio.panelOppose': '反对',
+  'studio.panelOther': '其他',
   'studio.whatIfTitle': '敏感性交互试算',
   'studio.whatIfReadOnly': '本地只读 · 不改案件状态',
   'studio.whatIfReset': '重置基准',

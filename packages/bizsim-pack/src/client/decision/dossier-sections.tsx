@@ -77,13 +77,33 @@ function objectRowsList<T extends object>(raw: unknown): T[] {
     : []
 }
 
-function gateArtifactList(errors: readonly string[]): string {
+/** The unique, order-stable artifact paths named by gate errors (e.g. "human/FEEDBACK.md"). */
+export function gateFileNames(errors: readonly string[]): string {
   const names: string[] = []
   for (const line of errors) {
     const name = line.split(':')[0]?.trim() ?? ''
-    if (name && !names.includes(name)) names.push(name)
+    if (!name || !/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(name) || names.includes(name)) continue
+    names.push(name)
   }
   return names.join(' · ')
+}
+
+/** Render compatibility and retry-breaker banners for a case view model. */
+export function renderCaseCompatBanners(props: {
+  t: Translator
+  p: ProjectionData
+  vm: CaseViewModel
+  readonly?: boolean | undefined
+}): ReactElement | null {
+  return CompatBreakerBanners({
+    t: props.t,
+    syncStale: props.vm.syncStale,
+    compat: props.p.pack_compat,
+    breaker: props.p.breaker,
+    runPath: props.p.run?.path ?? null,
+    readonly: props.readonly,
+    terminal: props.p.run?.phase === 'closed' || props.p.run?.status === 'superseded',
+  })
 }
 
 function humanMissingKeys(missing: readonly MissingFieldItem[]): string[] {
@@ -111,6 +131,7 @@ function sourceReadinessTone(readiness?: string | null): TagTone {
 }
 
 function publishSummaryText(t: Translator, p: ProjectionData): { tone: TagTone; label: string } {
+  if (p.run?.status === 'superseded') return { tone: 'neutral', label: tr(t, 'dossier.publishStatus.superseded') }
   const pub = p.publish
   if (!pub) return { tone: 'neutral', label: tr(t, 'dossier.publishStatus.draft') }
   if (pub.verified) {
@@ -285,7 +306,7 @@ function dossierErrorBanners(t: Translator, vm: CaseViewModel): ReactElement {
       {!vm.degraded && vm.errors.gate.length
         ? (
           <div className="bsim-state bsim-state--error">
-            {fill(tr(t, 'brief.gateErrors'), { files: gateArtifactList(vm.errors.gate) })}
+            {fill(tr(t, 'brief.gateErrors'), { files: gateFileNames(vm.errors.gate) })}
           </div>
         )
         : null}
@@ -356,9 +377,13 @@ export function CompatBreakerBanners(props: {
   breaker?: ProjectionData['breaker'] | undefined
   runPath?: string | null | undefined
   readonly?: boolean | undefined
+  terminal?: boolean | undefined
 }): ReactElement {
-  const { t, syncStale, compat, breaker, runPath, readonly } = props
-  const compatBanner = compat && (compat.status === 'compatible_drift' || compat.status === 'incompatible' || compat.status === 'legacy')
+  const { t, syncStale, compat, breaker, runPath, readonly, terminal } = props
+  const compatBanner = compat && (
+    compat.status === 'incompatible'
+    || (!terminal && (compat.status === 'compatible_drift' || compat.status === 'legacy'))
+  )
     ? compat
     : null
   const canAcceptPack = Boolean(
@@ -389,8 +414,8 @@ export function CompatBreakerBanners(props: {
           <div className="bsim-state">
             <div>
               {trParams(t, 'dossier.compatBanner', {
-                recorded: compatBanner.recordedVersion ?? 'unknown',
-                installed: compatBanner.installedVersion ?? 'unknown',
+                recorded: compatBanner.recordedVersion ?? tr(t, 'view.unknown'),
+                installed: compatBanner.installedVersion ?? tr(t, 'view.unknown'),
               })}
             </div>
             {compatBanner.commands?.[0]
@@ -433,14 +458,7 @@ function DossierNowSection(props: DossierRenderProps & { vm: CaseViewModel }): R
         </div>
       </div>
 
-      {CompatBreakerBanners({
-        t,
-        syncStale: vm.syncStale,
-        compat: p.pack_compat,
-        breaker: p.breaker,
-        runPath: p.run?.path ?? null,
-        readonly: props.readonly,
-      })}
+      {renderCaseCompatBanners({ t, p, vm, readonly: props.readonly })}
 
       <BlockerAlertList t={t} blockers={p.blockers} />
       {liveSteps.length > 0 ? <LiveStepStrip t={t} steps={liveSteps} className="bsim-live-steps" /> : null}

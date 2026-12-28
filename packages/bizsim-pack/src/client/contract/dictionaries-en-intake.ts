@@ -131,6 +131,7 @@ export const EN_INTAKE: Record<string, string> = {
   'studio.panelSupport': 'Support',
   'studio.panelConditional': 'Conditional',
   'studio.panelOppose': 'Oppose',
+  'studio.panelOther': 'Other',
   'studio.whatIfTitle': 'Sensitivity Sandbox',
   'studio.whatIfReadOnly': 'Local read-only · state untouched',
   'studio.whatIfReset': 'Reset baseline',

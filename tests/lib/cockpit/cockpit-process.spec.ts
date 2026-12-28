@@ -1066,3 +1066,47 @@ test('BUG-711: the projection keeps a parse failure out of readErrors and a real
     fs.rmSync(readDir, { recursive: true, force: true })
   }
 })
+
+test('historical closed runs clear check:trace, ignore post-publish FAIL noise and terminal PEV fails, and omit drift blockers', () => {
+  const runDir = freshRun({ type: 'decision_review' })
+  mutateState(runDir, (draft) => {
+    draft.run_schema_version = 11
+    draft.phase = 'closed'
+    draft.status = 'accepted_working_view'
+    if (draft.agent_pack) (draft.agent_pack as { behaviorDigest: string | null }).behaviorDigest = 'a'.repeat(64)
+  })
+  writeFile(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n')
+  writeFile(path.join(runDir, 'pev/a/iter-1/VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: fail\n')
+  writeFile(path.join(runDir, 'logs/checks.md'), [
+    '| timestamp | gate | result | detail |',
+    '|---|---|---|---|',
+    '| 2026-12-09T15:00:00.000Z | check:trace | FAIL | old trace warning |',
+    '| 2026-12-09T15:46:53.000Z | advance:closed | PASS | gates authorize+structure+brief+record+final+review+panel+pev PASS |',
+    '| 2026-12-09T15:46:57.000Z | publish | PASS | FINAL presented |',
+    '| 2026-12-16T03:38:25.000Z | check:brief | FAIL | external recheck |',
+    '| 2026-12-16T03:38:26.000Z | check:trace | FAIL | external workspace mismatch |',
+  ].join('\n'))
+
+  const detail = buildProcessDetail(runDir, stateOf(runDir))
+  const closed = detail.phases.find(phase => phase.id === 'closed')
+  const reviewed = detail.phases.find(phase => phase.id === 'reviewed')
+  assert.equal(closed!.stage, 'done')
+  assert.equal(closed!.exception, null)
+  assert.equal(reviewed!.exception, null)
+
+  const proj = buildProjection(runDir)
+  assert.equal(proj.pack_compat?.recoverable, false)
+  assert.equal(proj.blockers?.some(b => b.kind === 'pack_compat' && b.code === 'compatible_drift'), false)
+
+  // Current v14 closed run: advance:closed PASS clears an earlier check:trace FAIL.
+  const v14Dir = processRun()
+  writeFile(path.join(v14Dir, 'logs/checks.md'), [
+    '| timestamp | gate | result | detail |',
+    '|---|---|---|---|',
+    '| 2026-12-28T01:00:00.000Z | check:trace | FAIL | transient trace error |',
+    '| 2026-12-28T01:05:00.000Z | advance:closed | PASS | gates authorize+structure+brief+record+final+review+panel+pev PASS |',
+  ].join('\n'))
+  const v14Closed = buildProcessDetail(v14Dir, stateOf(v14Dir)).phases.find(phase => phase.id === 'closed')
+  assert.equal(v14Closed!.stage, 'done')
+  assert.equal(v14Closed!.exception, null)
+})

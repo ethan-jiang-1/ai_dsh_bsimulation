@@ -15,7 +15,7 @@ import { panelVerdictClass } from '../lib/gates/panel.ts'
 import { decisionRows } from '../lib/decisions.ts'
 import { GrammarError, parseDocument, type ParsedDocument } from '../lib/document.ts'
 import { validationVerdict } from '../lib/md.ts'
-import { PHASES, type RunPhase, type RunState } from '../lib/state.ts'
+import { PHASES, RUN_SCHEMA_VERSION, effectiveStateSchemaVersion, type RunPhase, type RunState } from '../lib/state.ts'
 import { PHASE_LOG_GATES, phaseGates } from '../lib/check.ts'
 import { hasSessionLog, listChildSubagents, type ChildSubagentSummary } from '../lib/session-log.ts'
 import { asText, fsFailureClauseOf, isRecord } from '../lib/value.ts'
@@ -148,12 +148,16 @@ function parseChecks(text: string, errors: string[]): CheckRow[] {
 }
 
 /** Mark `check:<g>` failures resolved when a later `advance:<phase> PASS` re-evaluates them. */
-function markCoveredGates(unresolved: Set<string>, row: CheckRow, state: RunState | null): void {
+function markCoveredGates(unresolved: Set<string>, row: CheckRow, state: RunState | null, runDir?: string): void {
   if (row.gate.startsWith('advance:') && /^PASS\b/i.test(row.result)) {
     const target = row.gate.slice('advance:'.length)
-    const covered = phaseGates(state?.run_type ?? 'decision_review', target, state?.run_schema_version ?? 0)
+    const schemaVersion = state ? (runDir ? (effectiveStateSchemaVersion(runDir, state) ?? 0) : (state.run_schema_version ?? 0)) : 0
+    const covered = phaseGates(state?.run_type ?? 'decision_review', target, schemaVersion)
     for (const name of covered) unresolved.delete(`check:${name}`)
-    if (target === 'closed') unresolved.delete('publish')
+    if (target === 'closed') {
+      unresolved.delete('publish')
+      unresolved.delete('check:trace')
+    }
     unresolved.delete(row.gate)
     return
   }
@@ -162,7 +166,7 @@ function markCoveredGates(unresolved: Set<string>, row: CheckRow, state: RunStat
 }
 
 /** Aggregate attempts per gate name; the last row wins, the counts keep the friction. */
-function aggregateGates(rows: readonly CheckRow[], state: RunState | null = null): {
+function aggregateGates(rows: readonly CheckRow[], state: RunState | null = null, runDir?: string): {
   readonly gates: AggregatedGate[]
   readonly unresolved: Set<string>
 } {
@@ -175,7 +179,7 @@ function aggregateGates(rows: readonly CheckRow[], state: RunState | null = null
     current.last = row.result
     current.at = row.at
     byGate.set(row.gate, current)
-    markCoveredGates(unresolved, row, state)
+    markCoveredGates(unresolved, row, state, runDir)
   }
   return { gates: [...byGate.values()], unresolved }
 }
@@ -436,7 +440,13 @@ function isDirectPevPass(pev: ProcessPevSummary): boolean {
 }
 
 /** One manager-facing stage, kept separate from the machine `state`. */
-function stageOf(phase: PhaseEntry, state: RunState, unresolved: ReadonlySet<string>, pev: ProcessPevSummary): string {
+function stageOf(
+  phase: PhaseEntry,
+  state: RunState,
+  unresolved: ReadonlySet<string>,
+  pev: ProcessPevSummary,
+  isHistoricalSchema = false,
+): string {
   if (phase.state === 'n/a') return 'na'
   if (phase.id === 'validated' && phase.state === 'skipped' && isDirectPevPass(pev)) return 'na'
   if (phase.state === 'skipped') return 'skipped'
@@ -445,12 +455,12 @@ function stageOf(phase: PhaseEntry, state: RunState, unresolved: ReadonlySet<str
   if (phase.state === 'pending') return 'pending'
   const gates = phase.gates
   if (phase.state === 'current') {
+    const delivered = phase.id === 'closed'
+      && (state.status === 'accepted_working_view' || state.status === 'closed_unpublished')
+    if (delivered && isHistoricalSchema) return 'done'
     const blockedByGate = gates.some(gate => unresolved.has(gate.gate) && /^FAIL\b/i.test(gate.last ?? ''))
     if (blockedByGate) return 'blocked'
-    return phase.id === 'closed'
-      && (state.status === 'accepted_working_view' || state.status === 'closed_unpublished')
-      ? 'done'
-      : 'active'
+    return delivered ? 'done' : 'active'
   }
   return gates.some(gate => gate.fails > 0) ? 'rework' : 'done'
 }
@@ -532,9 +542,11 @@ function exceptionOf(
   state: RunState,
   pev: ProcessPevSummary,
   exhausted = false,
+  isHistoricalSchema = false,
 ): PhaseSummaryRecipe | null {
   if ((state.status === 'blocked' || exhausted) && phase.state === 'blocked') return { key: 'blocked' }
-  if (pev.verdict === 'fail') {
+  const suppressValidation = state.status === 'superseded' || (state.phase === 'closed' && isHistoricalSchema)
+  if (!suppressValidation && pev.verdict === 'fail') {
     const pevPhase = pev.lane === 'c' ? 'candidates' : 'reviewed'
     if (phase.id === pevPhase) {
       return { key: 'validation', params: { iteration: pev.iteration } }
@@ -585,20 +597,22 @@ export function buildProcessDetail(runDir: string, state: RunState, options: Bui
   const files = caseFiles(runDir)
   const checksText = readBounded(files, path.join(runDir, 'logs/checks.md'), 'logs/checks.md', errors)
   const checks = checksText === null ? [] : parseChecks(checksText, errors)
-  const { gates, unresolved } = aggregateGates(checks, state)
+  const { gates, unresolved } = aggregateGates(checks, state, runDir)
   const { verdicts, truncated: verdictsTruncated, distribution, seats: verdictSeats } = readVerdicts(runDir, errors)
   const pev = readPev(runDir, state, errors)
   const artifacts = phaseArtifacts(runDir, state, verdicts, pev, errors)
   const basis = basisStats(runDir, artifactSink(errors))
   const members = safeComparisonSet(runDir, artifactSink(errors))
   const exhausted = safeRetryExhausted(runDir, members, artifactSink(errors))
+  const schemaVersion = effectiveStateSchemaVersion(runDir, state) ?? 0
+  const isHistoricalSchema = schemaVersion < RUN_SCHEMA_VERSION
   const phases = phaseStates(state, hitl, exhausted).map((phase) => {
     const withGates: PhaseEntry = {
       ...phase,
       artifacts: artifacts[phase.id] ?? [],
       gates: gates.filter(gate => (PHASE_LOG_GATES[phase.id] ?? []).includes(gate.gate)),
     }
-    const stage = stageOf(withGates, state, unresolved, pev)
+    const stage = stageOf(withGates, state, unresolved, pev, isHistoricalSchema)
     return {
       ...withGates,
       stage,
@@ -612,7 +626,7 @@ export function buildProcessDetail(runDir: string, state: RunState, options: Bui
         quick: state.run_type === 'quick_review',
         frameConfirmed: hitl.some(row => row.type === 'frame_run' && row.option === 'confirm'),
       }),
-      exception: exceptionOf({ ...withGates, stage }, state, pev, exhausted),
+      exception: exceptionOf({ ...withGates, stage }, state, pev, exhausted, isHistoricalSchema),
     }
   })
   const shown = checks.slice(-MAX_CHECKS)

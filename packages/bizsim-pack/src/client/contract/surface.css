@@ -101,7 +101,7 @@
 .bsim-dot--done { background: var(--dsw-alias-state-success-primary); }
 .bsim-dot--active, .bsim-dot--current { background: var(--dsw-alias-state-business-primary); }
 .bsim-dot--rework { background: var(--dsw-alias-state-warn-primary); }
-.bsim-dot--pending, .bsim-dot--skipped, .bsim-dot--na { background: var(--dsw-alias-border-l3); }
+.bsim-dot--pending, .bsim-dot--skipped, .bsim-dot--na, .bsim-dot--superseded, .bsim-dot--idle { background: var(--dsw-alias-border-l3); }
 .bsim-dot--blocked { background: var(--dsw-alias-state-error-primary); }
 .bsim-verdict { padding: 6px 0; border-top: 0.5px solid var(--dsw-alias-border-l1); }
 .bsim-verdict:first-child { border-top: 0; }

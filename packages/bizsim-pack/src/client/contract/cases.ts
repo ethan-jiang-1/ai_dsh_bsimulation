@@ -121,9 +121,9 @@ export function sessionLivenessOf(
 
 export function unreadableRowHint(t: Translator | undefined | null, row?: CaseRunRow | null): string {
   const err = row?.error ?? ''
-  return /^decisions\/DECISIONS\.md:/i.test(err)
-    ? tr(t, 'cases.unreadableDecisionsHint')
-    : tr(t, 'cases.unreadableHint')
+  if (/^decisions\/DECISIONS\.md:/i.test(err)) return tr(t, 'cases.unreadableDecisionsHint')
+  if (/^(?:basis|research|panel|assessment)\//i.test(err)) return tr(t, 'cases.unreadableArtifactHint')
+  return tr(t, 'cases.unreadableHint')
 }
 
 export function rowNeedsHuman(row?: CaseRunRow | null): boolean {

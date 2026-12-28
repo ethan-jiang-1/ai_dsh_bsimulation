@@ -395,8 +395,9 @@ export function LiveStepStrip(props: {
       {props.steps.map((step) => {
         const dotState = step.state === 'ran' ? 'done'
           : (step.state === 'running' || step.state === 'active') ? 'active'
-            : (step.state === 'blocked' || step.state === 'unreadable') ? 'blocked'
-              : 'pending'
+            : step.state === 'superseded' ? 'superseded'
+              : (step.state === 'blocked' || step.state === 'unreadable') ? 'blocked'
+                : 'pending'
         const label = stepName(step.id)
         return (
           <span key={step.id} className="bsim-dock-step" title={label}>

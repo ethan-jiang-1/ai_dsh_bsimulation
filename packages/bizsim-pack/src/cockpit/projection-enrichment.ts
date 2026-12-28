@@ -82,13 +82,14 @@ function collectPackCompat(runDir: string, state: RunState): ProjectionPackCompa
     }
   }
   if (cmp.status === 'mismatch') {
+    const isTerminal = state.phase === 'closed' || state.status === 'superseded'
     return {
       status: 'compatible_drift',
       recordedVersion,
       installedVersion,
       acceptedVersion,
-      recoverable: true,
-      commands: ['bsim accept-pack <run>'],
+      recoverable: !isTerminal,
+      commands: isTerminal ? [] : ['bsim accept-pack <run>'],
     }
   }
   return { status: 'matched', recordedVersion, installedVersion, acceptedVersion, recoverable: true, commands: [] }
@@ -383,7 +384,8 @@ function collectBlockers(
   readErrors: readonly string[],
 ): ProjectionBlocker[] {
   const blockers: ProjectionBlocker[] = []
-  if (packCompat.status === 'compatible_drift' || packCompat.status === 'incompatible') {
+  const isTerminal = state.phase === 'closed' || state.status === 'superseded'
+  if (packCompat.status === 'incompatible' || (packCompat.status === 'compatible_drift' && !isTerminal)) {
     blockers.push({
       kind: 'pack_compat',
       code: packCompat.status,

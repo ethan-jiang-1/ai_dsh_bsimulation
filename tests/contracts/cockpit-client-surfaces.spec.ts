@@ -1656,3 +1656,34 @@ test('CaseProgressDock strip shows the five stages and always answers whether th
     restoreWin()
   }
 })
+
+test('Wave 4 client surfaces: artifact error attribution, gateFileNames filtering, terminal compat banner, superseded dot/status, and clean-export orphan bullets', async () => {
+  const { unreadableRowHint } = await import('../../packages/bizsim-pack/src/client/contract/cases.ts')
+  const { gateFileNames } = await import('../../packages/bizsim-pack/src/client/decision/brief.tsx')
+  const { CompatBreakerBanners } = await import('../../packages/bizsim-pack/src/client/decision/dossier-sections.tsx')
+  const { LiveStepStrip } = await import('../../packages/bizsim-pack/src/client/contract/primitives.tsx')
+  const { sanitizeCleanExportMarkdown } = await import('../../packages/bizsim-pack/src/client/contract/clean-export.ts')
+  const tZh = (key: string) => ZH[key] ?? key
+
+  assert.equal(
+    unreadableRowHint(tZh, { path: '/ws/runs/c1', error: 'basis/basis.json: invalid JSON' }),
+    ZH['cases.unreadableArtifactHint'],
+  )
+  assert.equal(
+    gateFileNames(['critical guard unsatisfied; adoption requires verified guard evidence (C1)', 'human/FEEDBACK.md: G12']),
+    'human/FEEDBACK.md',
+  )
+  const termBanner = expand(CompatBreakerBanners({
+    t: tZh,
+    terminal: true,
+    compat: { status: 'compatible_drift', recordedVersion: '0.6.0', installedVersion: '0.7.3', recoverable: false, commands: ['bsim accept-pack <run>'] },
+  }))
+  assert.equal(textOf(termBanner).trim(), '')
+  const strip = expand(LiveStepStrip({ t: tZh, steps: [{ id: 'candidates', state: 'superseded' }], className: 'bsim-live-steps' }))
+  assert.equal(findNode(strip, n => typeof n.props?.className === 'string' && n.props.className.includes('bsim-dot--superseded')) !== null, true)
+  const cleaned = sanitizeCleanExportMarkdown(`# Brief\n- digest: ${'a'.repeat(64)}\n- Real point`, 'zh')
+  assert.doesNotMatch(cleaned, /^-\s*$/m)
+  const css = fs.readFileSync(at('packages/bizsim-pack/src/client/contract/surface.css'), 'utf8')
+  assert.match(css, /\.bsim-dot--superseded/)
+  assert.match(css, /\.bsim-dot--idle/)
+})

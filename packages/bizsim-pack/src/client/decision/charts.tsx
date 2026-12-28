@@ -537,11 +537,13 @@ export function PanelSpectrumMatrix(props: {
   const t = props.t
   const verdicts = asList(props.verdicts)
   if (verdicts.length === 0) return null
-  const counts = { support: 0, conditional: 0, oppose: 0 }
+  const counts = { support: 0, conditional: 0, oppose: 0, other: 0 }
   for (const v of verdicts) {
     const bucket = v.bucket
     if (bucket === 'support' || bucket === 'conditional' || bucket === 'oppose') {
       counts[bucket] += 1
+    } else {
+      counts.other += 1
     }
   }
   const total = Math.max(1, verdicts.length)
@@ -553,6 +555,7 @@ export function PanelSpectrumMatrix(props: {
           <Tag tone="success">{`${tr(t, 'studio.panelSupport')} ${counts.support}`}</Tag>
           <Tag tone="warn">{`${tr(t, 'studio.panelConditional')} ${counts.conditional}`}</Tag>
           <Tag tone="danger">{`${tr(t, 'studio.panelOppose')} ${counts.oppose}`}</Tag>
+          {counts.other > 0 ? <Tag tone="neutral">{`${tr(t, 'studio.panelOther')} ${counts.other}`}</Tag> : null}
         </div>
       </div>
       <div className="bsim-cov-bar" role="img" aria-label={tr(t, 'studio.panelTitle')}>

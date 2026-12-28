@@ -15,14 +15,14 @@ function formatCallValue(t: Translator, rec: string | null, conf: string | null)
   return confLabel ? `${recLabel} (${confLabel})` : recLabel
 }
 
-/** Read-only cross-iteration comparison card shown inside Decision Studio when `iteration >= 2`. */
+/** Read-only cross-iteration comparison card shown inside Decision Studio when `iteration >= 1`. */
 export function IterationDiffCard(props: {
   readonly t: Translator
   readonly iteration: number
   readonly diff?: IterationDiffReport | null | undefined
 }): ReactElement | null {
   const { t, iteration, diff } = props
-  if (iteration < 2 || !diff || !diff.available) return null
+  if (iteration < 1 || !diff || !diff.available) return null
   const title = trParams(t, 'studio.iterDiffTitle', {
     from: String(diff.from ?? iteration - 1),
     to: String(diff.to ?? iteration),
@@ -39,7 +39,7 @@ export function IterationDiffCard(props: {
         <div className="bsim-iter-diff-box">
           <strong>{tr(t, 'studio.iterDiffBasis')}</strong>
           {!diff.basis.available
-            ? <div className="bsim-note" style={{ marginTop: 4 }}>{diff.basis.note || tr(t, 'studio.iterDiffBasisUnavailable')}</div>
+            ? <div className="bsim-note" style={{ marginTop: 4 }}>{tr(t, 'studio.iterDiffBasisUnavailable')}</div>
             : diff.basis.changes.length === 0
               ? <div className="bsim-note" style={{ marginTop: 4 }}>{tr(t, 'studio.iterDiffUnchanged')}</div>
               : (

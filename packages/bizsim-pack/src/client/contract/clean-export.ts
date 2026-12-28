@@ -96,7 +96,8 @@ function sanitizeLinePreservingIndent(line: string, language: ExportLanguage): s
   const indentMatch = /^(\s*)/.exec(line)
   const indent = indentMatch?.[1] ?? ''
   const cleaned = sanitizeExportProse(line.slice(indent.length), language)
-  return cleaned ? `${indent}${cleaned}` : ''
+  if (!cleaned || /^[-*]\s*$/.test(cleaned.trim())) return ''
+  return `${indent}${cleaned}`
 }
 
 /**

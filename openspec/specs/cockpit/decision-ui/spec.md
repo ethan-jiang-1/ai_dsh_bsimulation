@@ -50,7 +50,7 @@ subagent roles.
 
 ### Requirement: Decision Desk renders full-lifecycle six-section dossier and coordinates with DSH composerSeat
 
-`DecisionView` SHALL render one six-section dossier (`now`, `conclusion`, `evidence`, `against`, `decision`, `delivery`) with a compact gate-backed 4-proof strip (`neutral` on offline specimen), expandable `EvidenceCoverageBar`, numeric provenance badges, plain-language decision timeline (`DEC-*`/`call_id` muted), `not_done`/`criticalOpenBlocksAdopt` beside `adopt`, and `composerSeat` actions frozen under faults.
+`DecisionView` SHALL render one six-section dossier (`now`, `conclusion`, `evidence`, `against`, `decision`, `delivery`) with a compact 4-proof strip (`neutral` on specimen), expandable `EvidenceCoverageBar`, numeric badges, plain-language timeline, `not_done`/`criticalOpenBlocksAdopt` beside `adopt`, and `composerSeat` actions frozen under faults. Terminal cases hide `compatible_drift` banners and distinguish `superseded`; error hints attribute non-`state.json` artifacts accurately.
 
 #### Scenario: Middle-state continuity keeps existing evidence and interactive labs visible under recommendation lock
 
@@ -71,6 +71,11 @@ subagent roles.
 
 - **WHEN** Decision Desk renders `cafe-payback` (`readonly`, unlinked) versus a live case with recorded decisions, `instrument.not_done`, and open critical conditions
 - **THEN** proofs 3 and 4 stay calm `neutral` on `cafe-payback`, `EvidenceCoverageBar` expands three `B-*` groups in-page, the decision timeline hides raw English enums (muting `DEC-*`/`call_id`), and `not_done`/`criticalOpenBlocksAdopt` sit directly beside `adopt`
+
+#### Scenario: Terminal cases hide drift noise, distinguish superseded, and localize error attribution and clean export
+
+- **WHEN** the UI renders a `closed`/`superseded` case with `compatible_drift`, an optional artifact read failure, a non-filename gate error, or strips digest bullets in clean export
+- **THEN** drift banners stay hidden on terminal runs, `superseded` renders distinct status/dot, `unreadableRowHint` avoids blaming `state.json`, `gateFileNames` omits raw prose sentences, and clean export leaves no orphaned `-` bullets
 
 ### Requirement: Evidence and deliverable links surface a refusal and the brief names the error class
 
@@ -98,7 +103,7 @@ offending artifacts in `brief.gateErrors`.
 
 ### Requirement: Decision Studio renders evidence visuals, provenance hover, and read-only What-If
 
-Decision Studio SHALL render provenance hover cards, an honest `SensitivityTornado` (bars only for same-unit groups with `>= 2` comparable `delta` rows, else threshold cards across all 5 `EFFECT_KINDS`), an upgraded `PanelSpectrumMatrix` (bilingual seat names, strengths/risks/kill/`basis_refs`, live link hidden on specimen), `WhatIfLab` presets, and `IterationDiffCard` without mutating case files.
+Decision Studio SHALL render provenance hover cards, an honest `SensitivityTornado`, an upgraded `PanelSpectrumMatrix` (normalized bilingual seat names, `other` count included, unavailable subagents filtered, live links hidden on specimen), `WhatIfLab` presets, `IterationDiffCard` from `iteration >= 1` with localized basis-unavailable text, and strategy-scoped `arDaysDelta` in `CashflowLab` without mutating disk.
 
 #### Scenario: Decision Studio renders visuals, provenance hover, and draft-only What-If
 
@@ -107,13 +112,18 @@ Decision Studio SHALL render provenance hover cards, an honest `SensitivityTorna
 
 #### Scenario: WhatIfLab renders preset pills and IterationDiffCard compares consecutive rounds
 
-- **WHEN** `WhatIfLab` mounts with `model.scenarios[]` or Decision Studio renders at `iteration >= 2` with `iterationDiff.available`
-- **THEN** clicking a scenario pill moves sliders and tags non-slider overrides read-only, `IterationDiffCard` shows basis/metric/panel/decision changes cleanly in both `zh` and `en`, and `cafe-payback` keeps 3 core sliders intact
+- **WHEN** `WhatIfLab` mounts with `model.scenarios[]` or Decision Studio renders at `iteration >= 1` with `iterationDiff.available`
+- **THEN** clicking a scenario pill moves sliders and tags non-slider overrides read-only, `IterationDiffCard` shows basis/metric/panel/decision changes cleanly in both `zh` and `en` (preserving localized unavailable basis copy), and `cafe-payback` keeps 3 core sliders intact
 
 #### Scenario: Cross-unit or single-row sensitivity degrades to threshold cards and panel matrix hides specimen links
 
 - **WHEN** `SensitivityTornado` receives cross-unit or single-row rows across `EFFECT_KINDS` (including `ending_cash`), or `PanelSpectrumMatrix` renders a specimen versus a live case with `subagent_session_id`
 - **THEN** `SensitivityTornado` renders threshold cards with color+text cues (never a fake 100% green bar), and `PanelSpectrumMatrix` shows canonical bilingual seats, strengths/risks/kill/`basis_refs`, and live session links strictly outside offline specimens
+
+#### Scenario: Unavailable subagents stay hidden, seat keys normalize, and AR slider scopes to active strategy
+
+- **WHEN** `studio.ts` matches an unavailable subagent, `PanelSpectrumMatrix` renders `customer-ceo` or `other` verdict bucket, or `CashflowLab` adjusts `arDaysDelta` on a selected strategy
+- **THEN** dead subagent links are omitted, normalized bilingual seat labels and `other` counts render cleanly, and non-selected strategies remain unchanged
 
 ### Requirement: Decision Studio renders a read-only multi-period cashflow lab via STUDIO_LABS
 
