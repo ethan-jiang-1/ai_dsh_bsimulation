@@ -1175,3 +1175,12 @@ test('rejects non-matching prefix-overlapping engines.dsh ranges in checkPack', 
   assert.equal(result.ok, false)
   assert.ok(result.errors.some(err => err.includes('engines.dsh must include the pinned host 0.3.0-rc.4')), result.errors.join('\n'))
 })
+
+test('hygieneViolations rejects new roundN-* test files while keeping allowlisted legacy files green (R-063)', () => {
+  const newRound = hygieneViolations(['tests/lib/cockpit/round99-layer.spec.ts'])
+  assert.ok(newRound.some(err => err.includes('round99-layer.spec.ts') && err.includes('R-063')), newRound.join('\n'))
+  const allowlisted = hygieneViolations(['tests/lib/cockpit/round2-projection-truth.spec.ts'])
+  assert.deepEqual(allowlisted, [])
+  const retired = hygieneViolations(['tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts'])
+  assert.ok(retired.some(err => err.includes('round1-cockpit-truth-boundaries.spec.ts')), 'retired round1 file must stay banned')
+})

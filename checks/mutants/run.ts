@@ -598,7 +598,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/client/contract/intake-actions.tsx',
     from: '      const span = inputActions.captureInsertion()\n      if (span && inputActions.insertText(refLine, span) !== false) return true',
     to: '      if (inputActions.insertText(refLine) !== false) return true',
-    suite: 'tests/contracts/cockpit-intake-concierge.spec.ts',
+    suite: 'tests/contracts/dsh-whole-client-decision.vitest.ts',
   },
   {
     id: 'M57',
@@ -614,7 +614,7 @@ export const MUTANTS: MutantSpec[] = [
     file: 'packages/bizsim-pack/src/client/expert/tool-views.tsx',
     from: '  props.openFile(runPath ? `${runPath}/${artifactRel}` : artifactRel)',
     to: '  props.openFile(artifactRel)',
-    suite: 'tests/contracts/cockpit-expert-onboarding.spec.ts',
+    suite: 'tests/contracts/dsh-whole-client-decision.vitest.ts',
   },
   {
     id: 'M59',

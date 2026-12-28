@@ -1,15 +1,23 @@
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import * as React from 'react'
 import type * as ts from 'typescript'
 import { PHASES, RUN_TYPES } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { DECISION_TYPES } from '../../packages/bizsim-pack/src/lib/ledger.ts'
 import { ROOT, at } from '../helpers/paths.ts'
-import { textOf, type TestNode, type TestProps } from '../helpers/client-bundle.ts'
-import { hooksRuntime, settle, type HooksRuntime } from '../helpers/client-hooks.ts'
-import { BUNDLE, PACKAGE, boot, expand, findNode, flatText, flushMicro, loadBundle } from '../helpers/cockpit-client-fixture.ts'
+import { BUNDLE, loadClientBundle } from '../helpers/client-bundle.ts'
+import {
+  bootClient,
+  flushMicro,
+  mountReal,
+  renderMarkup,
+  type MountedReal,
+} from '../helpers/real-react.ts'
+
+const PACKAGE = at('packages/bizsim-pack/package.json')
 import {
   getCachedProjection,
   hasAutoOpenedSession,
@@ -37,19 +45,13 @@ import type {
   Translator,
 } from '../../packages/bizsim-pack/src/client/contract/types.ts'
 
-type RenderFn = (props?: Record<string, unknown>) => unknown
-type NodeRecord = Record<string, unknown>
 type InjectFn = (sessionId: string) => Record<string, unknown>
+type SlotComponent = React.ComponentType<Record<string, unknown>>
 
 interface SlotReg {
   name?: string
   key?: string
-  component: RenderFn
-}
-
-interface ElementLike {
-  type: RenderFn
-  props: TestProps
+  component: SlotComponent
 }
 
 interface RecordedReq {
@@ -57,16 +59,35 @@ interface RecordedReq {
   body: { mode?: string; candidates?: string[]; [key: string]: unknown }
 }
 
+const loadBundle = () => loadClientBundle().exported
+
+function renderDom(node: React.ReactNode): HTMLDivElement {
+  const el = document.createElement('div')
+  el.innerHTML = renderMarkup(React.createElement(React.Fragment, null, node))
+  return el
+}
+
+function domText(node: Node, { separator = ' ' }: { separator?: string } = {}): string {
+  const parts: string[] = []
+  const walk = (curr: Node): void => {
+    if (curr.nodeType === Node.TEXT_NODE) {
+      const val = curr.textContent ?? ''
+      if (val) parts.push(val)
+      return
+    }
+    if (curr.nodeType !== Node.ELEMENT_NODE) return
+    for (const child of curr.childNodes) walk(child)
+  }
+  walk(node)
+  return separator === ' ' ? parts.join(' ').replace(/\s+/g, ' ').trim() : parts.join(separator)
+}
+
+function renderText(node: React.ReactNode, opts?: { separator?: string }): string {
+  return domText(renderDom(node), opts)
+}
+
 const ZH_DICT: Record<string, string> = ZH
 const EN_DICT: Record<string, string> = EN
-
-function isRecord(value: unknown): value is NodeRecord {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
-
-function isRenderFn(value: unknown): value is RenderFn {
-  return typeof value === 'function'
-}
 
 function isInjectFn(value: unknown): value is InjectFn {
   return typeof value === 'function'
@@ -88,18 +109,8 @@ function jsonRes(body: unknown, status = 200): Response {
   })
 }
 
-function asElement(node: unknown, label = 'element'): ElementLike {
-  assert.ok(isRecord(node) && isRenderFn(node.type) && isRecord(node.props), `${label} renders an element`)
-  return { type: node.type, props: node.props }
-}
-
-async function settleSlot(
-  runtime: HooksRuntime,
-  reg: { component: RenderFn },
-  props: Record<string, unknown>,
-): Promise<TestNode | null> {
-  const el = asElement(reg.component(props), 'slot element')
-  return await settle(runtime, el.type, el.props)
+async function mountSlot(reg: SlotReg, props: Record<string, unknown>): Promise<MountedReal> {
+  return mountReal(React.createElement(reg.component, props))
 }
 
 function makeOpenCaseCtx(overrides: Partial<ClientPluginContext>): ClientPluginContext {
@@ -132,24 +143,10 @@ function listClientFiles(dir: string): string[] {
   return files
 }
 
-function collectDshButtons(root: unknown, skipHeaderTrigger = false): TestNode[] {
-  const out: TestNode[] = []
-  const walk = (n: unknown): void => {
-    if (!n || typeof n !== 'object') return
-    if (Array.isArray(n)) {
-      for (const child of n) walk(child)
-      return
-    }
-    const candidate = n as TestNode
-    const className = typeof candidate.props?.className === 'string' ? candidate.props.className : ''
-    if (candidate.type === 'dsh-btn' && (!skipHeaderTrigger || !className.includes('bsim-header-trigger'))) {
-      out.push(candidate)
-    }
-    for (const k of candidate.kids ?? []) walk(k)
-    if (candidate.props?.children !== undefined) walk(candidate.props.children)
-  }
-  walk(root)
-  return out
+function collectDshButtons(root: ParentNode, skipHeaderTrigger = false): HTMLButtonElement[] {
+  return [...root.querySelectorAll<HTMLButtonElement>('button[data-dsh-btn="true"]')].filter(
+    btn => !skipHeaderTrigger || !btn.className.includes('bsim-header-trigger'),
+  )
 }
 
 function asLegacySettings(raw: Record<string, string | number | null>): RunSettings {
@@ -172,7 +169,7 @@ test('the pack declares the client bundle and its package edges', () => {
 })
 
 test('the client registers one unified BizSim tab, left-sidebar Cases hub, and chips', () => {
-  const b = boot()
+  const b = bootClient()
   assert.deepEqual(b.exported.inject, ['slots', 'sessions', 'sidebarRightTabs', 'sidebarRight', 'locale', 'workspaces'])
   assert.equal(b.types.length, 1)
   assert.deepEqual(b.types.map(entry => entry.id), ['dsh-bizsim-pack'])
@@ -223,9 +220,9 @@ test('the client registers one unified BizSim tab, left-sidebar Cases hub, and c
   assert.ok(panellist && panellist.label)
   assert.equal(panellist.id, 'dsh-bizsim-cases')
   assert.equal(panellist.label(), '案件', 'the Cases panellist label must be localized in zh')
-  const panellistSvg = expand(panellist.component({ size: 18 }))
-  assert.equal(panellistSvg.type, 'svg')
-  assert.equal(panellistSvg.props.width, 18)
+  const panellistSvg = renderDom(React.createElement(panellist.component as SlotComponent, { size: 18 })).querySelector('svg')
+  assert.ok(panellistSvg)
+  assert.equal(panellistSvg.getAttribute('width'), '18')
   const mainHub = b.registrations.find(reg => reg.name === 'main')
   assert.ok(mainHub)
   assert.equal(mainHub.key, 'dsh-bizsim-cases')
@@ -236,7 +233,7 @@ test('the client registers one unified BizSim tab, left-sidebar Cases hub, and c
   const chipTitles = b.registrations.filter(item => item.name === 'sidebar.right.pane.tab.title')
   assert.deepEqual(chipTitles.map(item => item.key), ['dsh-bizsim-pack'])
   assert.ok(chipTitles[0])
-  assert.equal(textOf(chipTitles[0].component()), 'BizSim')
+  assert.equal(renderText(chipTitles[0].component(), { separator: '' }), 'BizSim')
   assert.doesNotMatch(b.source, /['"]BizSim Cases['"]/, 'the Cases title must come from the dictionary, not a literal')
   assert.match(b.source, /t\(['"]cases\.title['"]\)/)
   assert.match(b.source, /t\(['"]tab\.title['"]\)/)
@@ -245,7 +242,7 @@ test('the client registers one unified BizSim tab, left-sidebar Cases hub, and c
 })
 
 test('the cockpit tab is discoverable and carries the next HITL ask', () => {
-  const b = boot()
+  const b = bootClient()
   const cockpitType = b.type('dsh-bizsim-pack')
   assert.ok(cockpitType && cockpitType.guide[0])
   const guide = cockpitType.guide[0]
@@ -281,7 +278,7 @@ test('the cockpit tab is discoverable and carries the next HITL ask', () => {
 })
 
 test('the client registers one Decision view and its session-local injection', () => {
-  const b = boot()
+  const b = bootClient('zh', { sessionId: 'session-1', cwd: '/tmp/case' })
   const views = b.registrations.filter(entry => entry.name === 'conversation.view')
   assert.equal(views.length, 1)
   const [view] = views
@@ -297,7 +294,7 @@ test('the client registers one Decision view and its session-local injection', (
   assert.doesNotMatch(b.source, /Open full case|uiConversation|activate\(/, 'the sidebar must not promise a view selection it cannot perform')
 })
 
-test('guide is a labelled footer action with a separate worked example and no simulated controls', () => {
+test('guide is a labelled footer action with a separate worked example and no simulated controls', async () => {
   const dailyContrib = 26 * 30 * 0.64
   const monthlyMargin = 240 * dailyContrib - 75000
   const breakEvenCups = Math.ceil(75000 / dailyContrib)
@@ -310,27 +307,33 @@ test('guide is a labelled footer action with a separate worked example and no si
   assert.equal(gapCups, 32)
   assert.equal(paybackMonths, 19)
 
-  for (const lang of ['zh', 'en']) {
-    const b = boot(lang)
+  for (const lang of ['zh', 'en'] as const) {
+    const b = bootClient(lang)
     const footer = b.registration('sidebar.footer.action')
     const guide = b.registrations.find(r => r.name === 'main' && r.key === GUIDE_ID)
     assert.ok(footer && guide)
     const label = lang === 'zh' ? '推演原理与示例' : 'How it works & example'
-    assert.equal(textOf(expand(footer.component({ wide: true }))), label)
-    const icon = expand(footer.component({ wide: false }))
-    assert.ok(findNode(icon, n => n.props['aria-label'] === label))
-    const page = expand(guide.component())
-    const body = textOf(page)
-    for (const number of ['44,808', '151', '272', '32', '14', '19']) assert.ok(body.includes(number), number)
-    assert.match(body, lang === 'zh' ? /不等于净现金流/ : /not net cash flow/)
-    assert.match(body, lang === 'zh' ? /4 条硬约束/ : /4 guardrails/)
-    assert.match(body, lang === 'zh' ? /无需上传材料/ : /No upload required/)
-    assert.equal(findNode(page, n => n.type === 'input'), null)
+    const wideFooter = await mountReal(React.createElement(footer.component as SlotComponent, { wide: true }))
+    const iconFooter = await mountReal(React.createElement(footer.component as SlotComponent, { wide: false }))
+    const pageMounted = await mountReal(React.createElement(guide.component as SlotComponent))
+    try {
+      assert.equal(domText(wideFooter.container), label)
+      assert.equal(iconFooter.container.querySelector('button')?.getAttribute('aria-label'), label)
+      const body = domText(pageMounted.container)
+      for (const number of ['44,808', '151', '272', '32', '14', '19']) assert.ok(body.includes(number), number)
+      assert.match(body, lang === 'zh' ? /不等于净现金流/ : /not net cash flow/)
+      assert.match(body, lang === 'zh' ? /4 条硬约束/ : /4 guardrails/)
+      assert.match(body, lang === 'zh' ? /无需上传材料/ : /No upload required/)
+      assert.equal(pageMounted.container.querySelector('input'), null)
+    } finally {
+      await pageMounted.unmount()
+      await iconFooter.unmount()
+      await wideFooter.unmount()
+    }
   }
 })
 
 test('guide footer dot matrix, idempotent open, storage fallback, layout failure, and cold-start hero link', async () => {
-  const runtime = hooksRuntime()
   const prevFetch = globalThis.fetch
   const prevStorage = window.localStorage
   const t: Translator = (key) => {
@@ -353,28 +356,12 @@ test('guide footer dot matrix, idempotent open, storage fallback, layout failure
     }
     return dict[key] ?? key
   }
-  const renderTree = (node: unknown): TestNode | null => {
-    if (node === null || node === undefined || typeof node !== 'object') return null
-    const raw = node as { type?: unknown; props?: TestProps; kids?: unknown[]; children?: unknown }
-    if (typeof raw.type === 'function') {
-      return renderTree(runtime.render(raw.type as (props: TestProps) => unknown, raw.props ?? {}))
-    }
-    const kidsSource = Array.isArray(raw.kids)
-      ? raw.kids
-      : (Array.isArray(raw.children) ? raw.children : (raw.children !== undefined ? [raw.children] : []))
-    const kids = kidsSource.flatMap((child) => {
-      if (Array.isArray(child)) return child.map(renderTree).filter((item): item is TestNode => item !== null)
-      const expanded = renderTree(child)
-      return expanded ? [expanded] : []
-    })
-    return { ...(raw as TestNode), kids }
-  }
-  const hasDot = (node: TestNode | null): boolean => Boolean(findNode(node, n => n.props.className === 'bsim-guide-dot'))
-  const hasAlert = (node: TestNode | null): boolean => Boolean(findNode(node, n => n.props.role === 'alert'))
-  const clickFirstButton = (node: TestNode | null): void => {
-    const btn = findNode(node, n => typeof n.props.onClick === 'function')
-    assert.ok(btn && typeof btn.props.onClick === 'function', 'expected clickable button')
-    btn.props.onClick()
+  const hasDot = (root: ParentNode): boolean => Boolean(root.querySelector('.bsim-guide-dot'))
+  const hasAlert = (root: ParentNode): boolean => Boolean(root.querySelector('[role="alert"]'))
+  const clickFirstButton = async (root: ParentNode): Promise<void> => {
+    const btn = root.querySelector('button')
+    assert.ok(btn, 'expected clickable button')
+    await React.act(async () => { btn.click() })
   }
   const makeWs = (paths: string[]) => ({
     list: {
@@ -382,8 +369,11 @@ test('guide footer dot matrix, idempotent open, storage fallback, layout failure
       subscribe: () => () => {},
     },
   })
-  const settleAsync = async (): Promise<void> => {
-    for (let i = 0; i < 6; i += 1) await new Promise(resolve => setImmediate(resolve))
+  const mountedList: MountedReal[] = []
+  const mountTracked = async (el: React.ReactElement): Promise<MountedReal> => {
+    const m = await mountReal(el)
+    mountedList.push(m)
+    return m
   }
 
   try {
@@ -401,12 +391,13 @@ test('guide footer dot matrix, idempotent open, storage fallback, layout failure
       panelInfo: { getSnapshot: () => ({ activePanelId: null }) },
       selectPanel: () => { throw new Error('boom') },
     }))
-    const footTree = renderTree(runtime.render(GuideFooter, { guide: throwingGuide, t, wide: true, workspaces: makeWs([]) }))
-    assert.equal(hasAlert(footTree), false)
-    clickFirstButton(footTree)
+    const footMounted = await mountTracked(
+      React.createElement(GuideFooter, { guide: throwingGuide, t, wide: true, workspaces: makeWs([]) }),
+    )
+    assert.equal(hasAlert(footMounted.container), false)
+    await clickFirstButton(footMounted.container)
     assert.equal(throwingGuide.snapshot().viewed, false)
-    const alertTree = renderTree(runtime.render(GuideFooter, { guide: throwingGuide, t, wide: true, workspaces: makeWs([]) }))
-    assert.equal(hasAlert(alertTree), true)
+    assert.equal(hasAlert(footMounted.container), true)
 
     // 2. Loading, empty paths, error fetch, and existing cases all suppress the dot
     globalThis.fetch = async () => new Response(JSON.stringify({ cases: [{ path: '/ws', runs: [{ slug: 'c1' }] }] }), { status: 200 })
@@ -416,42 +407,50 @@ test('guide footer dot matrix, idempotent open, storage fallback, layout failure
       panelInfo: { getSnapshot: () => ({ activePanelId: activePanel }) },
       selectPanel: (id) => { selectCalls.push(id); activePanel = id },
     }))
-    assert.equal(hasDot(renderTree(runtime.render(GuideFooter, { guide: okGuide, t, wide: true, workspaces: makeWs([]) }))), false)
+    const noWsFoot = await mountTracked(React.createElement(GuideFooter, { guide: okGuide, t, wide: true, workspaces: makeWs([]) }))
+    assert.equal(hasDot(noWsFoot.container), false)
     const populatedWs = makeWs(['/ws'])
-    const loadingFoot = renderTree(runtime.render(GuideFooter, { guide: okGuide, t, wide: true, workspaces: populatedWs }))
-    assert.equal(hasDot(loadingFoot), false)
-    await settleAsync()
-    assert.equal(hasDot(renderTree(runtime.render(GuideFooter, { guide: okGuide, t, wide: true, workspaces: populatedWs }))), false)
+    const popFoot = await mountTracked(React.createElement(GuideFooter, { guide: okGuide, t, wide: true, workspaces: populatedWs }))
+    assert.equal(hasDot(popFoot.container), false)
+    await React.act(async () => { await flushMicro() })
+    assert.equal(hasDot(popFoot.container), false)
 
     resetStore()
     globalThis.fetch = async () => new Response('fail', { status: 500 })
     const errWs = makeWs(['/ws-err'])
-    renderTree(runtime.render(GuideFooter, { guide: okGuide, t, wide: true, workspaces: errWs }))
-    await settleAsync()
-    assert.equal(hasDot(renderTree(runtime.render(GuideFooter, { guide: okGuide, t, wide: true, workspaces: errWs }))), false)
+    const errFoot = await mountTracked(React.createElement(GuideFooter, { guide: okGuide, t, wide: true, workspaces: errWs }))
+    await React.act(async () => { await flushMicro() })
+    assert.equal(hasDot(errFoot.container), false)
 
     // 3. Confirmed zero cases + unread shows dot; open clears dot and dedupes repeated calls
     resetStore()
     globalThis.fetch = async () => new Response(JSON.stringify({ cases: [{ path: '/ws-empty', runs: [] }] }), { status: 200 })
     const emptyWs = makeWs(['/ws-empty'])
-    renderTree(runtime.render(GuideFooter, { guide: okGuide, t, wide: true, workspaces: emptyWs }))
-    await settleAsync()
-    assert.equal(hasDot(renderTree(runtime.render(GuideFooter, { guide: okGuide, t, wide: true, workspaces: emptyWs }))), true)
-    assert.equal(okGuide.open(), true)
-    assert.equal(okGuide.open(), true)
+    const emptyFoot = await mountTracked(React.createElement(GuideFooter, { guide: okGuide, t, wide: true, workspaces: emptyWs }))
+    await vi.waitFor(() => {
+      assert.equal(hasDot(emptyFoot.container), true)
+    })
+    await React.act(async () => {
+      assert.equal(okGuide.open(), true)
+      assert.equal(okGuide.open(), true)
+    })
     assert.deepEqual(selectCalls, [GUIDE_ID], 'duplicate open must not issue redundant selectPanel calls')
     assert.equal(window.localStorage.getItem('bizsim.guide.viewed'), '1')
-    assert.equal(hasDot(renderTree(runtime.render(GuideFooter, { guide: okGuide, t, wide: true, workspaces: emptyWs }))), false)
+    assert.equal(hasDot(emptyFoot.container), false)
 
     // Result mode has zero <input> controls too
-    assert.equal(okGuide.preview(), true)
+    await React.act(async () => {
+      assert.equal(okGuide.preview(), true)
+    })
     assert.equal(okGuide.snapshot().result, true)
-    const resultPage = runtime.render(GuidePage, { guide: okGuide, t })
-    assert.equal(findNode(resultPage, n => n.type === 'input'), null)
+    const resultMounted = await mountTracked(React.createElement(GuidePage, { guide: okGuide, t }))
+    assert.equal(resultMounted.container.querySelector('input'), null)
 
     // 4. Off-panel back() is a no-op and failed open() leaves origin/trigger intact
-    assert.equal(okGuide.back(), true)
-    assert.equal(okGuide.back(), false, 'back() while off-panel must return false')
+    await React.act(async () => {
+      assert.equal(okGuide.back(), true)
+      assert.equal(okGuide.back(), false, 'back() while off-panel must return false')
+    })
     let shouldThrow = true
     let activeFail: string | null = 'origin-panel'
     const guardedGuide = createGuide(() => ({
@@ -486,21 +485,25 @@ test('guide footer dot matrix, idempotent open, storage fallback, layout failure
 
     // 5. Cold-start hero mark exposes text guide link when no sessionId is present
     let coldOpens = 0
-    const heroNode = runtime.render(BizSimHeroMark, { t, trackPreset: true, onOpenGuide: () => { coldOpens += 1; return true } })
-    const startSpan = findNode(heroNode, n => n.props.className === 'bsim-guide-start')
+    const heroMounted = await mountTracked(React.createElement(BizSimHeroMark, {
+      t,
+      trackPreset: true,
+      onOpenGuide: () => { coldOpens += 1; return true },
+    }))
+    const startSpan = heroMounted.container.querySelector('.bsim-guide-start')
     assert.ok(startSpan, 'cold-start hero must render fallback guide link')
-    clickFirstButton(startSpan)
+    await clickFirstButton(startSpan)
     assert.equal(coldOpens, 1)
   } finally {
+    for (const m of mountedList.reverse()) await m.unmount()
     Object.defineProperty(window, 'localStorage', { configurable: true, value: prevStorage })
     globalThis.fetch = prevFetch
-    runtime.dispose()
     resetStore()
   }
 })
 
 test('the client identifies the pack in the sidebar without owning the document title', () => {
-  const b = boot()
+  const b = bootClient()
   const brands = b.registrations.filter(entry =>
     entry.name === 'sidebar.brand.mark' || entry.name === 'sidebar.brand.name' || entry.name === 'conversation.hero.brand.mark')
   assert.deepEqual(brands.map(entry => entry.name), ['sidebar.brand.mark', 'sidebar.brand.name', 'conversation.hero.brand.mark'])
@@ -508,15 +511,18 @@ test('the client identifies the pack in the sidebar without owning the document 
   const brandName = b.registration('sidebar.brand.name')
   const heroBrandMark = b.registration('conversation.hero.brand.mark')
   assert.ok(brandName && heroBrandMark)
-  assert.equal(textOf(expand(brandName.component())), '商业推演 · BizSim')
-  assert.equal(textOf(expand(boot('en').registration('sidebar.brand.name')?.component())), 'BizSim')
-  const heroMark = expand(heroBrandMark.component({ size: 34, className: 'host-fish' }))
-  assert.equal(heroMark.props['data-bizsim-hero-mark'], '')
-  const heroSvg = findNode(heroMark, node => node.type === 'svg')
+  assert.equal(renderText(React.createElement(brandName.component as SlotComponent), { separator: '' }), '商业推演 · BizSim')
+  const enBrand = bootClient('en').registration('sidebar.brand.name')
+  assert.ok(enBrand)
+  assert.equal(renderText(React.createElement(enBrand.component as SlotComponent), { separator: '' }), 'BizSim')
+  const heroMarkDom = renderDom(React.createElement(heroBrandMark.component as SlotComponent, { size: 34, className: 'host-fish' }))
+  const heroRoot = heroMarkDom.querySelector('[data-bizsim-hero-mark]')
+  assert.ok(heroRoot)
+  assert.equal(heroRoot.getAttribute('data-bizsim-hero-mark'), '')
+  const heroSvg = heroRoot.querySelector('svg')
   assert.ok(heroSvg)
-  assert.equal(heroSvg.type, 'svg')
-  assert.equal(heroSvg.props.width, 34)
-  assert.equal(heroSvg.props.className, undefined, 'hero compass omits fish-swim class')
+  assert.equal(heroSvg.getAttribute('width'), '34')
+  assert.equal(heroSvg.getAttribute('class'), null, 'hero compass omits fish-swim class')
   assert.equal(
     b.registrations.some(entry => entry.name.startsWith('conversation.hero.')
       && entry.name !== 'conversation.hero.brand.mark'
@@ -528,8 +534,8 @@ test('the client identifies the pack in the sidebar without owning the document 
 })
 
 test('Chinese copy translates prose and keeps identifiers in English', () => {
-  const zh = boot('zh')
-  const en = boot('en')
+  const zh = bootClient('zh')
+  const en = bootClient('en')
   const dictionaries = zh.dictionaries()
   assert.ok(dictionaries?.zh && dictionaries?.en)
   assert.deepEqual(Object.keys(dictionaries.zh).sort(), Object.keys(dictionaries.en).sort())
@@ -554,7 +560,7 @@ test('Chinese copy translates prose and keeps identifiers in English', () => {
 })
 
 test('the process tab is read-only and does not poll', () => {
-  const b = boot()
+  const b = bootClient()
   const hubType = b.type('dsh-bizsim-pack')
   assert.ok(hubType)
   assert.equal(hubType.title(''), 'BizSim')
@@ -933,18 +939,21 @@ test('the store snapshot carries the classified failure', () => {
 })
 
 test('unloading the client releases every tab, slot, and locale registration', () => {
-  const b = boot()
+  const b = bootClient()
   const registrationEffects = b.effects.filter(effect => effect.label !== 'bizsim: surface styles')
   assert.ok(registrationEffects.length >= 11, `expected registrations, got ${registrationEffects.length}`)
   for (const effect of registrationEffects) {
     assert.equal(typeof effect.dispose, 'function', `effect "${effect.label}" returned no disposer`)
   }
   b.disposeAll()
-  assert.equal(b.cleaned.length, registrationEffects.length, 'each registration must own one cleanup')
+  // bootClient also invokes ctx.inject callbacks (viewer-lock, etc.) whose effects
+  // own disposers checked above; cleaned tracks locale + tab + slot registrations.
+  const expectedCleanups = 1 + b.types.length + b.registrations.length
+  assert.equal(b.cleaned.length, expectedCleanups, 'each tab, slot, and locale registration must own one cleanup')
 })
 
 test('every static dictionary key resolves and no CJK literal lives outside the zh dictionary', () => {
-  const b = boot()
+  const b = bootClient()
   const dict = b.dictionaries()
   assert.ok(dict?.zh && dict?.en)
   const dir = at('packages/bizsim-pack/src/client')
@@ -984,7 +993,7 @@ test('every static dictionary key resolves and no CJK literal lives outside the 
 })
 
 test('locale JSON is display metadata while the client dictionaries hold the UI copy', () => {
-  const b = boot()
+  const b = bootClient()
   const dict = b.dictionaries()
   assert.ok(dict?.zh && dict?.en)
   for (const lang of ['zh', 'en'] as const) {
@@ -1005,22 +1014,26 @@ test('locale JSON is display metadata while the client dictionaries hold the UI 
 
 test('conversation.hero.brand.mark renders BizSimMark and localized hero title/badge while sidebar.brand.mark stays mark-only', () => {
   for (const [locale, expectedTitle] of [['zh', '商业推演工作台'], ['en', 'Business Simulation']] as const) {
-    const b = boot(locale)
+    const b = bootClient(locale)
     const sidebarMark = b.registration('sidebar.brand.mark')
     const heroMark = b.registration('conversation.hero.brand.mark')
     assert.ok(sidebarMark && heroMark)
-    const sidebarTree = expand(sidebarMark.component({ size: 24 }))
-    assert.equal(sidebarTree.type, 'svg')
-    assert.equal(textOf(sidebarTree), '')
+    const sidebarDom = renderDom(React.createElement(sidebarMark.component as SlotComponent, { size: 24 }))
+    const sidebarSvg = sidebarDom.firstElementChild
+    assert.ok(sidebarSvg)
+    assert.equal(sidebarSvg.tagName.toLowerCase(), 'svg')
+    assert.equal(domText(sidebarDom), '')
 
-    const heroTree = expand(heroMark.component({ size: 34, className: 'host-fish' }))
-    assert.equal(heroTree.props['data-bizsim-hero-mark'], '')
-    assert.equal(heroTree.props.style?.display, 'contents')
-    const heroSvg = findNode(heroTree, node => node.type === 'svg')
+    const heroDom = renderDom(React.createElement(heroMark.component as SlotComponent, { size: 34, className: 'host-fish' }))
+    const heroRoot = heroDom.querySelector<HTMLElement>('[data-bizsim-hero-mark]')
+    assert.ok(heroRoot)
+    assert.equal(heroRoot.getAttribute('data-bizsim-hero-mark'), '')
+    assert.equal(heroRoot.style.display, 'contents')
+    const heroSvg = heroRoot.querySelector('svg')
     assert.ok(heroSvg, 'hero mark still renders BizSimMark svg')
-    assert.equal(heroSvg.props.width, 34)
-    assert.equal(heroSvg.props.className, undefined, 'hero compass omits fish-swim class')
-    const heroText = textOf(heroTree, { separator: ' ' })
+    assert.equal(heroSvg.getAttribute('width'), '34')
+    assert.equal(heroSvg.getAttribute('class'), null, 'hero compass omits fish-swim class')
+    const heroText = domText(heroDom)
     assert.match(heroText, new RegExp(expectedTitle))
     assert.match(heroText, /\bBizSim\b/)
     b.disposeAll()
@@ -1036,7 +1049,7 @@ test('the bundle binds a run by the session id, not by option labels', () => {
 })
 
 test('the cases empty state names the new entry', () => {
-  const b = boot()
+  const b = bootClient()
   const dict = b.dictionaries()
   assert.ok(dict?.zh && dict?.en)
   assert.match(dict.zh['cases.entryHint'] ?? '', /新会话/)
@@ -1045,7 +1058,7 @@ test('the cases empty state names the new entry', () => {
 })
 
 test('the client records the interface locale through the settings route', () => {
-  const b = boot()
+  const b = bootClient()
   const current = asLegacySettings({ v: 1, pace: 'auto', evidence: 'auto', output: 'auto', locale: null })
   const en = b.exported.settingsLocalePatch(current, 'en')
   assert.ok(en)
@@ -1072,7 +1085,7 @@ test('the client records the interface locale through the settings route', () =>
 })
 
 test('an empty custom does not ride a save of another group', () => {
-  const b = boot()
+  const b = bootClient()
   const persisted = asLegacySettings({
     v: 1, pace: 'fast', pace_text: '', evidence: 'auto', evidence_text: '', output: 'auto', output_text: '', locale: 'zh',
   })
@@ -1100,7 +1113,7 @@ test('an empty custom does not ride a save of another group', () => {
 })
 
 test('the documented sidebar tabs match the registered tabs', () => {
-  const b = boot()
+  const b = bootClient()
   const docs = [
     fs.readFileSync(at('packages/bizsim-pack/src/client/README.md'), 'utf8'),
     fs.readFileSync(at('docs/architecture/cockpit.md'), 'utf8'),
@@ -1116,7 +1129,6 @@ test('the documented sidebar tabs match the registered tabs', () => {
 
 test('Ambient perception slots render read-only BizSim status and return null on non-BizSim sessions', async () => {
   resetStore()
-  const runtime = hooksRuntime()
   const openedTabs: Array<{ k: string; opts?: unknown }> = []
   const openedRes: Array<{ addr: string; opts?: unknown }> = []
   const openedCases: string[] = []
@@ -1124,10 +1136,36 @@ test('Ambient perception slots render read-only BizSim status and return null on
   const mountedSession = 's-amb'
   const mountedListeners = new Set<() => void>()
   setDshPrimitives({
-    Button: (p: Record<string, unknown>) => ({ type: 'dsh-btn', props: p }),
-    Tag: (p: Record<string, unknown>) => ({ type: 'dsh-tag', props: p }),
-    StateDot: (p: Record<string, unknown>) => ({ type: 'dsh-dot', props: p }),
-    MenuSurface: (p: Record<string, unknown>) => ({ type: 'dsh-menu-surface', props: p }),
+    Button: (p: Record<string, unknown>) => React.createElement(
+      'button',
+      {
+        type: 'button',
+        'data-dsh-btn': 'true',
+        className: typeof p.className === 'string' ? p.className : undefined,
+        disabled: Boolean(p.disabled),
+        title: typeof p.title === 'string' ? p.title : undefined,
+        'aria-label': typeof p['aria-label'] === 'string' ? p['aria-label'] : undefined,
+        'aria-expanded': typeof p['aria-expanded'] === 'boolean' || typeof p['aria-expanded'] === 'string'
+          ? p['aria-expanded']
+          : undefined,
+        onClick: typeof p.onClick === 'function' ? p.onClick as React.MouseEventHandler<HTMLButtonElement> : undefined,
+      },
+      p.children as React.ReactNode,
+    ),
+    Tag: (p: Record<string, unknown>) => React.createElement(
+      'span',
+      { 'data-dsh-tag': 'true', className: typeof p.className === 'string' ? p.className : undefined },
+      p.children as React.ReactNode,
+    ),
+    StateDot: (p: Record<string, unknown>) => React.createElement(
+      'span',
+      { 'data-dsh-dot': 'true', className: typeof p.className === 'string' ? p.className : undefined },
+    ),
+    MenuSurface: (p: Record<string, unknown>) => React.createElement(
+      'div',
+      { 'data-dsh-menu-surface': 'true', className: typeof p.className === 'string' ? p.className : undefined },
+      p.children as React.ReactNode,
+    ),
   })
   const mod = { apply, inject }
   const readyProj = {
@@ -1159,6 +1197,12 @@ test('Ambient perception slots render read-only BizSim status and return null on
   let fetchCalls = 0
   let boundDicts: { zh?: Record<string, string>; en?: Record<string, string> } | null = null
   const prevFetch = globalThis.fetch
+  const mountedList: MountedReal[] = []
+  const mountTracked = async (reg: SlotReg, props: Record<string, unknown>): Promise<MountedReal> => {
+    const m = await mountSlot(reg, props)
+    mountedList.push(m)
+    return m
+  }
   globalThis.fetch = async (url) => {
     fetchCalls += 1
     if (requestUrl(url).includes('session=s-plain')) {
@@ -1190,8 +1234,8 @@ test('Ambient perception slots render read-only BizSim status and return null on
       slots: {
         inject: (_n, cb) => cb(),
         register: (o, c) => {
-          if (isRenderFn(c)) {
-            regs.push({ ...(typeof o.name === 'string' ? { name: o.name } : {}), component: c })
+          if (typeof c === 'function') {
+            regs.push({ ...(typeof o.name === 'string' ? { name: o.name } : {}), component: c as SlotComponent })
           }
           return () => {}
         },
@@ -1207,82 +1251,82 @@ test('Ambient perception slots render read-only BizSim status and return null on
     assert.ok(hdr && dock && rowLead && rowHover && turnTail, 'all 5 ambient slots register')
 
     // Non-BizSim session returns null across all 5 ambient slots and never triggers auto-open
-    const plainHdr = await settleSlot(runtime, hdr, { sessionId: 's-plain' })
-    const plainDock = await settleSlot(runtime, dock, { sessionId: 's-plain' })
-    const plainLead = await settleSlot(runtime, rowLead, { sessionId: 's-plain' })
-    const plainHover = await settleSlot(runtime, rowHover, { sessionId: 's-plain' })
-    const plainTail = await settleSlot(runtime, turnTail, { sessionId: 's-plain', turn: 1, seq: 1 })
-    assert.equal(plainHdr, null)
-    assert.equal(plainDock, null)
-    assert.equal(plainLead, null)
-    assert.equal(plainHover, null)
-    assert.equal(plainTail, null)
+    const plainHdr = await mountTracked(hdr, { sessionId: 's-plain' })
+    const plainDock = await mountTracked(dock, { sessionId: 's-plain' })
+    const plainLead = await mountTracked(rowLead, { sessionId: 's-plain' })
+    const plainHover = await mountTracked(rowHover, { sessionId: 's-plain' })
+    const plainTail = await mountTracked(turnTail, { sessionId: 's-plain', turn: 1, seq: 1 })
+    await React.act(async () => { await flushMicro() })
+    assert.equal(plainHdr.html(), '')
+    assert.equal(plainDock.html(), '')
+    assert.equal(plainLead.html(), '')
+    assert.equal(plainHover.html(), '')
+    assert.equal(plainTail.html(), '')
     assert.equal(openedTabs.length, 0, 'non-BizSim session must never auto-open sidebar')
-
-    const expandAll = (node: unknown) => expand(node)
 
     // Bound BizSim session renders header chip (and triggers strict one-shot auto-open),
     // dock, turnTail (latest seq only), and passive sidebar row cache
     const hProps = { sessionId: 's-amb' }
-    const hEl = asElement(hdr.component(hProps), 'header chip')
-    const hTree = await settle(runtime, hEl.type, hEl.props)
-    assert.ok(hTree && hTree.props && (hTree.props.className ?? '').includes('bsim-header-chip'))
-    assert.equal(openedTabs.length, 1, 'bound ready/HITL session triggers one-shot auto-open')
+    const hMounted = await mountTracked(hdr, hProps)
+    await vi.waitFor(() => {
+      assert.ok(hMounted.container.querySelector('.bsim-header-chip'))
+      assert.equal(openedTabs.length, 1, 'bound ready/HITL session triggers one-shot auto-open')
+    })
     // Re-rendering header chip or notifying mounted again never re-opens for the same session
-    await settle(runtime, hEl.type, hEl.props)
-    mountedListeners.forEach((fn) => { fn() })
+    await hMounted.rerender(React.createElement(hdr.component, hProps))
+    await React.act(async () => { mountedListeners.forEach((fn) => { fn() }) })
     assert.equal(openedTabs.length, 1, 'auto-open fires at most once per bound session')
 
     // Open header popover and exercise every navigation / preview action
-    const hTrigger = findNode(hTree, n => (n.props?.className ?? '').includes('bsim-header-trigger'))
-    assert.ok(hTrigger && typeof hTrigger.props.onClick === 'function', 'SessionHeaderChip trigger renders')
-    hTrigger.props.onClick()
-    const hOpenTree = expandAll(await settle(runtime, hEl.type, hEl.props))
-    const popBtns = collectDshButtons(hOpenTree, true)
+    const hTrigger = hMounted.container.querySelector<HTMLButtonElement>('.bsim-header-trigger')
+    assert.ok(hTrigger, 'SessionHeaderChip trigger renders')
+    await React.act(async () => { hTrigger.click() })
+    const popBtns = collectDshButtons(hMounted.container, true)
     assert.equal(popBtns.length, 3, 'SessionHeaderChip popover must stay slim with 3 orthogonal actions (brief, process, settings)')
-    popBtns.forEach((btn) => {
-      if (typeof btn.props.onClick === 'function') btn.props.onClick()
+    await React.act(async () => {
+      popBtns.forEach((btn) => { btn.click() })
     })
     assert.ok(openedTabs.length >= 4, 'all 3 header popover actions route to right-sidebar cockpit sections')
     assert.deepEqual(openedCases, [], 'header popover no longer duplicates left-sidebar Cases')
 
-    const dEl = asElement(dock.component({ sessionId: 's-amb' }), 'progress dock')
-    const dTree = await settle(runtime, dEl.type, dEl.props)
-    assert.ok(dTree && (dTree.props?.className ?? '').includes('bsim-dock'))
-    const dText = textOf(expandAll(dTree), { props: true })
+    const dMounted = await mountTracked(dock, { sessionId: 's-amb' })
+    await vi.waitFor(() => {
+      assert.ok(dMounted.container.querySelector('.bsim-dock'))
+    })
+    const dText = domText(dMounted.container)
     assert.match(dText, /确认问题.*整理依据.*推演测算.*专家会审/, 'CaseProgressDock renders the localized five-stage spine for a real run phase')
     assert.doesNotMatch(dText, /\b(scenario|assessment|panel|pev-a)\b|验证/, 'n/a step excluded and zero raw English step IDs leaked in zh mode')
     const loadedDicts = boundDicts as { en?: Record<string, string> } | null
     assert.ok(loadedDicts?.en?.['step.pev-a'], 'EN dictionary defines step.pev-a')
-    const dockBtns = collectDshButtons(dTree, false)
-    dockBtns.forEach((b) => {
-      if (typeof b.props.onClick === 'function') b.props.onClick()
+    const dockBtns = collectDshButtons(dMounted.container, false)
+    await React.act(async () => {
+      dockBtns.forEach((b) => { b.click() })
     })
-    await settle(runtime, dEl.type, dEl.props)
 
     // Sidebar row leading & hover read passive cache with zero extra fetch calls
     const beforeRowFetch = fetchCalls
-    const leadTree = await settleSlot(runtime, rowLead, { sessionId: 's-amb' })
-    const hoverTree = await settleSlot(runtime, rowHover, { sessionId: 's-amb' })
+    const leadMounted = await mountTracked(rowLead, { sessionId: 's-amb' })
+    const hoverMounted = await mountTracked(rowHover, { sessionId: 's-amb' })
     assert.equal(fetchCalls, beforeRowFetch, 'sidebar row indicators must not fetch')
-    assert.ok(leadTree && hoverTree, 'cached BizSim session populates sidebar row mark and hover preview')
+    assert.ok(leadMounted.html().length > 0 && hoverMounted.html().length > 0, 'cached BizSim session populates sidebar row mark and hover preview')
 
     // TurnTail shows card on latest turn (even when earlier turn mounted first) and hides older turn
-    const turn1El = asElement(turnTail.component({ sessionId: 's-amb', turn: 1, seq: 1 }), 'turn 1 card')
-    const firstTurnTree = await settle(runtime, turn1El.type, turn1El.props)
-    assert.ok(firstTurnTree && (firstTurnTree.props?.className ?? '').includes('bsim-turn-card'))
-    const turn2El = asElement(turnTail.component({ sessionId: 's-amb', turn: 2, seq: 2 }), 'turn 2 card')
-    const secondTurnTree = await settle(runtime, turn2El.type, turn2El.props)
-    assert.ok(secondTurnTree && (secondTurnTree.props?.className ?? '').includes('bsim-turn-card'))
-    const finalTurnBtn = findNode(expandAll(secondTurnTree), n => (n.props?.className ?? '').includes('bsim-turn-card-final'))
-    assert.ok(finalTurnBtn, 'DeliverableTurnCard FINAL button carries .bsim-turn-card-final for native ui-deliverables deduplication')
-    const hiddenTurn1 = await settle(runtime, turn1El.type, turn1El.props)
-    assert.equal(hiddenTurn1, null, 'only latest turn displays deliverable tail card')
-    const combinedTailText = textOf(hTree, { props: true }) + textOf(dTree, { props: true }) + textOf(secondTurnTree, { props: true })
+    const turn1Mounted = await mountTracked(turnTail, { sessionId: 's-amb', turn: 1, seq: 1 })
+    await vi.waitFor(() => {
+      assert.ok(turn1Mounted.container.querySelector('.bsim-turn-card'))
+    })
+    const turn2Mounted = await mountTracked(turnTail, { sessionId: 's-amb', turn: 2, seq: 2 })
+    await vi.waitFor(() => {
+      assert.ok(turn2Mounted.container.querySelector('.bsim-turn-card'))
+      assert.ok(turn2Mounted.container.querySelector('.bsim-turn-card-final'), 'DeliverableTurnCard FINAL button carries .bsim-turn-card-final for native ui-deliverables deduplication')
+      assert.equal(turn1Mounted.container.querySelector('.bsim-turn-card'), null, 'only latest turn displays deliverable tail card')
+    })
+    const combinedTailText = domText(hMounted.container) + domText(dMounted.container) + domText(turn2Mounted.container)
     assert.doesNotMatch(combinedTailText, /ask_user_question/)
   } finally {
+    for (const m of mountedList.reverse()) await m.unmount()
+    setDshPrimitives(null)
     globalThis.fetch = prevFetch
-    runtime.dispose()
     resetStore()
   }
 })
@@ -1291,7 +1335,7 @@ test('disposing the client plugin fiber resets store and settings caches', async
   const prevFetch = globalThis.fetch
   globalThis.fetch = async () => jsonRes({ run: { run_id: 'case-dispose', current_phase: 'frame' } })
   try {
-    const { effects } = boot('zh')
+    const { effects } = bootClient('zh')
     const unsub = subscribe('session:s-dispose', () => {})
     await flushMicro()
     markAutoOpenedSession('s-dispose')
@@ -1385,7 +1429,7 @@ test('UX v8 (3/3): 14 commercial vocabulary purifications ship symmetrically in 
   assert.doesNotMatch(EN_DICT['cases.newSession'] ?? '', /New simulation/)
 })
 
-test('briefDocument readonly pending-HITL forwards resolved ask.question on resumePendingCase and hides composer guidance', () => {
+test('briefDocument readonly pending-HITL forwards resolved ask.question on resumePendingCase and hides composer guidance', async () => {
   setDshPrimitives(null)
   const t: Translator = key => ZH_DICT[key] || key
   const resumed: Array<{ runPath: string | null; hitl: { type: string; question: string } }> = []
@@ -1407,7 +1451,7 @@ test('briefDocument readonly pending-HITL forwards resolved ask.question on resu
   const zhAnswerInChat = ZH['brief.answerInChat']
   const zhResumePending = ZH['viewer.resumePendingInChat']
   assert.ok(zhAnswer && zhAnswerInChat && zhResumePending, 'missing zh brief/viewer HITL keys')
-  const tree = expand(briefDocument({
+  const mounted = await mountReal(React.createElement(briefDocument, {
     t,
     cwd: '/ws',
     sessionId: 's-ro-brief',
@@ -1415,20 +1459,24 @@ test('briefDocument readonly pending-HITL forwards resolved ask.question on resu
     onResumePendingCase: (runPath, hitl) => { resumed.push({ runPath, hitl }) },
     p: readonlyProj,
   }))
-  const text = flatText(tree)
-  assert.doesNotMatch(text, new RegExp(zhAnswer))
-  assert.doesNotMatch(text, new RegExp(zhAnswerInChat))
-  const resumeBtn = findNode(tree, n => typeof n?.props?.onClick === 'function' && flatText(n).includes(zhResumePending))
-  assert.ok(resumeBtn && typeof resumeBtn.props.onClick === 'function', 'readonly pending-HITL briefDocument renders resume button')
-  resumeBtn.props.onClick()
-  assert.deepEqual(resumed, [{
-    runPath: '/ws/runs/case-h2',
-    hitl: { type: 'candidate_disposition', question: 'Should we approve the capped DACH pilot?' },
-  }])
+  try {
+    const text = domText(mounted.container)
+    assert.doesNotMatch(text, new RegExp(zhAnswer))
+    assert.doesNotMatch(text, new RegExp(zhAnswerInChat))
+    const resumeBtn = [...mounted.container.querySelectorAll('button')].find(btn => (btn.textContent ?? '').includes(zhResumePending))
+    assert.ok(resumeBtn, 'readonly pending-HITL briefDocument renders resume button')
+    await React.act(async () => { resumeBtn.click() })
+    assert.deepEqual(resumed, [{
+      runPath: '/ws/runs/case-h2',
+      hitl: { type: 'candidate_disposition', question: 'Should we approve the capped DACH pilot?' },
+    }])
+  } finally {
+    await mounted.unmount()
+  }
 })
 
 test('canonical enum exports map completely into both ZH and EN client dictionaries without shadow allowlists', () => {
-  const b = boot()
+  const b = bootClient()
   const dict = b.dictionaries()
   assert.ok(dict?.zh && dict?.en)
   const zhDict = dict.zh

@@ -41,3 +41,41 @@ test('the shared harness exports the loader and the extractor', () => {
   assert.match(text, /export function textOf/)
   assert.doesNotMatch(text, /proves rendering/i, 'the harness is not a rendering proof')
 })
+
+function walkTestSources(dir: string, out: string[] = []): string[] {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) walkTestSources(full, out)
+    else if (/\.(ts|tsx|js|mjs)$/.test(entry.name)) out.push(full)
+  }
+  return out
+}
+
+test('retired fake-React helpers stay deleted and no test file imports them or touches React private internals', () => {
+  assert.equal(
+    fs.existsSync(path.join(root, 'tests/helpers/client-hooks.ts')),
+    false,
+    'tests/helpers/client-hooks.ts must stay deleted (R-063)',
+  )
+  assert.equal(
+    fs.existsSync(path.join(root, 'tests/helpers/cockpit-client-fixture.ts')),
+    false,
+    'tests/helpers/cockpit-client-fixture.ts must stay deleted (R-063)',
+  )
+  const selfRel = 'tests/contracts/client-harness.spec.ts'
+  const banned = [
+    'helpers/client-hooks',
+    'helpers/cockpit-client-fixture',
+    '__CLIENT_' + 'INTERNALS',
+  ]
+  const hits: string[] = []
+  for (const file of walkTestSources(path.join(root, 'tests'))) {
+    const rel = path.relative(root, file).replaceAll('\\', '/')
+    if (rel === selfRel) continue
+    const text = fs.readFileSync(file, 'utf8')
+    for (const token of banned) {
+      if (text.includes(token)) hits.push(`${rel}: ${token}`)
+    }
+  }
+  assert.deepEqual(hits, [], `retired fake-React references found:\n${hits.join('\n')}`)
+})

@@ -129,6 +129,14 @@ from `openspec/specs/` by controlled rebaseline). Enforced by
 - **Reopen when**: `T-034` fires with L3.5 `repeat >= 3` ablation evidence (`Mb = 0`, zero core-redline regression) for prompt slimming; never for free-form prose comment regexes (`R-050`).
 - **Origin**: `code-ast-jsdoc-truth-and-doc-fact-sync`
 
+### <a id="r-063"></a>R-063 — Layering fake-React `__CLIENT_INTERNALS` harnesses or `round<N>-*` test files beside real-React domain suites
+- **Seam**: `testing | governance`
+- **Rejected**: Maintaining or reviving fake-React hook dispatchers that monkey-patch React's private `__CLIENT_INTERNALS` (deleted `client-hooks.ts`), layering duplicate suites alongside `dsh-whole-client-*.vitest.ts`, or adding new fix-round-named test files (`tests/**/round<N>-*`).
+- **Why**: Private React internals couple tests to framework implementation details instead of real DOM/React 19 behavior; stacking duplicate suites and `round<N>-*` dumps inflates maintenance cost while obscuring which domain contract owns a regression.
+- **Instead**: Run client tests under real React 19 (`jsdom` + `tests/helpers/real-react.ts` or `tests/helpers/whole-client-harness.ts`), retire replaced helpers/duplicates atomically (`Replace, Don't Layer`), place new regression tests inside stable domain-contract suites, and freeze legacy `round<N>-*` files with `ROUND_TEST_ALLOWLIST` in `checks/gates/hygiene.ts` (count strictly non-increasing).
+- **Reopen when**: never: real-entry testing and domain-organized suite invariant (`docs/engineering/testing.md`).
+- **Origin**: `test-replace-dont-layer-retirement`
+
 ## Superseded
 
 - none

@@ -1,7 +1,8 @@
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import * as React from 'react'
 import { createElement, type ReactNode } from 'react'
 import { FORMULAS, computeMetric } from '../../packages/bizsim-pack/src/lib/calc.ts'
 import { SHARED_FORMULAS } from '../../packages/bizsim-pack/src/shared/what-if.ts'
@@ -24,38 +25,47 @@ import type { ProcessViewState } from '../../packages/bizsim-pack/src/client/con
 import type { StudioViewState } from '../../packages/bizsim-pack/src/client/contract/studio-store.ts'
 import type { ProcessDetail, StudioData, Translator } from '../../packages/bizsim-pack/src/client/contract/types.ts'
 import { isRecord } from '../../packages/bizsim-pack/src/lib/value.ts'
-import { textOf as sharedTextOf, type TestNode, type TestProps } from '../helpers/client-bundle.ts'
-import { childrenOf, hooksRuntime, normalizeTree, settle, withInertHooks } from '../helpers/client-hooks.ts'
-import { expand } from '../helpers/cockpit-client-fixture.ts'
+import { flushMicro, mountReal, renderMarkup } from '../helpers/real-react.ts'
 import { BP, tempDir } from '../helpers/paths.ts'
 import { writeRunSetMarker } from '../../packages/bizsim-pack/src/lib/case-create.ts'
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts'
 import { readState } from '../../packages/bizsim-pack/src/lib/state.ts'
 
-interface RawNode {
-  type?: unknown
-  tag?: string
-  props?: TestProps
-  kids?: unknown[]
-}
-
 const t: Translator = key => key
-const textOf = (node: unknown): string => sharedTextOf(node, { separator: ' ', props: true })
 
-function isRawNode(value: unknown): value is RawNode {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
+function renderDom(node: React.ReactElement): HTMLDivElement {
+  const el = document.createElement('div')
+  el.innerHTML = renderMarkup(node)
+  return el
 }
 
-function findAll(node: unknown, predicate: (node: RawNode) => boolean, out: RawNode[] = []): RawNode[] {
-  if (!isRawNode(node)) {
-    if (Array.isArray(node)) {
-      for (const child of node) findAll(child, predicate, out)
+function domText(node: Node): string {
+  const parts: string[] = []
+  const walk = (curr: Node): void => {
+    if (curr.nodeType === Node.TEXT_NODE) {
+      const val = curr.textContent ?? ''
+      if (val) parts.push(val)
+      return
     }
-    return out
+    if (curr.nodeType !== Node.ELEMENT_NODE) return
+    for (const child of curr.childNodes) walk(child)
   }
-  if (predicate(node)) out.push(node)
-  for (const child of childrenOf(node)) findAll(child, predicate, out)
-  return out
+  walk(node)
+  return parts.join(' ').replace(/\s+/g, ' ').trim()
+}
+
+function renderText(node: React.ReactElement): string {
+  return domText(renderDom(node))
+}
+
+async function setRangeValue(input: HTMLInputElement, value: string): Promise<void> {
+  const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
+  const setter: unknown = desc ? Reflect.get(desc, 'set') : undefined
+  await React.act(async () => {
+    if (typeof setter === 'function') Reflect.apply(setter, input, [value])
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  })
 }
 
 function jsonRes(body: unknown, status = 200): Response {
@@ -259,12 +269,11 @@ interface MockHoverGroupProps {
 
 test('decisionDocument renders SVG tornado, panel matrix, HoverCard(inline,grouped), and draft-only WhatIfLab', async () => {
   const hoverCalls: Array<{ inline: unknown; grouped: unknown; anchor: unknown; content: unknown }> = []
-  const runtime = hooksRuntime()
   const MockHoverCard = (props: MockHoverCardProps) => {
     hoverCalls.push({ inline: props.inline, grouped: props.grouped, anchor: props.anchor, content: props.content })
     return createElement(
       'span',
-      { className: 'mock-hc', 'data-inline': props.inline, 'data-grouped': props.grouped },
+      { className: 'mock-hc', 'data-inline': String(props.inline), 'data-grouped': String(props.grouped) },
       props.anchor,
       props.content,
     )
@@ -318,50 +327,32 @@ test('decisionDocument renders SVG tornado, panel matrix, HoverCard(inline,group
     errors: [],
   }
 
-  const expandTree = async (node: unknown): Promise<TestNode> => {
-    if (node === null || node === undefined || typeof node !== 'object') return normalizeTree(node)
-    if (Array.isArray(node)) return normalizeTree(await Promise.all(node.map(expandTree)))
-    const raw = normalizeTree(node)
-    const kids = childrenOf(raw)
-    if (typeof raw.type === 'function') {
-      const merged = kids.length ? { ...raw.props, children: kids } : raw.props
-      return expandTree(await settle(runtime, raw.type, merged))
-    }
-    return {
-      ...raw,
-      props: { ...raw.props },
-      kids: await Promise.all(kids.map(expandTree)),
-    }
-  }
-
+  const mounted = await mountReal(createElement(decisionDocument, {
+    t,
+    p,
+    studio,
+    cwd: '/tmp/case-dach',
+    inputActions: { setDraft: (text: string) => { drafts.push(text) } },
+    openView: (view: string, arg: string) => { views.push({ view, arg }) },
+    openDocument: () => true,
+  }))
   try {
-    const rawTree = await settle(runtime, decisionDocument, {
-      t,
-      p,
-      studio,
-      cwd: '/tmp/case-dach',
-      inputActions: { setDraft: (text: string) => { drafts.push(text) } },
-      openView: (view: string, arg: string) => { views.push({ view, arg }) },
-      openDocument: () => true,
-    })
-    const tree = await expandTree(rawTree)
-    const out = textOf(tree)
+    const out = domText(mounted.container)
     assert.match(out, /studio\.whatIfReadOnly/)
     assert.match(out, /13\.33/)
     assert.match(out, /missing baseline churn/)
     assert.match(out, /cap spend/)
     assert.ok(hoverCalls.length >= 1, 'HoverCard used for B-* refs')
     assert.ok(hoverCalls.every(c => c.inline === true && c.grouped === true), 'HoverCard must set inline:true and grouped:true')
-    const svgs = findAll(tree, n => n.type === 'svg')
-    assert.ok(svgs.length >= 1, 'SensitivityTornado renders SVG bar')
+    assert.ok(mounted.container.querySelectorAll('svg').length >= 1, 'SensitivityTornado renders SVG bar')
 
-    const askBtn = findAll(tree, n => n.type === 'button' && textOf(n).includes('studio.whatIfAsk'))[0]
-    assert.ok(askBtn?.props?.onClick, 'renders What-If Ask button')
-    askBtn.props.onClick()
+    const askBtn = [...mounted.container.querySelectorAll('button')].find(btn => (btn.textContent ?? '').includes('studio.whatIfAsk'))
+    assert.ok(askBtn, 'renders What-If Ask button')
+    await React.act(async () => { askBtn.click() })
     assert.equal(drafts.length, 1)
     assert.deepEqual(views, [{ view: 'chat', arg: '' }])
   } finally {
-    runtime.dispose()
+    await mounted.unmount()
     setDshPrimitives(null)
   }
 })
@@ -476,35 +467,37 @@ test('Decision Studio gaps, BasisRefChip materiality, and Process PEV severities
   const zhT = trFrom(ZH)
   const enT = trFrom(EN)
 
-  const zhStudioText = textOf(expand(decisionDocument({ t: zhT, p, studio: {}, locale: 'zh' })))
-  assert.doesNotMatch(zhStudioText, /\(critical\)/, `Decision Studio zh must not render raw (critical): ${zhStudioText}`)
-  assert.match(zhStudioText, /\(关键\)/)
+  try {
+    const zhStudioText = renderText(createElement(decisionDocument, { t: zhT, p, studio: {}, locale: 'zh' }))
+    assert.doesNotMatch(zhStudioText, /\(critical\)/, `Decision Studio zh must not render raw (critical): ${zhStudioText}`)
+    assert.match(zhStudioText, /\(关键\)/)
 
-  const matCases: Array<readonly [string, string, string]> = [
-    ['decision_critical', '决定性', 'Decision-critical'],
-    ['scenario_material', '情景关键', 'Scenario-material'],
-    ['supporting', '支撑性', 'Supporting'],
-  ]
-  for (const [mat, zhLabel, enLabel] of matCases) {
-    const basisMap = { 'B-1': { id: 'B-1', label: 'Cash', value: '100', status: 'usable', materiality: mat } }
-    const zhChip = textOf(expand(BasisRefChip({ t: zhT, refId: 'B-1', basisMap, sourceMap: {} })))
-    const enChip = textOf(expand(BasisRefChip({ t: enT, refId: 'B-1', basisMap, sourceMap: {} })))
-    assert.ok(!zhChip.includes(mat) && zhChip.includes(zhLabel), `BasisRefChip zh must translate ${mat} -> ${zhLabel}, got: ${zhChip}`)
-    assert.ok(!enChip.includes(mat) && enChip.includes(enLabel), `BasisRefChip en must translate ${mat} -> ${enLabel}, got: ${enChip}`)
+    const matCases: Array<readonly [string, string, string]> = [
+      ['decision_critical', '决定性', 'Decision-critical'],
+      ['scenario_material', '情景关键', 'Scenario-material'],
+      ['supporting', '支撑性', 'Supporting'],
+    ]
+    for (const [mat, zhLabel, enLabel] of matCases) {
+      const basisMap = { 'B-1': { id: 'B-1', label: 'Cash', value: '100', status: 'usable', materiality: mat } }
+      const zhChip = renderText(createElement(BasisRefChip, { t: zhT, refId: 'B-1', basisMap, sourceMap: {} }))
+      const enChip = renderText(createElement(BasisRefChip, { t: enT, refId: 'B-1', basisMap, sourceMap: {} }))
+      assert.ok(!zhChip.includes(mat) && zhChip.includes(zhLabel), `BasisRefChip zh must translate ${mat} -> ${zhLabel}, got: ${zhChip}`)
+      assert.ok(!enChip.includes(mat) && enChip.includes(enLabel), `BasisRefChip en must translate ${mat} -> ${enLabel}, got: ${enChip}`)
+    }
+
+    const zhProcText = renderText(createElement(processDocument, { t: zhT, p, d, locale: () => 'zh' }))
+    assert.doesNotMatch(zhProcText, /\b(minor|major|critical)\b/i, `Process PEV zh must not render raw English severities: ${zhProcText}`)
+    assert.match(zhProcText, /轻微 1 \/ 重要 2 \/ 关键 1/)
+    assert.match(zhProcText, /F-1 关键 —/)
+    assert.match(zhProcText, /F-2 重要 —/)
+    assert.match(zhProcText, /F-3 轻微 —/)
+    assert.match(zhProcText, /F-4 CUSTOM_NOTE —/)
+  } finally {
+    setDshPrimitives(null)
   }
-
-  const zhProcText = textOf(expand(processDocument({ t: zhT, p, d, locale: () => 'zh' })))
-  assert.doesNotMatch(zhProcText, /\b(minor|major|critical)\b/i, `Process PEV zh must not render raw English severities: ${zhProcText}`)
-  assert.match(zhProcText, /轻微 1 \/ 重要 2 \/ 关键 1/)
-  assert.match(zhProcText, /F-1 关键 —/)
-  assert.match(zhProcText, /F-2 重要 —/)
-  assert.match(zhProcText, /F-3 轻微 —/)
-  assert.match(zhProcText, /F-4 CUSTOM_NOTE —/)
-  setDshPrimitives(null)
 })
 
 test('WhatIfLab resets stale slider overrides when switching runPath while preserving same-case polling updates', async () => {
-  const runtime = hooksRuntime()
   const studioA = {
     basis: { items: [{ id: 'B-1', label: 'Cash', unit: 'EUR' }, { id: 'B-2', label: 'Burn', unit: 'EUR' }] },
     model: {
@@ -519,23 +512,22 @@ test('WhatIfLab resets stale slider overrides when switching runPath while prese
       derived: [{ metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-1', monthly_burn: 'B-2' } }],
     },
   }
-  const findSlider = (node: unknown, driverId: string): RawNode | null =>
-    findAll(node, n => n.type === 'input' && n.props?.['data-driver'] === driverId)[0] ?? null
+  const findSlider = (root: ParentNode, driverId: string): HTMLInputElement | null =>
+    root.querySelector<HTMLInputElement>(`input[data-driver="${driverId}"]`)
+  const mounted = await mountReal(createElement(WhatIfLab, { t, studio: studioA, runPath: '/ws/runs/case-a', basisMap: {}, sourceMap: {} }))
   try {
-    const treeA = await settle(runtime, WhatIfLab, { t, studio: studioA, runPath: '/ws/runs/case-a', basisMap: {}, sourceMap: {} })
-    const sliderA = findSlider(treeA, 'B-1')
-    assert.ok(sliderA?.props?.onChange, 'slider B-1 must render for case-a')
-    sliderA.props.onChange({ target: { value: '1400' } })
-    const updatedA = await settle(runtime, WhatIfLab, { t, studio: studioA, runPath: '/ws/runs/case-a', basisMap: {}, sourceMap: {} })
-    assert.ok(textOf(updatedA).includes('14 months'), 'same-case poll keeps modified 14 months KPI')
+    const sliderA = findSlider(mounted.container, 'B-1')
+    assert.ok(sliderA, 'slider B-1 must render for case-a')
+    await setRangeValue(sliderA, '1400')
+    await mounted.rerender(createElement(WhatIfLab, { t, studio: studioA, runPath: '/ws/runs/case-a', basisMap: {}, sourceMap: {} }))
+    assert.ok(domText(mounted.container).includes('14 months'), 'same-case poll keeps modified 14 months KPI')
 
-    await settle(runtime, WhatIfLab, { t, studio: studioB, runPath: '/ws/runs/case-b', basisMap: {}, sourceMap: {} })
-    const afterSwitchB = await settle(runtime, WhatIfLab, { t, studio: studioB, runPath: '/ws/runs/case-b', basisMap: {}, sourceMap: {} })
-    const sliderB = findSlider(afterSwitchB, 'B-1')
+    await mounted.rerender(createElement(WhatIfLab, { t, studio: studioB, runPath: '/ws/runs/case-b', basisMap: {}, sourceMap: {} }))
+    const sliderB = findSlider(mounted.container, 'B-1')
     assert.ok(sliderB, 'slider B-1 must render for case-b')
-    assert.equal(sliderB.props?.value, '100', 'switching runPath must reset stale override from case-a')
+    assert.equal(sliderB.value, '100', 'switching runPath must reset stale override from case-a')
   } finally {
-    runtime.dispose()
+    await mounted.unmount()
   }
 })
 
@@ -563,8 +555,8 @@ test('BUG-565: briefDocument and decisionDocument merge p.ask.recorded so AskOpt
       errors: [],
       missing: [],
     }
-    const briefTxt = textOf(expand(briefDocument({ t, p: proj, cwd: '/ws', sessionId: null })))
-    const decisionTxt = textOf(expand(decisionDocument({ t, p: proj, studio: {}, cwd: '/ws' })))
+    const briefTxt = renderText(createElement(briefDocument, { t, p: proj, cwd: '/ws', sessionId: null }))
+    const decisionTxt = renderText(createElement(decisionDocument, { t, p: proj, studio: {}, cwd: '/ws' }))
     assert.match(briefTxt, /view\.recorded/, 'briefDocument must render recorded badge when p.ask.recorded is present')
     assert.match(decisionTxt, /view\.recorded/, 'decisionDocument must render recorded badge when p.ask.recorded is present')
   } finally {
@@ -573,7 +565,6 @@ test('BUG-565: briefDocument and decisionDocument merge p.ask.recorded so AskOpt
 })
 
 test('BUG-569: DecisionView surfaces studioView.error and studio.errors warnings visibly instead of swallowing failures', async () => {
-  const runtime = hooksRuntime()
   const { resetStore } = await import('../../packages/bizsim-pack/src/client/contract/store.ts')
   const { DecisionView, decisionDocument } = await import('../../packages/bizsim-pack/src/client/decision/decision-studio.tsx')
   const prevFetch = globalThis.fetch
@@ -590,21 +581,22 @@ test('BUG-569: DecisionView surfaces studioView.error and studio.errors warnings
       missing: [],
     })
   }
+  const mounted = await mountReal(createElement(DecisionView, { sessionId: 's-err', cwd: '/ws', t, locale: 'en' }))
   try {
-    const tree = await settle(runtime, DecisionView, { sessionId: 's-err', cwd: '/ws', t, locale: 'en' })
-    const txt = textOf(tree)
-    assert.match(txt, /studio\.loadError|studio\.partialError/, 'DecisionView must visibly warn when detail=studio fails 500')
+    await vi.waitFor(() => {
+      assert.match(domText(mounted.container), /studio\.loadError|studio\.partialError/, 'DecisionView must visibly warn when detail=studio fails 500')
+    })
   } finally {
+    await mounted.unmount()
     globalThis.fetch = prevFetch
-    runtime.dispose()
     resetStore()
   }
-  const partialTree = decisionDocument({
+  const partialTxt = renderText(createElement(decisionDocument, {
     t,
     p: { run: { id: 'c', path: '/ws/runs/c' }, brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'x' }, ask: {} } },
     studio: { errors: ['scenarios/model.json: bad unit'] },
-  })
-  assert.match(textOf(partialTree), /studio\.partialError|bad unit/, 'decisionDocument must surface non-empty studio.errors')
+  }))
+  assert.match(partialTxt, /studio\.partialError|bad unit/, 'decisionDocument must surface non-empty studio.errors')
 })
 
 test('BUG-564: buildStudioDetail validates formula input units and fails closed without rescaling', () => {
@@ -625,7 +617,6 @@ test('BUG-564: buildStudioDetail validates formula input units and fails closed 
 
 test('decision-studio DecisionView renders empty/run-set/no-case/legacy branches and readonly resumePendingInChat callbacks', async () => {
   const { DecisionView, decisionDocument } = await import('../../packages/bizsim-pack/src/client/decision/decision-studio.tsx')
-  const runtime = hooksRuntime()
   const { entry: storeEntry, resetStore } = await import('../../packages/bizsim-pack/src/client/contract/store.ts')
   const prevFetch = globalThis.fetch
   globalThis.fetch = async (url) => {
@@ -643,29 +634,29 @@ test('decision-studio DecisionView renders empty/run-set/no-case/legacy branches
     }
     return jsonRes({ code: 'no-run' })
   }
-  const expandTree = (node: unknown): TestNode => expand(node)
+  let mounted: Awaited<ReturnType<typeof mountReal>> | null = null
   try {
-    const noWs = await settle(runtime, DecisionView, { t, locale: 'en' })
-    assert.match(textOf(expandTree(noWs)), /brief\.noWorkspace/)
+    mounted = await mountReal(createElement(DecisionView, { t, locale: 'en' }))
+    assert.match(domText(mounted.container), /brief\.noWorkspace/)
 
     storeEntry('session:s-runset').failure = { code: 'run-set-as-workspace', status: 400, workspace: '/ws' }
     storeEntry('session:s-runset').loading = false
-    const runSetTree = await settle(runtime, DecisionView, { sessionId: 's-runset', cwd: '/ws/runs', t, locale: 'en' })
-    assert.match(textOf(expandTree(runSetTree)), /brief\.runSet/)
+    await mounted.rerender(createElement(DecisionView, { sessionId: 's-runset', cwd: '/ws/runs', t, locale: 'en' }))
+    await vi.waitFor(() => { assert.match(domText(mounted!.container), /brief\.runSet/) })
 
     storeEntry('session:s-nocase').data = { code: 'no-run' }
     storeEntry('session:s-nocase').loading = false
-    const noCaseTree = await settle(runtime, DecisionView, { sessionId: 's-nocase', cwd: '/ws', t, locale: 'en' })
-    assert.match(textOf(expandTree(noCaseTree)), /brief\.noCase/)
+    await mounted.rerender(createElement(DecisionView, { sessionId: 's-nocase', cwd: '/ws', t, locale: 'en' }))
+    await vi.waitFor(() => { assert.match(domText(mounted!.container), /brief\.noCase/) })
 
     storeEntry('session:s-legacy').data = { run: { id: 'old', path: '/ws/runs/old' }, legacy: true, final: { exists: false } }
     storeEntry('session:s-legacy').loading = false
-    const legacyTree = await settle(runtime, DecisionView, { sessionId: 's-legacy', cwd: '/ws', t, locale: 'en' })
-    assert.match(textOf(expandTree(legacyTree)), /brief\.legacy/)
+    await mounted.rerender(createElement(DecisionView, { sessionId: 's-legacy', cwd: '/ws', t, locale: 'en' }))
+    await vi.waitFor(() => { assert.match(domText(mounted!.container), /brief\.legacy/) })
 
     const resumed: Array<{ kind: string; rp: string | null; h: { type: string; question: string } }> = []
     const hitl = { type: 'basis_authorize', question: 'Authorize?' }
-    const docTree = expand(decisionDocument({
+    await mounted.rerender(createElement(decisionDocument, {
       t,
       cwd: '/ws',
       readonly: true,
@@ -676,11 +667,11 @@ test('decision-studio DecisionView renders empty/run-set/no-case/legacy branches
         brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'x' }, ask: { hitl } },
       },
     }))
-    const docBtn = findAll(docTree, n => typeof n.props?.onClick === 'function' && /resumePendingInChat/.test(textOf(n)))[0]
-    assert.ok(docBtn?.props?.onClick, 'readonly decisionDocument with pending HITL renders resumePendingInChat button')
-    docBtn.props.onClick()
+    const docBtn = [...mounted.container.querySelectorAll('button')].find(btn => /resumePendingInChat/.test(btn.textContent ?? ''))
+    assert.ok(docBtn, 'readonly decisionDocument with pending HITL renders resumePendingInChat button')
+    await React.act(async () => { docBtn.click() })
 
-    const nrTree = expand(decisionDocument({
+    await mounted.rerender(createElement(decisionDocument, {
       t,
       cwd: '/ws',
       readonly: true,
@@ -692,8 +683,8 @@ test('decision-studio DecisionView renders empty/run-set/no-case/legacy branches
         brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'x' }, ask: { hitl } },
       },
     }))
-    const nrBtn = findAll(nrTree, n => typeof n.props?.onClick === 'function' && /resumePendingInChat/.test(textOf(n)))[0]
-    if (nrBtn?.props?.onClick) nrBtn.props.onClick()
+    const nrBtn = [...mounted.container.querySelectorAll('button')].find(btn => /resumePendingInChat/.test(btn.textContent ?? ''))
+    if (nrBtn) await React.act(async () => { nrBtn.click() })
     assert.ok(resumed.some(r => r.kind === 'doc' && r.rp === '/ws/runs/c'))
 
     // Also render DecisionView with a not_ready store entry to cover the briefNotReady branch inside DecisionView
@@ -705,21 +696,24 @@ test('decision-studio DecisionView renders empty/run-set/no-case/legacy branches
       process: { steps: [] },
     }
     storeEntry('session:s-nr').loading = false
-    const nrView = await settle(runtime, DecisionView, {
+    await mounted.rerender(createElement(DecisionView, {
       sessionId: 's-nr',
       cwd: '/ws',
       t,
       locale: 'en',
       session: { blank: true },
       onResumePendingCase: (rp, h) => { resumed.push({ kind: 'nrView', rp, h }) },
+    }))
+    const nrViewBtn = await vi.waitFor(() => {
+      const btn = [...mounted!.container.querySelectorAll('button')].find(el => /resumePendingInChat/.test(el.textContent ?? ''))
+      assert.ok(btn, 'readonly not_ready DecisionView renders resumePendingInChat button')
+      return btn
     })
-    const nrViewBtn = findAll(nrView, n => typeof n.props?.onClick === 'function' && /resumePendingInChat/.test(textOf(n)))[0]
-    assert.ok(nrViewBtn?.props?.onClick, 'readonly not_ready DecisionView renders resumePendingInChat button')
-    nrViewBtn.props.onClick()
+    await React.act(async () => { nrViewBtn.click() })
     assert.ok(resumed.some(r => r.kind === 'nrView' && r.rp === '/ws/runs/c2'))
   } finally {
+    if (mounted) await mounted.unmount()
     globalThis.fetch = prevFetch
-    runtime.dispose()
     resetStore()
   }
 })
@@ -759,19 +753,19 @@ test('UX v8 (3/3): buildStudioDetail returns readable derived metric labels, Wha
     const tEn: Translator = key => EN[key] ?? key
     const clientStudioDefault = toClientStudio(studioDefault)
     const clientStudioAuthored = toClientStudio(studioAuthored)
-    const kpiTreeZh = withInertHooks(() => WhatIfLab({ t: tZh, studio: clientStudioDefault, runPath: runDir }))
-    const kpiLabelsZh = findAll(kpiTreeZh, n => n.props?.className === 'bsim-kpi-label')
+    const kpiDomZh = renderDom(createElement(WhatIfLab, { t: tZh, studio: clientStudioDefault, runPath: runDir }))
+    const kpiLabelsZh = [...kpiDomZh.querySelectorAll('.bsim-kpi-label')]
     assert.equal(kpiLabelsZh.length, 2)
-    assert.equal(sharedTextOf(kpiLabelsZh[0]), '资金跑道', 'zh WhatIfLab localizes default runway formula cleanly')
-    assert.equal(kpiLabelsZh[0]?.props?.title, 'M-RUNWAY (calc.runway.v1)', 'raw metric_id and formula_ref move to title tooltip')
-    assert.equal(sharedTextOf(kpiLabelsZh[1]), '营收规模')
+    assert.equal((kpiLabelsZh[0]?.textContent ?? '').trim(), '资金跑道', 'zh WhatIfLab localizes default runway formula cleanly')
+    assert.equal(kpiLabelsZh[0]?.getAttribute('title'), 'M-RUNWAY (calc.runway.v1)', 'raw metric_id and formula_ref move to title tooltip')
+    assert.equal((kpiLabelsZh[1]?.textContent ?? '').trim(), '营收规模')
 
-    const kpiTreeCustom = withInertHooks(() => WhatIfLab({ t: tZh, studio: clientStudioAuthored, runPath: runDir }))
-    const kpiLabelsCustom = findAll(kpiTreeCustom, n => n.props?.className === 'bsim-kpi-label')
-    assert.equal(sharedTextOf(kpiLabelsCustom[0]), '现金跑道（月）', 'authored custom label wins over default formula label')
-    assert.equal(sharedTextOf(kpiLabelsCustom[1]), '首年月营收')
+    const kpiDomCustom = renderDom(createElement(WhatIfLab, { t: tZh, studio: clientStudioAuthored, runPath: runDir }))
+    const kpiLabelsCustom = [...kpiDomCustom.querySelectorAll('.bsim-kpi-label')]
+    assert.equal((kpiLabelsCustom[0]?.textContent ?? '').trim(), '现金跑道（月）', 'authored custom label wins over default formula label')
+    assert.equal((kpiLabelsCustom[1]?.textContent ?? '').trim(), '首年月营收')
 
-    const docZh = decisionDocument({
+    const docZhDom = renderDom(createElement(decisionDocument, {
       t: tZh,
       cwd: runDir,
       studio: clientStudioDefault,
@@ -787,17 +781,15 @@ test('UX v8 (3/3): buildStudioDetail returns readable derived metric labels, Wha
         final: { path: 'deliverables/FINAL.md', exists: true },
         errors: [],
       },
-    })
-    const docTextZh = sharedTextOf(docZh, { separator: ' ', props: false })
+    }))
+    const docTextZh = domText(docZhDom)
     assert.match(docTextZh, /是否先开 3 家试点门店验证复购？/, 'Decision Desk topbar headlines run.question')
     assert.match(docTextZh, /已核实判断: 5/, 'Decision Desk localizes D-ID count')
     assert.match(docTextZh, /人类决策记录: 2/, 'Decision Desk localizes DEC count')
     assert.doesNotMatch(docTextZh, /\bD-ID:\s*5|\bDEC:\s*2/, 'raw D-ID:/DEC: prefixes do not leak into visible text')
-    const auditDid = findAll(docZh, n => n.props?.title === 'D-ID')[0]
-    const auditDec = findAll(docZh, n => n.props?.title === 'DEC')[0]
-    assert.ok(auditDid && auditDec, 'D-ID and DEC preserved on title tooltips')
+    assert.ok(docZhDom.querySelector('[title="D-ID"]') && docZhDom.querySelector('[title="DEC"]'), 'D-ID and DEC preserved on title tooltips')
 
-    const docEn = decisionDocument({
+    const docTextEn = renderText(createElement(decisionDocument, {
       t: tEn,
       cwd: runDir,
       studio: clientStudioDefault,
@@ -806,8 +798,7 @@ test('UX v8 (3/3): buildStudioDetail returns readable derived metric labels, Wha
         brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'clear' }, crux: [], change: [], against: {}, gaps: [], ask: { question: 'Q', options: [] } },
         process: { steps: [] }, provenance: { sources: [] }, audit: { dids: 3, decisions: 1 }, final: { exists: false }, errors: [],
       },
-    })
-    const docTextEn = sharedTextOf(docEn, { separator: ' ', props: false })
+    }))
     assert.match(docTextEn, /Settled judgments: 3/)
     assert.match(docTextEn, /Human decisions: 1/)
   } finally {
@@ -820,7 +811,6 @@ test('useProcess and useStudio refresh when projection advances without polling 
   const { load: loadProjection, resetStore, useProcess } = await import('../../packages/bizsim-pack/src/client/contract/store.ts')
   const { useStudio } = await import('../../packages/bizsim-pack/src/client/contract/studio-store.ts')
   resetStore()
-  const runtime = hooksRuntime()
   const origFetch = globalThis.fetch
   let projUpdatedAt = '2026-12-07T01:00:00Z'
   let projPhase = 'frame'
@@ -861,29 +851,41 @@ test('useProcess and useStudio refresh when projection advances without polling 
     studioBox.current = useStudio('session:s-live')
     return null
   }
+  const mounted = await mountReal(createElement(Harness))
   try {
-    await settle(runtime, Harness, {})
-    assert.equal(processFetches, 1)
-    assert.equal(studioFetches, 1)
+    await vi.waitFor(() => {
+      assert.equal(processFetches, 1)
+      assert.equal(studioFetches, 1)
+    })
 
     // 1. The first known case is a transition from `no-run`: it refetches once
     // (BUG-743), and subsequent polls with the same fingerprint do not.
-    loadProjection('session:s-live')
-    await settle(runtime, Harness, {})
-    assert.equal(processFetches, 2, 'the first known case refetches the detail once')
-    assert.equal(studioFetches, 2, 'the first known case refetches the studio once')
-    loadProjection('session:s-live')
-    await settle(runtime, Harness, {})
+    await React.act(async () => {
+      loadProjection('session:s-live')
+      await flushMicro()
+    })
+    await vi.waitFor(() => {
+      assert.equal(processFetches, 2, 'the first known case refetches the detail once')
+      assert.equal(studioFetches, 2, 'the first known case refetches the studio once')
+    })
+    await React.act(async () => {
+      loadProjection('session:s-live')
+      await flushMicro()
+    })
     assert.equal(processFetches, 2, 'unchanged projection fingerprint must not refetch process')
     assert.equal(studioFetches, 2, 'unchanged projection fingerprint must not refetch studio')
 
     // 2. Advancing projection phase / updated_at MUST refresh both useProcess and useStudio.
     projPhase = 'scenarios'
     projUpdatedAt = '2026-12-07T01:05:00Z'
-    loadProjection('session:s-live')
-    await settle(runtime, Harness, {})
-    assert.equal(processFetches, 3, 'useProcess must refresh when live projection advances')
-    assert.equal(studioFetches, 3, 'useStudio must refresh when live projection advances')
+    await React.act(async () => {
+      loadProjection('session:s-live')
+      await flushMicro()
+    })
+    await vi.waitFor(() => {
+      assert.equal(processFetches, 3, 'useProcess must refresh when live projection advances')
+      assert.equal(studioFetches, 3, 'useStudio must refresh when live projection advances')
+    })
     const procData = procBox.current?.data
     assert.equal(isRecord(procData) ? procData.phase : undefined, 'scenarios')
     assert.equal(studioBox.current?.data?.basis?.counts?.total, 3)
@@ -896,15 +898,15 @@ test('useProcess and useStudio refresh when projection advances without polling 
     Reflect.set(badDetail, 'checks', null)
     if (badDetail.pev) Reflect.set(badDetail.pev, 'findings', null)
     assert.doesNotThrow(() => {
-      processDocument({
+      renderMarkup(createElement(processDocument, {
         t: k => EN[k] ?? k,
         p: { run: { id: 'c1', path: '/ws/runs/c1', phase: 'frame' }, final: { exists: false } },
         d: badDetail,
-      })
+      }))
     }, 'processDocument must not throw when checks or pev.findings is missing')
   } finally {
+    await mounted.unmount()
     globalThis.fetch = origFetch
-    runtime.dispose()
     resetStore()
   }
 })
@@ -1037,27 +1039,19 @@ test('STUDIO_LABS dispatches CashflowLab for multi-period-cashflow with bilingua
   }
 
   // Interactive read-only slider change recomputes metrics without modifying external files and enables draft Ask.
-  const runtime = hooksRuntime()
+  const mounted = await mountReal(createElement(CashflowLab, {
+    t: (key: string) => EN[key] ?? key,
+    studio,
+    runPath: '/tmp/cf-case',
+    inputActions: { setDraft: (text: string) => drafts.push(text) },
+    openView: (view: string, arg: string) => views.push({ view, arg }),
+  }))
   try {
-    const tree = await settle(runtime, CashflowLab, {
-      t: (key: string) => EN[key] ?? key,
-      studio,
-      runPath: '/tmp/cf-case',
-      inputActions: { setDraft: (text: string) => drafts.push(text) },
-      openView: (view: string, arg: string) => views.push({ view, arg }),
-    })
-    const sliders = findAll(tree, n => n.type === 'input' && n.props?.type === 'range')
+    const sliders = [...mounted.container.querySelectorAll<HTMLInputElement>('input[type="range"]')]
     assert.equal(sliders.length, 3, 'CashflowLab must mount 3 sensitivity sliders')
     const revSlider = sliders[0]
-    assert.ok(revSlider && typeof revSlider.props?.onChange === 'function')
-    ;(revSlider.props.onChange as (ev: { target: { value: string } }) => void)({ target: { value: '120' } })
-    const updatedTree = await settle(runtime, CashflowLab, {
-      t: (key: string) => EN[key] ?? key,
-      studio,
-      runPath: '/tmp/cf-case',
-      inputActions: { setDraft: (text: string) => drafts.push(text) },
-      openView: (view: string, arg: string) => views.push({ view, arg }),
-    })
+    assert.ok(revSlider)
+    await setRangeValue(revSlider, '120')
     const boosted = evaluateCashflowModel({
       schema: 'bizsim-timeseries/1',
       currency: 'EUR',
@@ -1071,31 +1065,26 @@ test('STUDIO_LABS dispatches CashflowLab for multi-period-cashflow with bilingua
       ],
     }, { opening_cash: 400000, safety_buffer: 120000 }, { revenueScale: 1.2 })
     const expectedMin = (boosted.strategies[0]?.summary.min_cash ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })
-    assert.ok(sharedTextOf(updatedTree).includes(expectedMin), 'slider recalculation must match shared evaluateCashflowModel')
+    assert.ok(domText(mounted.container).includes(expectedMin), 'slider recalculation must match shared evaluateCashflowModel')
 
-    const askBtn = findAll(updatedTree, n => typeof n.props?.onClick === 'function' && sharedTextOf(n).includes('Ask in chat'))[0]
-    assert.ok(askBtn && typeof askBtn.props?.onClick === 'function')
-    askBtn.props.onClick()
+    const askBtn = [...mounted.container.querySelectorAll('button')].find(btn => (btn.textContent ?? '').includes('Ask in chat'))
+    assert.ok(askBtn)
+    await React.act(async () => { askBtn.click() })
     assert.equal(drafts.length, 1)
     assert.match(drafts[0] ?? '', /120%/)
     assert.deepEqual(views[0], { view: 'chat', arg: '' })
 
     // Reset button restores 100% levers cleanly; switching runPath also resets state; bad data renders error note cleanly.
-    const resetBtn = findAll(updatedTree, n => typeof n.props?.onClick === 'function' && sharedTextOf(n).includes('Reset baseline'))[0]
-    assert.ok(resetBtn && typeof resetBtn.props?.onClick === 'function')
-    resetBtn.props.onClick()
-    const resetTree = await settle(runtime, CashflowLab, {
-      t: (key: string) => EN[key] ?? key,
-      studio,
-      runPath: '/tmp/cf-case',
-    })
-    assert.equal(sharedTextOf(resetTree).includes('100%'), true)
+    const resetBtn = [...mounted.container.querySelectorAll('button')].find(btn => (btn.textContent ?? '').includes('Reset baseline'))
+    assert.ok(resetBtn)
+    await React.act(async () => { resetBtn.click() })
+    assert.equal(domText(mounted.container).includes('100%'), true)
 
-    await settle(runtime, CashflowLab, {
+    await mounted.rerender(createElement(CashflowLab, {
       t: (key: string) => EN[key] ?? key,
       studio,
       runPath: '/tmp/cf-case-next',
-    })
+    }))
 
     const brokenStudio: StudioData = {
       ...studio,
@@ -1104,14 +1093,14 @@ test('STUDIO_LABS dispatches CashflowLab for multi-period-cashflow with bilingua
         cashflow: studio.model?.cashflow ? { ...studio.model.cashflow, horizon_periods: 1 } : undefined,
       },
     }
-    const errTree = await settle(runtime, CashflowLab, {
+    await mounted.rerender(createElement(CashflowLab, {
       t: (key: string) => EN[key] ?? key,
       studio: brokenStudio,
       runPath: '/tmp/cf-case-broken',
-    })
-    assert.match(sharedTextOf(errTree), /3\.\.60/)
+    }))
+    assert.match(domText(mounted.container), /3\.\.60/)
   } finally {
-    runtime.dispose()
+    await mounted.unmount()
   }
 })
 
@@ -1191,23 +1180,22 @@ test('CashflowLab localizes SVG axes and zh drafts, displays explicit safety_buf
 
   // 2. Ask in chat (zh) must emit zero English snake_case field leaks.
   const drafts: string[] = []
-  const runtime = hooksRuntime()
+  const mounted = await mountReal(createElement(CashflowLab, {
+    t: (key: string) => ZH[key] ?? key,
+    studio,
+    runPath: '/tmp/cf-731-zh',
+    inputActions: { setDraft: (text: string) => drafts.push(text) },
+    openView: () => {},
+  }))
   try {
-    const tree = await settle(runtime, CashflowLab, {
-      t: (key: string) => ZH[key] ?? key,
-      studio,
-      runPath: '/tmp/cf-731-zh',
-      inputActions: { setDraft: (text: string) => drafts.push(text) },
-      openView: () => {},
-    })
-    const askBtn = findAll(tree, n => typeof n.props?.onClick === 'function' && sharedTextOf(n).includes('带参数回对话追问'))[0]
-    assert.ok(askBtn && typeof askBtn.props?.onClick === 'function')
-    askBtn.props.onClick()
+    const askBtn = [...mounted.container.querySelectorAll('button')].find(btn => (btn.textContent ?? '').includes('带参数回对话追问'))
+    assert.ok(askBtn)
+    await React.act(async () => { askBtn.click() })
     const draft = drafts[0] ?? ''
     assert.doesNotMatch(draft, /min_cash=|funding_need=|payback=/, 'zh ask draft must not leak English field names')
     assert.match(draft, /全量扩张方案/, 'zh ask draft must preserve strategy label')
   } finally {
-    runtime.dispose()
+    await mounted.unmount()
   }
 })
 
@@ -1216,7 +1204,6 @@ test('useStudio and useProcess refetch when projection transitions from no-run t
   const { load: loadProjection, resetStore, useProcess } = await import('../../packages/bizsim-pack/src/client/contract/store.ts')
   const { useStudio } = await import('../../packages/bizsim-pack/src/client/contract/studio-store.ts')
   resetStore()
-  const runtime = hooksRuntime()
   const origFetch = globalThis.fetch
   let hasRun = false
   let processFetches = 0
@@ -1241,27 +1228,37 @@ test('useStudio and useProcess refetch when projection transitions from no-run t
     studioBox.current = useStudio('session:s-bind')
     return null
   }
+  const mounted = await mountReal(createElement(Harness))
   try {
-    await settle(runtime, Harness, {})
+    await vi.waitFor(() => {
+      assert.equal((procBox.current?.data as { code?: string } | null)?.code, 'no-run')
+    })
     assert.equal(processFetches, 0, 'no-run has no detail to fetch')
     assert.equal(studioFetches, 0)
-    assert.equal((procBox.current?.data as { code?: string } | null)?.code, 'no-run')
 
     hasRun = true
-    loadProjection('session:s-bind')
-    await settle(runtime, Harness, {})
-    assert.equal(processFetches, 1, 'the first active case must refetch process')
-    assert.equal(studioFetches, 1, 'the first active case must refetch studio')
-    assert.notEqual((procBox.current?.data as { code?: string } | null)?.code, 'no-run', 'the detail leaves no-run')
+    await React.act(async () => {
+      loadProjection('session:s-bind')
+      await flushMicro()
+    })
+    await vi.waitFor(() => {
+      assert.equal(processFetches, 1, 'the first active case must refetch process')
+      assert.equal(studioFetches, 1, 'the first active case must refetch studio')
+      assert.notEqual((procBox.current?.data as { code?: string } | null)?.code, 'no-run', 'the detail leaves no-run')
+    })
 
     // The reverse transition is a change too: losing the case must clear the view.
     hasRun = false
-    loadProjection('session:s-bind')
-    await settle(runtime, Harness, {})
-    assert.equal(procBox.current?.data === null || (procBox.current?.data as { code?: string } | null)?.code === 'no-run', true, 'losing the case clears the process detail')
+    await React.act(async () => {
+      loadProjection('session:s-bind')
+      await flushMicro()
+    })
+    await vi.waitFor(() => {
+      assert.equal(procBox.current?.data === null || (procBox.current?.data as { code?: string } | null)?.code === 'no-run', true, 'losing the case clears the process detail')
+    })
   } finally {
+    await mounted.unmount()
     globalThis.fetch = origFetch
-    runtime.dispose()
     resetStore()
   }
 })
@@ -1297,61 +1294,55 @@ test('WhatIfLab honors declared model.drivers, renders unachievable payback, jud
       ],
     },
   }
-  const runtime = hooksRuntime()
-  const sliderOf = (node: unknown, driverId: string) =>
-    findAll(node, n => n.type === 'input' && n.props?.['data-driver'] === driverId)[0]
+  const sliderOf = (root: ParentNode, driverId: string): HTMLInputElement | null =>
+    root.querySelector<HTMLInputElement>(`input[data-driver="${driverId}"]`)
+  const mounted = await mountReal(createElement(WhatIfLab, { t: tZh, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} }))
   try {
-    let tree = await settle(runtime, WhatIfLab, { t: tZh, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} })
-    const sliders = findAll(tree, n => n.type === 'input' && n.props?.type === 'range')
-    assert.deepEqual(sliders.map(s => s.props?.['data-driver']), ['B-02', 'B-03', 'B-08'])
-    assert.equal(sliders[0]?.props?.min, '120')
-    assert.equal(sliders[0]?.props?.max, '480')
-    assert.equal(sliders[0]?.props?.step, '1')
-    assert.match(textOf(tree), /44808|44,808/)
-    assert.match(textOf(tree), /18\.97/)
-    assert.match(textOf(tree), /151/)
-    assert.match(textOf(tree), /272/)
+    const sliders = [...mounted.container.querySelectorAll<HTMLInputElement>('input[type="range"]')]
+    assert.deepEqual(sliders.map(s => s.getAttribute('data-driver')), ['B-02', 'B-03', 'B-08'])
+    assert.equal(sliders[0]?.getAttribute('min'), '120')
+    assert.equal(sliders[0]?.getAttribute('max'), '480')
+    assert.equal(sliders[0]?.getAttribute('step'), '1')
+    assert.match(domText(mounted.container), /44808|44,808/)
+    assert.match(domText(mounted.container), /18\.97/)
+    assert.match(domText(mounted.container), /151/)
+    assert.match(domText(mounted.container), /272/)
 
     // 150 cups -> net -120, payback unachievable (never negative or Infinity).
-    sliderOf(tree, 'B-02')?.props?.onChange?.({ target: { value: '150' } })
-    tree = await settle(runtime, WhatIfLab, { t: tZh, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} })
-    const at150Zh = textOf(tree)
+    await setRangeValue(sliderOf(mounted.container, 'B-02')!, '150')
+    const at150Zh = domText(mounted.container)
     assert.match(at150Zh, /-120/)
     assert.match(at150Zh, /无法回本/)
     assert.doesNotMatch(at150Zh, /Infinity|NaN/)
 
-    const en150 = await settle(runtime, WhatIfLab, { t: tEn, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} })
-    assert.match(textOf(en150), /Cannot pay back/)
+    await mounted.rerender(createElement(WhatIfLab, { t: tEn, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} }))
+    assert.match(domText(mounted.container), /Cannot pay back/)
+    await mounted.rerender(createElement(WhatIfLab, { t: tZh, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} }))
 
     // 151 cups -> covers fixed costs (positive contribution).
-    sliderOf(tree, 'B-02')?.props?.onChange?.({ target: { value: '151' } })
-    tree = await settle(runtime, WhatIfLab, { t: tZh, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} })
-    assert.match(textOf(tree), /379\.2/)
+    await setRangeValue(sliderOf(mounted.container, 'B-02')!, '151')
+    assert.match(domText(mounted.container), /379\.2/)
 
     // 271 cups -> missed 14m target; 272 cups -> met 14m target.
-    sliderOf(tree, 'B-02')?.props?.onChange?.({ target: { value: '271' } })
-    tree = await settle(runtime, WhatIfLab, { t: tZh, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} })
-    assert.match(textOf(tree), /14\.1/)
-    assert.match(textOf(tree), /未达.*14/)
+    await setRangeValue(sliderOf(mounted.container, 'B-02')!, '271')
+    assert.match(domText(mounted.container), /14\.1/)
+    assert.match(domText(mounted.container), /未达.*14/)
 
-    sliderOf(tree, 'B-02')?.props?.onChange?.({ target: { value: '272' } })
-    tree = await settle(runtime, WhatIfLab, { t: tZh, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} })
-    assert.match(textOf(tree), /13\.98/)
-    assert.match(textOf(tree), /已达.*14|可达/)
+    await setRangeValue(sliderOf(mounted.container, 'B-02')!, '272')
+    assert.match(domText(mounted.container), /13\.98/)
+    assert.match(domText(mounted.container), /已达.*14|可达/)
 
     // Price & fixed-cost linkage + Reset returns 240 / 26 / 75000.
-    sliderOf(tree, 'B-03')?.props?.onChange?.({ target: { value: '30' } })
-    sliderOf(tree, 'B-08')?.props?.onChange?.({ target: { value: '80000' } })
-    tree = await settle(runtime, WhatIfLab, { t: tZh, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} })
-    assert.equal(sliderOf(tree, 'B-03')?.props?.value, '30')
-    assert.equal(sliderOf(tree, 'B-08')?.props?.value, '80000')
-    const resetBtn = findAll(tree, n => typeof n.props?.onClick === 'function' && textOf(n).includes('重置基准'))[0]
-    assert.ok(resetBtn?.props?.onClick)
-    resetBtn.props.onClick()
-    tree = await settle(runtime, WhatIfLab, { t: tZh, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} })
-    assert.equal(sliderOf(tree, 'B-02')?.props?.value, '240')
-    assert.equal(sliderOf(tree, 'B-03')?.props?.value, '26')
-    assert.equal(sliderOf(tree, 'B-08')?.props?.value, '75000')
+    await setRangeValue(sliderOf(mounted.container, 'B-03')!, '30')
+    await setRangeValue(sliderOf(mounted.container, 'B-08')!, '80000')
+    assert.equal(sliderOf(mounted.container, 'B-03')?.value, '30')
+    assert.equal(sliderOf(mounted.container, 'B-08')?.value, '80000')
+    const resetBtn = [...mounted.container.querySelectorAll('button')].find(btn => (btn.textContent ?? '').includes('重置基准'))
+    assert.ok(resetBtn)
+    await React.act(async () => { resetBtn.click() })
+    assert.equal(sliderOf(mounted.container, 'B-02')?.value, '240')
+    assert.equal(sliderOf(mounted.container, 'B-03')?.value, '26')
+    assert.equal(sliderOf(mounted.container, 'B-08')?.value, '75000')
 
     // Unrounded target boundary: raw = 14.004 rounds to 14.00 yet MUST still report missed!
     const rawStudio: StudioData = {
@@ -1362,10 +1353,10 @@ test('WhatIfLab honors declared model.drivers, renders unachievable payback, jud
         drivers: [{ basis_id: 'B-02', min: 50, max: 150, step: 1 }],
       },
     }
-    const rawTree = await settle(runtime, WhatIfLab, { t: tZh, studio: rawStudio, runPath: 'specimen:raw-check', basisMap: {}, sourceMap: {} })
-    assert.match(textOf(rawTree), /未达.*14/, 'raw=14.004 must stay missed even when rounded to 14')
+    await mounted.rerender(createElement(WhatIfLab, { t: tZh, studio: rawStudio, runPath: 'specimen:raw-check', basisMap: {}, sourceMap: {} }))
+    assert.match(domText(mounted.container), /未达.*14/, 'raw=14.004 must stay missed even when rounded to 14')
   } finally {
-    runtime.dispose()
+    await mounted.unmount()
   }
 })
 
@@ -1541,53 +1532,42 @@ test('dual-sandbox-studio-upgrade: WhatIfLab renders scenario preset pills and n
       ],
     },
   }
-  const runtime = hooksRuntime()
+  const mounted = await mountReal(createElement(WhatIfLab, {
+    t: tEn,
+    studio,
+    runPath: '/ws/runs/case-presets',
+    basisMap: {
+      'B-003': { id: 'B-003', label: 'Customers', unit: 'studios' },
+      'B-004': { id: 'B-004', label: 'ARPU', unit: 'EUR' },
+    },
+    sourceMap: {},
+  }))
   try {
-    let tree = await settle(runtime, WhatIfLab, {
-      t: tEn,
-      studio,
-      runPath: '/ws/runs/case-presets',
-      basisMap: {
-        'B-003': { id: 'B-003', label: 'Customers', unit: 'studios' },
-        'B-004': { id: 'B-004', label: 'ARPU', unit: 'EUR' },
-      },
-      sourceMap: {},
-    })
-    const presetBtns = findAll(tree, n => n.type === 'button' && typeof n.props?.['data-scenario-preset'] === 'string')
-    assert.deepEqual(presetBtns.map(b => b.props?.['data-scenario-preset']), ['base', 'upside', 'shock'])
-    assert.equal(presetBtns[2]?.props?.disabled, true, 'uncomputed scenario pill must be disabled')
+    const presetBtns = [...mounted.container.querySelectorAll<HTMLButtonElement>('button[data-scenario-preset]')]
+    assert.deepEqual(presetBtns.map(b => b.getAttribute('data-scenario-preset')), ['base', 'upside', 'shock'])
+    assert.equal(presetBtns[2]?.disabled, true, 'uncomputed scenario pill must be disabled')
 
     // Click upside -> moves slider B-003 to 150, applies non-slider override B-004=250 -> M-REV = 37500, shows badge for B-004.
-    presetBtns[1]?.props?.onClick?.()
-    tree = await settle(runtime, WhatIfLab, {
-      t: tEn,
-      studio,
-      runPath: '/ws/runs/case-presets',
-      basisMap: {
-        'B-003': { id: 'B-003', label: 'Customers', unit: 'studios' },
-        'B-004': { id: 'B-004', label: 'ARPU', unit: 'EUR' },
-      },
-      sourceMap: {},
-    })
-    const slider = findAll(tree, n => n.type === 'input' && n.props?.['data-driver'] === 'B-003')[0]
-    assert.equal(slider?.props?.value, '150')
-    const txt = sharedTextOf(tree)
+    await React.act(async () => { presetBtns[1]!.click() })
+    const slider = mounted.container.querySelector<HTMLInputElement>('input[data-driver="B-003"]')
+    assert.equal(slider?.value, '150')
+    const txt = domText(mounted.container)
     assert.match(txt, /37500/)
     assert.match(txt, /B-004/)
     assert.match(txt, /250 EUR/)
     assert.match(txt, /non-slider override/i)
 
     // zh copy check
-    const zhTree = await settle(runtime, WhatIfLab, {
+    await mounted.rerender(createElement(WhatIfLab, {
       t: tZh,
       studio,
       runPath: '/ws/runs/case-presets',
       basisMap: { 'B-004': { id: 'B-004', label: 'ARPU', unit: 'EUR' } },
       sourceMap: {},
-    })
-    assert.match(sharedTextOf(zhTree), /非滑块覆盖/)
+    }))
+    assert.match(domText(mounted.container), /非滑块覆盖/)
   } finally {
-    runtime.dispose()
+    await mounted.unmount()
   }
 })
 
@@ -1659,21 +1639,20 @@ test('dual-sandbox-studio-upgrade: CashflowLab upgrades risk, readout, insight, 
     errors: [],
   }
 
-  const runtime = hooksRuntime()
   const tEn: Translator = key => EN[key] ?? key
   const tZh: Translator = key => ZH[key] ?? key
+  const mounted = await mountReal(createElement(CashflowLab, {
+    t: tEn,
+    studio,
+    runPath: '/ws/runs/cf-upgrade',
+    basisMap: {
+      'B-001': { id: 'B-001', label: 'Opening cash', status: 'usable' },
+      'B-003': { id: 'B-003', label: 'AR terms', status: 'conditional' },
+    },
+    sourceMap: {},
+  }))
   try {
-    let tree = await settle(runtime, CashflowLab, {
-      t: tEn,
-      studio,
-      runPath: '/ws/runs/cf-upgrade',
-      basisMap: {
-        'B-001': { id: 'B-001', label: 'Opening cash', status: 'usable' },
-        'B-003': { id: 'B-003', label: 'AR terms', status: 'conditional' },
-      },
-      sourceMap: {},
-    })
-    const txtEn = sharedTextOf(tree)
+    const txtEn = domText(mounted.container)
     assert.match(txtEn, /Below 0 · cash-out risk/)
     assert.match(txtEn, /Below buffer · needs/)
     assert.match(txtEn, /Above safety buffer/)
@@ -1683,12 +1662,11 @@ test('dual-sandbox-studio-upgrade: CashflowLab upgrades risk, readout, insight, 
     assert.match(txtEn, /Conditional.*B-003/i)
 
     // Active strategy 'base' has ar_days > 0 -> 4 sliders including arDaysDelta.
-    const sliders4 = findAll(tree, n => n.type === 'input' && n.props?.type === 'range')
+    const sliders4 = [...mounted.container.querySelectorAll<HTMLInputElement>('input[type="range"]')]
     assert.equal(sliders4.length, 4, 'active strategy with ar_days > 0 must mount 4th AR-days slider')
-    const arSlider = sliders4.find(s => s.props?.['data-lever'] === 'arDaysDelta')
-    assert.ok(arSlider?.props?.onChange)
-    arSlider.props.onChange({ target: { value: '30' } })
-    tree = await settle(runtime, CashflowLab, { t: tEn, studio, runPath: '/ws/runs/cf-upgrade', basisMap: {}, sourceMap: {} })
+    const arSlider = sliders4.find(s => s.getAttribute('data-lever') === 'arDaysDelta')
+    assert.ok(arSlider)
+    await setRangeValue(arSlider, '30')
     const stressed = evaluateCashflowModel({
       schema: 'bizsim-timeseries/1',
       currency: 'EUR',
@@ -1699,53 +1677,44 @@ test('dual-sandbox-studio-upgrade: CashflowLab upgrades risk, readout, insight, 
       strategies: [{ id: 'base', label: 'Strained AR', periods: cashOutPeriods }],
     }, { opening_cash: 50, safety_buffer: 60 }, { arDaysDelta: 30 })
     const expectedMin = (stressed.strategies[0]?.summary.min_cash ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })
-    assert.ok(sharedTextOf(tree).includes(expectedMin), 'AR-days slider must recalculate cashflow via shared engine')
+    assert.ok(domText(mounted.container).includes(expectedMin), 'AR-days slider must recalculate cashflow via shared engine')
 
     // Interactive SVG per-period readout via keyboard ArrowRight
-    const region = findAll(tree, n => n.props?.className === 'bsim-cashflow-chart-frame')[0]
-    const onKeyDown = region?.props?.onKeyDown
-    assert.equal(typeof onKeyDown, 'function', 'SVG chart frame must accept keyboard arrow navigation')
-    if (typeof onKeyDown === 'function') {
-      ;(onKeyDown as (ev: { key: string; preventDefault: () => void }) => void)({
-        key: 'ArrowRight',
-        preventDefault: () => {},
-      })
-    }
-    tree = await settle(runtime, CashflowLab, { t: tEn, studio, runPath: '/ws/runs/cf-upgrade', basisMap: {}, sourceMap: {} })
-    assert.ok(findAll(tree, n => n.props?.className === 'bsim-cashflow-readout').length === 1, 'keyboard selection renders readout')
+    const region = mounted.container.querySelector('.bsim-cashflow-chart-frame')
+    assert.ok(region, 'SVG chart frame must exist')
+    await React.act(async () => {
+      region.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    })
+    assert.equal(mounted.container.querySelectorAll('.bsim-cashflow-readout').length, 1, 'keyboard selection renders readout')
 
     // Switching active strategy to 'safe' (ar_days=0, ap_days=0) hides 4th AR-days slider (back to 3).
-    const safePill = findAll(tree, n => n.type === 'button' && n.props?.['data-cashflow-strategy'] === 'safe')[0]
-    assert.ok(safePill?.props?.onClick, 'strategy selector button must exist')
-    safePill.props.onClick()
-    tree = await settle(runtime, CashflowLab, { t: tEn, studio, runPath: '/ws/runs/cf-upgrade', basisMap: {}, sourceMap: {} })
-    assert.equal(findAll(tree, n => n.type === 'input' && n.props?.type === 'range').length, 3)
+    const safePill = mounted.container.querySelector<HTMLButtonElement>('button[data-cashflow-strategy="safe"]')
+    assert.ok(safePill, 'strategy selector button must exist')
+    await React.act(async () => { safePill.click() })
+    assert.equal(mounted.container.querySelectorAll('input[type="range"]').length, 3)
 
     // Verify zh localization for honest positive_from_start and insight banner.
-    const zhTree = await settle(runtime, CashflowLab, {
+    await mounted.rerender(createElement(CashflowLab, {
       t: tZh,
       studio,
       runPath: '/ws/runs/cf-upgrade',
       basisMap: {},
       sourceMap: {},
-    })
-    const zhTxt = sharedTextOf(zhTree)
+    }))
+    const zhTxt = domText(mounted.container)
     assert.match(zhTxt, /首期即正/)
     assert.match(zhTxt, /跌破 0 · 断流风险/)
     assert.match(zhTxt, /账面盈利但现金承压/)
     // Positive-start strategy cell must NOT show 未回本 for its payback.
-    const safeRow = findAll(
-      zhTree,
-      n => n.type === 'tr' && sharedTextOf(n).includes('Positive Start'),
-    )[0]
+    const safeRow = [...mounted.container.querySelectorAll('tr')].find(tr => domText(tr).includes('Positive Start'))
     assert.ok(safeRow)
-    assert.doesNotMatch(sharedTextOf(safeRow), /未回本/)
+    assert.doesNotMatch(domText(safeRow), /未回本/)
   } finally {
-    runtime.dispose()
+    await mounted.unmount()
   }
 })
 
-test('dual-sandbox-studio-upgrade: IterationDiffCard gates on iteration >= 2 and panel links subagent', () => {
+test('dual-sandbox-studio-upgrade: IterationDiffCard gates on iteration >= 2 and panel links subagent', async () => {
   const tZh: Translator = key => ZH[key] ?? key
   const tEn: Translator = key => EN[key] ?? key
   const diff = {
@@ -1795,26 +1764,26 @@ test('dual-sandbox-studio-upgrade: IterationDiffCard gates on iteration >= 2 and
   }
 
   // iteration 0 -> diff card hidden; iteration 1 -> diff card rendered (first rerun)
-  const iter0Doc = expand(decisionDocument({
+  const iter0Txt = renderText(createElement(decisionDocument, {
     t: tEn,
     cwd: '/ws',
     sessionId: 'session-parent-1',
     studio: studioWithDiff,
     p: { ...baseProj, run: { ...baseProj.run, iteration: 0 } },
   }))
-  assert.doesNotMatch(sharedTextOf(iter0Doc), /Round comparison/)
+  assert.doesNotMatch(iter0Txt, /Round comparison/)
 
-  const iter1Doc = expand(decisionDocument({
+  const iter1Txt = renderText(createElement(decisionDocument, {
     t: tEn,
     cwd: '/ws',
     sessionId: 'session-parent-1',
     studio: studioWithDiff,
     p: { ...baseProj, run: { ...baseProj.run, iteration: 1 } },
   }))
-  assert.match(sharedTextOf(iter1Doc), /Round comparison/)
+  assert.match(iter1Txt, /Round comparison/)
 
   // iteration 2 -> diff card rendered (EN + ZH) + subagent link opens subagentchat resource
-  const iter2En = expand(decisionDocument({
+  const mounted = await mountReal(createElement(decisionDocument, {
     t: tEn,
     cwd: '/ws',
     sessionId: 'session-parent-1',
@@ -1822,27 +1791,31 @@ test('dual-sandbox-studio-upgrade: IterationDiffCard gates on iteration >= 2 and
     studio: studioWithDiff,
     p: { ...baseProj, run: { ...baseProj.run, iteration: 2 } },
   }))
-  const txtEn = sharedTextOf(iter2En)
-  assert.match(txtEn, /Round comparison \(Iter 1 → Iter 2\)/)
-  assert.match(txtEn, /B-001/)
-  assert.match(txtEn, /M-RUNWAY/)
-  assert.match(txtEn, /cfo/)
-  assert.match(txtEn, /No-go/)
+  try {
+    const txtEn = domText(mounted.container)
+    assert.match(txtEn, /Round comparison \(Iter 1 → Iter 2\)/)
+    assert.match(txtEn, /B-001/)
+    assert.match(txtEn, /M-RUNWAY/)
+    assert.match(txtEn, /cfo/)
+    assert.match(txtEn, /No-go/)
 
-  const subBtn = findAll(iter2En, n => n.type === 'button' && sharedTextOf(n).includes('View reasoning'))[0]
-  assert.ok(subBtn?.props?.onClick, 'panel card with subagent_session_id renders View reasoning button')
-  subBtn.props.onClick()
-  assert.equal(opened.length, 1)
-  assert.match(opened[0] ?? '', /^dsh-resource:\/\/subagentchat\/session\/sub-cfo-99\?/)
+    const subBtn = [...mounted.container.querySelectorAll('button')].find(btn => (btn.textContent ?? '').includes('View reasoning'))
+    assert.ok(subBtn, 'panel card with subagent_session_id renders View reasoning button')
+    await React.act(async () => { subBtn.click() })
+    assert.equal(opened.length, 1)
+    assert.match(opened[0] ?? '', /^dsh-resource:\/\/subagentchat\/session\/sub-cfo-99\?/)
 
-  const iter2Zh = expand(decisionDocument({
-    t: tZh,
-    cwd: '/ws',
-    sessionId: 'session-parent-1',
-    studio: studioWithDiff,
-    p: { ...baseProj, run: { ...baseProj.run, iteration: 2 } },
-  }))
-  assert.match(sharedTextOf(iter2Zh), /本轮对比/)
+    await mounted.rerender(createElement(decisionDocument, {
+      t: tZh,
+      cwd: '/ws',
+      sessionId: 'session-parent-1',
+      studio: studioWithDiff,
+      p: { ...baseProj, run: { ...baseProj.run, iteration: 2 } },
+    }))
+    assert.match(domText(mounted.container), /本轮对比/)
+  } finally {
+    await mounted.unmount()
+  }
 })
 
 test('Wave 4 studio fixes: unavailable subagents skipped, seat normalization + other bucket, localized basis unavailable, strategy-scoped AR slider', async () => {
@@ -1854,7 +1827,7 @@ test('Wave 4 studio fixes: unavailable subagents skipped, seat normalization + o
   assert.equal(canonicalSeatLabel(tZh, 'customer-ceo'), ZH['seat.customer_ceo'])
   assert.equal(canonicalSeatLabel(tZh, 'skeptic'), ZH['seat.skeptic'])
 
-  const unavailDiff = expand(IterationDiffCard({
+  const unavailTxt = renderText(createElement(IterationDiffCard, {
     t: tZh,
     iteration: 1,
     diff: {
@@ -1867,17 +1840,17 @@ test('Wave 4 studio fixes: unavailable subagents skipped, seat normalization + o
       decision: { changed: false, beforeRecommendation: null, afterRecommendation: null, beforeConfidence: null, afterConfidence: null },
     },
   }))
-  assert.doesNotMatch(sharedTextOf(unavailDiff), /raw english note/)
-  assert.match(sharedTextOf(unavailDiff), new RegExp(ZH['studio.iterDiffBasisUnavailable']!))
+  assert.doesNotMatch(unavailTxt, /raw english note/)
+  assert.match(unavailTxt, new RegExp(ZH['studio.iterDiffBasisUnavailable']!))
 
-  const matrix = expand(PanelSpectrumMatrix({
+  const matrixTxt = renderText(createElement(PanelSpectrumMatrix, {
     t: tZh,
     verdicts: [
       { lens: 'cfo', verdict: 'support', bucket: 'support', confidence: 4 },
       { lens: 'skeptic', verdict: 'abstain', bucket: 'other', confidence: 3 },
     ],
   }))
-  assert.match(sharedTextOf(matrix), /其他 1/)
+  assert.match(matrixTxt, /其他 1/)
 
   const arRes = evaluateCashflowModel({
     schema: 'bizsim-timeseries/1',

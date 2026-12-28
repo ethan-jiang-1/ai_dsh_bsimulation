@@ -25,7 +25,10 @@ import { Brief, briefDocument } from '../../packages/bizsim-pack/src/client/deci
 import { briefNotReady } from '../../packages/bizsim-pack/src/client/decision/brief-not-ready.tsx'
 import { CaseCard } from '../../packages/bizsim-pack/src/client/cases/case-card.tsx'
 import { decisionDocument } from '../../packages/bizsim-pack/src/client/decision/decision-studio.tsx'
-import { renderFullDossier } from '../../packages/bizsim-pack/src/client/decision/dossier-sections.tsx'
+import { FullLifecycleDossier, renderFullDossier } from '../../packages/bizsim-pack/src/client/decision/dossier-sections.tsx'
+import { deriveCaseViewModel } from '../../packages/bizsim-pack/src/client/contract/view-model.ts'
+import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx'
+import { mountReal } from '../helpers/real-react.ts'
 import { processDocument } from '../../packages/bizsim-pack/src/client/process/process.tsx'
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts'
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts'
@@ -990,5 +993,121 @@ test('Brief adapts between live pulse and blank historical six-section dossier w
     cleanup()
     globalThis.fetch = prevFetch
     resetStore()
+  }
+})
+
+test('FullLifecycleDossier keeps a stale projection non-actionable', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-r1c-832-'))
+  try {
+    const runDir = path.join(root, 'runs', 'case-stale')
+    initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'q' })
+    const p = buildProjection(runDir)
+    const view = { data: p, loading: false, error: null, syncStale: true }
+    const outer = deriveCaseViewModel({ view, lang: 'en', wsConnected: true } as never)
+    assert.equal(outer.situation.fault, 'sync_stale')
+    assert.equal(outer.situation.canAct, false)
+    const primitives = new Proxy({}, {
+      get: (_target, prop) => {
+        if (prop === 'cn') return (...xs: unknown[]) => xs.filter(Boolean).join(' ')
+        if (prop === 'useDismissableLayer' || prop === 'useFloatingPosition') return () => ({})
+        return (props: Record<string, unknown> = {}) => {
+          const { children, ...rest } = props
+          return React.createElement('div', { 'data-prim': String(prop), disabled: rest.disabled ? true : undefined }, children as React.ReactNode)
+        }
+      },
+    })
+    setDshPrimitives(primitives)
+    const translator = (key: string): string => key
+    const props = {
+      t: translator,
+      p,
+      syncStale: true,
+      studio: null,
+      locale: 'en',
+      wsConnected: true,
+      sessionId: 's1',
+      runPath: runDir,
+      userQuestions: null,
+      onRevealQuestion: () => false,
+      inputActions: { setDraft: () => {} },
+    }
+    const html = renderToStaticMarkup(React.createElement(FullLifecycleDossier, props as never))
+    assert.ok(html.includes('dossier.syncStaleBanner'), 'stale dossier must keep the banner after re-derivation')
+    const freshHtml = renderToStaticMarkup(React.createElement(FullLifecycleDossier, { ...props, syncStale: false } as never))
+    assert.equal(freshHtml.includes('dossier.syncStaleBanner'), false)
+    const noMiddle = {
+      ...p,
+      ask: undefined,
+      pack_compat: undefined,
+      blockers: [],
+      candidates: undefined,
+      decisions: [],
+      research: undefined,
+    }
+    const bareProps = { ...props, p: noMiddle, stayInDesk: false }
+    const staleBare = renderToStaticMarkup(React.createElement(briefNotReady, { ...bareProps, syncStale: true } as never))
+    assert.equal(staleBare.includes('brief.askInChat'), false)
+    const freshBare = renderToStaticMarkup(React.createElement(briefNotReady, { ...bareProps, syncStale: false } as never))
+    assert.ok(freshBare.includes('brief.askInChat'))
+  } finally {
+    setDshPrimitives(null)
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('under syncStale the accept-pack control is disabled and does not POST', async () => {
+  const previousFetch = globalThis.fetch
+  const acceptPosts: unknown[] = []
+  globalThis.fetch = async (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (url.includes('bizsim/case/accept-pack')) {
+      acceptPosts.push(JSON.parse(typeof init?.body === 'string' ? init.body : '{}'))
+      return new Response(JSON.stringify({ accepted: true, status: { phase: 'intake', revision: 1 } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }
+    return new Response(JSON.stringify({}), { status: 200, headers: { 'content-type': 'application/json' } })
+  }
+  const p = {
+    run: { id: 'case-drift-stale', path: '/ws/runs/case-drift-stale', phase: 'intake', as_of: '2026-12-16T00:00:00Z' },
+    readiness: { state: 'ready' },
+    pack_compat: {
+      status: 'compatible_drift',
+      recordedVersion: '0.6.1',
+      installedVersion: '0.7.1',
+      acceptedVersion: null,
+      recoverable: true,
+      commands: ['bsim accept-pack <run>'],
+    },
+    brief: { call: { recommendation: 'go', confidence: 'medium', confidence_reason: 'ok' }, crux: [], gaps: [], ask: null },
+    ask: { hitl: null },
+    final: { exists: false },
+    errors: [],
+  }
+  const view = await mountReal(React.createElement(FullLifecycleDossier, {
+    t: (key: string) => key,
+    p,
+    syncStale: true,
+    studio: null,
+    locale: 'en',
+    wsConnected: true,
+    sessionId: 's1',
+    runPath: '/ws/runs/case-drift-stale',
+    userQuestions: null,
+    onRevealQuestion: () => false,
+    inputActions: { setDraft: () => {} },
+  } as never))
+  try {
+    const button = [...view.container.querySelectorAll('button')]
+      .find(btn => (btn.textContent ?? '').includes('dossier.compatAcceptAction'))
+    assert.ok(button, 'the accept-pack control is still rendered under syncStale')
+    assert.equal(button.disabled, true, 'the accept-pack control must be disabled under syncStale')
+    await React.act(async () => { button.click() })
+    await new Promise(r => setTimeout(r, 20))
+    assert.equal(acceptPosts.length, 0, 'a click on the disabled accept-pack control must not POST')
+  } finally {
+    await view.unmount()
+    globalThis.fetch = previousFetch
   }
 })

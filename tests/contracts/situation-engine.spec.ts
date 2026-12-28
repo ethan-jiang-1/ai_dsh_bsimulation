@@ -1,6 +1,8 @@
 import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import path from 'node:path'
+import * as React from 'react'
+import { createRoot } from 'react-dom/client'
 import { projectionState } from '../../packages/bizsim-pack/src/client/contract/format.ts'
 import { deriveCaseSituation } from '../../packages/bizsim-pack/src/client/contract/situation.ts'
 import {
@@ -21,7 +23,6 @@ import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/proce
 import { readState } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { freshRun } from '../helpers/run.ts'
 import { writeFile } from '../helpers/paths.ts'
-import { hooksRuntime, settle } from '../helpers/client-hooks.ts'
 
 test('deriveCaseSituation maps every stage, owner, and fault axis deterministically and freezes actions when sync_stale or disconnected', () => {
   // No run yet
@@ -247,7 +248,11 @@ test('store preserves stale projection with syncStale on fetch failure, evicts o
 
 test('a panel verdict write changes the fingerprint and refetches process detail', async () => {
   resetStore()
-  const runtime = hooksRuntime()
+  const prevAct: unknown = Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT')
+  Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
   const runDir = freshRun({ type: 'decision_review' })
   const key = 'session:probe-panel-verdict'
   const before = buildProjection(runDir)
@@ -289,8 +294,9 @@ test('a panel verdict write changes the fingerprint and refetches process detail
     await vi.waitFor(() => { assert.ok(entry(key).data) })
     assert.equal(detailCalls, 0)
 
-    await settle(runtime, Component, {})
-    await settle(runtime, Component, {})
+    await React.act(async () => { root.render(React.createElement(Component)) })
+    await vi.waitFor(() => { assert.equal(detailCalls, 1) })
+    await React.act(async () => { await Promise.resolve() })
     assert.equal(detailCalls, 1, 'useProcess fetches the detail once on mount')
     assert.equal(captured?.data?.verdicts?.length ?? 0, 0)
 
@@ -299,13 +305,15 @@ test('a panel verdict write changes the fingerprint and refetches process detail
     load(key)
     await vi.waitFor(() => { assert.notEqual(projectionFingerprint(key), fpBefore) })
     assert.notEqual(projectionFingerprint(key), fpBefore, 'a panel verdict write must change the projection fingerprint')
-    await settle(runtime, Component, {})
-    await settle(runtime, Component, {})
+    await vi.waitFor(() => { assert.equal(detailCalls, 2) })
+    await React.act(async () => { await Promise.resolve() })
     assert.equal(detailCalls, 2, 'useProcess must refetch detail after the fingerprint changes')
     assert.equal(captured?.data?.verdicts?.length ?? 0, 3, 'the Process tab shows the new panel verdicts')
   } finally {
+    await React.act(async () => { root.unmount() })
+    container.remove()
+    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', prevAct)
     globalThis.fetch = previousFetch
-    runtime.dispose()
     resetStore()
   }
 })

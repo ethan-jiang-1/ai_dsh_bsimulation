@@ -40,9 +40,9 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | real DSH page | `../probes/e2e/dsh-page.ts` | `pnpm test:page:dsh` | the pinned DSH ([vendor/MANIFEST.json](../vendor/MANIFEST.json)) + Chrome; no model; renders the case document in a real host; CI runs it on UI/build changes or dispatch |
 | model-visible surface | `../snapshots/surface/assembled.json` | `pnpm verify` (`pack-install`) | temp `DSH_HOME` + real tarball + `--dump-config`; no model; re-record with `tsx checks/release/profile-smoke.ts --record-surface` |
 
-The fake hooks runtime (`helpers/client-hooks.ts`) is a data-flow harness, not a
-renderer: its tests are `accepted-contract consistency`, not the `ui` seam's
-deterministic proof. The real-entry proof is `probes/e2e/dom-replay.ts`.
+Client suites run on real React 19 (`jsdom` via `helpers/real-react.ts` or
+`helpers/whole-client-harness.ts`, `R-063`), while the browser-entry proof is
+`probes/e2e/dom-replay.ts`.
 
 ## Lanes
 

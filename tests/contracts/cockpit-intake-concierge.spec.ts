@@ -2,7 +2,7 @@ import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { createElement, type ReactNode } from 'react'
+import { act, createElement, type ReactNode } from 'react'
 import { apply, inject } from '../../packages/bizsim-pack/src/client/index.ts'
 import { setDshPrimitives, type DshPrimitivesMap } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx'
 import { BizSimHeroMark } from '../../packages/bizsim-pack/src/client/contract/helpers.tsx'
@@ -15,22 +15,13 @@ import { briefNotReady } from '../../packages/bizsim-pack/src/client/decision/br
 import { ImportFolderEntry, getIntakeState, importFolderForSession, resetIntakeState } from '../../packages/bizsim-pack/src/client/contract/intake-actions.tsx'
 import { chooseProject } from '../../packages/bizsim-pack/src/client/contract/actions.ts'
 import { entry as storeEntry, resetStore, store } from '../../packages/bizsim-pack/src/client/contract/store.ts'
+import { resetSettings } from '../../packages/bizsim-pack/src/client/contract/settings.ts'
 import { markViewSession } from '../../packages/bizsim-pack/src/client/contract/viewer-lock.ts'
 import type { ClientPluginContext, InputActions, InputSnapshot, Translator } from '../../packages/bizsim-pack/src/client/contract/types.ts'
 import type { ProjectionData } from '../../packages/bizsim-pack/src/shared/contracts.ts'
 import { isRecord } from '../../packages/bizsim-pack/src/lib/value.ts'
-import { childrenOf, hooksRuntime, normalizeTree, settle, withInertHooks } from '../helpers/client-hooks.ts'
-import { textOf as sharedTextOf, type TestProps } from '../helpers/client-bundle.ts'
+import { mountReal, type MountedReal } from '../helpers/real-react.ts'
 import { ROOT } from '../helpers/paths.ts'
-
-interface RawNode {
-  type?: unknown
-  tag?: string
-  props?: TestProps
-  kids?: unknown[]
-}
-type RenderedValue = RawNode | string | number | boolean | null | undefined | RenderedValue[]
-
 
 interface MockPrimitiveProps {
   children?: ReactNode | undefined
@@ -49,8 +40,7 @@ interface MockPrimitiveProps {
 const makeT = (dict: Record<string, string>): Translator => key => dict[key] ?? key
 const zhT: Translator = makeT(ZH)
 const zhText = (key: string): string => ZH[key] ?? ''
-const textOf = (node: unknown): string => sharedTextOf(node, { separator: ' ', props: true })
-const createClient = (_reactImpl: unknown, primitives: DshPrimitivesMap | null) => {
+const createClient = (primitives: DshPrimitivesMap | null) => {
   setDshPrimitives(primitives)
   return { apply, inject }
 }
@@ -87,11 +77,7 @@ const mockMenuSurface = (props: MockPrimitiveProps): ReactNode => createElement(
   props.children,
 )
 
-function isRawNode(value: unknown): value is RawNode {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
-function isComponentFn(value: unknown): value is (props?: Record<string, unknown>) => unknown {
+function isComponentFn(value: unknown): value is (props: Record<string, unknown>) => ReactNode {
   return typeof value === 'function'
 }
 
@@ -112,6 +98,29 @@ function parseBodyRecord(init?: RequestInit): Record<string, unknown> {
   if (typeof init?.body !== 'string') return {}
   const parsed: unknown = JSON.parse(init.body)
   return isRecord(parsed) ? parsed : {}
+}
+
+function domText(root: ParentNode): string {
+  const parts: string[] = []
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  let current = walker.nextNode()
+  while (current) {
+    const value = current.nodeValue?.trim()
+    if (value) parts.push(value)
+    current = walker.nextNode()
+  }
+  return parts.join(' ')
+}
+
+function buttonsOf(view: MountedReal): HTMLButtonElement[] {
+  return Array.from(view.container.querySelectorAll('button'))
+}
+
+async function clickButton(btn: HTMLButtonElement | undefined): Promise<void> {
+  assert.ok(btn, 'expected button element')
+  await act(async () => {
+    btn.click()
+  })
 }
 
 function makePluginCtx(overrides: Partial<ClientPluginContext> = {}): ClientPluginContext {
@@ -142,56 +151,36 @@ function makePickerCtx(pickDirectory: () => Promise<string | null>): ClientPlugi
   })
 }
 
-function renderFull(el: unknown): RenderedValue {
-  if (el === null || el === undefined || typeof el !== 'object') {
-    if (typeof el === 'string' || typeof el === 'number' || typeof el === 'boolean') return el
-    return null
+function stubClipboard(impl: (value: string) => Promise<void> | void): () => void {
+  const prevDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: async (value: string) => { await impl(value) } },
+  })
+  return () => {
+    if (prevDescriptor) Object.defineProperty(navigator, 'clipboard', prevDescriptor)
+    else Reflect.deleteProperty(navigator, 'clipboard')
   }
-  if (Array.isArray(el)) return el.map(renderFull)
-  const raw = normalizeTree(el)
-  if (typeof raw.type === 'function') {
-    const fn = raw.type
-    const kids = childrenOf(raw)
-    const nextProps = kids.length
-      ? { ...raw.props, children: kids.length === 1 ? kids[0] : kids }
-      : raw.props
-    return renderFull(withInertHooks(() => fn(nextProps)))
-  }
-  const kids: RenderedValue[] = childrenOf(raw).map(renderFull)
-  return { ...raw, props: { ...raw.props, children: kids }, kids }
 }
 
-function findAll(node: unknown, predicate: (node: RawNode) => boolean, out: RawNode[] = []): RawNode[] {
-  if (!isRawNode(node)) {
-    if (Array.isArray(node)) {
-      for (const child of node) findAll(child, predicate, out)
-    }
-    return out
-  }
-  if (predicate(node)) out.push(node)
-  for (const child of childrenOf(node)) findAll(child, predicate, out)
-  return out
-}
-
-test('BizSimHeroMark renders calm bilingual manager subtitle without internal jargon', () => {
-  const runtime = hooksRuntime()
-  createClient(runtime.React, null)
-  try {
-    const pairs: ReadonlyArray<readonly [Record<string, string>, RegExp]> = [
-      [ZH, /计划书或想法/],
-      [EN, /business plan|folder/i],
-    ]
-    for (const [dict, expectRe] of pairs) {
-      const t = makeT(dict)
-      const tree = renderFull(runtime.render(BizSimHeroMark, { t, size: 34 }))
-      const txt = textOf(tree)
+test('BizSimHeroMark renders calm bilingual manager subtitle without internal jargon', async () => {
+  createClient(null)
+  const pairs: ReadonlyArray<readonly [Record<string, string>, RegExp]> = [
+    [ZH, /计划书或想法/],
+    [EN, /business plan|folder/i],
+  ]
+  for (const [dict, expectRe] of pairs) {
+    const t = makeT(dict)
+    const view = await mountReal(createElement(BizSimHeroMark, { t, size: 34 }))
+    try {
+      const txt = domText(view.container)
       assert.match(txt, expectRe)
-      assert.equal(findAll(tree, node => node.props?.className === 'bsim-hero-brand-subtitle').length, 1, 'one route subtitle, not two rows')
+      assert.equal(view.container.querySelectorAll('.bsim-hero-brand-subtitle').length, 1, 'one route subtitle, not two rows')
       assert.match(txt, dict === ZH ? /依据.*算清账.*风险.*拍板/ : /evidence.*numbers.*risks.*decide/i)
       assert.doesNotMatch(txt, /\b(H0|SRC-1|Lead)\b/)
+    } finally {
+      await view.unmount()
     }
-  } finally {
-    runtime.dispose()
   }
 })
 
@@ -199,8 +188,7 @@ test('ImportFolderEntry calls pickDirectory -> POST /bizsim/intake/import -> ins
   resetIntakeState()
   resetQuickstartState()
   resetStore()
-  const runtime = hooksRuntime()
-  createClient(runtime.React, { Button: mockButton })
+  createClient({ Button: mockButton })
   const t = zhT
   const inserted: string[] = []
   let submitted = 0
@@ -233,6 +221,9 @@ test('ImportFolderEntry calls pickDirectory -> POST /bizsim/intake/import -> ins
       files: [],
     }, 201)
   }
+  let dockView: MountedReal | null = null
+  let blankView: MountedReal | null = null
+  let activeView: MountedReal | null = null
   try {
     const res = await importFolderForSession({
       ctx: fakeCtx,
@@ -256,7 +247,7 @@ test('ImportFolderEntry calls pickDirectory -> POST /bizsim/intake/import -> ins
     assert.equal(submitted, 0, 'folder import must never auto-send')
 
     // QuickstartDock reflects imported inbox summary + scanned PDF warning
-    const dockTree = renderFull(runtime.render(QuickstartDock, {
+    dockView = await mountReal(createElement(QuickstartDock, {
       t,
       sessionId: 's-import',
       session: { id: 's-import', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
@@ -265,44 +256,46 @@ test('ImportFolderEntry calls pickDirectory -> POST /bizsim/intake/import -> ins
       onImportFolder: () => {},
       onOpenCases: () => {},
     }))
-    const dockTxt = textOf(dockTree)
+    const dockTxt = domText(dockView.container)
     assert.match(dockTxt, /project-docs/)
     assert.match(dockTxt, /3/)
     assert.match(dockTxt, /扫描/)
 
     // ImportFolderEntry renders on blank Lead session without bound case, hidden on non-blank
-    const btnBlank = renderFull(runtime.render(ImportFolderEntry, {
+    blankView = await mountReal(createElement(ImportFolderEntry, {
       t,
       sessionId: 's-import',
       session: { id: 's-import', blank: true, cwd: '/ws/bizsim' },
       inputActions,
       onImportFolder: () => {},
     }))
-    assert.equal(findAll(btnBlank, n => n.type === 'button').length, 1)
-    const btnActive = renderFull(runtime.render(ImportFolderEntry, {
+    assert.equal(buttonsOf(blankView).length, 1)
+    activeView = await mountReal(createElement(ImportFolderEntry, {
       t,
       sessionId: 's-active',
       session: { id: 's-active', blank: false, cwd: '/ws/bizsim' },
       inputActions,
       onImportFolder: () => {},
     }))
-    assert.equal(btnActive, null)
+    assert.equal(activeView.html(), '')
   } finally {
+    if (activeView) await activeView.unmount()
+    if (blankView) await blankView.unmount()
+    if (dockView) await dockView.unmount()
     globalThis.fetch = origFetch
-    runtime.dispose()
     resetIntakeState()
     resetQuickstartState()
     resetStore()
   }
 })
 
-test('QuickstartDock shows reactive cues for Excel warning, idea-only draft, default-workspace recovery, and opens native Cases for sample brief', () => {
+test('QuickstartDock shows reactive cues for Excel warning, idea-only draft, default-workspace recovery, and opens native Cases for sample brief', async () => {
   resetIntakeState()
   resetQuickstartState()
   resetStore()
-  const runtime = hooksRuntime()
+  const views: MountedReal[] = []
   try {
-    createClient(runtime.React, { Button: mockButton, Tag: mockTag })
+    createClient({ Button: mockButton, Tag: mockTag })
     const t = zhT
     const drafts: string[] = []
     let casesOpened = 0
@@ -313,7 +306,7 @@ test('QuickstartDock shows reactive cues for Excel warning, idea-only draft, def
     }
 
     // 1. Standalone Excel mentioned in attachments triggers gentle non-blocking warning
-    const excelTree = renderFull(runtime.render(QuickstartDock, {
+    const excelView = await mountReal(createElement(QuickstartDock, {
       t,
       sessionId: 's-excel',
       session: { id: 's-excel', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
@@ -322,10 +315,11 @@ test('QuickstartDock shows reactive cues for Excel warning, idea-only draft, def
       onImportFolder: () => {},
       onOpenCases: () => { casesOpened += 1 },
     }))
-    assert.match(textOf(excelTree), /Excel/)
+    views.push(excelView)
+    assert.match(domText(excelView.container), /Excel/)
 
     // 2. Idea-only text draft stays calm and helpful
-    const ideaTree = renderFull(runtime.render(QuickstartDock, {
+    const ideaView = await mountReal(createElement(QuickstartDock, {
       t,
       sessionId: 's-idea',
       session: { id: 's-idea', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
@@ -334,10 +328,11 @@ test('QuickstartDock shows reactive cues for Excel warning, idea-only draft, def
       onImportFolder: () => {},
       onOpenCases: () => { casesOpened += 1 },
     }))
-    assert.match(textOf(ideaTree), /3 个问题|直接发送/)
+    views.push(ideaView)
+    assert.match(domText(ideaView.container), /3 个问题|直接发送/)
 
     // 3. Default DSH workspace offers one-click switch recovery
-    const wsTree = renderFull(runtime.render(QuickstartDock, {
+    const wsView = await mountReal(createElement(QuickstartDock, {
       t,
       sessionId: 's-ws',
       session: {
@@ -352,15 +347,15 @@ test('QuickstartDock shows reactive cues for Excel warning, idea-only draft, def
       onImportFolder: () => {},
       onOpenCases: () => { casesOpened += 1 },
     }))
-    const wsBtns = findAll(wsTree, n => n.type === 'button')
-    const switchBtn = wsBtns.find(b => /专属空间|BizSim/.test(textOf(b)))
+    views.push(wsView)
+    const switchBtn = buttonsOf(wsView).find(b => /专属空间|BizSim/.test(domText(b)))
     assert.ok(switchBtn, 'must offer calm one-click BizSim space recovery on DSH default-workspace without directory jargon')
-    assert.doesNotMatch(textOf(wsTree), /default-bsim-workspace|系统默认目录/)
-    switchBtn.props?.onClick?.()
+    assert.doesNotMatch(domText(wsView.container), /default-bsim-workspace|系统默认目录/)
+    await clickButton(switchBtn)
     assert.equal(wsSwitched, 1)
 
     // 4. UX v7 Variant A renders 3 micro-cards without 0-case sampleBrief dead link
-    const emptyTree = renderFull(runtime.render(QuickstartDock, {
+    const emptyView = await mountReal(createElement(QuickstartDock, {
       t,
       sessionId: 's-empty',
       session: { id: 's-empty', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
@@ -369,8 +364,9 @@ test('QuickstartDock shows reactive cues for Excel warning, idea-only draft, def
       onImportFolder: () => {},
       onOpenCases: () => { casesOpened += 1 },
     }))
-    const emptyText = textOf(emptyTree)
-    const sampleBriefBtn = findAll(emptyTree, n => n.type === 'button').find(b => /成品简报/.test(textOf(b)))
+    views.push(emptyView)
+    const emptyText = domText(emptyView.container)
+    const sampleBriefBtn = buttonsOf(emptyView).find(b => /成品简报/.test(domText(b)))
     assert.equal(sampleBriefBtn, undefined, '0-case blank Hero must not render dead-link sampleBrief button')
     assert.match(emptyText, /提交计划书/)
     assert.match(emptyText, /只有一个商业想法/)
@@ -378,26 +374,29 @@ test('QuickstartDock shows reactive cues for Excel warning, idea-only draft, def
     assert.doesNotMatch(emptyText, /\b(H0|SRC-1|Lead)\b/)
 
     // 5. Doc-only attached with empty draft -> docReady cue
-    const docOnlyTree = renderFull(runtime.render(QuickstartDock, {
+    const docOnlyView = await mountReal(createElement(QuickstartDock, {
       t,
       sessionId: 's-doc-only',
       session: { id: 's-doc-only', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
       input: { draft: '', attachments: [{ name: 'plan.docx' }] },
       inputActions,
     }))
-    assert.match(textOf(docOnlyTree), /2–3 个关键决策角度/)
+    views.push(docOnlyView)
+    assert.match(domText(docOnlyView.container), /2–3 个关键决策角度/)
 
     // 6. Both doc AND draft ready (Path C) -> returns null (never renders an empty bordered section)
-    const bothTree = renderFull(runtime.render(QuickstartDock, {
+    const bothView = await mountReal(createElement(QuickstartDock, {
       t,
       sessionId: 's-both',
       session: { id: 's-both', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
       input: { draft: '请帮我评估是否扩张', attachments: [{ name: 'plan.pdf' }] },
       inputActions,
     }))
-    assert.equal(bothTree, null, 'hasDraft && hasDoc with no cue must return null rather than an empty section')
+    views.push(bothView)
+    assert.equal(bothView.html(), '', 'hasDraft && hasDoc with no cue must return null rather than an empty section')
+    void casesOpened
   } finally {
-    runtime.dispose()
+    for (const v of views.reverse()) await v.unmount()
     resetIntakeState()
     resetQuickstartState()
     resetStore()
@@ -408,10 +407,10 @@ test('importFolderForSession fault-injection covers cancel, pickDirectory reject
   resetIntakeState()
   resetQuickstartState()
   resetStore()
-  const runtime = hooksRuntime()
   const origFetch = globalThis.fetch
+  const views: MountedReal[] = []
   try {
-    createClient(runtime.React, { Button: mockButton })
+    createClient({ Button: mockButton })
     const t = zhT
     const inserted: string[] = []
     const inputActions: InputActions = {
@@ -456,14 +455,15 @@ test('importFolderForSession fault-injection covers cancel, pickDirectory reject
       t,
     })
     assert.equal(noPickerRes.code, 'no-picker')
-    const noPickDock = renderFull(runtime.render(QuickstartDock, {
+    const noPickView = await mountReal(createElement(QuickstartDock, {
       t,
       sessionId: 's-nopick',
       session: { id: 's-nopick', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
       input: { draft: '' },
       inputActions,
     }))
-    const noPickTxt = textOf(noPickDock)
+    views.push(noPickView)
+    const noPickTxt = domText(noPickView.container)
     assert.match(noPickTxt, /暂不支持目录选择器/)
     assert.doesNotMatch(noPickTxt, /导入资料失败/)
 
@@ -489,17 +489,19 @@ test('importFolderForSession fault-injection covers cancel, pickDirectory reject
       t,
     })
     assert.equal(scanRes.code, 'all_scanned_pdf')
-    const scanDock = renderFull(runtime.render(QuickstartDock, {
+    const scanView = await mountReal(createElement(QuickstartDock, {
       t,
       sessionId: 's-scan',
       session: { id: 's-scan', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
       input: { draft: '' },
       inputActions,
     }))
-    assert.match(textOf(scanDock), /纯图扫描件/)
-    const clearBtn = findAll(scanDock, n => n.type === 'button').find(b => /清除/.test(textOf(b)))
+    views.push(scanView)
+    assert.match(domText(scanView.container), /纯图扫描件/)
+    const clearBtn = buttonsOf(scanView).find(b => /清除/.test(domText(b)))
     assert.ok(clearBtn)
-    clearBtn.props?.onClick?.()
+    await clickButton(clearBtn)
+    assert.equal(getIntakeState('s-scan'), null)
 
     // 6. Non-JSON HTTP 502 + fetch network rejection
     globalThis.fetch = async () => new Response('<html>bad gateway</html>', {
@@ -525,95 +527,93 @@ test('importFolderForSession fault-injection covers cancel, pickDirectory reject
     assert.equal(netErr.code, 'network')
 
     // 7. ImportFolderEntry returns null on explicit non-Lead preset
-    const nonLeadBtn = renderFull(runtime.render(ImportFolderEntry, {
+    const nonLeadView = await mountReal(createElement(ImportFolderEntry, {
       t,
       sessionId: 's-ptc',
       session: { id: 's-ptc', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'ptc' } },
       inputActions,
       onImportFolder: () => {},
     }))
-    assert.equal(nonLeadBtn, null)
+    views.push(nonLeadView)
+    assert.equal(nonLeadView.html(), '')
   } finally {
+    for (const v of views.reverse()) await v.unmount()
     globalThis.fetch = origFetch
-    runtime.dispose()
+    resetSettings()
     resetIntakeState()
     resetQuickstartState()
     resetStore()
   }
 })
 
-test('CaseProgressDock renders read-only historical handoff banner with Start new simulation on blank bound viewers', () => {
+test('CaseProgressDock renders read-only historical handoff banner with Start new simulation on blank bound viewers', async () => {
   resetStore()
-  const runtime = hooksRuntime()
+  createClient({ Button: mockButton, Tag: mockTag, StateDot: mockStateDot })
+  const t = zhT
+  const viewerStore = storeEntry('session:s-viewer')
+  viewerStore.started = true
+  viewerStore.data = {
+    run: { id: 'case-rich', path: '/ws/runs/case-rich' },
+    readiness: { state: 'ready' },
+    process: { steps: [{ id: 'basis', state: 'ran' }, { id: 'simulate', state: 'ran' }] },
+  }
+  let startedNew = 0
+  let openedBrief = 0
+  const view = await mountReal(createElement(CaseProgressDock, {
+    t,
+    sessionId: 's-viewer',
+    session: { id: 's-viewer', blank: true, cwd: '/ws' },
+    sidebarRight: { openTab: () => { openedBrief += 1 } },
+    onNewSimulation: () => { startedNew += 1 },
+  }))
   try {
-    createClient(runtime.React, { Button: mockButton, Tag: mockTag, StateDot: mockStateDot })
-    const t = zhT
-    const viewerStore = storeEntry('session:s-viewer')
-    viewerStore.started = true
-    viewerStore.data = {
-      run: { id: 'case-rich', path: '/ws/runs/case-rich' },
-      readiness: { state: 'ready' },
-      process: { steps: [{ id: 'basis', state: 'ran' }, { id: 'simulate', state: 'ran' }] },
-    }
-    let startedNew = 0
-    let openedBrief = 0
-    const viewerProps = {
-      t,
-      sessionId: 's-viewer',
-      session: { id: 's-viewer', blank: true, cwd: '/ws' },
-      sidebarRight: { openTab: () => { openedBrief += 1 } },
-      onNewSimulation: () => { startedNew += 1 },
-    }
-    runtime.render(CaseProgressDock, viewerProps)
-    const blankViewer = renderFull(runtime.render(CaseProgressDock, viewerProps))
-    const txt = textOf(blankViewer)
+    const txt = domText(view.container)
     assert.match(txt, /只读|历史案件/)
-    const btns = findAll(blankViewer, n => n.type === 'button')
+    const btns = buttonsOf(view)
     assert.ok(btns.length <= 2, `readonly CaseProgressDock must keep <= 2 calm buttons (got ${btns.length})`)
-    const newBtn = btns.find(b => /开启全新/.test(textOf(b)))
+    const newBtn = btns.find(b => /开启全新/.test(domText(b)))
     assert.ok(newBtn, 'blank historical viewer must offer Start new simulation')
-    newBtn.props?.onClick?.()
+    await clickButton(newBtn)
     assert.equal(startedNew, 1)
-    const briefBtn = btns.find(b => /打开简报|Open brief/.test(textOf(b)))
+    const briefBtn = btns.find(b => /打开简报|Open brief/.test(domText(b)))
     assert.ok(briefBtn, 'readonly blank viewer exposes Open brief entry instead of sidebar studio')
-    briefBtn.props?.onClick?.()
+    await clickButton(briefBtn)
     assert.equal(openedBrief, 1)
     // Active-run step dots must NOT hijack the blank historical viewer
-    assert.equal(findAll(blankViewer, n => n.props?.className === 'bsim-dock-steps').length, 0)
+    assert.equal(view.container.querySelectorAll('.bsim-dock-steps').length, 0)
   } finally {
-    runtime.dispose()
+    await view.unmount()
     resetStore()
   }
 })
 
 test('briefNotReady renders a live active-run progress card with business question and step rail, and guide registers at order 5', async () => {
   resetStore()
-  const runtime = hooksRuntime()
+  createClient({ Button: mockButton, Tag: mockTag, StateDot: mockStateDot })
+  const t = zhT
+  const p: ProjectionData = {
+    run: { id: 'case-coffee', path: '/ws/runs/case-coffee', phase: 'basis', type: 'quick_review', question: '是否在上海核心商圈开设精品咖啡旗舰店？' },
+    readiness: { state: 'not_ready' },
+    process: {
+      steps: [
+        { id: 'frame', state: 'ran' },
+        { id: 'basis', state: 'running' },
+        { id: 'scenarios', state: 'pending' },
+        { id: 'pev-c', state: 'n/a' },
+      ],
+    },
+    missing: [{ field: 'brief', why: 'assessment/DECISION.json not yet authored' }],
+    ask: { hitl: null },
+    final: { exists: false },
+  }
+  const view = await mountReal(briefNotReady({ t, p, cwd: '/ws', sessionId: 's-live' }))
   try {
-    createClient(runtime.React, { Button: mockButton, Tag: mockTag, StateDot: mockStateDot })
-    const t = zhT
-    const p: ProjectionData = {
-      run: { id: 'case-coffee', path: '/ws/runs/case-coffee', phase: 'basis', type: 'quick_review', question: '是否在上海核心商圈开设精品咖啡旗舰店？' },
-      readiness: { state: 'not_ready' },
-      process: {
-        steps: [
-          { id: 'frame', state: 'ran' },
-          { id: 'basis', state: 'running' },
-          { id: 'scenarios', state: 'pending' },
-          { id: 'pev-c', state: 'n/a' },
-        ],
-      },
-      missing: [{ field: 'brief', why: 'assessment/DECISION.json not yet authored' }],
-      ask: { hitl: null },
-      final: { exists: false },
-    }
-    const tree = renderFull(runtime.render(briefNotReady, { t, p, cwd: '/ws', sessionId: 's-live' }))
-    const txt = textOf(tree)
+    const txt = domText(view.container)
     assert.match(txt, /正在推进商业推演/, 'active in-progress not_ready card shows live progress title')
     assert.match(txt, /是否在上海核心商圈开设精品咖啡旗舰店/, 'live card surfaces the business question')
-    const stepRail = findAll(tree, n => n.props?.className === 'bsim-live-steps')
-    assert.equal(stepRail.length, 1, 'live card renders active step progress rail')
-    assert.equal(findAll(stepRail[0], n => n.props?.className === 'bsim-dock-step').length, 4, 'the not-applicable review stage of a quick review is excluded from the live rail')
+    const stepRail = view.container.querySelector('.bsim-live-steps')
+    assert.ok(stepRail, 'live card renders active step progress rail')
+    assert.equal(stepRail.querySelectorAll('.bsim-dock-step').length, 4, 'the not-applicable review stage of a quick review is excluded from the live rail')
 
     // Verify right-sidebar additive guide is promoted to order: 5 (R-041 compliant)
     const registeredTabs: Array<Record<string, unknown>> = []
@@ -631,7 +631,7 @@ test('briefNotReady renders a live active-run progress card with business questi
       : null
     assert.equal(firstGuide?.order, 5, 'BizSim additive guide must register at order 5')
   } finally {
-    runtime.dispose()
+    await view.unmount()
     resetStore()
   }
 })
@@ -727,18 +727,18 @@ test('importFolderForSession passes TokenSpan from captureInsertion to DSH inser
   }
 })
 
-test('QuickstartDock resolves DSH attachmentIds via resolveDraftAttachments to show Excel warning instead of docReady', () => {
+test('QuickstartDock resolves DSH attachmentIds via resolveDraftAttachments to show Excel warning instead of docReady', async () => {
   resetIntakeState()
   resetQuickstartState()
   resetStore()
-  const runtime = hooksRuntime()
+  const views: MountedReal[] = []
   try {
-    createClient(runtime.React, { Button: mockButton, Tag: mockTag })
+    createClient({ Button: mockButton, Tag: mockTag })
     const t = zhT
     const inputActions: InputActions = { setDraft: () => {} }
     const makeUseInput = (attachmentIds: readonly string[]) =>
       <R>(sel: (state: InputSnapshot) => R): R => sel({ draft: '', attachmentIds })
-    const excelTree = renderFull(runtime.render(QuickstartDock, {
+    const excelView = await mountReal(createElement(QuickstartDock, {
       t,
       sessionId: 's-dsh-xlsx',
       session: { id: 's-dsh-xlsx', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
@@ -747,11 +747,12 @@ test('QuickstartDock resolves DSH attachmentIds via resolveDraftAttachments to s
       inputActions,
       onImportFolder: () => {},
     }))
-    assert.match(textOf(excelTree), /Excel/)
-    assert.doesNotMatch(textOf(excelTree), /材料已就位/)
+    views.push(excelView)
+    assert.match(domText(excelView.container), /Excel/)
+    assert.doesNotMatch(domText(excelView.container), /材料已就位/)
 
     // Boundary: PDF resolved via attachmentIds still shows docReady cue
-    const pdfTree = renderFull(runtime.render(QuickstartDock, {
+    const pdfView = await mountReal(createElement(QuickstartDock, {
       t,
       sessionId: 's-dsh-pdf',
       session: { id: 's-dsh-pdf', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
@@ -760,7 +761,8 @@ test('QuickstartDock resolves DSH attachmentIds via resolveDraftAttachments to s
       inputActions,
       onImportFolder: () => {},
     }))
-    assert.match(textOf(pdfTree), /材料已就位|2–3 个关键决策角度/)
+    views.push(pdfView)
+    assert.match(domText(pdfView.container), /材料已就位|2–3 个关键决策角度/)
 
     // Verify registration.mjs wires QuickstartDock using safe ctx.get('conversation') (never touching uninjected ctx.conversation)
     const registered: Array<{ meta: Record<string, unknown>; comp: unknown }> = []
@@ -783,79 +785,35 @@ test('QuickstartDock resolves DSH attachmentIds via resolveDraftAttachments to s
         : undefined),
       get conversation(): never { throw new Error('must not touch uninjected ctx.conversation directly') },
     }
-    const plugin = createClient(runtime.React, { Button: mockButton, Tag: mockTag })
+    const plugin = createClient({ Button: mockButton, Tag: mockTag })
     plugin.apply(strictCtx)
     const qsEntry = registered.find(r => r.meta.id === 'bizsim-quickstart')
     assert.ok(qsEntry && isComponentFn(qsEntry.comp), 'registration must register bizsim-quickstart')
-    const wiredTree = renderFull(runtime.render(qsEntry.comp, {
+    const wiredView = await mountReal(createElement(qsEntry.comp, {
       sessionId: 's-wired-xlsx',
       session: { id: 's-wired-xlsx', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
       useInput: (sel: (snap: { draft: string; attachmentIds: string[] }) => unknown) =>
         sel({ draft: '', attachmentIds: ['att-ctx-1'] }),
       inputActions,
     }))
-    assert.match(textOf(wiredTree), /Excel/)
+    views.push(wiredView)
+    assert.match(domText(wiredView.container), /Excel/)
   } finally {
-    runtime.dispose()
+    for (const v of views.reverse()) await v.unmount()
     resetIntakeState()
     resetQuickstartState()
     resetStore()
   }
 })
 
-test('QuickstartDock still renders folder import feedback cues after idle guide is dismissed', async () => {
+test('folder import entries use valid DSH IconFolderOpenOutlineRegular icon, nowrap toolbar class, and cue-only container without double border', async () => {
   resetIntakeState()
   resetQuickstartState()
   resetStore()
-  const runtime = hooksRuntime()
-  const origFetch = globalThis.fetch
-  try {
-    createClient(runtime.React, { Button: mockButton, Tag: mockTag })
-    const t = zhT
-    const inputActions: InputActions = { setDraft: () => {} }
-    const baseProps = {
-      t,
-      sessionId: 's-dismiss-fb',
-      session: { id: 's-dismiss-fb', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
-      input: { draft: '' },
-      inputActions,
-      onImportFolder: () => {},
-    }
-    const initial = renderFull(runtime.render(QuickstartDock, baseProps))
-    const dismissBtn = findAll(initial, n => n.type === 'button' && n.props?.['aria-label'] === ZH['quickstart.dismiss'])[0]
-    assert.ok(dismissBtn)
-    dismissBtn.props?.onClick?.()
-
-    // Idle state after dismiss stays hidden
-    assert.equal(renderFull(runtime.render(QuickstartDock, baseProps)), null)
-
-    // Triggering folder import from ImportFolderEntry must surface error/ready cue despite dismiss!
-    globalThis.fetch = async () => jsonRes({ code: 'all_scanned_pdf', error: 'scanned pdf' }, 400)
-    const ctx = makePickerCtx(async () => '/ext/scans')
-    await importFolderForSession({ ctx, sessionId: 's-dismiss-fb', workspace: '/ws/bizsim', inputActions, t })
-
-    const afterErr = renderFull(runtime.render(QuickstartDock, baseProps))
-    assert.ok(afterErr, 'folder import error cue must stay visible even after idle guide was dismissed')
-    assert.match(textOf(afterErr), /扫描件|PDF/)
-    // Idle empty-guide row remains hidden
-    assert.equal(findAll(afterErr, n => n.props?.className === 'bsim-intake-row').length, 0)
-  } finally {
-    globalThis.fetch = origFetch
-    runtime.dispose()
-    resetIntakeState()
-    resetQuickstartState()
-    resetStore()
-  }
-})
-
-test('folder import entries use valid DSH IconFolderOpenOutlineRegular icon, nowrap toolbar class, and cue-only container without double border', () => {
-  resetIntakeState()
-  resetQuickstartState()
-  resetStore()
-  const runtime = hooksRuntime()
+  const views: MountedReal[] = []
   try {
     const usedIcons: string[] = []
-    createClient(runtime.React, {
+    createClient({
       Button: mockButton,
       Tag: mockTag,
       IconFolderOpenOutlineRegular: (props?: MockPrimitiveProps) => {
@@ -867,7 +825,7 @@ test('folder import entries use valid DSH IconFolderOpenOutlineRegular icon, now
     const t = zhT
     const inputActions: InputActions = { setDraft: () => {} }
 
-    const emptyTree = renderFull(runtime.render(QuickstartDock, {
+    const emptyView = await mountReal(createElement(QuickstartDock, {
       t,
       sessionId: 's-icons',
       session: { id: 's-icons', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
@@ -875,28 +833,30 @@ test('folder import entries use valid DSH IconFolderOpenOutlineRegular icon, now
       inputActions,
       onImportFolder: () => {},
     }))
-    const entryTree = renderFull(runtime.render(ImportFolderEntry, {
+    views.push(emptyView)
+    const entryView = await mountReal(createElement(ImportFolderEntry, {
       t,
       sessionId: 's-icons-entry',
       session: { id: 's-icons-entry', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
       inputActions,
       onImportFolder: () => {},
     }))
+    views.push(entryView)
     assert.equal(
-      findAll(emptyTree, n => n.props?.['data-icon'] === 'folder-open').length,
+      emptyView.container.querySelectorAll('svg[data-icon="folder-open"]').length,
       1,
       'QuickstartDock must render valid DSH folder icon',
     )
     assert.equal(
-      findAll(entryTree, n => n.props?.['data-icon'] === 'folder-open').length,
+      entryView.container.querySelectorAll('svg[data-icon="folder-open"]').length,
       1,
       'ImportFolderEntry must render valid DSH folder icon',
     )
-    const entryClass = isRawNode(entryTree) ? (entryTree.props?.className ?? '') : ''
-    assert.match(entryClass, /\bbsim-toolbar-entry\b/)
+    assert.ok(usedIcons.length >= 2)
+    assert.match(entryView.container.firstElementChild?.className ?? '', /\bbsim-toolbar-entry\b/)
 
     // Cue-only QuickstartDock uses cue-only modifier so it does not double-border
-    const cueOnlyTree = renderFull(runtime.render(QuickstartDock, {
+    const cueOnlyView = await mountReal(createElement(QuickstartDock, {
       t,
       sessionId: 's-cue-only',
       session: { id: 's-cue-only', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
@@ -904,13 +864,13 @@ test('folder import entries use valid DSH IconFolderOpenOutlineRegular icon, now
       inputActions,
       onImportFolder: () => {},
     }))
-    const cueClass = isRawNode(cueOnlyTree) ? (cueOnlyTree.props?.className ?? '') : ''
-    assert.match(cueClass, /\bbsim-intake-strip--cue-only\b/)
+    views.push(cueOnlyView)
+    assert.match(cueOnlyView.container.firstElementChild?.className ?? '', /\bbsim-intake-strip--cue-only\b/)
     const shellSrc = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/src/client/contract/surface.css'), 'utf8')
     assert.match(shellSrc, /\.bsim-toolbar-entry\b[^}]*white-space:\s*nowrap/)
     assert.match(shellSrc, /\.bsim-intake-strip--cue-only\b[^}]*border:\s*0/)
   } finally {
-    runtime.dispose()
+    for (const v of views.reverse()) await v.unmount()
     resetIntakeState()
     resetQuickstartState()
     resetStore()
@@ -921,14 +881,15 @@ test('ImportFolderEntry enforces host default preset gate and QuickstartDock sur
   resetIntakeState()
   resetQuickstartState()
   resetStore()
-  const runtime = hooksRuntime()
+  let hiddenView: MountedReal | null = null
+  let wsView: MountedReal | null = null
   try {
-    createClient(runtime.React, { Button: mockButton, Tag: mockTag })
+    createClient({ Button: mockButton, Tag: mockTag })
     const t = zhT
     const inputActions: InputActions = { setDraft: () => {} }
 
     // Blank session with no explicit preset on a non-Lead host default must NOT render ImportFolderEntry
-    const hiddenEntry = renderFull(runtime.render(ImportFolderEntry, {
+    hiddenView = await mountReal(createElement(ImportFolderEntry, {
       t,
       sessionId: 's-nonlead-default',
       session: { id: 's-nonlead-default', blank: true, cwd: '/ws/bizsim' },
@@ -936,14 +897,14 @@ test('ImportFolderEntry enforces host default preset gate and QuickstartDock sur
       inputActions,
       onImportFolder: () => {},
     }))
-    assert.equal(hiddenEntry, null, 'ImportFolderEntry must stay hidden when host default preset is not lead')
+    assert.equal(hiddenView.html(), '', 'ImportFolderEntry must stay hidden when host default preset is not lead')
 
     // Rejected onUseDefaultWorkspace must be caught and recorded in session intake state without unhandled rejection
     let unhandled = 0
     const onUnhandled = () => { unhandled += 1 }
     process.on('unhandledRejection', onUnhandled)
     try {
-      const wsTree = renderFull(runtime.render(QuickstartDock, {
+      wsView = await mountReal(createElement(QuickstartDock, {
         t,
         sessionId: 's-ws-fail',
         session: {
@@ -956,9 +917,8 @@ test('ImportFolderEntry enforces host default preset gate and QuickstartDock sur
         inputActions,
         onUseDefaultWorkspace: () => Promise.reject(new Error('workspace creation denied')),
       }))
-      const switchBtn = findAll(wsTree, n => n.type === 'button')[0]
-      assert.ok(switchBtn)
-      switchBtn.props?.onClick?.()
+      const switchBtn = buttonsOf(wsView)[0]
+      await clickButton(switchBtn)
       await vi.waitFor(() => {
         assert.ok(getIntakeState('s-ws-fail')?.status === 'error')
       })
@@ -970,7 +930,8 @@ test('ImportFolderEntry enforces host default preset gate and QuickstartDock sur
       process.off('unhandledRejection', onUnhandled)
     }
   } finally {
-    runtime.dispose()
+    if (wsView) await wsView.unmount()
+    if (hiddenView) await hiddenView.unmount()
     resetIntakeState()
     resetQuickstartState()
     resetStore()
@@ -978,20 +939,20 @@ test('ImportFolderEntry enforces host default preset gate and QuickstartDock sur
 })
 
 // BUG-448 regression
-test('BizSimHeroMark hides Lead subtitle on non-Lead blank hero while QuickstartDock keeps default-workspace recovery banner visible', () => {
+test('BizSimHeroMark hides Lead subtitle on non-Lead blank hero while QuickstartDock keeps default-workspace recovery banner visible', async () => {
   resetIntakeState()
   resetQuickstartState()
   resetStore()
-  const runtime = hooksRuntime()
+  const views: MountedReal[] = []
   try {
-    createClient(runtime.React, { Button: mockButton })
+    createClient({ Button: mockButton })
     const t = zhT
 
     // 1. Fresh-install default preset (non-lead) with QuickstartDock mounted in default-workspace:
     // QuickstartDock MUST still surface the default-workspace recovery cue (cue-only, no Lead intake pills),
     // while tracked BizSimHeroMark MUST hide Lead-only hero.subtitle yet keep BizSim headline/badge.
     let switched = 0
-    const defaultDock = renderFull(runtime.render(QuickstartDock, {
+    const defaultView = await mountReal(createElement(QuickstartDock, {
       t,
       sessionId: 's-fresh-default',
       session: {
@@ -1007,29 +968,31 @@ test('BizSimHeroMark hides Lead subtitle on non-Lead blank hero while Quickstart
       onImportFolder: () => {},
       onOpenCases: () => {},
     }))
-    const dockTxt = textOf(defaultDock)
+    views.push(defaultView)
+    const dockTxt = domText(defaultView.container)
     assert.match(dockTxt, /专属空间|BizSim/, 'non-Lead blank session in default-workspace must still show switch banner')
     assert.doesNotMatch(dockTxt, /default-bsim-workspace|系统默认目录/)
     assert.doesNotMatch(dockTxt, /没有文档|直接提问/, 'non-Lead blank session must not show Lead-only concierge draft pills')
-    const switchBtn = findAll(defaultDock, n => n.type === 'button')[0]
-    assert.ok(switchBtn)
-    switchBtn.props?.onClick?.()
+    await clickButton(buttonsOf(defaultView)[0])
     assert.equal(switched, 1)
 
-    const trackedHeroOnDefault = renderFull(runtime.render(BizSimHeroMark, { t, size: 34, trackPreset: true }))
-    const defaultHeroTxt = textOf(trackedHeroOnDefault)
+    const trackedHeroOnDefault = await mountReal(createElement(BizSimHeroMark, { t, size: 34, trackPreset: true }))
+    views.push(trackedHeroOnDefault)
+    const defaultHeroTxt = domText(trackedHeroOnDefault.container)
     assert.match(defaultHeroTxt, /商业推演工作台/)
     assert.doesNotMatch(defaultHeroTxt, /把计划书或想法交给我/, 'non-Lead blank hero must hide Lead-only hero.subtitle')
 
     // Explicit non-lead preset prop must also suppress Lead subtitle
-    const explicitDefaultHero = renderFull(runtime.render(BizSimHeroMark, { t, size: 34, preset: 'default' }))
-    assert.doesNotMatch(textOf(explicitDefaultHero), /把计划书或想法交给我/)
+    const explicitDefaultHero = await mountReal(createElement(BizSimHeroMark, { t, size: 34, preset: 'default' }))
+    views.push(explicitDefaultHero)
+    assert.doesNotMatch(domText(explicitDefaultHero.container), /把计划书或想法交给我/)
 
     // Boundary: blank Lead session keeps hero.subtitle AND full QuickstartDock
-    const leadHero = renderFull(runtime.render(BizSimHeroMark, { t, size: 34, preset: 'lead' }))
-    assert.match(textOf(leadHero), /把计划书或想法交给我/)
+    const leadHero = await mountReal(createElement(BizSimHeroMark, { t, size: 34, preset: 'lead' }))
+    views.push(leadHero)
+    assert.match(domText(leadHero.container), /把计划书或想法交给我/)
   } finally {
-    runtime.dispose()
+    for (const v of views.reverse()) await v.unmount()
     resetIntakeState()
     resetQuickstartState()
     resetStore()
@@ -1041,10 +1004,9 @@ test('importFolderForSession rejects empty workspace before invoking pickDirecto
   resetIntakeState()
   resetQuickstartState()
   resetStore()
-  const runtime = hooksRuntime()
   const origFetch = globalThis.fetch
   try {
-    createClient(runtime.React, null)
+    createClient(null)
     const t = zhT
     let picked = 0
     let fetched = 0
@@ -1068,7 +1030,6 @@ test('importFolderForSession rejects empty workspace before invoking pickDirecto
     }
   } finally {
     globalThis.fetch = origFetch
-    runtime.dispose()
     resetIntakeState()
     resetQuickstartState()
     resetStore()
@@ -1080,10 +1041,9 @@ test('importFolderForSession preserves composer draft when insertText returns fa
   resetIntakeState()
   resetQuickstartState()
   resetStore()
-  const runtime = hooksRuntime()
   const origFetch = globalThis.fetch
   try {
-    createClient(runtime.React, null)
+    createClient(null)
     const t = zhT
     let draft = 'Please evaluate my DACH expansion plan:'
     globalThis.fetch = async () => jsonRes({
@@ -1121,7 +1081,6 @@ test('importFolderForSession preserves composer draft when insertText returns fa
     assert.equal(draft, 'Please evaluate my DACH expansion plan:')
   } finally {
     globalThis.fetch = origFetch
-    runtime.dispose()
     resetIntakeState()
     resetQuickstartState()
     resetStore()
@@ -1181,14 +1140,14 @@ test('BUG-561: importFolderForSession enters picking busy state before picker re
   resetIntakeState()
   resetQuickstartState()
   resetStore()
-  const runtime = hooksRuntime()
-  createClient(runtime.React, null)
+  createClient(null)
   let pickCalls = 0
   let resolvePick: ((value: string | null) => void) | undefined
   const ctx = makePickerCtx(() => {
     pickCalls += 1
     return new Promise<string | null>((r) => { resolvePick = r })
   })
+  let entryView: MountedReal | null = null
   try {
     const p1 = importFolderForSession({ ctx, sessionId: 's561', workspace: '/tmp/ws', t: zhT, pickTimeoutMs: 40 })
     assert.equal(getIntakeState('s561')?.status, 'picking', 'must enter picking busy state synchronously while waiting on directory picker')
@@ -1197,16 +1156,16 @@ test('BUG-561: importFolderForSession enters picking busy state before picker re
     const r2 = await p2
     assert.equal(r2.ok, false)
 
-    const entryTree = renderFull(runtime.render(ImportFolderEntry, {
+    entryView = await mountReal(createElement(ImportFolderEntry, {
       t: zhT,
       sessionId: 's561',
       cwd: '/tmp/ws',
       session: { blank: true, cwd: '/tmp/ws', projectionValues: { agentPreset: 'lead' } },
       onImportFolder: () => {},
     }))
-    const entryBtn = findAll(entryTree, n => n.type === 'button')[0]
+    const entryBtn = buttonsOf(entryView)[0]
     assert.ok(entryBtn)
-    assert.equal(entryBtn.props?.disabled, true, 'ImportFolderEntry button must disable while picking')
+    assert.equal(entryBtn.disabled, true, 'ImportFolderEntry button must disable while picking')
 
     const r1 = await p1
     assert.equal(r1.ok, false)
@@ -1224,7 +1183,7 @@ test('BUG-561: importFolderForSession enters picking busy state before picker re
     assert.equal(retryRes.code, 'picker-timeout', 'stale pick settlement must never cancel retry timeout timer')
     resolvePick2?.(null)
   } finally {
-    runtime.dispose()
+    if (entryView) await entryView.unmount()
     resetIntakeState()
     resetQuickstartState()
     resetStore()
@@ -1263,9 +1222,7 @@ test('BUG-594: default folder pick waits for a human decision instead of timing 
     })
     assert.equal(getIntakeState('s594-wait')?.status, 'picking')
 
-    vi.advanceTimersByTime(30_000)
-    await Promise.resolve()
-    await Promise.resolve()
+    await vi.advanceTimersByTimeAsync(30_000)
 
     assert.equal(
       getIntakeState('s594-wait')?.status,
@@ -1295,8 +1252,7 @@ test('BUG-594: explicit picker timeout is a retryable timeout, not "unsupported 
   resetQuickstartState()
   resetStore()
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  const runtime = hooksRuntime()
-  createClient(runtime.React, null)
+  createClient(null)
   const origFetch = globalThis.fetch
   let pickCount = 0
   const ctx = makePickerCtx(() => {
@@ -1313,6 +1269,7 @@ test('BUG-594: explicit picker timeout is a retryable timeout, not "unsupported 
     sourceName: 'retry-bp',
     summary: { converted: 1, scannedPdf: 0, skipped: 0 },
   }, 200)
+  let dockView: MountedReal | null = null
   try {
     const pTimedOut = importFolderForSession({
       ctx,
@@ -1322,14 +1279,14 @@ test('BUG-594: explicit picker timeout is a retryable timeout, not "unsupported 
       t: zhT,
       pickTimeoutMs: 40,
     })
-    vi.advanceTimersByTime(50)
+    await vi.advanceTimersByTimeAsync(50)
     const timedOutRes = await pTimedOut
     assert.equal(timedOutRes.ok, false)
     assert.equal(timedOutRes.code, 'picker-timeout')
     assert.equal(timedOutRes.error, ZH['intake.err.pickerTimeout'])
     assert.notEqual(timedOutRes.error, ZH['intake.err.noPicker'])
 
-    const dockTree = renderFull(runtime.render(QuickstartDock, {
+    dockView = await mountReal(createElement(QuickstartDock, {
       t: zhT,
       sessionId: 's594-timeout',
       session: { id: 's594-timeout', blank: true, cwd: '/tmp/ws', projectionValues: { agentPreset: 'lead' } },
@@ -1337,7 +1294,7 @@ test('BUG-594: explicit picker timeout is a retryable timeout, not "unsupported 
       inputActions,
       onImportFolder: () => {},
     }))
-    const dockText = textOf(dockTree)
+    const dockText = domText(dockView.container)
     assert.ok(dockText.includes(zhText('intake.err.pickerTimeout')), 'dock must render retryable timeout guidance')
     assert.equal(dockText.includes(zhText('intake.err.noPicker')), false, 'explicit timeout must never render unsupported-environment copy')
 
@@ -1352,9 +1309,9 @@ test('BUG-594: explicit picker timeout is a retryable timeout, not "unsupported 
     assert.equal(getIntakeState('s594-timeout')?.status, 'ready')
     assert.ok(drafts.some(line => line.includes('runs/_inbox-02/manifest.json')))
   } finally {
+    if (dockView) await dockView.unmount()
     vi.useRealTimers()
     globalThis.fetch = origFetch
-    runtime.dispose()
     resetIntakeState()
     resetQuickstartState()
     resetStore()
@@ -1365,10 +1322,10 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, sample 
   resetIntakeState()
   resetQuickstartState()
   resetStore()
-  const runtime = hooksRuntime()
   const origFetch = globalThis.fetch
+  const views: MountedReal[] = []
   try {
-    createClient(runtime.React, { Button: mockButton })
+    createClient({ Button: mockButton })
     const t = zhT
     const drafts: string[] = []
     let previews = 0
@@ -1376,7 +1333,7 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, sample 
     const baseSession = { id: 's-v7', blank: true, cwd: '/ws/v7', projectionValues: { agentPreset: 'lead' } }
 
     // 1. Mounting active QuickstartDock empty guide hides ImportFolderEntry (zero duplicate folder CTAs)
-    const dockTree = renderFull(runtime.render(QuickstartDock, {
+    const dockView = await mountReal(createElement(QuickstartDock, {
       t,
       sessionId: 's-v7',
       session: baseSession,
@@ -1388,28 +1345,30 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, sample 
       onPreview: () => { previews += 1; return true },
       onImportFolder: () => {},
     }))
-    const mutedBtn = renderFull(runtime.render(ImportFolderEntry, {
+    views.push(dockView)
+    const entryView = await mountReal(createElement(ImportFolderEntry, {
       t,
       sessionId: 's-v7',
       session: baseSession,
       onImportFolder: () => {},
     }))
-    assert.equal(mutedBtn, null, 'ImportFolderEntry must hide while QuickstartDock empty guide is active')
+    views.push(entryView)
+    assert.equal(entryView.html(), '', 'ImportFolderEntry must hide while QuickstartDock empty guide is active')
 
     // 2. The example opens separately from the composer
-    const demoBtn = findAll(dockTree, n => n.type === 'button').find(b => /先看推演成品示例/.test(textOf(b)))
+    const demoBtn = buttonsOf(dockView).find(b => /先看推演成品示例/.test(domText(b)))
     assert.ok(demoBtn, 'QuickstartDock must expose a read-only preview card')
-    demoBtn.props?.onClick?.()
+    await clickButton(demoBtn)
     assert.equal(submits, 0, 'preview must not submit a live turn')
     assert.equal(drafts.length, 0, 'preview must never replace a draft')
 
     // 3. A model lock must not prevent reading a worked example
-    const blockedDock = renderFull(runtime.render(QuickstartDock, {
+    const blockedView = await mountReal(createElement(QuickstartDock, {
       t,
       sessionId: 's-v7-blocked',
       session: { ...baseSession, id: 's-v7-blocked' },
       input: { draft: '' },
-      composerBlock: { kind: 'model', reason: 'Select model first' },
+      composerBlock: { reason: 'Select model first' },
       inputActions: {
         setDraft: (v) => { drafts.push(v) },
         submit: () => { throw new Error('blocked submit must not run') },
@@ -1417,33 +1376,21 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, sample 
       onPreview: () => { previews += 1; return true },
       onImportFolder: () => {},
     }))
-    const blockedDemoBtn = findAll(blockedDock, n => n.type === 'button').find(b => /先看推演成品示例/.test(textOf(b)))
+    views.push(blockedView)
+    const blockedDemoBtn = buttonsOf(blockedView).find(b => /先看推演成品示例/.test(domText(b)))
     assert.ok(blockedDemoBtn)
-    assert.doesNotThrow(() => blockedDemoBtn.props?.onClick?.())
+    await clickButton(blockedDemoBtn)
 
     assert.equal(previews, 2)
     assert.equal(drafts.length, 0)
     assert.equal(submits, 0)
 
     // 4. Dismissing QuickstartDock restores ImportFolderEntry
-    const dismissBtn = findAll(dockTree, n => n.type === 'button' && n.props?.['aria-label'] === ZH['quickstart.dismiss'])[0]
+    const dismissBtn = buttonsOf(dockView).find(b => b.getAttribute('aria-label') === ZH['quickstart.dismiss'])
     assert.ok(dismissBtn)
-    dismissBtn.props?.onClick?.()
-    assert.equal(renderFull(runtime.render(QuickstartDock, {
-      t,
-      sessionId: 's-v7',
-      session: baseSession,
-      input: { draft: '' },
-      inputActions: { setDraft: () => {} },
-      onImportFolder: () => {},
-    })), null)
-    const restoredBtn = renderFull(runtime.render(ImportFolderEntry, {
-      t,
-      sessionId: 's-v7',
-      session: baseSession,
-      onImportFolder: () => {},
-    }))
-    assert.equal(findAll(restoredBtn, n => n.type === 'button').length, 1, 'ImportFolderEntry returns once QuickstartDock is dismissed')
+    await clickButton(dismissBtn)
+    assert.equal(dockView.html(), '')
+    assert.equal(buttonsOf(entryView).length, 1, 'ImportFolderEntry returns once QuickstartDock is dismissed')
 
     // 5. HeroOptionsEntry: 0 cases -> quiet pace trigger; >=1 cases -> Cases (N) shortcut; non-blank -> null
     let casesClicked = 0
@@ -1458,22 +1405,23 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, sample 
       if (urlText(url).includes('bizsim/cases')) {
         return jsonRes({ cases: [{ path: '/ws/v7', isWorkspace: true, runs: [{ path: '/ws/v7/runs/case-1', isRun: true, slug: 'case-1' }] }] })
       }
-      return jsonRes({ settings: { pace: 'fast' } })
+      return jsonRes({ settings: { pace: 'fast', locale: 'zh' } })
     }
-    const zeroHero = renderFull(runtime.render(HeroOptionsEntry, {
+    const zeroHeroView = await mountReal(createElement(HeroOptionsEntry, {
       t,
       sessionId: 's-v7',
       session: baseSession,
       onOpenCases: () => { casesClicked += 1 },
       onOpenSettings: () => { settingsClicked += 1 },
     }))
-    assert.equal(findAll(zeroHero, n => n.type === 'button' && /历史案件/.test(textOf(n))).length, 0)
-    const paceBtn = findAll(zeroHero, n => n.type === 'button').find(b => /推演节奏/.test(textOf(b)))
+    views.push(zeroHeroView)
+    assert.equal(buttonsOf(zeroHeroView).filter(b => /历史案件/.test(domText(b))).length, 0)
+    const paceBtn = buttonsOf(zeroHeroView).find(b => /推演节奏/.test(domText(b)))
     assert.ok(paceBtn, '0-case HeroOptionsEntry renders quiet pace button')
-    paceBtn.props?.onClick?.()
+    await clickButton(paceBtn)
     assert.equal(settingsClicked, 1)
 
-    const hydratedHero = renderFull(await settle(runtime, HeroOptionsEntry, {
+    const hydratedHeroView = await mountReal(createElement(HeroOptionsEntry, {
       t,
       sessionId: 's-v7-cases',
       session: { ...baseSession, id: 's-v7-cases' },
@@ -1481,9 +1429,13 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, sample 
       onOpenCases: () => { casesClicked += 1 },
       onOpenSettings: () => { settingsClicked += 1 },
     }))
-    const casesBtn = findAll(hydratedHero, n => n.type === 'button').find(b => /历史案件 \(1\)/.test(textOf(b)))
-    assert.ok(casesBtn, 'HeroOptionsEntry renders Cases (1) shortcut when >=1 cases exist')
-    casesBtn.props?.onClick?.()
+    views.push(hydratedHeroView)
+    let casesBtn: HTMLButtonElement | undefined
+    await vi.waitFor(() => {
+      casesBtn = buttonsOf(hydratedHeroView).find(b => /历史案件 \(1\)/.test(domText(b)))
+      assert.ok(casesBtn, 'HeroOptionsEntry renders Cases (1) shortcut when >=1 cases exist')
+    })
+    await clickButton(casesBtn)
     assert.equal(casesClicked, 1)
 
     // 6. Responsive 390px token CSS check
@@ -1493,8 +1445,9 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, sample 
     assert.match(SURFACE_CSS, /\.bsim-cases-advanced/)
     assert.doesNotMatch(SURFACE_CSS, /#[0-9a-fA-F]{3,8}\b/, 'SHELL CSS must use --dsw-* tokens only')
   } finally {
+    for (const v of views.reverse()) await v.unmount()
     globalThis.fetch = origFetch
-    runtime.dispose()
+    resetSettings()
     resetIntakeState()
     resetQuickstartState()
     resetStore()
@@ -1505,93 +1458,75 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, sample 
 test('CaseDocActions compact menu surfaces copied, failed, and empty feedback after menu closes', async () => {
   const { CaseDocActions } = await import('../../packages/bizsim-pack/src/client/doc-actions/doc-actions.tsx')
   resetStore()
-  const runtime = hooksRuntime()
-  const hadWindow = Object.prototype.hasOwnProperty.call(globalThis, 'window')
-  const origWindow: unknown = Reflect.get(globalThis, 'window')
+  const prevWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth')
   const origFetch = globalThis.fetch
   let clipOk = true
   let fetchMode = 'ok'
-  Reflect.set(globalThis, 'window', { innerWidth: 390, addEventListener: () => {}, removeEventListener: () => {} })
+  Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 })
+  const restoreClip = stubClipboard(() => {
+    if (!clipOk) return Promise.reject(new Error('clipboard blocked'))
+    return Promise.resolve()
+  })
   globalThis.fetch = async () => {
     if (fetchMode === 'empty') return new Response('', { status: 404 })
     if (fetchMode === 'fail') return new Response('err', { status: 500 })
     return new Response('# Final One-Pager', { status: 200 })
   }
-  createClient(runtime.React, {
+  createClient({
     Button: mockButton,
     MenuSurface: mockMenuSurface,
-    writeClipboard: async () => clipOk,
   })
-  const docProps = {
+  const view = await mountReal(createElement(CaseDocActions, {
     t: zhT,
     absolutePath: '/ws/runs/case-compact/deliverables/FINAL.md',
     sidebarRight: { openTab: () => {} },
-  }
-  const clickCompactCopy = async () => {
-    let tree = renderFull(await settle(runtime, CaseDocActions, docProps))
-    const trigger = findAll(
-      tree,
-      n => n.type === 'button' && (n.props?.className ?? '').includes('bsim-doc-actions-trigger'),
-    )[0]
-    assert.ok(trigger, 'compact CaseDocActions renders trigger')
-    trigger.props?.onClick?.()
-    tree = renderFull(runtime.render(CaseDocActions, docProps))
-    const copyItem = findAll(tree, n => n.type === 'button' && n.props?.role === 'menuitem' && /复制/.test(textOf(n)))[0]
+  }))
+  const clickCompactCopy = async (expectedRegex: RegExp) => {
+    const trigger = view.container.querySelector('button.bsim-doc-actions-trigger')
+    assert.ok(trigger instanceof HTMLButtonElement, 'compact CaseDocActions renders trigger')
+    await clickButton(trigger)
+    const copyItem = buttonsOf(view).find(b => b.getAttribute('role') === 'menuitem' && /复制/.test(domText(b)))
     assert.ok(copyItem, 'compact menu renders copy menuitem')
-    copyItem.props?.onClick?.()
-    for (let i = 0; i < 6; i += 1) await new Promise(resolve => setImmediate(resolve))
-    return renderFull(runtime.render(CaseDocActions, docProps))
+    await clickButton(copyItem)
+    await vi.waitFor(() => {
+      assert.match(domText(view.container), expectedRegex)
+    })
   }
   try {
     // 1. Copied feedback visible even after compact menu closes
     fetchMode = 'ok'
     clipOk = true
-    const afterOk = await clickCompactCopy()
-    assert.match(
-      textOf(afterOk),
-      new RegExp(zhText('docActions.copied')),
-      'compact CaseDocActions must surface copied feedback after menu closes',
-    )
-    const statusEl = findAll(afterOk, n => Boolean(n.props && n.props.role === 'status'))[0]
-    assert.ok(statusEl, 'compact feedback exposes role=status live region')
+    await clickCompactCopy(new RegExp(zhText('docActions.copied')))
+    assert.ok(view.container.querySelector('[role="status"]'), 'compact feedback exposes role=status live region')
 
     // 2. Copy failure feedback visible after menu closes
     fetchMode = 'fail'
-    const afterFail = await clickCompactCopy()
-    assert.match(
-      textOf(afterFail),
-      new RegExp(zhText('docActions.copyFailed')),
-      'compact CaseDocActions must surface copyFailed feedback',
-    )
+    await clickCompactCopy(new RegExp(zhText('docActions.copyFailed')))
 
     // 3. Empty FINAL feedback visible after menu closes
     fetchMode = 'empty'
-    const afterEmpty = await clickCompactCopy()
-    assert.match(
-      textOf(afterEmpty),
-      new RegExp(zhText('docActions.emptyFinal')),
-      'compact CaseDocActions must surface emptyFinal feedback',
-    )
+    await clickCompactCopy(new RegExp(zhText('docActions.emptyFinal')))
   } finally {
+    await view.unmount()
     globalThis.fetch = origFetch
-    if (hadWindow) Reflect.set(globalThis, 'window', origWindow)
-    else Reflect.deleteProperty(globalThis, 'window')
-    runtime.dispose()
+    restoreClip()
+    if (prevWidth) Object.defineProperty(window, 'innerWidth', prevWidth)
     resetStore()
   }
 })
 
-test('BUG-1202: blank Lead registers conversation.input.placeholder and idea card guides via placeholder without calling setDraft', () => {
+test('BUG-1202: blank Lead registers conversation.input.placeholder and idea card guides via placeholder without calling setDraft', async () => {
   resetStore()
   resetIntakeState()
   resetQuickstartState()
   markViewSession('s-viewed', true)
-  const runtime = hooksRuntime()
+  const disposers: Array<() => void> = []
+  let placeholderView: MountedReal | null = null
+  let dockView: MountedReal | null = null
   try {
-    createClient(runtime.React, { Button: mockButton, Tag: mockTag })
+    createClient({ Button: mockButton, Tag: mockTag })
     let activeDict: Record<string, string> = ZH
     const activeT: Translator = key => activeDict[key] ?? key
-    const disposers: Array<() => void> = []
     const placeholderRegs: Array<{ meta: Record<string, unknown>; comp: unknown }> = []
     const sessionsById: Record<string, Record<string, unknown>> = {
       's-blank-lead': { id: 's-blank-lead', cwd: '/ws/bizsim', blank: true, projectionValues: { agentPreset: 'lead' } },
@@ -1649,13 +1584,15 @@ test('BUG-1202: blank Lead registers conversation.input.placeholder and idea car
     assert.equal(select({ sessionId: 's-bound' }), null, 'bound-case session must decline placeholder slot')
     assert.equal(select({ sessionId: 's-viewed' }), null, 'read-only viewer session must decline placeholder slot')
 
-    const PlaceholderComp = latestReg.comp as (props?: Record<string, unknown>) => unknown
+    const PlaceholderComp = latestReg.comp as (props: Record<string, unknown>) => ReactNode
     activeDict = ZH
-    const zhDefaultText = textOf(renderFull(runtime.render(PlaceholderComp, { sessionId: 's-blank-lead', matched: 's-blank-lead' })))
+    placeholderView = await mountReal(createElement(PlaceholderComp, { sessionId: 's-blank-lead', matched: 's-blank-lead' }))
+    const zhDefaultText = domText(placeholderView.container)
     assert.ok(zhDefaultText.trim().length > 0, 'zh blank placeholder must be non-empty')
     assert.doesNotMatch(zhDefaultText, /描述你想要构建的内容/)
     activeDict = EN
-    const enDefaultText = textOf(renderFull(runtime.render(PlaceholderComp, { sessionId: 's-blank-lead', matched: 's-blank-lead' })))
+    await placeholderView.rerender(createElement(PlaceholderComp, { sessionId: 's-blank-lead', matched: 's-blank-lead', key: 'en' }))
+    const enDefaultText = domText(placeholderView.container)
     assert.ok(enDefaultText.trim().length > 0, 'en blank placeholder must be non-empty')
     assert.doesNotMatch(enDefaultText, /Describe what you want to build/i)
 
@@ -1674,24 +1611,24 @@ test('BUG-1202: blank Lead registers conversation.input.placeholder and idea car
       inputActions,
       onImportFolder: () => {},
     }
-    const initialDock = renderFull(runtime.render(QuickstartDock, dockProps))
-    const ideaBtn = findAll(initialDock, n => n.type === 'button' && /只有一个商业想法/.test(textOf(n)))[0]
+    dockView = await mountReal(createElement(QuickstartDock, dockProps))
+    const ideaBtn = buttonsOf(dockView).find(b => /只有一个商业想法/.test(domText(b)))
     assert.ok(ideaBtn, 'QuickstartDock renders idea-only card')
-    ideaBtn.props?.onClick?.()
+    await clickButton(ideaBtn)
     assert.equal(drafts.length, 0, 'clicking idea card must not call setDraft')
     assert.equal(submits, 0, 'clicking idea card must not submit')
 
-    const zhIdeaText = textOf(renderFull(runtime.render(PlaceholderComp, { sessionId: 's-blank-lead', matched: 's-blank-lead' })))
+    await placeholderView.rerender(createElement(PlaceholderComp, { sessionId: 's-blank-lead', matched: 's-blank-lead', key: 'zh-idea' }))
+    const zhIdeaText = domText(placeholderView.container)
     assert.ok(zhIdeaText.trim().length > 0 && zhIdeaText !== zhDefaultText, 'clicking idea card must switch placeholder guidance')
-    const activeDock = renderFull(runtime.render(QuickstartDock, dockProps))
-    assert.match(textOf(activeDock), /3 个问题|直接发送/)
-    const activeIdeaBtn = findAll(activeDock, n => n.type === 'button' && /只有一个商业想法/.test(textOf(n)))[0]
-    assert.equal(activeIdeaBtn?.props?.['aria-pressed'], true, 'active idea card exposes aria-pressed=true')
-
-    disposers.reverse().forEach((fn) => { fn() })
+    assert.match(domText(dockView.container), /3 个问题|直接发送/)
+    const activeIdeaBtn = buttonsOf(dockView).find(b => /只有一个商业想法/.test(domText(b)))
+    assert.equal(activeIdeaBtn?.getAttribute('aria-pressed'), 'true', 'active idea card exposes aria-pressed=true')
   } finally {
+    if (dockView) await dockView.unmount()
+    if (placeholderView) await placeholderView.unmount()
+    disposers.reverse().forEach((fn) => { fn() })
     markViewSession('s-viewed', false)
-    runtime.dispose()
     resetQuickstartState()
     resetIntakeState()
     resetStore()

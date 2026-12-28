@@ -1334,4 +1334,56 @@ describe('Whole-Client DSH Web + BizSim cases, viewer reuse, filters & preview r
       resetStore()
     }
   })
+
+  it('Cases prefers host currentRun over sessionId owner fallback and marks only the bound card current', async () => {
+    const prevFetch = globalThis.fetch
+    const prevAct: unknown = Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT')
+    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
+    const { mountEl, root, cleanup } = mountDomContainer()
+    const base = '/tmp/bsim-current-run-whole'
+    const workspace = { workspaceId: 'ws-cur', id: 'ws', path: base, title: 'WS' }
+    const workspaces = {
+      list: { getSnapshot: () => ({ phase: 'ready', items: [workspace] }), subscribe: () => () => {} },
+    }
+    const runs = [
+      { slug: 'case-a', path: `${base}/runs/case-a`, sessionId: 'session-1', session: 'linked', updatedAt: '2026-01-01T00:00:00Z', phase: 'intake', ready: { ok: false } },
+      { slug: 'case-b', path: `${base}/runs/case-b`, sessionId: 'session-other', session: 'linked', updatedAt: '2026-01-02T00:00:00Z', phase: 'intake', ready: { ok: false } },
+    ]
+    const renderWith = async (bound: boolean): Promise<string[]> => {
+      resetStore()
+      globalThis.fetch = async () => new Response(JSON.stringify({
+        currentRun: bound ? `${base}/runs/case-b` : null,
+        cases: [{ path: base, isWorkspace: true, runs }],
+      }), { status: 200, headers: { 'content-type': 'application/json' } })
+      await React.act(async () => {
+        root.render(React.createElement(Cases, {
+          key: bound ? 'bound' : 'unbound',
+          t: (k: string) => k,
+          sessionId: 'session-1',
+          useSessions: ((select: (s: unknown) => unknown) => select({ byId: { 'session-1': { cwd: base } } })) as never,
+          workspaces,
+        }))
+      })
+      await waitForCondition(
+        () => mountEl.querySelectorAll('.bsim-case').length === 2,
+        4000,
+        'Cases renders both cards',
+      )
+      return [...mountEl.querySelectorAll('.bsim-case')]
+        .filter(el => el.classList.contains('bsim-case--current') || el.getAttribute('data-current') === 'true' || (el.textContent ?? '').includes('cases.current'))
+        .map(el => el.getAttribute('title') ?? el.querySelector('[title]')?.getAttribute('title') ?? el.textContent ?? '')
+    }
+    try {
+      const boundHits = await renderWith(true)
+      expect(boundHits).toHaveLength(1)
+      expect(boundHits[0]).toContain('case-b')
+      const unboundHits = await renderWith(false)
+      expect(unboundHits).toHaveLength(0)
+    } finally {
+      await React.act(async () => { cleanup() })
+      Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', prevAct)
+      globalThis.fetch = prevFetch
+      resetStore()
+    }
+  })
 })

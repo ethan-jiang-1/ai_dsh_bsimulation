@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { loadClientBundle, textOf, type TestNode } from '../helpers/client-bundle.ts'
-import { hooksRuntime, normalizeTree, settle, settleAll } from '../helpers/client-hooks.ts'
+import * as React from 'react'
+import { createRoot } from 'react-dom/client'
+import { loadClientBundle, textOf } from '../helpers/client-bundle.ts'
 import { apply } from '../../packages/bizsim-pack/src/client/index.ts'
 import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx'
 import { TOKENS } from '../../packages/bizsim-pack/src/client/contract/style.ts'
@@ -147,9 +148,9 @@ test('the chip renders the 16px mark plus the dictionary label', () => {
   assert.equal(chips.length, 1)
   const cockpitChip = chips.find(entry => entry.key === 'dsh-bizsim-pack')
   assert.ok(cockpitChip && isComponentFn(cockpitChip.component))
-  const node = normalizeTree(cockpitChip.component())
+  const node = cockpitChip.component() as React.ReactElement<Record<string, unknown>>
   assert.equal(textOf(node), 'BizSim')
-  const mark = node.kids[0]
+  const mark = React.Children.toArray(node.props.children as React.ReactNode)[0] as React.ReactElement<Record<string, unknown>>
   assert.ok(mark, 'chip must render leading mark')
   assert.equal(mark.props.size, 16, 'the chip mark must be 16px')
   assert.equal(typeof mark.type, 'function')
@@ -158,8 +159,8 @@ test('the chip renders the 16px mark plus the dictionary label', () => {
   assert.ok(typeof panellist.label === 'function')
   assert.equal(panellist.label(), '案件')
   assert.ok(isComponentFn(panellist.component))
-  const iconEl = normalizeTree(panellist.component({ size: 16 }))
-  const iconNode = typeof iconEl.type === 'function' ? normalizeTree(iconEl.type(iconEl.props)) : iconEl
+  const iconEl = panellist.component({ size: 16 }) as React.ReactElement<Record<string, unknown>>
+  const iconNode = typeof iconEl.type === 'function' ? (iconEl.type as (p: Record<string, unknown>) => React.ReactElement<Record<string, unknown>>)(iconEl.props) : iconEl
   assert.equal(iconNode.type, 'svg')
   assert.equal(iconNode.props.width, 16)
 })
@@ -226,7 +227,11 @@ test('the surface stylesheet is token-only, focus-visible, and motion-aware', ()
 
 test('SessionRowMark re-renders reactively when passive cache populates after mount', async () => {
   resetStore()
-  const runtime = hooksRuntime()
+  const prevAct: unknown = Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT')
+  Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
   const regs: RegisteredSlot[] = []
   const dicts: Record<string, Record<string, string>> = {
     zh: { 'tab.title': 'BizSim', 'call.go': '建议推进', 'cases.pendingQuestion': '立项待确认' },
@@ -249,7 +254,7 @@ test('SessionRowMark re-renders reactively when passive cache populates after mo
   }
   try {
     setDshPrimitives({
-      Tag: (p: Record<string, unknown>) => ({ type: 'dsh-tag', props: p }),
+      Tag: (p: Record<string, unknown>) => React.createElement('span', { 'data-dsh-tag': '' }, p.children as React.ReactNode),
     })
     apply({
       effect: fn => fn(),
@@ -271,43 +276,31 @@ test('SessionRowMark re-renders reactively when passive cache populates after mo
     const hoverSlot = regs.find(r => r.name === 'sidebar.session.row.hover')
     assert.ok(leadSlot && hoverSlot && isComponentFn(leadSlot.component) && isComponentFn(hoverSlot.component))
 
-    const leadEl = normalizeTree(leadSlot.component({ sessionId: 's-reactive', cwd: '/ws' }))
-    const hoverEl = normalizeTree(hoverSlot.component({ sessionId: 's-reactive', cwd: '/ws' }))
-    assert.ok(isComponentFn(leadEl.type) && isComponentFn(hoverEl.type))
-    const initial = await settleAll(runtime, [
-      { Component: leadEl.type, props: leadEl.props },
-      { Component: hoverEl.type, props: hoverEl.props },
-    ])
-    assert.equal(initial[0], null, 'mark starts null before passive cache populates')
-    assert.equal(initial[1], null, 'hover starts null before passive cache populates')
+    const leadEl = leadSlot.component({ sessionId: 's-reactive', cwd: '/ws' }) as React.ReactNode
+    const hoverEl = hoverSlot.component({ sessionId: 's-reactive', cwd: '/ws' }) as React.ReactNode
+    await React.act(async () => {
+      root.render(React.createElement(React.Fragment, null, leadEl, hoverEl))
+    })
+    assert.equal(container.innerHTML, '', 'mark and hover start empty before passive cache populates')
     assert.equal(fetchCount, 0, 'mounting sidebar row slots must not initiate network requests')
 
-    runtime.clearDirty()
     const unsub = subscribe('session:s-reactive', () => {})
-    for (let i = 0; i < 6; i += 1) await new Promise(resolve => setImmediate(resolve))
-    assert.equal(fetchCount, 1, 'only the single session projection subscriber fetches')
-    assert.equal(runtime.dirty(), true, 'populating passiveBySession must schedule re-render for mounted row slots')
-
-    runtime.clearDirty()
-    const updatedLead: TestNode | null = runtime.render(leadEl.type, leadEl.props)
-    const updatedHover: TestNode | null = runtime.render(hoverEl.type, hoverEl.props)
+    await vi.waitFor(() => { assert.ok(container.querySelector('.bsim-row-mark')) })
+    await React.act(async () => { for (let i = 0; i < 6; i += 1) await new Promise(resolve => setImmediate(resolve)) })
     unsub()
-    assert.ok(
-      updatedLead && typeof updatedLead.props?.className === 'string' && updatedLead.props.className.includes('bsim-row-mark'),
-      'SessionRowMark renders without tree remount',
-    )
-    assert.ok(
-      updatedHover && typeof updatedHover.props?.className === 'string' && updatedHover.props.className.includes('bsim-row-hover'),
-      'SessionRowHover renders without tree remount',
-    )
-    assert.doesNotMatch(textOf(updatedHover), /case-reactive/, 'SessionRowHover must not leak raw case slug in visible text')
-    assert.match(textOf(updatedHover), /Framing pending/)
-    const hoverTitleNode = updatedHover.kids[0]
-    assert.equal(hoverTitleNode?.props?.title, 'case-reactive', 'raw case slug stays on title tooltip')
+    assert.equal(fetchCount, 1, 'only the single session projection subscriber fetches')
+    assert.ok(container.querySelector('.bsim-row-mark'), 'SessionRowMark renders without tree remount')
+    const hover = container.querySelector('.bsim-row-hover')
+    assert.ok(hover, 'SessionRowHover renders without tree remount')
+    assert.doesNotMatch(hover.textContent ?? '', /case-reactive/, 'SessionRowHover must not leak raw case slug in visible text')
+    assert.match(hover.textContent ?? '', /Framing pending/)
+    assert.equal(hover.firstElementChild?.getAttribute('title'), 'case-reactive', 'raw case slug stays on title tooltip')
   } finally {
+    await React.act(async () => { root.unmount() })
+    container.remove()
+    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', prevAct)
     setDshPrimitives(null)
     globalThis.fetch = prevFetch
-    runtime.dispose()
     resetStore()
   }
 })
@@ -367,7 +360,11 @@ test('BUG-568: cases briefMetaOf and ambient callSummaryTag suppress recommendat
     assert.equal(nrRow.recommendation, null, 'not_ready case must never surface draft recommendation')
 
     resetStore()
-    const runtime = hooksRuntime()
+    const prevAct: unknown = Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT')
+    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
     const prevFetch = globalThis.fetch
     globalThis.fetch = async () => jsonRes({
       run: { id: 'case-nr', path: nrDir, phase: 'simulated' },
@@ -380,12 +377,16 @@ test('BUG-568: cases briefMetaOf and ambient callSummaryTag suppress recommendat
       setDshPrimitives(null)
       const labels: Record<string, string> = { 'recommendation.go': 'Go', 'readiness.not_ready': 'Not ready' }
       const t: Translator = k => labels[k] ?? k
-      const chipTree = await settle(runtime, SessionHeaderChip, { t, sessionId: 's568', cwd: ws })
-      assert.doesNotMatch(textOf(chipTree), /\bGo\b/, 'SessionHeaderChip must not show Go when readiness is not_ready')
-      assert.match(textOf(chipTree), /Not ready/, 'SessionHeaderChip shows Not ready on not_ready case')
+      await React.act(async () => {
+        root.render(React.createElement(SessionHeaderChip, { t, sessionId: 's568', cwd: ws }))
+      })
+      await vi.waitFor(() => { assert.match(container.textContent ?? '', /Not ready/) })
+      assert.doesNotMatch(container.textContent ?? '', /\bGo\b/, 'SessionHeaderChip must not show Go when readiness is not_ready')
     } finally {
+      await React.act(async () => { root.unmount() })
+      container.remove()
+      Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', prevAct)
       globalThis.fetch = prevFetch
-      runtime.dispose()
       resetStore()
     }
   } finally {
@@ -395,7 +396,6 @@ test('BUG-568: cases briefMetaOf and ambient callSummaryTag suppress recommendat
 
 test('BUG-573: useCases populates passiveBySession with ready recommendation and refreshes seeded/noCase entries without downgrading full projections', async () => {
   resetStore()
-  const runtime = hooksRuntime()
   const prevFetch = globalThis.fetch
   let round = 1
   globalThis.fetch = async (url) => {
@@ -432,19 +432,26 @@ test('BUG-573: useCases populates passiveBySession with ready recommendation and
     })
   }
   let notifications = 0
+  const prevAct: unknown = Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT')
+  Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
   try {
     setDshPrimitives(null)
-    const PassiveWatcher = (props: Record<string, unknown>): null => {
-      usePassiveProjection(typeof props.sid === 'string' ? props.sid : undefined)
+    const PassiveWatcher = (props: { sid: string }): null => {
+      usePassiveProjection(props.sid)
       notifications += 1
       return null
     }
     const workspaces = { list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws' }] }), subscribe: () => () => {} } }
-    const CasesHarness = (props: Record<string, unknown>): null => {
-      useCases(workspaces, typeof props.refresh === 'number' ? props.refresh : 0, 's-upd')
+    const CasesHarness = (props: { refresh: number }): null => {
+      useCases(workspaces, props.refresh, 's-upd')
       return null
     }
-    await settleAll(runtime, [{ Component: PassiveWatcher, props: { sid: 's-upd' } }, { Component: CasesHarness, props: { refresh: 1 } }])
+    await React.act(async () => {
+      root.render(React.createElement(React.Fragment, null, React.createElement(PassiveWatcher, { sid: 's-upd' }), React.createElement(CasesHarness, { refresh: 1 })))
+    })
     await vi.waitFor(() => {
       assert.equal(getCachedProjection('s-rec')?.data?.brief?.call?.recommendation, 'conditional_go')
       assert.equal(getCachedProjection('s-upd')?.data?.readiness?.state, 'not_ready')
@@ -461,15 +468,21 @@ test('BUG-573: useCases populates passiveBySession with ready recommendation and
 
     round = 2
     const beforeNote = notifications
-    await settleAll(runtime, [{ Component: PassiveWatcher, props: { sid: 's-upd' } }, { Component: CasesHarness, props: { refresh: 2 } }])
-    assert.equal(getCachedProjection('s-upd')?.data?.readiness?.state, 'ready', 'refresh must update seeded passiveBySession')
+    await React.act(async () => {
+      root.render(React.createElement(React.Fragment, null, React.createElement(PassiveWatcher, { sid: 's-upd' }), React.createElement(CasesHarness, { refresh: 2 })))
+    })
+    await vi.waitFor(() => {
+      assert.equal(getCachedProjection('s-upd')?.data?.readiness?.state, 'ready')
+    })
     assert.equal(getCachedProjection('s-upd')?.data?.brief?.call?.recommendation, 'go', 'refresh must update recommendation')
     assert.ok(notifications > beforeNote, 'passive listener must be notified on refresh')
     assert.equal(getCachedProjection('s-full')?.data?.readiness?.state, 'ready', 'useCases must not downgrade full projection')
     unsubFull()
   } finally {
+    await React.act(async () => { root.unmount() })
+    container.remove()
+    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', prevAct)
     globalThis.fetch = prevFetch
-    runtime.dispose()
     resetStore()
   }
 })

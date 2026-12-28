@@ -1,0 +1,7 @@
+schema: bizsim
+created: 2026-12-28
+skip_specs: true
+x-conforms-to:
+  - "cockpit/projection::Run settings validate, serialize, persist per workspace, and resolve to posture"
+  - "agent/orchestration::User-facing run output follows the case delivery language"
+x-schema-rev: 4

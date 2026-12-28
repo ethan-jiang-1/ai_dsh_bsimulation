@@ -1,10 +1,12 @@
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { loadClientBundle, textOf as sharedTextOf, type TestProps } from '../helpers/client-bundle.ts'
-import { childrenOf, hooksRuntime, settle, withInertHooks } from '../helpers/client-hooks.ts'
+import * as React from 'react'
+import { createRoot } from 'react-dom/client'
+import { loadClientBundle } from '../helpers/client-bundle.ts'
+import { mountReal, renderMarkup } from '../helpers/real-react.ts'
 import { AskOptions } from '../../packages/bizsim-pack/src/client/contract/primitives.tsx'
 import type {
   AskOptionItem,
@@ -29,21 +31,8 @@ import { BP, at } from '../helpers/paths.ts'
 const BUNDLE = at('packages', 'bizsim-pack', 'lib', 'client.js')
 const t: Translator = key => (key === 'brief.final' ? 'FINAL' : key)
 
-interface DocNode {
-  type?: unknown
-  props?: TestProps
-  kids?: unknown[]
-  [key: string]: unknown
-}
-
-type DocTree = DocNode | string | number | boolean | null | undefined | DocTree[]
-
 function isDocRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function isRenderFn(value: unknown): value is (props: Record<string, unknown>) => unknown {
-  return typeof value === 'function'
 }
 
 function optStr(value: unknown): string | undefined {
@@ -247,9 +236,33 @@ function toClientProcessDetail(detail: ServerProcessDetail): ProcessDetail {
   }
 }
 
-// The documents suite joins with a space and reads label/value/title props; the
-// extractor is shared, these two lines are the only document-specific shape.
-const textOf = (node: unknown): string => sharedTextOf(node, { separator: ' ', props: true })
+function renderDom(node: React.ReactElement): HTMLDivElement {
+  const el = document.createElement('div')
+  el.innerHTML = renderMarkup(node)
+  return el
+}
+
+function domText(node: Node, { skipDetails = false }: { skipDetails?: boolean } = {}): string {
+  const parts: string[] = []
+  const walk = (curr: Node): void => {
+    if (curr.nodeType === Node.TEXT_NODE) {
+      const val = curr.textContent ?? ''
+      if (val) parts.push(val)
+      return
+    }
+    if (curr.nodeType !== Node.ELEMENT_NODE) return
+    const el = curr as Element
+    if (skipDetails && el.tagName.toLowerCase() === 'details') return
+    for (const child of el.childNodes) walk(child)
+  }
+  walk(node)
+  return parts.join(' ').replace(/\s+/g, ' ').trim()
+}
+
+function renderText(node: React.ReactElement): string {
+  return domText(renderDom(node))
+}
+
 const loadBundle = () => loadClientBundle({ assertReactId: false }).exported
 
 const projection: ProjectionData = {
@@ -301,8 +314,7 @@ const process: ProcessDetail = {
 
 test('the brief document renders a projection without a fetch or a model', () => {
   const b = loadBundle()
-  const tree = expandDocTree(b.briefDocument({ t, p: projection, cwd: '/tmp/case', sessionId: null }))
-  const text = textOf(tree)
+  const text = renderText(b.briefDocument({ t, p: projection, cwd: '/tmp/case', sessionId: null }))
   assert.match(text, /the pilot clears the bar/)
   assert.match(text, /pricing holds/)
   assert.match(text, /Which route\?/)
@@ -318,43 +330,25 @@ test('the Brief renders noRecommendation for an empty recommended', () => {
       { label: 'Hold', protocol_option: 'hold', consequence: 'wait' },
     ],
   }
-  const empty = textOf(withInertHooks(() => expandDocTree(AskOptions({ t, ask: { ...ask, recommended: '' }, footnote: 'answer' }))))
+  const empty = renderText(React.createElement(AskOptions, { t, ask: { ...ask, recommended: '' }, footnote: 'answer' }))
   assert.match(empty, /ask\.noRecommendation/, 'the no-recommendation copy is reachable')
   assert.doesNotMatch(empty, /view\.recommended: /, 'no option is tagged')
 
-  const recommended = textOf(withInertHooks(() => expandDocTree(AskOptions({ t, ask: { ...ask, recommended: 'Go' }, footnote: 'answer' }))))
+  const recommended = renderText(React.createElement(AskOptions, { t, ask: { ...ask, recommended: 'Go' }, footnote: 'answer' }))
   assert.match(recommended, /view\.recommended/, 'a valid recommendation still tags its option')
 })
 
 test('the Decision view document renders call, dissent, gaps, and evidence', () => {
   const b = loadBundle()
-  const tree = expandDocTree(b.decisionDocument({ t, p: projection, cwd: '/tmp/case' }))
-  const text = textOf(tree)
-  assert.match(text, /case-a/)
+  const dom = renderDom(b.decisionDocument({ t, p: projection, cwd: '/tmp/case' }))
+  const text = domText(dom)
+  assert.ok(dom.querySelector('[title="case-a"]'), 'case-a id is preserved on title attribute')
   assert.match(text, /pricing holds/)
   assert.match(text, /finance: too rich/)
   assert.match(text, /churn sample \(critical\)/)
   assert.match(text, /FINAL/)
   assert.match(text, /SRC-1/)
 })
-
-/** Walk the rendered React element tree; document builders return pure React trees. */
-function findElement(node: unknown, predicate: (node: DocNode) => boolean): DocNode | null {
-  if (node === null || node === undefined || typeof node !== 'object') return null
-  if (Array.isArray(node)) {
-    for (const child of node) {
-      const hit = findElement(child, predicate)
-      if (hit) return hit
-    }
-    return null
-  }
-  if (isDocRecord(node) && predicate(node)) return node
-  for (const child of childrenOf(node)) {
-    const hit = findElement(child, predicate)
-    if (hit) return hit
-  }
-  return null
-}
 
 /** Freeze the clock near the fixture instant; relative copy must not expire with today. */
 function patchNow(iso: string): () => void {
@@ -366,26 +360,25 @@ function patchNow(iso: string): () => void {
 test('the Decision view dates the document in relative copy and keeps the raw ISO on the element', () => {
   const b = loadBundle()
   const restore = patchNow('2026-10-30T00:00:00.000Z')
-  let tree: DocTree
+  let dom: HTMLDivElement
   try {
-    tree = expandDocTree(b.decisionDocument({ t, p: projection, cwd: '/tmp/case', locale: 'zh' }))
+    dom = renderDom(b.decisionDocument({ t, p: projection, cwd: '/tmp/case', locale: 'zh' }))
   } finally {
     restore()
   }
-  const time = findElement(tree, node => node.type === 'time')
+  const time = dom.querySelector('time')
   assert.ok(time, 'the header carries a time element')
-  assert.equal(time.props?.dateTime, projection.run?.as_of)
-  assert.equal(time.props?.title, projection.run?.as_of)
+  assert.equal(time.getAttribute('datetime'), projection.run?.as_of)
+  assert.equal(time.getAttribute('title'), projection.run?.as_of)
   // Only the element's own copy is visible; the raw ISO is an attribute.
-  const visible = childrenOf(time).map(textOf).join(' ')
+  const visible = domText(time)
   assert.doesNotMatch(visible, /2026-10-27T00:00:00\.000Z/, 'the visible copy is relative, not the raw ISO')
   assert.match(visible, /天前|昨天/)
 })
 
 test('the process document renders phases, verdicts, PEV, HITL, and checks', () => {
   const b = loadBundle()
-  const tree = expandDocTree(b.processDocument({ t, p: projection, d: process }))
-  const text = textOf(tree)
+  const text = renderText(b.processDocument({ t, p: projection, d: process }))
   assert.match(text, /intake/)
   assert.match(text, /finance/)
   assert.match(text, /F-1 major — fix the unit/)
@@ -422,12 +415,8 @@ const executiveDict: Record<string, string> = {
 }
 const executiveT: Translator = key => executiveDict[key] ?? key
 
-function textWithoutDetails(node: unknown): string {
-  if (node === null || node === undefined) return ''
-  if (typeof node === 'string' || typeof node === 'number') return String(node)
-  if (Array.isArray(node)) return node.map(textWithoutDetails).join(' ')
-  if (isDocRecord(node) && node.type === 'details') return ''
-  return childrenOf(node).map(textWithoutDetails).join(' ')
+function textWithoutDetails(node: Node): string {
+  return domText(node, { skipDetails: true })
 }
 
 test('the executive brief carries the countercase, gaps, reliability, and the next step', () => {
@@ -445,8 +434,8 @@ test('the executive brief carries the countercase, gaps, reliability, and the ne
     },
     ask: { ...projection.brief!.ask, hitl: { type: 'candidate_disposition', phase: 'reviewed', options: '' } },
   }
-  const tree = expandDocTree(b.briefDocument({ t: executiveT, p, cwd: '/tmp/case', sessionId: null }))
-  const text = textOf(tree)
+  const dom = renderDom(b.briefDocument({ t: executiveT, p, cwd: '/tmp/case', sessionId: null }))
+  const text = domText(dom)
   assert.match(text, /反方/)
   assert.match(text, /反对 finance/)
   assert.match(text, /还不知道的/)
@@ -459,10 +448,7 @@ test('the executive brief carries the countercase, gaps, reliability, and the ne
   assert.match(text, /什么会推翻/)
   assert.match(text, /下一步/)
   assert.match(text, /待你决定：采纳决定/)
-  assert.ok(
-    findElement(tree, n => typeof n.props?.className === 'string' && n.props.className.includes('bsim-cov-bar')),
-    'briefDocument renders EvidenceCoverageBar',
-  )
+  assert.ok(dom.querySelector('.bsim-cov-bar'), 'briefDocument renders EvidenceCoverageBar')
 })
 
 test('the process document keeps gate detail out of the main list', () => {
@@ -479,13 +465,13 @@ test('the process document keeps gate detail out of the main list', () => {
     }, 'artifacts', [])],
     gates: [withRawProp({ gate: 'check:basis', last: 'PASS', attempts: 2, fails: 1 }, 'gate', 'check:basis')],
   }
-  const tree = expandDocTree(b.processDocument({ t: executiveT, p: projection, d }))
-  const main = textWithoutDetails(tree)
+  const dom = renderDom(b.processDocument({ t: executiveT, p: projection, d }))
+  const main = textWithoutDetails(dom)
   assert.match(main, /返工/)
   assert.match(main, /数据 4 条/)
   assert.doesNotMatch(main, /check:/)
   assert.doesNotMatch(main, /PASS|FAIL/)
-  const detail = textOf(tree)
+  const detail = domText(dom)
   assert.match(detail, /check:basis/)
   assert.match(detail, /技术明细/)
 })
@@ -533,14 +519,14 @@ test('processDocument renders self-heal summary and breaker notice above details
       threshold: 3,
     },
   }
-  const tree = expandDocTree(b.processDocument({ t: tHeal, p: pWithBreaker, d }))
-  const main = textWithoutDetails(tree)
+  const dom = renderDom(b.processDocument({ t: tHeal, p: pWithBreaker, d }))
+  const main = textWithoutDetails(dom)
   assert.match(main, /本轮门禁拦截并自动修正 2 次/, 'counts only resolved auto-fixed failures')
   assert.match(main, /保护暂停（门槛核验 · 决策简报，3\/3）/)
   assert.doesNotMatch(main, /check:/)
   assert.doesNotMatch(main, /gate:brief:abc123/)
   assert.doesNotMatch(main, /PASS|FAIL/)
-  const detail = textOf(tree)
+  const detail = domText(dom)
   assert.match(detail, /gate:brief:abc123/, 'raw breaker signature stays inside details.bsim-tech')
 })
 
@@ -562,7 +548,7 @@ test('the process tab translates HITL enums and hides an empty summary', () => {
     ...process,
     phases: [withRawProp({ id: 'candidates', state: 'n/a', stage: 'na', summary: undefined, exception: undefined, gates: [] }, 'artifacts', [])],
   }
-  const text = textOf(expandDocTree(b.processDocument({ t: executiveT, p: projection, d })))
+  const text = renderText(b.processDocument({ t: executiveT, p: projection, d }))
   assert.match(text, /继续采纳 · 人工 · 已确认/)
   assert.doesNotMatch(text, /候选已生成/)
 })
@@ -573,14 +559,14 @@ test('the brief translates reversibility and does not repeat the recommendation'
     ...projection,
     brief: { ...projection.brief, call: { ...projection.brief?.call, reversibility: 'two_way' } },
   }
-  const text = textOf(expandDocTree(b.briefDocument({ t: executiveT, p, cwd: '/tmp/case', sessionId: null })))
+  const text = renderText(b.briefDocument({ t: executiveT, p, cwd: '/tmp/case', sessionId: null }))
   assert.match(text, /可逆/)
   assert.doesNotMatch(text, /推荐: /)
 })
 
 test('an unreadable brief is named as unreadable, not missing', () => {
   const b = loadBundle()
-  const tree = expandDocTree(b.briefNotReady({
+  const text = renderText(b.briefNotReady({
     t,
     p: {
       readiness: { state: 'not_ready', completeness: 'unreadable:brief' },
@@ -589,7 +575,6 @@ test('an unreadable brief is named as unreadable, not missing', () => {
     cwd: '/tmp/case',
     sessionId: 'session-1',
   }))
-  const text = textOf(tree)
   assert.match(text, /brief\.unreadable/)
   assert.match(text, /Unexpected end of JSON input/)
   assert.doesNotMatch(text, /brief\.notReady/)
@@ -621,11 +606,11 @@ test('the Brief and Decision documents skip non-object against rows instead of c
     ...projection,
     brief: { ...projection.brief, against: badAgainst },
   }
-  const briefTree = expandDocTree(b.briefDocument({ t, p: hostile, cwd: '/tmp/case', sessionId: null }))
-  assert.ok(textOf(briefTree).length > 0, 'the Brief renders with no usable against row')
+  const briefText = renderText(b.briefDocument({ t, p: hostile, cwd: '/tmp/case', sessionId: null }))
+  assert.ok(briefText.length > 0, 'the Brief renders with no usable against row')
   assert.equal(typeof b.decisionDocument, 'function', 'the bundle still exports the Decision view')
-  const decisionTree = expandDocTree(b.decisionDocument({ t, p: hostile, cwd: '/tmp/case' }))
-  assert.ok(textOf(decisionTree).length > 0, 'the Decision view renders with no usable against row')
+  const decisionText = renderText(b.decisionDocument({ t, p: hostile, cwd: '/tmp/case' }))
+  assert.ok(decisionText.length > 0, 'the Decision view renders with no usable against row')
 })
 
 function makeCaseDir({ runId = 'case-guard', symlinkDeliverables = false, withDecision = true } = {}) {
@@ -682,32 +667,6 @@ function makeCaseDir({ runId = 'case-guard', symlinkDeliverables = false, withDe
   return { base, runDir }
 }
 
-function expandDocTree(node: unknown): DocTree {
-  if (node === null || node === undefined || typeof node !== 'object') {
-    if (typeof node === 'string' || typeof node === 'number' || typeof node === 'boolean') return node
-    return null
-  }
-  if (Array.isArray(node)) return node.map(expandDocTree)
-  const rec = isDocRecord(node) ? node : {}
-  const rawProps = isDocRecord(rec.props) ? rec.props : undefined
-  if (isRenderFn(rec.type)) {
-    const typeFn = rec.type
-    const kids = childrenOf(node)
-    const extra = kids.length === 1 ? { children: kids[0] } : (kids.length > 1 ? { children: kids } : {})
-    const props: Record<string, unknown> = {
-      ...(rawProps ?? {}),
-      ...(rawProps?.children !== undefined ? {} : extra),
-    }
-    return expandDocTree(withInertHooks(() => typeFn(props)))
-  }
-  const kids = childrenOf(node).map(expandDocTree)
-  return {
-    ...rec,
-    props: { ...(rawProps ?? {}), children: kids },
-    kids,
-  }
-}
-
 test('FinalLink and openDocument refuse symlinked or blocked final deliverables instead of handing to openResource', () => {
   const b = loadBundle()
   const { base, runDir } = makeCaseDir({ runId: 'case-symlink', symlinkDeliverables: true, withDecision: true })
@@ -750,12 +709,8 @@ test('FinalLink and openDocument refuse symlinked or blocked final deliverables 
       b.processDocument({ t, p: proj, d: process, cwd: runDir, sessionId: 's-sym', openDocument: viewInject.openDocument }),
       b.briefNotReady({ t, p: proj, cwd: runDir, sessionId: 's-sym', openDocument: viewInject.openDocument }),
     ]) {
-      const tree = expandDocTree(rawTree)
-      const link = findElement(tree, n => n.type === 'a' && n.props?.className === 'bsim-link')
-      if (link && typeof link.props?.onClick === 'function') {
-        link.props.onClick({ preventDefault: () => {} })
-      }
-      assert.equal(link, null, 'blocked symlink FINAL must not render a clickable FINAL anchor')
+      const dom = renderDom(rawTree)
+      assert.equal(dom.querySelector('a.bsim-link'), null, 'blocked symlink FINAL must not render a clickable FINAL anchor')
     }
     assert.equal(openedResources.length, 0, 'blocked symlink FINAL must never invoke openResource')
   } finally {
@@ -775,20 +730,18 @@ test('briefNotReady omits FinalLink when deliverables FINAL.md does not exist', 
 
     const openCalls: Array<{ sid: string; rpath: string; rel: string }> = []
     const openDocument: OpenDocumentFn = (sid, rpath, rel) => { openCalls.push({ sid, rpath, rel }); return true }
-    const tree = expandDocTree(b.briefNotReady({ t, p: proj, cwd: runDir, sessionId: 's-nr', openDocument }))
-    const link = findElement(tree, n => n.type === 'a' && n.props?.className === 'bsim-link')
-    assert.equal(link, null, 'not_ready case without FINAL.md must omit FinalLink')
+    const dom = renderDom(b.briefNotReady({ t, p: proj, cwd: runDir, sessionId: 's-nr', openDocument }))
+    assert.equal(dom.querySelector('a.bsim-link'), null, 'not_ready case without FINAL.md must omit FinalLink')
 
-    const procTree = expandDocTree(b.processDocument({ t, p: proj, d: process, cwd: runDir, sessionId: 's-nr', openDocument }))
-    const procLink = findElement(procTree, n => n.type === 'a' && n.props?.className === 'bsim-link')
-    assert.equal(procLink, null, 'ProcessTab footer must omit FinalLink when FINAL.md does not exist')
+    const procDom = renderDom(b.processDocument({ t, p: proj, d: process, cwd: runDir, sessionId: 's-nr', openDocument }))
+    assert.equal(procDom.querySelector('a.bsim-link'), null, 'ProcessTab footer must omit FinalLink when FINAL.md does not exist')
     assert.equal(openCalls.length, 0)
   } finally {
     fs.rmSync(base, { recursive: true, force: true })
   }
 })
 
-test('buildProcessDetail and ProcessTab share the exact subagents contract shape', () => {
+test('buildProcessDetail and ProcessTab share the exact subagents contract shape', async () => {
   const b = loadBundle()
   const { base, runDir } = makeCaseDir({ runId: 'case-subagent-contract', withDecision: true })
   const statePath = path.join(runDir, 'state.json')
@@ -818,6 +771,7 @@ test('buildProcessDetail and ProcessTab share the exact subagents contract shape
   fs.symlinkSync(outsideSub, path.join(sessionsDir, 'default-group', 'session-sym-escape'), 'dir')
   state.subagents = [{ sessionId: 'session-explicit-2', mode: 'continuable', role: 'risk-reviewer' }]
 
+  let mounted: Awaited<ReturnType<typeof mountReal>> | null = null
   try {
     const proj = toClientProjection(buildProjection(runDir))
     const detail = buildProcessDetail(runDir, state, { sessionsDir })
@@ -827,7 +781,7 @@ test('buildProcessDetail and ProcessTab share the exact subagents contract shape
     ], 'buildProcessDetail must emit bounded subagents matching child session logs and state.subagents without following symlinks')
 
     const opened: Array<{ address: string; opts?: { preferNewPane?: boolean | undefined } | undefined }> = []
-    const tree = expandDocTree(b.processDocument({
+    mounted = await mountReal(b.processDocument({
       t,
       p: proj,
       d: toClientProcessDetail(detail),
@@ -835,19 +789,20 @@ test('buildProcessDetail and ProcessTab share the exact subagents contract shape
       sessionId: 'session-lead-1',
       openResource: (address, opts) => { opened.push({ address, opts }); return true },
     }))
-    const subBtn = findElement(tree, n => n.type === 'button' && textOf(n).includes('market-analyst'))
+    const subBtn = [...mounted.container.querySelectorAll('button')].find(btn => (btn.textContent ?? '').includes('market-analyst'))
     assert.ok(subBtn, 'ProcessTab renders clickable button from real buildProcessDetail subagents output')
-    subBtn.props?.onClick?.()
+    await React.act(async () => { subBtn.click() })
     assert.deepEqual(opened, [{
       address: 'dsh-resource://subagentchat/session/session-sub-1?parent=session-lead-1&mode=one-shot',
       opts: { preferNewPane: true },
     }])
   } finally {
+    if (mounted) await mounted.unmount()
     fs.rmSync(base, { recursive: true, force: true })
   }
 })
 
-test('not-ready brief explains human gaps, offers draft CTA, and folds technical schema fields', () => {
+test('not-ready brief explains human gaps, offers draft CTA, and folds technical schema fields', async () => {
   const b = loadBundle()
   const drafts: string[] = []
   const views: Array<{ view: string; arg: string }> = []
@@ -863,7 +818,7 @@ test('not-ready brief explains human gaps, offers draft CTA, and folds technical
     ],
     final: { exists: false },
   }
-  const tree = expandDocTree(b.briefNotReady({
+  const mounted = await mountReal(b.briefNotReady({
     t,
     p,
     cwd: '/tmp/case-nr',
@@ -871,26 +826,30 @@ test('not-ready brief explains human gaps, offers draft CTA, and folds technical
     inputActions: { setDraft: (text: string) => { drafts.push(text) } },
     openView: (view: string, arg: string) => { views.push({ view, arg }) },
   }))
-  const mainText = textWithoutDetails(tree)
-  assert.match(mainText, /brief\.notReadyLead/, 'not-ready surface shows humanized business lead')
-  assert.match(mainText, /brief\.missingBrief/, 'maps brief to business copy')
-  assert.match(mainText, /brief\.missingCriteria/, 'maps criteria to business copy')
-  assert.match(mainText, /brief\.missingChange/, 'maps change[0].effect_kind to business copy')
-  assert.doesNotMatch(mainText, /change\[0\]\.effect_kind|gaps\[0\]\.route_kind|source_basis_digest/, 'raw JSON schema paths stay out of main message')
+  try {
+    const mainText = textWithoutDetails(mounted.container)
+    assert.match(mainText, /brief\.notReadyLead/, 'not-ready surface shows humanized business lead')
+    assert.match(mainText, /brief\.missingBrief/, 'maps brief to business copy')
+    assert.match(mainText, /brief\.missingCriteria/, 'maps criteria to business copy')
+    assert.match(mainText, /brief\.missingChange/, 'maps change[0].effect_kind to business copy')
+    assert.doesNotMatch(mainText, /change\[0\]\.effect_kind|gaps\[0\]\.route_kind|source_basis_digest/, 'raw JSON schema paths stay out of main message')
 
-  const fullText = textOf(tree)
-  assert.match(fullText, /brief\.techMissing/, 'technical disclosure carries label')
-  assert.match(fullText, /change\[0\]\.effect_kind/, 'raw schema paths stay inspectable inside technical disclosure')
+    const fullText = domText(mounted.container)
+    assert.match(fullText, /brief\.techMissing/, 'technical disclosure carries label')
+    assert.match(fullText, /change\[0\]\.effect_kind/, 'raw schema paths stay inspectable inside technical disclosure')
 
-  const cta = findElement(tree, n => n.type === 'button' && textOf(n).includes('brief.askInChat'))
-  assert.ok(cta, 'renders draft CTA when inputActions.setDraft is provided')
-  cta.props?.onClick?.()
-  assert.deepEqual(drafts, ['brief.notReadyDraft'], 'clicking CTA only sets localized draft without sending')
-  assert.deepEqual(views, [{ view: 'chat', arg: '' }], 'clicking CTA switches back to chat view when openView is present')
+    const cta = [...mounted.container.querySelectorAll('button')].find(btn => (btn.textContent ?? '').includes('brief.askInChat'))
+    assert.ok(cta, 'renders draft CTA when inputActions.setDraft is provided')
+    await React.act(async () => { cta.click() })
+    assert.deepEqual(drafts, ['brief.notReadyDraft'], 'clicking CTA only sets localized draft without sending')
+    assert.deepEqual(views, [{ view: 'chat', arg: '' }], 'clicking CTA switches back to chat view when openView is present')
+  } finally {
+    await mounted.unmount()
+  }
 
-  const withoutActions = expandDocTree(b.briefNotReady({ t, p, cwd: '/tmp/case-nr', sessionId: 'session-nr' }))
+  const withoutActions = renderDom(b.briefNotReady({ t, p, cwd: '/tmp/case-nr', sessionId: 'session-nr' }))
   assert.equal(
-    findElement(withoutActions, n => n.type === 'button' && textOf(n).includes('brief.askInChat')),
+    [...withoutActions.querySelectorAll('button')].find(btn => (btn.textContent ?? '').includes('brief.askInChat')) ?? null,
     null,
     'omits draft CTA when inputActions is absent',
   )
@@ -900,7 +859,11 @@ test('BUG-560: ProcessTab surfaces detail.loading Skeleton and detail.error proc
   const { resetStore } = await import('../../packages/bizsim-pack/src/client/contract/store.ts')
   const { ProcessTab } = await import('../../packages/bizsim-pack/src/client/process/process.tsx')
   const prevFetch = globalThis.fetch
-  const runtime = hooksRuntime()
+  const prevAct: unknown = Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT')
+  Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
   resetStore()
   const procSlot: { resolve?: (res: Response) => void } = {}
   globalThis.fetch = async (url: string | URL | Request): Promise<Response> => {
@@ -917,21 +880,21 @@ test('BUG-560: ProcessTab surfaces detail.loading Skeleton and detail.error proc
   }
   try {
     const props = { sessionId: 's-nr', cwd: '/ws', t }
-    const loadingTree = expandDocTree(await settle(runtime, ProcessTab, props))
-    assert.ok(
-      findElement(loadingTree, n => typeof n.props?.className === 'string' && n.props.className.includes('bsim-skeleton')),
-      'not_ready case while detail=process loading must show Skeleton',
-    )
-    assert.doesNotMatch(textOf(loadingTree), /brief\.notReady/, 'must not mask detail.loading with brief.notReady')
+    await React.act(async () => { root.render(React.createElement(ProcessTab, props)) })
+    await vi.waitFor(() => { assert.ok(container.querySelector('.bsim-skeleton')) })
+    assert.doesNotMatch(container.textContent ?? '', /brief\.notReady/, 'must not mask detail.loading with brief.notReady')
 
-    assert.ok(procSlot.resolve)
-    procSlot.resolve(new Response(JSON.stringify({ error: 'boom' }), { status: 500, headers: { 'content-type': 'application/json' } }))
-    const errTree = expandDocTree(await settle(runtime, ProcessTab, props))
-    assert.match(textOf(errTree), /process\.error/, 'not_ready case when detail=process fails 500 must render process.error')
-    assert.doesNotMatch(textOf(errTree), /brief\.notReady/, 'must not swallow process fetch failure into brief.notReady')
+    await vi.waitFor(() => { assert.ok(procSlot.resolve) })
+    await React.act(async () => {
+      procSlot.resolve!(new Response(JSON.stringify({ error: 'boom' }), { status: 500, headers: { 'content-type': 'application/json' } }))
+    })
+    await vi.waitFor(() => { assert.match(container.textContent ?? '', /process\.error/) })
+    assert.doesNotMatch(container.textContent ?? '', /brief\.notReady/, 'must not swallow process fetch failure into brief.notReady')
   } finally {
+    await React.act(async () => { root.unmount() })
+    container.remove()
+    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', prevAct)
     globalThis.fetch = prevFetch
-    runtime.dispose()
     resetStore()
   }
 })
@@ -951,7 +914,7 @@ test('not-ready brief with a pending frame_run HITL names the decision and its o
     },
     final: { exists: false },
   }
-  const rendered = textOf(expandDocTree(briefNotReady({ t, p, cwd: '/ws', sessionId: 's-h0' })))
+  const rendered = renderText(briefNotReady({ t, p, cwd: '/ws', sessionId: 's-h0' }))
   assert.match(rendered, /\bframe_run\b|hitl\.frame_run/, 'not-ready brief must name pending HITL type')
   assert.match(rendered, /Confirm framing and runway objective\?/, 'not-ready brief must name the pending HITL question')
   assert.match(rendered, /\bconfirm\b|hitl\.option\.confirm/, 'not-ready brief must render pending HITL protocol options')
@@ -983,8 +946,8 @@ test('a pending candidate_disposition renders adopt/revise/alternative/reject wi
     final: { exists: false },
     errors: [],
   }
-  const decTxt = textOf(expandDocTree(decisionDocument({ t, p, studio: {}, cwd: '/ws' })))
-  const briefTxt = textOf(expandDocTree(briefDocument({ t, p, cwd: '/ws', sessionId: null })))
+  const decTxt = renderText(decisionDocument({ t, p, studio: {}, cwd: '/ws' }))
+  const briefTxt = renderText(briefDocument({ t, p, cwd: '/ws', sessionId: null }))
   for (const opt of ['adopt', 'revise', 'alternative', 'reject']) {
     assert.match(decTxt, new RegExp(`\\b${opt}\\b`), `DecisionView H2 must include ${opt}`)
   }
@@ -1021,7 +984,7 @@ test('a pending review_route only renders recordable protocol options', async ()
     final: { exists: false },
     errors: [],
   }
-  const decTxt = textOf(expandDocTree(decisionDocument({ t, p, studio: {}, cwd: '/ws' })))
+  const decTxt = renderText(decisionDocument({ t, p, studio: {}, cwd: '/ws' }))
   assert.match(decTxt, /Finalize direct/, 'legal H1 option finalize kept')
   assert.match(decTxt, /Explore candidates/, 'legal H1 option candidates kept')
   assert.match(decTxt, /\bstop\b|hitl\.option\.stop/, 'missing legal H1 option stop added')
@@ -1052,10 +1015,8 @@ test('the Decision view and the Brief render the same pending HITL cue', async (
     final: { exists: false },
     errors: [],
   }
-  const briefTree = expandDocTree(briefDocument({ t, p, cwd: '/ws', sessionId: null }))
-  const decTree = expandDocTree(decisionDocument({ t, p, studio: {}, cwd: '/ws' }))
-  const briefTxt = textOf(briefTree)
-  const decTxt = textOf(decTree)
+  const briefTxt = renderText(briefDocument({ t, p, cwd: '/ws', sessionId: null }))
+  const decTxt = renderText(decisionDocument({ t, p, studio: {}, cwd: '/ws' }))
   assert.match(briefTxt, /\breview_route\b|hitl\.review_route/)
   assert.match(decTxt, /\breview_route\b|hitl\.review_route/, 'DecisionView must render the same pending HITL tag as Brief')
   assert.match(decTxt, /brief\.hitlFocus/, 'DecisionView must render the same HITL focus cue as Brief')
@@ -1139,12 +1100,12 @@ test('direct-lane PEV pass never renders validated-skipped without a candidate-l
     assert.equal(validated.stage, 'na')
     assert.equal(validated.summary?.key, 'validatedDirectOnly')
     const tZh: Translator = key => ZH[key] ?? key
-    const rendered = textOf(expandDocTree(processDocument({
+    const rendered = renderText(processDocument({
       t: tZh,
       p: toClientProjection(buildProjection(runDir)),
       d: toClientProcessDetail(detail),
       cwd: runDir,
-    })))
+    }))
     assert.doesNotMatch(rendered, /未走验证流程/, 'Chinese process page must not claim validation was skipped when direct PEV-A passed')
 
     // A direct-lane PEV fail must NOT falsely claim direct PEV-A completed.
@@ -1167,15 +1128,15 @@ test('a major open PEV condition renders in Brief and Process', async () => {
       conditions: [{ id: 'COND-1', severity: 'major', status: 'open', text: 'Cap churn below 4% during Q1 pilot' }],
     },
   }
-  const briefTxt = textOf(expandDocTree(briefDocument({ t, p: condProj, cwd: '/ws', sessionId: null })))
-  const procTxt = textOf(expandDocTree(processDocument({ t, p: condProj, d: process, cwd: '/ws' })))
+  const briefTxt = renderText(briefDocument({ t, p: condProj, cwd: '/ws', sessionId: null }))
+  const procTxt = renderText(processDocument({ t, p: condProj, d: process, cwd: '/ws' }))
   assert.match(briefTxt, /COND-1.*Cap churn below 4% during Q1 pilot/, 'Brief must render non-empty PEV validation conditions')
   assert.match(procTxt, /COND-1.*Cap churn below 4% during Q1 pilot/, 'Process must render non-empty PEV validation conditions')
 
   // When PEV iteration is absent, Process renders ValidationConditions under one Section heading without duplicating the title.
   const { ZH } = await import('../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts')
   const tZh: Translator = k => ZH[k] ?? k
-  const noPevProc = expandDocTree(processDocument({
+  const noPevTxt = renderText(processDocument({
     t: tZh,
     p: {
       ...projection,
@@ -1201,7 +1162,6 @@ test('a major open PEV condition renders in Brief and Process', async () => {
     },
     cwd: '/ws',
   }))
-  const noPevTxt = textOf(noPevProc)
   assert.equal(noPevTxt.split('验证前置条件').length - 1, 1, 'Process must not duplicate Validation conditions heading when pev.iteration is absent')
   assert.match(noPevTxt, /未满足/, 'zh UI translates unsatisfied condition status')
   assert.match(noPevTxt, /已满足/, 'zh UI translates satisfied condition status')
@@ -1209,7 +1169,7 @@ test('a major open PEV condition renders in Brief and Process', async () => {
   // Falsy or empty condition lists omit the empty Section/conditions wrapper cleanly.
   const nullConds: ValidationCondition[] = []
   withRawProp(nullConds, '0', null)
-  const emptyProcTxt = textOf(expandDocTree(processDocument({
+  const emptyProcTxt = renderText(processDocument({
     t,
     p: { ...projection, process: { steps: [{ id: 'intake', state: 'done' }], conditions: nullConds } },
     d: {
@@ -1225,28 +1185,27 @@ test('a major open PEV condition renders in Brief and Process', async () => {
       ),
     },
     cwd: '/ws',
-  })))
+  }))
   assert.doesNotMatch(emptyProcTxt, /process\.conditions/, 'empty/null conditions must not render an empty Section')
 })
 
 test('process detail errors render a degraded banner naming the artifact', async () => {
   const { processDocument } = await import('../../packages/bizsim-pack/src/client/process/process.tsx')
-  const tree = expandDocTree(processDocument({
+  const text = renderText(processDocument({
     t,
     p: projection,
     d: { ...process, errors: ['deliverables/FINAL.md: symlink escapes run directory'] },
     cwd: '/ws',
   }))
-  const text = textOf(tree)
   assert.match(text, /process\.degraded/, 'Process view must show degraded banner when d.errors is non-empty')
   assert.match(text, /deliverables\/FINAL\.md/, 'Process error banner must name the unreadable artifact')
 
-  const cleanText = textOf(expandDocTree(processDocument({
+  const cleanText = renderText(processDocument({
     t,
     p: projection,
     d: { ...process, errors: [] },
     cwd: '/ws',
-  })))
+  }))
   assert.doesNotMatch(cleanText, /process\.degraded/, 'Healthy process view omits degraded banner when errors is empty')
 })
 
@@ -1286,12 +1245,12 @@ test('human_review_needed without a protocol HITL is grouped as needing the huma
     assert.equal(groupCases([{ workspace: { workspaceId: 'w1', title: 'WS', path: ws }, row: { ...row, pending: undefined, phase: 'closed', status: 'closed_unpublished' } }], null).needsYou.length, 0)
     assert.equal(groupCases([{ workspace: { workspaceId: 'w1', title: 'WS', path: ws }, row: { ...row, pending: undefined, status: 'superseded' } }], null).needsYou.length, 0)
     assert.equal(groupCases([{ workspace: { workspaceId: 'w1', title: 'WS', path: ws }, row: { ...row, pending: undefined, phase: 'framed', status: 'draft_by_agent' } }], null).needsYou.length, 0)
-    const cardTxt = textOf(expandDocTree(CaseCard({
+    const cardTxt = renderText(React.createElement(CaseCard, {
       t: k => EN[k] ?? k,
       workspace: { workspaceId: 'w1', title: 'WS' },
       row,
       open: () => {},
-    })))
+    }))
     assert.match(cardTxt, /Needs human review/, 'CaseCard must badge human_review_needed cleanly')
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
@@ -1326,7 +1285,7 @@ test('UX v8 (3/3): Process omits duplicated gaps/trigger and localizes subagent 
   }
 
   // Process omits duplicated gaps & trigger and localizes subagent role
-  const pTree = expandDocTree(processDocument({
+  const pDom = renderDom(processDocument({
     t: tZh,
     p,
     d,
@@ -1335,26 +1294,24 @@ test('UX v8 (3/3): Process omits duplicated gaps/trigger and localizes subagent 
     openDocument: () => true,
     openResource: () => true,
   }))
-  const pVisible = sharedTextOf(pTree, { separator: ' ', props: false })
+  const pVisible = domText(pDom)
   assert.doesNotMatch(pVisible, /UNIQUE_GAP_XYZ/, 'Process must not duplicate Brief gaps')
   assert.doesNotMatch(pVisible, /REOPEN_UNIQUE_TRIGGER_XYZ/, 'Process must not duplicate Brief trigger')
   assert.match(pVisible, /查看完整推理过程 \(红队质疑官\)/, 'Process localizes subagent role name')
   assert.doesNotMatch(pVisible, /\(critic\)/, 'raw English subagent role must not leak in zh')
   assert.match(pVisible, /证据依据/, 'EvidenceFooter displays localized basis doc label')
   assert.match(pVisible, /情景测算/, 'EvidenceFooter displays localized scenarios doc label')
-  const basisBtn = findElement(pTree, n => n.props?.title === 'basis/BASIS.md')
-  assert.ok(basisBtn, 'EvidenceFooter preserves basis/BASIS.md on title tooltip')
-  const finalLink = findElement(pTree, n => n.type === 'a' && n.props?.title === 'deliverables/FINAL.md')
-  assert.ok(finalLink, 'FinalLink preserves deliverables/FINAL.md on title tooltip')
+  assert.ok(pDom.querySelector('[title="basis/BASIS.md"]'), 'EvidenceFooter preserves basis/BASIS.md on title tooltip')
+  assert.ok(pDom.querySelector('a[title="deliverables/FINAL.md"]'), 'FinalLink preserves deliverables/FINAL.md on title tooltip')
 
   // Brief shows read-only HITL return-to-chat cue on active session, omits on readonly viewer
-  const bActiveZh = expandDocTree(briefDocument({ t: tZh, p, cwd: '/ws/runs/case-u8', sessionId: 'sess-u8', readonly: false }))
-  const bActiveEn = expandDocTree(briefDocument({ t: tEn, p, cwd: '/ws/runs/case-u8', sessionId: 'sess-u8', readonly: false }))
-  assert.match(sharedTextOf(bActiveZh, { separator: ' ', props: false }), /请回到左侧对话区拍板/)
-  assert.match(sharedTextOf(bActiveEn, { separator: ' ', props: false }), /Return to chat on the left to decide/)
+  const bActiveZh = renderText(briefDocument({ t: tZh, p, cwd: '/ws/runs/case-u8', sessionId: 'sess-u8', readonly: false }))
+  const bActiveEn = renderText(briefDocument({ t: tEn, p, cwd: '/ws/runs/case-u8', sessionId: 'sess-u8', readonly: false }))
+  assert.match(bActiveZh, /请回到左侧对话区拍板/)
+  assert.match(bActiveEn, /Return to chat on the left to decide/)
 
-  const bReadonlyZh = expandDocTree(briefDocument({ t: tZh, p, cwd: '/ws/runs/case-u8', sessionId: 'sess-u8', readonly: true }))
-  assert.doesNotMatch(sharedTextOf(bReadonlyZh, { separator: ' ', props: false }), /请回到左侧对话区拍板/)
+  const bReadonlyZh = renderText(briefDocument({ t: tZh, p, cwd: '/ws/runs/case-u8', sessionId: 'sess-u8', readonly: true }))
+  assert.doesNotMatch(bReadonlyZh, /请回到左侧对话区拍板/)
 })
 
 test('FullLifecycleDossier renders TrustProofStrip, neutral specimen status, plain-language decision ledger, and adjacent red lines', async () => {
@@ -1385,28 +1342,28 @@ test('FullLifecycleDossier renders TrustProofStrip, neutral specimen status, pla
       instrument: { not_done: '未计入开业爬坡与多期现金流' },
     },
   }
-  const tree = expandDocTree(decisionDocument({ t: tZh, p: specimenProj, cwd: '/ws', sessionId: 's-spec' }))
-  const strip = findElement(tree, n => n.props?.['data-trust-proof-strip'] === 'true')
+  const dom = renderDom(decisionDocument({ t: tZh, p: specimenProj, cwd: '/ws', sessionId: 's-spec' }))
+  const strip = dom.querySelector('[data-trust-proof-strip="true"]')
   assert.ok(strip, 'decision desk renders single-row TrustProofStrip')
-  const stripText = sharedTextOf(strip, { separator: ' ', props: false })
+  const stripText = domText(strip)
   assert.match(stripText, /静态内置示例/)
   for (const id of ['panel_pev', 'ledger'] as const) {
-    const pill = findElement(strip, n => n.props?.['data-trust-proof'] === id)
+    const pill = strip.querySelector(`[data-trust-proof="${id}"]`)
     assert.ok(pill, `${id} trust pill renders`)
-    const pillMarkup = JSON.stringify(pill)
+    const pillMarkup = pill.outerHTML
     assert.match(pillMarkup, /bsim-tag--neutral/, `${id} stays neutral on offline specimen`)
     assert.doesNotMatch(pillMarkup, /bsim-tag--warn|bsim-tag--danger/, `${id} never warns on offline specimen`)
   }
 
-  const decisionSec = findElement(tree, n => n.props?.['data-dossier-section'] === 'decision')
+  const decisionSec = dom.querySelector('[data-dossier-section="decision"]')
   assert.ok(decisionSec, 'decision section renders')
-  const decisionVisible = sharedTextOf(decisionSec, { separator: ' ', props: false })
+  const decisionVisible = domText(decisionSec)
   assert.match(decisionVisible, /立项确认/)
   assert.match(decisionVisible, /已确认/)
   assert.doesNotMatch(decisionVisible, /frame_run|confirm · confirmed/)
   assert.match(decisionVisible, /未计入开业爬坡与多期现金流/)
   assert.match(decisionVisible, /禁止采纳/)
-  const decBadge = findElement(decisionSec, n => typeof n.props?.title === 'string' && n.props.title.includes('call_h0'))
+  const decBadge = decisionSec.querySelector('[title*="call_h0"]')
   assert.ok(decBadge, 'call_id stays tucked into tooltip title')
 })
 

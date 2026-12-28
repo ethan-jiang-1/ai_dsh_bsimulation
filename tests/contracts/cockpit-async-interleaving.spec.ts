@@ -1,5 +1,7 @@
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
+import * as React from 'react'
+import { createRoot } from 'react-dom/client'
 import { createGeneration, begin, isCurrent, bump } from '../../packages/bizsim-pack/src/client/contract/async-guard.ts'
 import { entry, getCachedProjection, load, markAutoOpenedSession, resetStore, store, useCases, useProcess, useProjection } from '../../packages/bizsim-pack/src/client/contract/store.ts'
 import { loadSettings, resetSettings, saveSettings, settingsEntry, subscribeSettings, syncSettingsLocale } from '../../packages/bizsim-pack/src/client/contract/settings.ts'
@@ -8,7 +10,27 @@ import { openCase } from '../../packages/bizsim-pack/src/client/contract/actions
 import type { ClientPluginContext, WorkspacesService } from '../../packages/bizsim-pack/src/client/contract/types.ts'
 import { QuickstartDock, resetQuickstartState } from '../../packages/bizsim-pack/src/client/intake/quickstart.tsx'
 import { setOptionalRemote, type RemoteAgentPresetsLike } from '../../packages/bizsim-pack/src/client/contract/intake-actions.tsx'
-import { hooksRuntime, settle } from '../helpers/client-hooks.ts'
+
+async function mountReal<P extends object>(Component: React.ComponentType<P>, props: P) {
+  const prevAct: unknown = Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT')
+  Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  const render = async (nextProps: P = props): Promise<void> => {
+    await React.act(async () => { root.render(React.createElement(Component, nextProps)) })
+  }
+  await render(props)
+  return {
+    container,
+    render,
+    unmount: async () => {
+      await React.act(async () => { root.unmount() })
+      container.remove()
+      Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', prevAct)
+    },
+  }
+}
 
 interface Deferred<T> {
   promise: Promise<T>
@@ -69,7 +91,6 @@ test('the projection store keeps the newest of two out-of-order responses', asyn
 })
 
 test('useProjection keeps the last good data when a refresh fails', async () => {
-  const runtime = hooksRuntime()
   resetStore()
   let captured: ReturnType<typeof useProjection> | undefined
   function Component(): null {
@@ -78,32 +99,22 @@ test('useProjection keeps the last good data when a refresh fails', async () => 
   }
   const previous = globalThis.fetch
   globalThis.fetch = async (): Promise<Response> => ok({ run: { id: 'p1' } })
-  await settle(runtime, Component, {})
-  assert.equal(captured?.data?.run?.id, 'p1')
-  globalThis.fetch = async (): Promise<Response> => ok({ error: 'boom', code: 'error' }, 500)
-  captured?.reload?.()
-  await flush()
-  await settle(runtime, Component, {})
-  assert.equal(captured?.error, 'boom')
-  assert.equal(captured?.data?.run?.id, 'p1', 'a failed refresh blanked the projection')
-  globalThis.fetch = previous
-  runtime.dispose()
+  const view = await mountReal(Component, {})
+  try {
+    await vi.waitFor(() => { assert.equal(captured?.data?.run?.id, 'p1') })
+    globalThis.fetch = async (): Promise<Response> => ok({ error: 'boom', code: 'error' }, 500)
+    await React.act(async () => { captured?.reload?.() })
+    await vi.waitFor(() => { assert.equal(captured?.error, 'boom') })
+    assert.equal(captured?.data?.run?.id, 'p1', 'a failed refresh blanked the projection')
+  } finally {
+    await view.unmount()
+    globalThis.fetch = previous
+  }
 })
 
 test('useProcess keeps the newest response and the last good data on a late failure', async () => {
-  const runtime = hooksRuntime()
   resetStore()
   let captured: ReturnType<typeof useProcess> | undefined
-  const handlers: { focus?: (() => void) | undefined } = {}
-  const prevWinDesc = Object.getOwnPropertyDescriptor(globalThis, 'window')
-  Object.defineProperty(globalThis, 'window', {
-    configurable: true,
-    writable: true,
-    value: {
-      addEventListener: (name: string, handler: () => void) => { if (name === 'focus') handlers.focus = handler },
-      removeEventListener: () => {},
-    },
-  })
   const previous = globalThis.fetch
   const calls: Deferred<Response>[] = []
   globalThis.fetch = (): Promise<Response> => {
@@ -115,39 +126,31 @@ test('useProcess keeps the newest response and the last good data on a late fail
     captured = useProcess('/ws')
     return null
   }
+  const view = await mountReal(Component, {})
   try {
-    await settle(runtime, Component, {})
-    assert.equal(calls.length, 1, 'useProcess fetches once on mount')
-    assert.ok(handlers.focus)
-    handlers.focus()
-    handlers.focus()
+    await vi.waitFor(() => { assert.equal(calls.length, 1) })
+    await React.act(async () => {
+      window.dispatchEvent(new Event('focus'))
+      window.dispatchEvent(new Event('focus'))
+    })
     assert.equal(calls.length, 3)
-    calls[2]!.resolve(ok({ phases: ['new'] }))
-    await flush()
-    calls[1]!.resolve(ok({ phases: ['older'] }))
-    await flush()
-    calls[0]!.resolve(ok({ phases: ['oldest'] }))
-    await flush()
-    await settle(runtime, Component, {})
-    assert.deepEqual(captured?.data?.phases, ['new'], 'a stale useProcess response overwrote the newer one')
+    await React.act(async () => { calls[2]!.resolve(ok({ phases: ['new'] })); await flush() })
+    await React.act(async () => { calls[1]!.resolve(ok({ phases: ['older'] })); await flush() })
+    await React.act(async () => { calls[0]!.resolve(ok({ phases: ['oldest'] })); await flush() })
+    await vi.waitFor(() => { assert.deepEqual(captured?.data?.phases, ['new']) })
 
-    handlers.focus()
+    await React.act(async () => { window.dispatchEvent(new Event('focus')) })
     const failing = calls[calls.length - 1]!
-    failing.resolve(ok({}, 500))
-    await flush()
-    await settle(runtime, Component, {})
+    await React.act(async () => { failing.resolve(ok({}, 500)); await flush() })
+    await vi.waitFor(() => { assert.match(captured?.error ?? '', /process HTTP 500/) })
     assert.deepEqual(captured?.data?.phases, ['new'], 'a failed useProcess refresh blanked the last good data')
-    assert.match(captured?.error ?? '', /process HTTP 500/)
   } finally {
+    await view.unmount()
     globalThis.fetch = previous
-    if (prevWinDesc) Object.defineProperty(globalThis, 'window', prevWinDesc)
-    else Reflect.deleteProperty(globalThis, 'window')
-    runtime.dispose()
   }
 })
 
 test('useCases keeps the last good rows on a failed refresh', async () => {
-  const runtime = hooksRuntime()
   let captured: ReturnType<typeof useCases> | undefined
   const workspaces: WorkspacesService = {
     list: {
@@ -161,14 +164,17 @@ test('useCases keeps the last good rows on a failed refresh', async () => {
     captured = useCases(props.workspaces, props.refresh)
     return null
   }
-  await settle(runtime, Component, { workspaces, refresh: 0 })
-  assert.equal(captured?.view.rows.length, 1)
-  globalThis.fetch = async (): Promise<Response> => ok({}, 500)
-  await settle(runtime, Component, { workspaces, refresh: 1 })
-  assert.equal(captured?.view.rows.length, 1, 'a failed refresh blanked the cases rows')
-  assert.equal(captured?.view.error, 'cases HTTP 500')
-  globalThis.fetch = previous
-  runtime.dispose()
+  const view = await mountReal(Component, { workspaces, refresh: 0 })
+  try {
+    await vi.waitFor(() => { assert.equal(captured?.view.rows.length, 1) })
+    globalThis.fetch = async (): Promise<Response> => ok({}, 500)
+    await view.render({ workspaces, refresh: 1 })
+    await vi.waitFor(() => { assert.equal(captured?.view.error, 'cases HTTP 500') })
+    assert.equal(captured?.view.rows.length, 1, 'a failed refresh blanked the cases rows')
+  } finally {
+    await view.unmount()
+    globalThis.fetch = previous
+  }
 })
 
 test('resetSettings drops an in-flight load that a reset cleared', async () => {
@@ -193,7 +199,6 @@ test('resetSettings drops an in-flight load that a reset cleared', async () => {
 })
 
 test('Brief unbound session does not repoll POST /bizsim/cases on repeated 2s projection polls', async () => {
-  const runtime = hooksRuntime()
   resetStore()
   const previous = globalThis.fetch
   let projCount = 0
@@ -210,31 +215,26 @@ test('Brief unbound session does not repoll POST /bizsim/cases on repeated 2s pr
     }
     return ok({})
   }
+  const props: BriefProps = {
+    t: (k: string) => k,
+    sessionId: 'sess-unbound',
+    useSessions: selector => selector({ byId: { 'sess-unbound': { cwd: '/ws' } } }),
+  }
+  const view1 = await mountReal(Brief, props)
   try {
-    const props: BriefProps = {
-      t: (k: string) => k,
-      sessionId: 'sess-unbound',
-      useSessions: selector => selector({ byId: { 'sess-unbound': { cwd: '/ws' } } }),
-    }
-    await settle(runtime, Brief, props)
-    assert.equal(projCount, 1)
-    assert.equal(casesCount, 1, 'unbound Brief probes /bizsim/cases once on initial no-case transition')
-
+    await vi.waitFor(() => { assert.equal(projCount, 1); assert.equal(casesCount, 1) })
     for (let i = 0; i < 3; i += 1) {
-      load('session:sess-unbound')
-      await flush()
-      await settle(runtime, Brief, props)
+      await React.act(async () => { load('session:sess-unbound'); await flush() })
     }
     assert.equal(projCount, 4, 'four projection polls completed')
     assert.equal(casesCount, 1, 'repeated no-run projection polls must not trigger repeated POST /bizsim/cases scans')
   } finally {
+    await view1.unmount()
     globalThis.fetch = previous
-    runtime.dispose()
     resetStore()
   }
 
   // Unmounting while POST /bizsim/session/enter is in flight must not reload stale projection.
-  const rt2 = hooksRuntime()
   resetStore()
   const enterSlot = deferred()
   let staleReloads = 0
@@ -252,15 +252,16 @@ test('Brief unbound session does not repoll POST /bizsim/cases on repeated 2s pr
     if (target === 'bizsim/session/enter') return enterSlot.promise
     return Promise.resolve(ok({}))
   }
+  const props2: BriefProps = {
+    t: (k: string) => k,
+    sessionId: 'sess-unmount',
+    useSessions: selector => selector({ byId: { 'sess-unmount': { cwd: '/ws' } } }),
+  }
+  const view2 = await mountReal(Brief, props2)
   try {
-    const props2: BriefProps = {
-      t: (k: string) => k,
-      sessionId: 'sess-unmount',
-      useSessions: selector => selector({ byId: { 'sess-unmount': { cwd: '/ws' } } }),
-    }
-    await settle(rt2, Brief, props2)
+    await vi.waitFor(() => { assert.ok(staleReloads >= 1) })
     const loadsBeforeUnmount = staleReloads
-    rt2.dispose()
+    await view2.unmount()
     resetStore()
     enterSlot.resolve(ok({}))
     await flush()
@@ -269,7 +270,6 @@ test('Brief unbound session does not repoll POST /bizsim/cases on repeated 2s pr
     assert.equal(store['session:sess-unmount'], undefined, 'reset store must not be repopulated by stale session/enter reload')
   } finally {
     globalThis.fetch = previous
-    rt2.dispose()
     resetStore()
   }
 })
@@ -431,7 +431,6 @@ test('openCase pending sidebarRight.mounted auto-open cleans up on resetStore an
 })
 
 test('useCases and QuickstartDock readHostDefaultPreset drop in-flight responses settled after reset', async () => {
-  const runtime = hooksRuntime()
   resetStore()
   const previous = globalThis.fetch
   const casesSlot = deferred()
@@ -447,19 +446,22 @@ test('useCases and QuickstartDock readHostDefaultPreset drop in-flight responses
     captured = useCases(props.workspaces, props.refresh)
     return null
   }
+  const casesView = await mountReal(CasesHost, { workspaces, refresh: 0 })
+  let dockView: { container: HTMLDivElement; unmount: () => Promise<void> } | null = null
   try {
-    runtime.render(CasesHost, { workspaces, refresh: 0 })
     await flush()
     resetStore()
-    casesSlot.resolve(ok({
-      cases: [{
-        path: '/ws',
-        isWorkspace: true,
-        runs: [{ path: '/ws/runs/case-ghost', isRun: true, slug: 'case-ghost', sessionId: 'sess-ghost', ready: 'ready', pending: null }],
-      }],
-    }))
-    await flush()
-    await flush()
+    await React.act(async () => {
+      casesSlot.resolve(ok({
+        cases: [{
+          path: '/ws',
+          isWorkspace: true,
+          runs: [{ path: '/ws/runs/case-ghost', isRun: true, slug: 'case-ghost', sessionId: 'sess-ghost', ready: 'ready', pending: null }],
+        }],
+      }))
+      await flush()
+      await flush()
+    })
     assert.equal(getCachedProjection('sess-ghost'), null, 'in-flight useCases response settled after resetStore must not repopulate passiveBySession')
     assert.equal(captured?.view.rows.length, 0, 'in-flight useCases response settled after resetStore must not update view rows')
 
@@ -477,17 +479,19 @@ test('useCases and QuickstartDock readHostDefaultPreset drop in-flight responses
     const nonLeadRemote: RemoteAgentPresetsLike = {
       agentPresets: { list: async () => ({ ok: true, value: { presets: [{ id: 'other', isDefault: true }] } }) },
     }
-    const tree = runtime.render(QuickstartDock, {
+    dockView = await mountReal(QuickstartDock, {
       t: (k: string) => k,
       sessionId: 'sess-new',
       session: { id: 'sess-new', blank: true, cwd: '/ws' },
       remote: nonLeadRemote,
       inputActions: { setDraft: () => {} },
     })
-    assert.equal(tree, null, 'stale lead agentPresets response settled after resetQuickstartState must not poison resolvedHostDefaultPreset')
+    assert.ok(dockView)
+    assert.equal(dockView.container.innerHTML, '', 'stale lead agentPresets response settled after resetQuickstartState must not poison resolvedHostDefaultPreset')
   } finally {
+    await dockView?.unmount()
+    await casesView.unmount()
     globalThis.fetch = previous
-    runtime.dispose()
     resetStore()
   }
 })

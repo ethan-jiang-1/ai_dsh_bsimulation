@@ -10,9 +10,9 @@
 |---|---|---|
 | `analyst` | 2821 | `domain-analysis` |
 | `critic` | 2844 | `red-team` |
-| `lead` | 5959 | `basis`, `candidate`, `deliver`, `intake`, `multi-period-cashflow`, `simulate`, `start`, `synthesize` |
+| `lead` | 5793 | `basis`, `candidate`, `deliver`, `intake`, `multi-period-cashflow`, `simulate`, `start`, `synthesize` |
 | `panelist` | 2351 | `panel-review` |
-| `validator` | 2466 | `pev-validate` |
+| `validator` | 2508 | `pev-validate` |
 
 ## Closed Formulas (`packages/bizsim-pack/src/shared/what-if.ts`)
 

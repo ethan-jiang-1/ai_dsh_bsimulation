@@ -224,7 +224,7 @@ export function scheduleLocaleRetry(current: SettingsCacheRecord | null | undefi
   current.localeRetryTimer = setTimeout(() => {
     current.localeRetryTimer = null
     if (generation === settingsGeneration.value && current.localeWanted === locale && current.listeners.length > 0) {
-      syncSettingsLocale(current.workspace, locale)
+      syncSettingsLocale(current.workspace, locale, { fromRetry: true })
     }
   }, 500 * current.localeRetryCount)
   unrefTimer(current.localeRetryTimer)
@@ -448,7 +448,11 @@ export function useSettings(workspace?: string | null): SettingsViewState {
   return view
 }
 
-export function syncSettingsLocale(workspace: string | null | undefined, locale: string): void {
+export function syncSettingsLocale(
+  workspace: string | null | undefined,
+  locale: string,
+  options?: { readonly fromRetry?: boolean },
+): void {
   const current = settingsEntry(workspace)
   if (!current || current.listeners.length === 0) return
   if (current.localeWanted !== locale) {
@@ -459,6 +463,8 @@ export function syncSettingsLocale(workspace: string | null | undefined, locale:
       notifySettings(current)
     }
     clearLocaleRetry(current)
+  } else if (!options?.fromRetry && (current.localeError === locale || current.localeRetryTimer !== null)) {
+    return
   }
   if (current.localeSyncing || current.saving || !current.persisted) return
   const next = settingsLocalePatch(settingsForSave(current.persisted, current.persisted), locale)

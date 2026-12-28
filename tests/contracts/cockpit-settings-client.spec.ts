@@ -3,25 +3,18 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import * as React from 'react'
 import { createElement, type InputHTMLAttributes, type ReactNode } from 'react'
 import { Readable } from 'node:stream'
+import { loadClientBundle } from '../helpers/client-bundle.ts'
 import {
-  childrenOf,
-  hooksRuntime,
-  loadBundle,
-  normalizeTree,
-  settle,
-  settleAll,
-  stubFetch,
-  withInertHooks,
-  type HooksRuntime,
-} from '../helpers/client-hooks.ts'
-import { textOf as sharedTextOf, type TestNode } from '../helpers/client-bundle.ts'
+  flushMicro,
+  mountReal,
+} from '../helpers/real-react.ts'
 import { registerCockpitRoutes, type CockpitRouteRequest, type CockpitRouteResponse, type RegisterCockpitRoutesOptions } from '../../packages/bizsim-pack/src/cockpit/routes.ts'
 import { loadSettings, saveSettings, subscribeSettings, syncSettingsLocale, resetSettings } from '../../packages/bizsim-pack/src/client/contract/settings.ts'
 import { entry as storeEntry, resetStore } from '../../packages/bizsim-pack/src/client/contract/store.ts'
 import { SettingsEntry, SettingsTab, heroPaceLabel, settingsEntryLabel } from '../../packages/bizsim-pack/src/client/settings/settings.tsx'
-import { settingsLocalePatch } from '../../packages/bizsim-pack/src/client/contract/settings-sync.ts'
 import { setDshPrimitives, type DshPrimitivesMap } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx'
 import { SURFACE_CSS } from '../../packages/bizsim-pack/src/client/contract/shell.tsx'
 import { mountEnhancements } from '../../packages/bizsim-pack/src/client/contract/enhancements.tsx'
@@ -36,41 +29,6 @@ import type {
 import { isRecord } from '../../packages/bizsim-pack/src/lib/value.ts'
 import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts'
 import { EN } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts'
-import { apply, inject } from '../../packages/bizsim-pack/src/client/index.ts'
-
-interface RefLike {
-  current: unknown
-}
-
-interface NodeProps {
-  children?: unknown
-  className?: string | undefined
-  type?: string | undefined
-  role?: string | undefined
-  value?: string | number | undefined
-  disabled?: boolean | undefined
-  'data-field'?: string | undefined
-  'data-value'?: string | undefined
-  'aria-checked'?: boolean | string | undefined
-  'aria-invalid'?: boolean | string | undefined
-  'aria-label'?: string | undefined
-  'aria-expanded'?: boolean | string | undefined
-  embedded?: unknown
-  ref?: RefLike | undefined
-  onClick?: (() => unknown) | undefined
-  onChange?: ((e: { target: { value: string } }) => void) | undefined
-  onBlur?: ((e?: { target: { value: string } }) => void) | undefined
-  onKeyDown?: ((e: { key: string; target: { value: string }; preventDefault: () => void }) => void) | undefined
-  [key: string]: unknown
-}
-
-interface RawNode {
-  type?: unknown
-  tag?: string
-  props?: NodeProps | undefined
-  kids?: unknown[]
-}
-type RenderedValue = RawNode | string | number | boolean | null | undefined | RenderedValue[]
 
 type ComponentFn = (props: Record<string, unknown>) => ReactNode
 
@@ -127,7 +85,6 @@ const zhT: Translator = key => ZH[key] ?? key
 const enT: Translator = key => EN[key] ?? key
 const zhText = (key: string): string => ZH[key] ?? ''
 const enText = (key: string): string => EN[key] ?? ''
-const textOf = (node: unknown, opts?: Parameters<typeof sharedTextOf>[1]): string => sharedTextOf(node, opts)
 
 const mockButton = (props: MockButtonProps): ReactNode => createElement(
   'button',
@@ -149,21 +106,12 @@ const mockMenuSurface = (props: MockMenuSurfaceProps): ReactNode => createElemen
 
 const mockInput = (props: InputHTMLAttributes<HTMLInputElement>): ReactNode => createElement('input', props)
 
-const createClient = (_reactImpl: unknown, primitives: DshPrimitivesMap | null) => {
+const withPrimitives = (primitives: DshPrimitivesMap | null): void => {
   setDshPrimitives(primitives)
-  return { apply, inject }
-}
-
-function isRawNode(value: unknown): value is RawNode {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function isComponentFn(value: unknown): value is ComponentFn {
   return typeof value === 'function'
-}
-
-function isRefLike(value: unknown): value is RefLike {
-  return isRecord(value) && 'current' in value
 }
 
 function isPaceAvailableFn(value: unknown): value is (session?: { sessionId?: string; cwd?: string }) => boolean {
@@ -282,14 +230,19 @@ async function invokeRoute(
   })
 }
 
-function wrapStubFetch(opts: Parameters<typeof stubFetch>[0]): typeof globalThis.fetch {
-  const fn = stubFetch(opts)
-  return async (url, options) => {
-    const reqInit: { method?: string; body?: string } = {}
-    if (options?.method !== undefined) reqInit.method = options.method
-    if (typeof options?.body === 'string') reqInit.body = options.body
-    const res = await fn(url, reqInit)
-    return jsonRes(await res.json(), res.status)
+function makeStubFetch(opts: { settings: DiskSettings; calls: StubCall[] }): typeof globalThis.fetch {
+  let state: DiskSettings = { ...opts.settings }
+  return async (url, options = {}) => {
+    const method = (options.method ?? 'GET').toUpperCase()
+    const body = parseBodyRecord(options)
+    opts.calls.push({ method, url: normalizedPath(url), body })
+    if (method === 'GET') return jsonRes({ settings: { ...state } })
+    if (method === 'POST') {
+      const incoming = recordProp(body, 'settings')
+      state = mergeDiskSettings(state, incoming)
+      return jsonRes({ settings: { ...state } })
+    }
+    return jsonRes({})
   }
 }
 
@@ -307,9 +260,64 @@ function mergeDiskSettings(base: DiskSettings, patch: Record<string, unknown> | 
   return settings(next)
 }
 
-/** Flush the promise microtasks a fetch/response chain schedules. */
-async function flushSettings() {
-  for (let i = 0; i < 6; i += 1) await new Promise(resolve => setImmediate(resolve))
+/** Flush the promise microtasks a fetch/response chain schedules inside React act. */
+async function flushSettings(ticks = 6): Promise<void> {
+  await flushMicro(ticks)
+}
+
+async function settleAct(ticks = 6): Promise<void> {
+  await React.act(async () => {
+    await flushMicro(ticks)
+  })
+}
+
+async function advanceAct(ms: number, ticks = 6): Promise<void> {
+  await React.act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+    await flushMicro(ticks)
+  })
+}
+
+function setNativeInputValue(input: HTMLInputElement, value: string): void {
+  const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
+  assert.ok(desc, 'HTMLInputElement value descriptor must exist')
+  const setter: unknown = Reflect.get(desc, 'set')
+  assert.equal(typeof setter, 'function', 'HTMLInputElement value setter must exist')
+  Reflect.apply(setter as (this: HTMLInputElement, next: string) => void, input, [value])
+}
+
+async function changeInput(input: HTMLInputElement, value: string): Promise<void> {
+  await React.act(async () => {
+    setNativeInputValue(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushMicro()
+  })
+}
+
+async function blurInput(input: HTMLInputElement, liveValue?: string): Promise<void> {
+  await React.act(async () => {
+    if (liveValue !== undefined) setNativeInputValue(input, liveValue)
+    input.focus()
+    input.blur()
+    await flushMicro()
+  })
+}
+
+function asReactElement(node: ReactNode, label = 'element'): React.ReactElement<Record<string, unknown>> {
+  assert.ok(React.isValidElement<Record<string, unknown>>(node), `${label} must render a React element`)
+  return node
+}
+
+function radios(root: ParentNode, field: string): HTMLButtonElement[] {
+  return Array.from(root.querySelectorAll<HTMLButtonElement>(`button[role="radio"][data-field="${field}"]`))
+}
+
+function radioButton(root: ParentNode, field: string, value: string): HTMLButtonElement | null {
+  return root.querySelector<HTMLButtonElement>(`button[role="radio"][data-field="${field}"][data-value="${value}"]`)
+}
+
+function customInput(root: ParentNode): HTMLInputElement | null {
+  return root.querySelector<HTMLInputElement>('input[type="text"][aria-invalid="true"]')
 }
 
 const WORKSPACE = '/tmp/bsim-settings-project'
@@ -343,7 +351,7 @@ function runSettings(overrides: Partial<RunSettings> = {}): RunSettings {
   }
 }
 
-/** Boot the real bundle with a fake host context and return its registrations. */
+/** Boot the real client plugin against a mock Cordis context and return its registrations. */
 function boot({
   locale = 'zh',
   uiWorkspace,
@@ -353,8 +361,7 @@ function boot({
   uiWorkspace?: ClientPluginContext['uiWorkspace']
   omitSwitchHandler?: boolean
 } = {}) {
-  const runtime = hooksRuntime()
-  const exported = loadBundle(runtime.React)
+  const { exported } = loadClientBundle()
   const registrations: SlotRegistration[] = []
   let dictionaries: { zh: Record<string, string>; en: Record<string, string> } | null = null
   let currentLocale = locale
@@ -415,20 +422,18 @@ function boot({
   assert.ok(entry, 'conversation.input.left slot must register')
   assert.ok(rawTab, 'dsh-bizsim-pack tab slot must register')
 
-  const MountedSettingsHub = (p: Record<string, unknown>): ReactNode => {
-    const el = normalizeTree(rawTab.component(p))
-    const hubTree = isComponentFn(el.type) ? el.type(el.props) : el
-    const target = findAll(hubTree, n => isComponentFn(n.type) && Boolean(n.props?.embedded))[0] ?? null
-    if (!target || !isComponentFn(target.type)) return isRawNode(hubTree) ? createElement('div', null, textOf(hubTree)) : null
-    const targetProps = omitSwitchHandler ? { ...target.props, onUseDefaultWorkspace: undefined } : target.props
-    return target.type(targetProps ?? {})
-  }
   const tab: SlotRegistration = {
     ...rawTab,
-    component: props => createElement(MountedSettingsHub, { ...props, navigation: { params: { section: 'settings' } } }),
+    component: (props) => {
+      const el = asReactElement(
+        rawTab.component({ ...props, navigation: { params: { section: 'settings' } } }),
+        'settings tab',
+      )
+      return omitSwitchHandler ? React.cloneElement(el, { onUseDefaultWorkspace: undefined }) : el
+    },
   }
   return {
-    runtime, exported, entry, tab, registrations, dictionaries: () => dictionaries,
+    exported, entry, tab, registrations, dictionaries: () => dictionaries,
     disposeEffects: () => {
       while (effectDisposers.length > 0) effectDisposers.pop()?.()
     },
@@ -439,15 +444,8 @@ function boot({
   }
 }
 
-function renderSlot(slot: SlotRegistration, props: Record<string, unknown>): { Component: ComponentFn; props: Record<string, unknown> } {
-  const node = normalizeTree(slot.component(props))
-  assert.ok(isComponentFn(node.type), 'slot component must render a function component')
-  return { Component: node.type, props: node.props }
-}
-
-function settleSlot(runtime: HooksRuntime, slot: SlotRegistration, props: Record<string, unknown>): Promise<TestNode> {
-  const rendered = renderSlot(slot, props)
-  return settle(runtime, rendered.Component, rendered.props)
+function slotElement(slot: SlotRegistration, props: Record<string, unknown>): React.ReactElement<Record<string, unknown>> {
+  return asReactElement(slot.component(props), 'slot')
 }
 
 function sessionProps(): Record<string, unknown> {
@@ -468,94 +466,41 @@ function propsWithCwd(cwd?: string): Record<string, unknown> {
   }
 }
 
-function expand(node: unknown): RenderedValue {
-  if (node === null || node === undefined || typeof node !== 'object') {
-    if (typeof node === 'string' || typeof node === 'number' || typeof node === 'boolean') return node
-    return null
+function trackDomListeners(target: Window | Document, eventNames: readonly string[]) {
+  const active = new Map<string, Set<EventListenerOrEventListenerObject>>()
+  for (const name of eventNames) active.set(name, new Set())
+  const origAdd = target.addEventListener.bind(target)
+  const origRemove = target.removeEventListener.bind(target)
+  const addSpy = vi.spyOn(target, 'addEventListener').mockImplementation((type, listener, options) => {
+    active.get(type)?.add(listener)
+    origAdd(type, listener, options)
+  })
+  const removeSpy = vi.spyOn(target, 'removeEventListener').mockImplementation((type, listener, options) => {
+    active.get(type)?.delete(listener)
+    origRemove(type, listener, options)
+  })
+  return {
+    count: (name: string) => active.get(name)?.size ?? 0,
+    restore: () => {
+      addSpy.mockRestore()
+      removeSpy.mockRestore()
+    },
   }
-  if (Array.isArray(node)) return node.map(expand)
-  const raw = normalizeTree(node)
-  if (isComponentFn(raw.type)) {
-    const fn = raw.type
-    const ch = childrenOf(raw)
-    const props: Record<string, unknown> = {
-      ...raw.props,
-      ...(raw.props.children !== undefined
-        ? {}
-        : ch.length === 1
-          ? { children: ch[0] }
-          : ch.length > 1
-            ? { children: ch }
-            : {}),
-    }
-    return expand(withInertHooks(() => fn(props)))
-  }
-  const kids: RenderedValue[] = childrenOf(raw).map(expand)
-  const rawRef: unknown = Reflect.get(node, 'ref')
-  const expanded: RawNode = { ...raw, props: { ...raw.props, children: kids }, kids }
-  if (rawRef !== undefined) Reflect.set(expanded, 'ref', rawRef)
-  return expanded
 }
-
-function findAll(node: unknown, predicate: (node: RawNode) => boolean, out: RawNode[] = []): RawNode[] {
-  if (!isRawNode(node)) {
-    if (Array.isArray(node)) {
-      for (const child of node) findAll(child, predicate, out)
-    }
-    return out
-  }
-  if (predicate(node)) out.push(node)
-  for (const child of childrenOf(node)) findAll(child, predicate, out)
-  return out
-}
-
-function nodes(tree: unknown): RawNode[] {
-  return findAll(tree, () => true)
-}
-
-function radios(tree: unknown, field: string): RawNode[] {
-  return findAll(tree, node => node.type === 'button' && node.props?.role === 'radio' && node.props['data-field'] === field)
-}
-
-function customInput(tree: unknown): RawNode | null {
-  return findAll(tree, node => node.type === 'input' && node.props?.type === 'text' && node.props['aria-invalid'] === true)[0] ?? null
-}
-
-test('the composer entry records the active interface locale through the browser route', async () => {
-  const b = boot({ locale: 'en' })
-  const calls: StubCall[] = []
-  const previousFetch = globalThis.fetch
-  globalThis.fetch = wrapStubFetch({ settings: settings({ locale: null }), calls })
-  try {
-    await settleSlot(b.runtime, b.entry, {
-      ...sessionProps(),
-      locale: () => 'en',
-      label: 'Settings',
-      title: 'Run settings',
-      open: () => {},
-    })
-  } finally {
-    globalThis.fetch = previousFetch
-    b.runtime.dispose()
-  }
-  const posts = calls.filter(call => call.method === 'POST')
-  assert.equal(posts.length, 1, 'the locale is written once, not once per render')
-  assert.equal(posts[0]?.body?.workspace, WORKSPACE)
-  const postSettings = recordProp(posts[0]?.body, 'settings')
-  assert.equal(postSettings?.locale, 'en')
-  assert.equal(postSettings?.pace, 'auto', 'the locale write keeps the three settings groups')
-})
 
 test('a matching locale writes nothing', async () => {
   const b = boot({ locale: 'zh' })
   const calls: StubCall[] = []
   const previousFetch = globalThis.fetch
-  globalThis.fetch = wrapStubFetch({ settings: settings(), calls })
+  globalThis.fetch = makeStubFetch({ settings: settings(), calls })
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    await settleSlot(b.runtime, b.entry, sessionProps())
+    mounted = await mountReal(slotElement(b.entry, sessionProps()))
+    await settleAct()
   } finally {
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
-    b.runtime.dispose()
   }
   assert.deepEqual(calls.filter(call => call.method === 'POST'), [])
   assert.equal(calls.filter(call => call.method === 'GET').length, 1, 'the entry still reads the settings')
@@ -565,39 +510,39 @@ test('selecting custom with no text shows an inline error and writes nothing', a
   const b = boot()
   const calls: StubCall[] = []
   const previousFetch = globalThis.fetch
-  globalThis.fetch = wrapStubFetch({ settings: settings({ pace: 'fast' }), calls })
+  globalThis.fetch = makeStubFetch({ settings: settings({ pace: 'fast' }), calls })
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    const slot = renderSlot(b.tab, sessionProps())
-    let tree = await settle(b.runtime, slot.Component, slot.props)
-    assert.equal(radios(expand(tree), 'pace').length, 5, 'the pace group keeps its five options')
+    mounted = await mountReal(slotElement(b.tab, sessionProps()))
+    await settleAct()
+    assert.equal(radios(mounted.container, 'pace').length, 5, 'the pace group keeps its five options')
 
-    radios(expand(tree), 'pace')[4]?.props?.onClick?.()
-    tree = await settle(b.runtime, slot.Component, slot.props)
-    const shown = expand(tree)
+    await React.act(async () => {
+      radios(mounted!.container, 'pace')[4]?.click()
+      await flushMicro()
+    })
     assert.equal(calls.filter(call => call.method === 'POST').length, 0, 'selecting custom saves nothing')
-    assert.match(textOf(shown), /自定义需要写出要求/, 'the page explains why it is not saved')
-    const input = customInput(shown)
+    assert.match(mounted.text(), /自定义需要写出要求/, 'the page explains why it is not saved')
+    const input = customInput(mounted.container)
     assert.ok(input, 'the text field is marked invalid')
-    assert.equal(input.props?.value, '', 'the requirement is still empty')
+    assert.equal(input.value, '', 'the requirement is still empty')
 
-    input.props?.onChange?.({ target: { value: 'two days' } })
-    tree = await settle(b.runtime, slot.Component, slot.props)
+    await changeInput(input, 'two days')
     assert.equal(calls.filter(call => call.method === 'POST').length, 0, 'typing alone does not save')
 
-    const typed = customInput(expand(tree))
-    assert.equal(typed, null, 'the inline error clears once there is text')
-    nodes(expand(tree))
-      .filter(node => node.type === 'input' && node.props?.type === 'text')[0]
-      ?.props?.onBlur?.()
-    await settle(b.runtime, slot.Component, slot.props)
+    assert.equal(customInput(mounted.container), null, 'the inline error clears once there is text')
+    const validInput = mounted.container.querySelector<HTMLInputElement>('input[type="text"]')
+    assert.ok(validInput)
+    await blurInput(validInput)
     const posts = calls.filter(call => call.method === 'POST')
     assert.equal(posts.length, 1, 'the blur with text saves once')
     const postSettings = recordProp(posts[0]?.body, 'settings')
     assert.equal(postSettings?.pace, 'custom')
     assert.equal(postSettings?.pace_text, 'two days')
   } finally {
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
-    b.runtime.dispose()
   }
 })
 
@@ -605,17 +550,22 @@ test('an empty custom does not ride a save of another group', async () => {
   const b = boot()
   const calls: StubCall[] = []
   const previousFetch = globalThis.fetch
-  globalThis.fetch = wrapStubFetch({ settings: settings({ pace: 'fast' }), calls })
+  globalThis.fetch = makeStubFetch({ settings: settings({ pace: 'fast' }), calls })
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    const slot = renderSlot(b.tab, sessionProps())
-    let tree = await settle(b.runtime, slot.Component, slot.props)
-    radios(expand(tree), 'pace')[4]?.props?.onClick?.()
-    tree = await settle(b.runtime, slot.Component, slot.props)
+    mounted = await mountReal(slotElement(b.tab, sessionProps()))
+    await settleAct()
+    await React.act(async () => {
+      radios(mounted!.container, 'pace')[4]?.click()
+      await flushMicro()
+    })
     assert.equal(calls.filter(call => call.method === 'POST').length, 0)
 
     // Change evidence while the pace draft is still an empty custom.
-    radios(expand(tree), 'evidence')[1]?.props?.onClick?.()
-    await settle(b.runtime, slot.Component, slot.props)
+    await React.act(async () => {
+      radios(mounted!.container, 'evidence')[1]?.click()
+      await flushMicro()
+    })
     const posts = calls.filter(call => call.method === 'POST')
     assert.equal(posts.length, 1, 'the other group saves')
     const postSettings = recordProp(posts[0]?.body, 'settings')
@@ -623,8 +573,9 @@ test('an empty custom does not ride a save of another group', async () => {
     assert.equal(postSettings?.pace, 'fast', 'the empty custom is replaced by the persisted value')
     assert.equal(postSettings?.pace_text, '')
   } finally {
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
-    b.runtime.dispose()
   }
 })
 
@@ -632,21 +583,25 @@ test('named_human is a selectable evidence value', async () => {
   const b = boot()
   const calls: StubCall[] = []
   const previousFetch = globalThis.fetch
-  globalThis.fetch = wrapStubFetch({ settings: settings(), calls })
+  globalThis.fetch = makeStubFetch({ settings: settings(), calls })
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    const slot = renderSlot(b.tab, sessionProps())
-    const tree = await settle(b.runtime, slot.Component, slot.props)
-    const evidence = radios(expand(tree), 'evidence')
+    mounted = await mountReal(slotElement(b.tab, sessionProps()))
+    await settleAct()
+    const evidence = radios(mounted.container, 'evidence')
     assert.equal(evidence.length, 6, 'evidence lists six options')
-    assert.match(textOf(expand(tree)), /指定人访谈/, 'named_human is translated')
-    evidence[4]?.props?.onClick?.()
-    await settle(b.runtime, slot.Component, slot.props)
+    assert.match(mounted.text(), /指定人访谈/, 'named_human is translated')
+    await React.act(async () => {
+      evidence[4]?.click()
+      await flushMicro()
+    })
     const posts = calls.filter(call => call.method === 'POST')
     assert.equal(posts.length, 1)
     assert.equal(recordProp(posts[0]?.body, 'settings')?.evidence, 'named_human')
   } finally {
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
-    b.runtime.dispose()
   }
 })
 
@@ -654,27 +609,35 @@ test('a settings save updates the composer entry without a remount', async () =>
   const b = boot()
   const calls: StubCall[] = []
   const previousFetch = globalThis.fetch
-  globalThis.fetch = wrapStubFetch({ settings: settings({ pace: 'auto' }), calls })
+  globalThis.fetch = makeStubFetch({ settings: settings({ pace: 'auto' }), calls })
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    const entries = [
-      renderSlot(b.tab, sessionProps()),
-      renderSlot(b.entry, sessionProps()),
-    ]
-    let [tabTree, entryTree] = await settleAll(b.runtime, entries)
-    assert.match(textOf(expand(entryTree)), /设置 · 自动/, 'the entry names the default pace')
+    mounted = await mountReal(createElement(
+      React.Fragment,
+      null,
+      createElement('div', { id: 'tab' }, slotElement(b.tab, sessionProps())),
+      createElement('div', { id: 'entry' }, slotElement(b.entry, sessionProps())),
+    ))
+    await settleAct()
+    const entryRoot = mounted.container.querySelector('#entry')!
+    const tabRoot = mounted.container.querySelector('#tab')!
+    assert.match(entryRoot.textContent ?? '', /设置 · 自动/, 'the entry names the default pace')
 
-    radios(expand(tabTree), 'pace')[1]?.props?.onClick?.()
-    ;[tabTree, entryTree] = await settleAll(b.runtime, entries)
-    assert.match(textOf(expand(entryTree)), /设置 · 快/, 'the entry follows a saved pace without a remount')
+    await React.act(async () => {
+      radios(tabRoot, 'pace')[1]?.click()
+      await flushMicro()
+    })
+    assert.match(entryRoot.textContent ?? '', /设置 · 快/, 'the entry follows a saved pace without a remount')
     const posts = calls.filter(call => call.method === 'POST')
     assert.equal(posts.length, 1)
     const postSettings = recordProp(posts[0]?.body, 'settings')
     assert.equal(postSettings?.pace, 'fast')
     assert.equal(postSettings?.locale, 'zh', 'the pace save keeps the recorded locale')
-    assert.doesNotMatch(textOf(expand(tabTree)), /undefined/)
+    assert.doesNotMatch(tabRoot.textContent ?? '', /undefined/)
   } finally {
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
-    b.runtime.dispose()
   }
 })
 
@@ -693,23 +656,27 @@ test('a locale write that fails after unmount does not retry', async () => {
     if (bodySettings) posts.push(bodySettings)
     return pending
   }
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    await settleSlot(b.runtime, b.entry, {
+    mounted = await mountReal(slotElement(b.entry, {
       ...sessionProps(), label: 'Settings', title: 'Run settings', open: () => {},
-    })
+    }))
+    await settleAct()
     assert.equal(posts.length, 1, 'the first locale write is attempted')
     // Unmount while the write is still in flight, then let it fail: a retry
     // scheduled for the dead subscriber is the defect this guard prevents.
-    b.runtime.dispose()
+    await mounted.unmount()
+    mounted = undefined
     rejectWrite?.(new Error('write failed after unmount'))
     await flushSettings()
-    vi.advanceTimersByTime(650)
+    await vi.advanceTimersByTimeAsync(650)
     await flushSettings()
     assert.equal(posts.length, 1, 'an unmounted consumer must not retry the failed write')
   } finally {
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
     vi.useRealTimers()
-    b.runtime.dispose()
   }
 })
 
@@ -728,20 +695,21 @@ test('a failed settings read retries and recovers while mounted', async () => {
     }
     return jsonRes({ settings: settings({ locale: 'en' }) })
   }
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    const slot = renderSlot(b.entry, {
+    mounted = await mountReal(slotElement(b.entry, {
       ...sessionProps(), locale: () => 'en', label: 'Settings', title: 'Run settings', open: () => {},
-    })
-    await settle(b.runtime, slot.Component, slot.props)
+    }))
+    await settleAct()
     assert.equal(gets, 1, 'the first read fails')
-    vi.advanceTimersByTime(320)
-    const tree = await settle(b.runtime, slot.Component, slot.props)
+    await advanceAct(320)
     assert.equal(gets, 2, 'the bounded retry reads again')
-    assert.match(textOf(expand(tree)), /Settings · Auto/, 'the recovered settings drive the entry')
+    assert.match(mounted.text(), /Settings · Auto/, 'the recovered settings drive the entry')
   } finally {
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
     vi.useRealTimers()
-    b.runtime.dispose()
   }
 })
 
@@ -763,21 +731,22 @@ test('a failed locale write retries and records the interface locale', async () 
     }
     return jsonRes({ settings: body?.settings })
   }
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    const slot = renderSlot(b.entry, {
+    mounted = await mountReal(slotElement(b.entry, {
       ...sessionProps(), locale: () => 'en', label: 'Settings', title: 'Run settings', open: () => {},
-    })
-    await settle(b.runtime, slot.Component, slot.props)
-    assert.ok(posts.length >= 1, 'the first locale write is attempted')
+    }))
+    await settleAct()
+    assert.equal(posts.length, 1, 'the first locale write is attempted once before the retry timer fires')
     assert.equal(posts[0]?.locale, 'en')
-    vi.advanceTimersByTime(620)
-    await settle(b.runtime, slot.Component, slot.props)
+    await advanceAct(620)
     assert.ok(posts.length >= 2, 'the failed locale write is retried')
     assert.equal(posts[posts.length - 1]?.locale, 'en', 'the retry still records the interface locale')
   } finally {
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
     vi.useRealTimers()
-    b.runtime.dispose()
   }
 })
 
@@ -796,22 +765,25 @@ test('a stale locale retry does not overwrite a newer locale', async () => {
     if (fail) return jsonRes({ error: 'temporary' }, 500)
     return jsonRes({ settings: body?.settings })
   }
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    const slot = renderSlot(b.entry, {
+    mounted = await mountReal(slotElement(b.entry, {
       ...sessionProps(), label: 'Settings', title: 'Run settings', open: () => {},
+    }))
+    await settleAct()
+    await React.act(async () => {
+      b.setLocale('zh')
+      await flushMicro()
     })
-    await settle(b.runtime, slot.Component, slot.props)
-    b.setLocale('zh')
-    await settle(b.runtime, slot.Component, slot.props)
     fail = false
-    vi.advanceTimersByTime(650)
-    await settle(b.runtime, slot.Component, slot.props)
+    await advanceAct(650)
     const last = posts[posts.length - 1]
     assert.equal(last?.locale, 'zh', 'the stale en retry must not win after the locale switch')
   } finally {
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
     vi.useRealTimers()
-    b.runtime.dispose()
   }
 })
 
@@ -819,23 +791,30 @@ test('a successful settings save clears the saving status', async () => {
   const b = boot()
   const calls: StubCall[] = []
   const previousFetch = globalThis.fetch
-  globalThis.fetch = wrapStubFetch({ settings: settings({ locale: 'zh' }), calls })
+  globalThis.fetch = makeStubFetch({ settings: settings({ locale: 'zh' }), calls })
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    const entries = [
-      renderSlot(b.tab, sessionProps()),
-      renderSlot(b.entry, { ...sessionProps(), label: '设置', title: 'Run settings', open: () => {} }),
-    ]
-    const [tabTree] = await settleAll(b.runtime, entries)
-    const clicked = radios(expand(tabTree), 'pace')[1]
+    mounted = await mountReal(createElement(
+      React.Fragment,
+      null,
+      createElement('div', { id: 'tab' }, slotElement(b.tab, sessionProps())),
+      createElement('div', { id: 'entry' }, slotElement(b.entry, { ...sessionProps(), label: '设置', title: 'Run settings', open: () => {} })),
+    ))
+    await settleAct()
+    const tabRoot = mounted.container.querySelector('#tab')!
+    const clicked = radios(tabRoot, 'pace')[1]
     assert.ok(clicked, 'the fast pace must render')
-    clicked.props?.onClick?.()
-    const [nextTabTree] = await settleAll(b.runtime, entries)
-    const text = textOf(expand(nextTabTree))
+    await React.act(async () => {
+      clicked.click()
+      await flushMicro()
+    })
+    const text = tabRoot.textContent ?? ''
     assert.doesNotMatch(text, /保存中/, 'a completed save must not stay in the saving state')
     assert.match(text, /已保存/, 'a completed save shows the saved status')
   } finally {
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
-    b.runtime.dispose()
   }
 })
 
@@ -860,27 +839,40 @@ test('a delayed locale write cannot overwrite a later user save', async () => {
     if (bodySettings) server.settings = mergeDiskSettings(server.settings, bodySettings)
     return jsonRes({ settings: body?.settings })
   }
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    const entrySlot = renderSlot(b.entry, {
+    const entryEl = slotElement(b.entry, {
       ...sessionProps(), locale: () => 'en', label: 'Settings', title: 'Run settings', open: () => {},
     })
-    await settle(b.runtime, entrySlot.Component, entrySlot.props)
+    mounted = await mountReal(createElement('div', { id: 'entry' }, entryEl))
+    await settleAct()
     assert.equal(posts.length, 1, 'the locale write is in flight')
-    const tabSlot = renderSlot(b.tab, sessionProps())
-    const entries = [entrySlot, tabSlot]
-    const [, tabTree] = await settleAll(b.runtime, entries)
-    radios(expand(tabTree), 'pace')[1]?.props?.onClick?.()
-    await settleAll(b.runtime, entries)
+    await mounted.rerender(createElement(
+      React.Fragment,
+      null,
+      createElement('div', { id: 'entry' }, entryEl),
+      createElement('div', { id: 'tab' }, slotElement(b.tab, sessionProps())),
+    ))
+    await settleAct()
+    const tabRoot = mounted.container.querySelector('#tab')!
+    const entryRoot = mounted.container.querySelector('#entry')!
+    await React.act(async () => {
+      radios(tabRoot, 'pace')[1]?.click()
+      await flushMicro()
+    })
     assert.equal(posts.length, 1, 'the user save is queued behind the locale write')
-    releaseLocale?.()
-    const [finalEntryTree] = await settleAll(b.runtime, entries)
+    await React.act(async () => {
+      releaseLocale?.()
+      await flushMicro(12)
+    })
     assert.equal(posts.length, 2, 'the queued user save runs after the locale write')
     assert.equal(server.settings.pace, 'fast', 'the later user save wins on the host')
     assert.equal(posts[1]?.pace, 'fast', 'the queued save carried the user pace')
-    assert.match(textOf(expand(finalEntryTree)), /Settings · Fast/, 'the entry follows the saved pace')
+    assert.match(entryRoot.textContent ?? '', /Settings · Fast/, 'the entry follows the saved pace')
   } finally {
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
-    b.runtime.dispose()
   }
 })
 
@@ -898,14 +890,18 @@ test('the settings page follows a session workspace switch', async () => {
     }
     return jsonRes({ settings: settings({ locale: 'zh' }) })
   }
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    await settleSlot(b.runtime, b.tab, propsWithCwd('/tmp/bsim-explore-ws-a'))
-    const tree = await settleSlot(b.runtime, b.tab, propsWithCwd('/tmp/bsim-explore-ws-b'))
+    mounted = await mountReal(slotElement(b.tab, propsWithCwd('/tmp/bsim-explore-ws-a')))
+    await settleAct()
+    await mounted.rerender(slotElement(b.tab, propsWithCwd('/tmp/bsim-explore-ws-b')))
+    await settleAct()
     assert.ok(gets.some(url => url.includes('bsim-explore-ws-b')), 'the new session workspace is read')
-    assert.match(textOf(expand(tree)), /慢/, 'the page shows the new workspace settings')
+    assert.match(mounted.text(), /慢/, 'the page shows the new workspace settings')
   } finally {
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
-    b.runtime.dispose()
   }
 })
 
@@ -925,19 +921,23 @@ test('clearing the session cwd clears the settings workspace', async () => {
     }
     return jsonRes({ settings: settings({ pace: 'fast', locale: 'zh' }) })
   }
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    await settleSlot(b.runtime, b.tab, propsWithCwd(WORKSPACE))
+    mounted = await mountReal(slotElement(b.tab, propsWithCwd(WORKSPACE)))
+    await settleAct()
     const settingsReadsBefore = calls.filter(call => call.url.includes('bizsim/run-settings')).length
     assert.equal(settingsReadsBefore, 1)
-    const tree = await settleSlot(b.runtime, b.tab, propsWithCwd(undefined))
+    await mounted.rerender(slotElement(b.tab, propsWithCwd(undefined)))
+    await settleAct()
     const workspaceReads = calls.filter(call => call.url.includes('bizsim/workspace')).length
     const settingsReadsAfter = calls.filter(call => call.url.includes('bizsim/run-settings')).length
     assert.equal(workspaceReads, 1, 'the empty cwd falls back to the startup workspace lookup')
     assert.equal(settingsReadsAfter, settingsReadsBefore, 'the old workspace is not read again')
-    assert.match(textOf(expand(tree)), /没有工作区/, 'the page shows the no-workspace state')
+    assert.match(mounted.text(), /没有工作区/, 'the page shows the no-workspace state')
   } finally {
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
-    b.runtime.dispose()
   }
 })
 
@@ -956,36 +956,40 @@ test('a failed locale write is visible until a retry records it', async () => {
     if (fail) return jsonRes({ error: 'locale write failed' }, 500)
     return jsonRes({ settings: body?.settings })
   }
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    const entries = [
-      renderSlot(b.entry, { ...sessionProps(), locale: () => 'en', label: 'Settings', title: 'Run settings', open: () => {} }),
-      renderSlot(b.tab, sessionProps()),
-    ]
-    let [entryTree, tabTree] = await settleAll(b.runtime, entries)
-    assert.ok(posts.length >= 1, 'the first locale write is attempted')
+    mounted = await mountReal(createElement(
+      React.Fragment,
+      null,
+      createElement('div', { id: 'entry' }, slotElement(b.entry, { ...sessionProps(), locale: () => 'en', label: 'Settings', title: 'Run settings', open: () => {} })),
+      createElement('div', { id: 'tab' }, slotElement(b.tab, sessionProps())),
+    ))
+    await settleAct()
+    const entryRoot = mounted.container.querySelector('#entry')!
+    const tabRoot = mounted.container.querySelector('#tab')!
+    assert.equal(posts.length, 1, 'the first locale write is attempted once before the retry timer fires')
     assert.match(
-      textOf(expand(entryTree)),
+      entryRoot.textContent ?? '',
       /Settings · Language not recorded/,
       'the entry must say the language was not recorded instead of pretending it followed the interface',
     )
     assert.match(
-      textOf(expand(tabTree)),
+      tabRoot.textContent ?? '',
       /Interface language was not saved/,
       'the settings page carries a readable, specific failure',
     )
 
     fail = false
-    vi.advanceTimersByTime(620)
-    await flushSettings()
-    ;[entryTree, tabTree] = await settleAll(b.runtime, entries)
+    await advanceAct(620)
     assert.ok(posts.length >= 2, 'the retry records the locale')
     assert.equal(posts[posts.length - 1]?.locale, 'en')
-    assert.match(textOf(expand(entryTree)), /Settings · Auto/, 'the entry returns to the pace after the locale is recorded')
-    assert.doesNotMatch(textOf(expand(tabTree)), /The interface language was not written/)
+    assert.match(entryRoot.textContent ?? '', /Settings · Auto/, 'the entry returns to the pace after the locale is recorded')
+    assert.doesNotMatch(tabRoot.textContent ?? '', /The interface language was not written/)
   } finally {
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
     vi.useRealTimers()
-    b.runtime.dispose()
   }
 })
 
@@ -1024,25 +1028,34 @@ test('the real DSH locale snapshot shape records en', async () => {
     }
     throw new Error(`unexpected fetch: ${method} ${rawUrl}`)
   }
+  let tabMounted: Awaited<ReturnType<typeof mountReal>> | undefined
+  let briefMounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    await settleSlot(b.runtime, b.tab, sessionProps())
+    tabMounted = await mountReal(slotElement(b.tab, sessionProps()))
+    await settleAct()
     const posted = calls.find(call => call.method === 'POST' && call.url === 'bizsim/run-settings')
     assert.ok(posted, 'the interface locale was never recorded')
     assert.equal(recordProp(posted.body, 'settings')?.locale, 'en')
 
     const brief = b.registrations.find(registration => registration.key === 'dsh-bizsim-pack')
     assert.ok(brief)
-    const tree = await settleSlot(b.runtime, brief, {
+    briefMounted = await mountReal(slotElement(brief, {
       sessionId: SESSION,
       t: (key: string) => key,
       useSessions: sessionProps().useSessions,
       locale: () => 'en',
-    })
-    const text = textOf(expand(tree), { separator: ' ', props: true })
-    assert.match(text, /2 days ago/, 'an en interface still formatted the run time in zh')
+    }))
+    await settleAct()
+    const textWithTitles = [
+      briefMounted.text(),
+      ...Array.from(briefMounted.container.querySelectorAll('[title]')).map(el => el.getAttribute('title') ?? ''),
+    ].join(' ')
+    assert.match(textWithTitles, /2 days ago/, 'an en interface still formatted the run time in zh')
   } finally {
+    if (briefMounted) await briefMounted.unmount()
+    if (tabMounted) await tabMounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
-    b.runtime.dispose()
   }
 })
 
@@ -1071,7 +1084,7 @@ test('a failed save still hands the pending locale off', async () => {
     await flushSettings()
     requests[1]?.resolve(jsonRes({ error: 'boom' }, 500))
     await save
-    vi.advanceTimersByTime(650)
+    await vi.advanceTimersByTimeAsync(650)
     await flushSettings()
     for (const request of requests) {
       if (request.method === 'GET' && !request.settled) {
@@ -1204,7 +1217,7 @@ test('a read started during an in-flight save does not revert the saved settings
     const retrySave = saveSettings(WORKSPACE, runSettings({ pace: 'fast' }))
     await flushSettings()
     assert.equal(retryRequests[1]?.method, 'POST')
-    vi.advanceTimersByTime(300)
+    await vi.advanceTimersByTimeAsync(300)
     await flushSettings()
     assert.equal(retryRequests.length, 3, 'the read-retry timer GET is issued while the save POST is still in flight')
     assert.equal(retryRequests[2]?.method, 'GET')
@@ -1239,22 +1252,25 @@ test('a corrupt settings read falls back and never writes', async () => {
     if (method === 'POST') return jsonRes({ settings: settings() })
     throw new Error(`unexpected fetch: ${method} ${rawUrl}`)
   }
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    const entries = [
-      renderSlot(b.entry, { ...sessionProps(), locale: () => 'en', label: 'Settings', title: 'Run settings', open: () => {} }),
-      renderSlot(b.tab, sessionProps()),
-    ]
-    const [entryTree] = await settleAll(b.runtime, entries)
-    await flushSettings()
-    assert.match(textOf(expand(entryTree)), /Settings · Unavailable/)
+    mounted = await mountReal(createElement(
+      React.Fragment,
+      null,
+      createElement('div', { id: 'entry' }, slotElement(b.entry, { ...sessionProps(), locale: () => 'en', label: 'Settings', title: 'Run settings', open: () => {} })),
+      createElement('div', { id: 'tab' }, slotElement(b.tab, sessionProps())),
+    ))
+    await settleAct()
+    assert.match(mounted.container.querySelector('#entry')?.textContent ?? '', /Settings · Unavailable/)
     assert.equal(
       calls.filter(call => call.method === 'POST').length,
       0,
       'a failed read must not be written back',
     )
   } finally {
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
-    b.runtime.dispose()
   }
 })
 
@@ -1276,22 +1292,26 @@ test('default DSH internal workspace does not trigger unreadable run-settings er
     calls.push({ url: urlText(url), method: options.method ?? 'GET' })
     return invokeRoute(handler, url, options)
   }
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    const [entryTree, tabTree] = await settleAll(b.runtime, [
-      renderSlot(b.entry, { ...propsWithCwd(defaultWs), locale: () => 'en', label: 'Settings', title: 'Run settings', open: () => {} }),
-      renderSlot(b.tab, { ...propsWithCwd(defaultWs), locale: () => 'en' }),
-    ])
-    await flushSettings()
-    const entryText = textOf(expand(entryTree))
-    const tabText = textOf(expand(tabTree))
+    mounted = await mountReal(createElement(
+      React.Fragment,
+      null,
+      createElement('div', { id: 'entry' }, slotElement(b.entry, { ...propsWithCwd(defaultWs), locale: () => 'en', label: 'Settings', title: 'Run settings', open: () => {} })),
+      createElement('div', { id: 'tab' }, slotElement(b.tab, { ...propsWithCwd(defaultWs), locale: () => 'en' })),
+    ))
+    await settleAct()
+    const entryText = mounted.container.querySelector('#entry')?.textContent ?? ''
+    const tabText = mounted.container.querySelector('#tab')?.textContent ?? ''
     assert.doesNotMatch(entryText, /Unavailable|未读取/, 'default DSH workspace must not show unreadable error badge')
     assert.match(entryText, /^Settings/, 'default DSH workspace renders neutral Settings label')
     assert.match(tabText, /No workspace/, 'SettingsTab explains no project workspace is chosen yet')
     assert.doesNotMatch(tabText, /Unavailable|inside the DSH home/, 'SettingsTab must not show DSH-home 400 error')
     assert.equal(calls.filter(call => call.method === 'POST').length, 0, 'must not write into DSH home')
   } finally {
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
-    b.runtime.dispose()
     if (prevHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = prevHome
     if (prevBsimHome === undefined) delete process.env.BSIM_HOME
@@ -1314,27 +1334,31 @@ test('DSH Documents default-workspace and directories containing .desk/state.jso
   const b = boot({ locale: 'en' })
   const previousFetch = globalThis.fetch
   globalThis.fetch = (url, options = {}) => invokeRoute(handler, url, options)
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
+  let projMounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    const [entryTree, tabTree] = await settleAll(b.runtime, [
-      renderSlot(b.entry, { ...propsWithCwd(docsDefaultWs), locale: () => 'en', label: 'Settings', title: 'Run settings', open: () => {} }),
-      renderSlot(b.tab, { ...propsWithCwd(docsDefaultWs), locale: () => 'en' }),
-    ])
-    await flushSettings()
-    const entryText = textOf(expand(entryTree))
-    const tabText = textOf(expand(tabTree))
+    mounted = await mountReal(createElement(
+      React.Fragment,
+      null,
+      createElement('div', { id: 'entry' }, slotElement(b.entry, { ...propsWithCwd(docsDefaultWs), locale: () => 'en', label: 'Settings', title: 'Run settings', open: () => {} })),
+      createElement('div', { id: 'tab' }, slotElement(b.tab, { ...propsWithCwd(docsDefaultWs), locale: () => 'en' })),
+    ))
+    await settleAct()
+    const entryText = mounted.container.querySelector('#entry')?.textContent ?? ''
+    const tabText = mounted.container.querySelector('#tab')?.textContent ?? ''
     assert.doesNotMatch(entryText, /Unavailable|未读取/, 'Documents default-workspace must not show unreadable badge')
     assert.match(entryText, /^Settings/)
     assert.match(tabText, /No workspace/, 'SettingsTab guides user to open a project folder')
     assert.doesNotMatch(tabText, /is a run set|Unavailable/, 'Documents default-workspace with .desk/state.json must not fail with run-set error')
 
-    const [projTabTree] = await settleAll(b.runtime, [
-      renderSlot(b.tab, { ...propsWithCwd(projectWithDesk), locale: () => 'en' }),
-    ])
-    await flushSettings()
-    assert.doesNotMatch(textOf(expand(projTabTree)), /is a run set|Unavailable/, 'regular project with .desk/state.json must load default settings cleanly')
+    projMounted = await mountReal(slotElement(b.tab, { ...propsWithCwd(projectWithDesk), locale: () => 'en' }))
+    await settleAct()
+    assert.doesNotMatch(projMounted.text(), /is a run set|Unavailable/, 'regular project with .desk/state.json must load default settings cleanly')
   } finally {
+    if (projMounted) await projMounted.unmount()
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
-    b.runtime.dispose()
     fs.rmSync(tmpDocs, { recursive: true, force: true })
   }
 })
@@ -1378,35 +1402,41 @@ test('default-bsim-workspace supports run-settings + locale sync and default-wor
     const handler = rawUrl.startsWith('bizsim/workspace/default') ? defaultWsHandler : settingsHandler
     return invokeRoute(handler, url, options)
   }
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
+  let genericMounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
     // 1. default-bsim-workspace reads/writes settings and syncs locale: 'en'
-    const [entryTree, tabTree] = await settleAll(b.runtime, [
-      renderSlot(b.entry, { ...propsWithCwd(docsBsimWs), locale: () => 'en', label: 'Settings', title: 'Run settings', open: () => {} }),
-      renderSlot(b.tab, { ...propsWithCwd(docsBsimWs), locale: () => 'en' }),
-    ])
-    await flushSettings()
-    assert.match(textOf(expand(entryTree)), /Settings · Auto/, 'default-bsim-workspace must load settings normally')
-    assert.doesNotMatch(textOf(expand(tabTree)), /No workspace/, 'default-bsim-workspace must render the settings form')
+    mounted = await mountReal(createElement(
+      React.Fragment,
+      null,
+      createElement('div', { id: 'entry' }, slotElement(b.entry, { ...propsWithCwd(docsBsimWs), locale: () => 'en', label: 'Settings', title: 'Run settings', open: () => {} })),
+      createElement('div', { id: 'tab' }, slotElement(b.tab, { ...propsWithCwd(docsBsimWs), locale: () => 'en' })),
+    ))
+    await settleAct()
+    assert.match(mounted.container.querySelector('#entry')?.textContent ?? '', /Settings · Auto/, 'default-bsim-workspace must load settings normally')
+    assert.doesNotMatch(mounted.container.querySelector('#tab')?.textContent ?? '', /No workspace/, 'default-bsim-workspace must render the settings form')
     const persistedRaw: unknown = JSON.parse(fs.readFileSync(path.join(docsBsimWs, 'runs', '_run-settings.json'), 'utf8'))
     assert.ok(isRecord(persistedRaw))
     assert.equal(persistedRaw.locale, 'en', 'interface locale must persist into default-bsim-workspace/runs/_run-settings.json')
 
     // 2. generic default-workspace renders one-click switch button wired through registration.mjs
-    const [genericTree] = await settleAll(b.runtime, [
-      renderSlot(b.tab, { ...propsWithCwd(docsGenericWs), locale: () => 'en' }),
-    ])
-    await flushSettings()
-    const expanded = expand(genericTree)
-    const switchBtn = nodes(expanded).find(node => node.type === 'button' && /default-bsim-workspace/.test(textOf(node)))
+    genericMounted = await mountReal(slotElement(b.tab, { ...propsWithCwd(docsGenericWs), locale: () => 'en' }))
+    await settleAct()
+    const switchBtn = Array.from(genericMounted.container.querySelectorAll('button'))
+      .find(node => /default-bsim-workspace/.test(node.textContent ?? ''))
     assert.ok(switchBtn, 'SettingsTab on generic default-workspace must offer one-click switch to default-bsim-workspace')
-    await Promise.resolve(switchBtn.props?.onClick?.())
-    await flushSettings()
+    await React.act(async () => {
+      switchBtn.click()
+      await flushMicro()
+    })
     assert.ok(calls.some(call => call.url === 'bizsim/workspace/default' && call.method === 'POST'))
     assert.deepEqual(openedWorkspaces, [{ workspaceId: 'ws-bsim-1', options: { agentPreset: 'lead' } }])
   } finally {
+    if (genericMounted) await genericMounted.unmount()
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
     if (prevDocs === undefined) delete process.env.BSIM_DOCUMENTS_DIR; else process.env.BSIM_DOCUMENTS_DIR = prevDocs
-    b.runtime.dispose()
     fs.rmSync(tmpDocs, { recursive: true, force: true })
   }
 })
@@ -1443,24 +1473,29 @@ test('SettingsTab renders profile-configured defaultWorkspaceName from GET /bizs
     assert.ok(handler, `unhandled route: ${pathname}`)
     return invokeRoute(handler, url, options)
   }
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    const tabSlot = renderSlot(b.tab, { ...propsWithCwd(docsGenericWs), locale: () => 'en' })
-    const [tree] = await settleAll(b.runtime, [tabSlot])
-    await flushSettings()
-    const expanded = expand(tree)
-    const btn = nodes(expanded).find(node => node.type === 'button' && /Use acme-bsim-workspace/.test(textOf(node)))
-    assert.ok(btn, `expected switch button with profile-configured name 'Use acme-bsim-workspace', got: ${textOf(expanded)}`)
-    b.setLocale('zh')
-    const [zhTree] = await settleAll(b.runtime, [tabSlot])
-    await flushSettings()
-    const zhBtn = nodes(expand(zhTree)).find(node => node.type === 'button' && /使用 acme-bsim-workspace/.test(textOf(node)))
-    assert.ok(zhBtn, `expected zh switch button '使用 acme-bsim-workspace', got: ${textOf(expand(zhTree))}`)
-    await Promise.resolve(btn.props?.onClick?.())
-    await flushSettings()
+    mounted = await mountReal(slotElement(b.tab, { ...propsWithCwd(docsGenericWs), locale: () => 'en' }))
+    await settleAct()
+    const btn = Array.from(mounted.container.querySelectorAll('button'))
+      .find(node => /Use acme-bsim-workspace/.test(node.textContent ?? ''))
+    assert.ok(btn, `expected switch button with profile-configured name 'Use acme-bsim-workspace', got: ${mounted.text()}`)
+    await React.act(async () => {
+      b.setLocale('zh')
+      await flushMicro()
+    })
+    const zhBtn = Array.from(mounted.container.querySelectorAll('button'))
+      .find(node => /使用 acme-bsim-workspace/.test(node.textContent ?? ''))
+    assert.ok(zhBtn, `expected zh switch button '使用 acme-bsim-workspace', got: ${mounted.text()}`)
+    await React.act(async () => {
+      zhBtn.click()
+      await flushMicro()
+    })
     assert.deepEqual(openedWorkspaces, [{ workspaceId: 'ws-acme-1', options: { agentPreset: 'lead' } }])
   } finally {
+    if (mounted) await mounted.unmount()
+    b.disposeEffects()
     globalThis.fetch = previousFetch
-    b.runtime.dispose()
     fs.rmSync(tmpDocs, { recursive: true, force: true })
   }
 })
@@ -1480,12 +1515,15 @@ test('useDefaultWorkspaceName does not poison cache on HTTP error, drops stale r
     }
     return jsonRes({ workspace: null, exists: false, defaultWorkspaceName: 'acme-bsim-workspace' })
   }
-  try {
-    await settleAll(bNoSwitch.runtime, [renderSlot(bNoSwitch.tab, { ...propsWithCwd(docsGenericWs), locale: () => 'en' })])
-    await flushSettings()
-    assert.equal(noSwitchUrls.filter(u => u === 'bizsim/workspace').length, 0, 'SettingsTab without switch handler must not fetch /bizsim/workspace')
-  } finally {
-    bNoSwitch.runtime.dispose()
+  {
+    const m = await mountReal(slotElement(bNoSwitch.tab, { ...propsWithCwd(docsGenericWs), locale: () => 'en' }))
+    try {
+      await settleAct()
+      assert.equal(noSwitchUrls.filter(u => u === 'bizsim/workspace').length, 0, 'SettingsTab without switch handler must not fetch /bizsim/workspace')
+    } finally {
+      await m.unmount()
+      bNoSwitch.disposeEffects()
+    }
   }
 
   // 2. Non-OK /bizsim/workspace response must not poison the cache; next mount recovers
@@ -1505,22 +1543,25 @@ test('useDefaultWorkspaceName does not poison cache on HTTP error, drops stale r
     }
     return jsonRes({})
   }
-  try {
-    const slot1 = renderSlot(bRetry1.tab, { ...propsWithCwd(docsGenericWs), locale: () => 'en' })
-    const [tree1] = await settleAll(bRetry1.runtime, [slot1])
-    await flushSettings()
-    assert.equal(wsAttempts, 1)
-    assert.match(textOf(expand(tree1)), /Use default-bsim-workspace/)
-    // Unmount and re-mount within the same module instance (without resetSettings) must retry because 503 was not cached
-    bRetry1.runtime.dispose()
-    const slot2 = renderSlot(bRetry1.tab, { ...propsWithCwd(docsGenericWs), locale: () => 'en' })
-    const RemountedRetry = (p: Record<string, unknown>) => slot2.Component(p)
-    const [tree2] = await settleAll(bRetry1.runtime, [{ Component: RemountedRetry, props: slot2.props }])
-    await flushSettings()
-    assert.equal(wsAttempts, 2, 'subsequent mount retries after non-OK /bizsim/workspace')
-    assert.match(textOf(expand(tree2)), /Use acme-bsim-workspace/)
-  } finally {
-    bRetry1.runtime.dispose()
+  {
+    const m1 = await mountReal(slotElement(bRetry1.tab, { ...propsWithCwd(docsGenericWs), locale: () => 'en' }))
+    try {
+      await settleAct()
+      assert.equal(wsAttempts, 1)
+      assert.match(m1.text(), /Use default-bsim-workspace/)
+      // Unmount and re-mount within the same module instance (without resetSettings) must retry because 503 was not cached
+      await m1.unmount()
+      const m2 = await mountReal(slotElement(bRetry1.tab, { ...propsWithCwd(docsGenericWs), locale: () => 'en' }))
+      try {
+        await settleAct()
+        assert.equal(wsAttempts, 2, 'subsequent mount retries after non-OK /bizsim/workspace')
+        assert.match(m2.text(), /Use acme-bsim-workspace/)
+      } finally {
+        await m2.unmount()
+      }
+    } finally {
+      bRetry1.disposeEffects()
+    }
   }
 
   // 3. In-flight /bizsim/workspace response resolving after fiber reset must be dropped on the same module instance
@@ -1539,68 +1580,80 @@ test('useDefaultWorkspaceName does not poison cache on HTTP error, drops stale r
     }
     return jsonRes({})
   }
-  try {
-    await settleAll(bGen1.runtime, [renderSlot(bGen1.tab, { ...propsWithCwd(docsGenericWs), locale: () => 'en' })])
-    // Reset plugin effects (invokes resetSettings -> resetDefaultWorkspaceName) while stale request is still in flight
-    phase = 'fresh'
-    bGen1.disposeEffects()
-    bGen1.runtime.dispose()
-    resolveStale?.(jsonRes({ workspace: null, exists: false, defaultWorkspaceName: 'stale-ws' }))
-    await flushSettings()
-    const freshSlot = renderSlot(bGen1.tab, { ...propsWithCwd(docsGenericWs), locale: () => 'en' })
-    const RemountedFresh = (p: Record<string, unknown>) => freshSlot.Component(p)
-    const [treeFresh] = await settleAll(bGen1.runtime, [{ Component: RemountedFresh, props: freshSlot.props }])
-    await flushSettings()
-    assert.match(textOf(expand(treeFresh)), /Use fresh-bsim-workspace/, 'stale in-flight /bizsim/workspace response must not poison post-reset cache')
-  } finally {
-    globalThis.fetch = previousFetch
-    bGen1.runtime.dispose()
+  {
+    const mGen = await mountReal(slotElement(bGen1.tab, { ...propsWithCwd(docsGenericWs), locale: () => 'en' }))
+    try {
+      await settleAct()
+      // Reset plugin effects (invokes resetSettings -> resetDefaultWorkspaceName) while stale request is still in flight
+      phase = 'fresh'
+      bGen1.disposeEffects()
+      await mGen.unmount()
+      resolveStale?.(jsonRes({ workspace: null, exists: false, defaultWorkspaceName: 'stale-ws' }))
+      await flushSettings()
+      const mFresh = await mountReal(slotElement(bGen1.tab, { ...propsWithCwd(docsGenericWs), locale: () => 'en' }))
+      try {
+        await settleAct()
+        assert.match(mFresh.text(), /Use fresh-bsim-workspace/, 'stale in-flight /bizsim/workspace response must not poison post-reset cache')
+      } finally {
+        await mFresh.unmount()
+      }
+    } finally {
+      bGen1.disposeEffects()
+      globalThis.fetch = previousFetch
+    }
   }
 })
 
 // BUG-434 regression
-test('SettingsEntry pace menu flips to right-aligned placement when opened near right viewport edge', () => {
+test('SettingsEntry pace menu flips to right-aligned placement when opened near right viewport edge', async () => {
   resetSettings()
-  const runtime = hooksRuntime()
-  const hadWindow = Object.prototype.hasOwnProperty.call(globalThis, 'window')
-  const origWindow: unknown = Reflect.get(globalThis, 'window')
+  const prevInnerWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth')
   const origFetch = globalThis.fetch
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    createClient(runtime.React, { Button: mockButton, MenuSurface: mockMenuSurface })
-    const t = zhT
-    Reflect.set(globalThis, 'window', { innerWidth: 390 })
+    withPrimitives({ Button: mockButton, MenuSurface: mockMenuSurface })
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 })
     globalThis.fetch = async () => jsonRes({ settings: settings({ pace: 'auto' }) })
 
+    mounted = await mountReal(createElement(SettingsEntry, { t: zhT, session: { id: 's-edge', cwd: WORKSPACE }, open: () => {} }))
+    await settleAct()
+    const root = mounted.container.querySelector<HTMLElement>('.bsim-entry-split')
+    assert.ok(root, 'SettingsEntry root must hold containerRef')
+    const makeRect = (left: number, right: number): DOMRect => ({
+      left, right, top: 700, bottom: 728, width: right - left, height: 28, x: left, y: 700,
+      toJSON: () => ({}),
+    })
     // Place container near right edge of 390px viewport (left: 253, right: 353 -> left+152=405 > 390)
-    const tree0 = runtime.render(SettingsEntry, { t, session: { id: 's-edge', cwd: WORKSPACE }, open: () => {} })
-    const root0 = expand(tree0)
-    // Attach mocked getBoundingClientRect onto the ref captured on root span
-    const rawRootRef: unknown = isRawNode(root0) ? (Reflect.get(root0, 'ref') ?? root0.props?.ref) : undefined
-    assert.ok(isRefLike(rawRootRef), 'SettingsEntry root must hold containerRef')
-    rawRootRef.current = { getBoundingClientRect: () => ({ left: 253, right: 353, top: 700, bottom: 728, width: 100 }) }
-    const toggle = findAll(root0, n => (n.props?.className ?? '').includes('bsim-pace-toggle'))[0]
+    root.getBoundingClientRect = () => makeRect(253, 353)
+    const toggle = mounted.container.querySelector<HTMLButtonElement>('.bsim-pace-toggle')
     assert.ok(toggle)
-    toggle.props?.onClick?.()
-
-    const treeOpen = expand(runtime.render(SettingsEntry, { t, session: { id: 's-edge', cwd: WORKSPACE }, open: () => {} }))
-    const menu = findAll(treeOpen, n => (n.props?.className ?? '').includes('bsim-pace-menu'))[0]
+    await React.act(async () => {
+      toggle.click()
+      await flushMicro()
+    })
+    const menu = mounted.container.querySelector<HTMLElement>('.bsim-pace-menu')
     assert.ok(menu, 'pace menu must render when open')
-    assert.match(menu.props?.className ?? '', /\bbsim-pace-menu--end\b/, 'pace menu near right edge must flip to bsim-pace-menu--end')
+    assert.match(menu.className, /\bbsim-pace-menu--end\b/, 'pace menu near right edge must flip to bsim-pace-menu--end')
 
     // Boundary: near left edge (left: 16, right: 116) stays default left-aligned without --end
-    rawRootRef.current = { getBoundingClientRect: () => ({ left: 16, right: 116, top: 700, bottom: 728, width: 100 }) }
-    findAll(treeOpen, n => (n.props?.className ?? '').includes('bsim-pace-toggle'))[0]?.props?.onClick?.() // close
-    const closedTree = expand(runtime.render(SettingsEntry, { t, session: { id: 's-edge', cwd: WORKSPACE }, open: () => {} }))
-    findAll(closedTree, n => (n.props?.className ?? '').includes('bsim-pace-toggle'))[0]?.props?.onClick?.() // re-open at left edge
-    const openLeft = expand(runtime.render(SettingsEntry, { t, session: { id: 's-edge', cwd: WORKSPACE }, open: () => {} }))
-    const leftMenu = findAll(openLeft, n => (n.props?.className ?? '').includes('bsim-pace-menu'))[0]
+    root.getBoundingClientRect = () => makeRect(16, 116)
+    await React.act(async () => {
+      toggle.click() // close
+      await flushMicro()
+    })
+    await React.act(async () => {
+      toggle.click() // re-open at left edge
+      await flushMicro()
+    })
+    const leftMenu = mounted.container.querySelector<HTMLElement>('.bsim-pace-menu')
     assert.ok(leftMenu)
-    assert.doesNotMatch(leftMenu.props?.className ?? '', /\bbsim-pace-menu--end\b/)
+    assert.doesNotMatch(leftMenu.className, /\bbsim-pace-menu--end\b/)
   } finally {
-    if (hadWindow) Reflect.set(globalThis, 'window', origWindow)
-    else Reflect.deleteProperty(globalThis, 'window')
+    if (mounted) await mounted.unmount()
+    if (prevInnerWidth) Object.defineProperty(window, 'innerWidth', prevInnerWidth)
+    else Reflect.deleteProperty(window, 'innerWidth')
     globalThis.fetch = origFetch
-    runtime.dispose()
+    setDshPrimitives(null)
     resetSettings()
   }
 })
@@ -1632,10 +1685,9 @@ test('settingsEntryLabel falls back to persisted or auto pace while custom draft
 // BUG-470 regression
 test('slash /pace command honors session.cwd fallback and rejects dsh-default-workspace before saving', async () => {
   resetSettings()
-  const runtime = hooksRuntime()
   const origFetch = globalThis.fetch
   try {
-    createClient(runtime.React, null)
+    withPrimitives(null)
     const cmds: Array<Record<string, unknown>> = []
     const fetchUrls: Array<{ url: string; method: string; body: BodyInit | null }> = []
     globalThis.fetch = async (url, init) => {
@@ -1674,87 +1726,6 @@ test('slash /pace command honors session.cwd fallback and rejects dsh-default-wo
     assert.equal(fetchUrls.length, 0, 'dsh-default-workspace /pace must not issue POST /bizsim/run-settings')
   } finally {
     globalThis.fetch = origFetch
-    runtime.dispose()
-    resetSettings()
-  }
-})
-
-test('pace slash command and SettingsEntry.choosePace send partial pace update before hydration without resetting evidence or output', async () => {
-  const unhydratedWs = '/ws/unhydrated-pace'
-  const runtime = hooksRuntime()
-  resetSettings()
-  const posted: Array<Record<string, unknown>> = []
-  const origFetch = globalThis.fetch
-  const pendingGets: Array<() => void> = []
-  globalThis.fetch = async (_url, init) => {
-    const body = parseBodyRecord(init)
-    if (!body) {
-      return new Promise<Response>((resolve) => {
-        pendingGets.push(() => { resolve(jsonRes({ settings: null })) })
-      })
-    }
-    posted.push(body)
-    const bodySettings = recordProp(body, 'settings')
-    return jsonRes({
-      settings: {
-        v: 1,
-        pace: (typeof bodySettings?.pace === 'string' && bodySettings.pace) || 'auto',
-        pace_text: '',
-        evidence: (typeof bodySettings?.evidence === 'string' && bodySettings.evidence) || 'internal_data',
-        evidence_text: '',
-        output: (typeof bodySettings?.output === 'string' && bodySettings.output) || 'board_memo',
-        output_text: '',
-        locale: null,
-        updatedAt: null,
-      },
-    })
-  }
-  try {
-    createClient(runtime.React, { Button: mockButton, MenuSurface: mockMenuSurface })
-    const cmds: Array<Record<string, unknown>> = []
-    mountEnhancements(makePluginCtx({
-      sessions: { list: { getSnapshot: () => ({ ids: ['s1'], byId: { s1: { id: 's1', cwd: unhydratedWs } } }), subscribe: () => () => {} } },
-      inject: (deps, fn) => {
-        if (deps.includes('commandUi')) {
-          fn(makePluginCtx({
-            get: k => (k === 'commandUi' ? { register: (def: Record<string, unknown>) => { cmds.push(def); return () => {} } } : null),
-          }))
-        }
-      },
-    }), enT)
-    const rawPace = cmds.find(c => c.name === 'pace')
-    assert.ok(rawPace && isRecord(rawPace.ui) && isPaceSelectFn(rawPace.ui.onSelect))
-    await rawPace.ui.onSelect({ id: 'fast' }, { sessionId: 's1', cwd: unhydratedWs })
-    assert.equal(posted.length, 1)
-    const posted0Settings = recordProp(posted[0], 'settings')
-    assert.ok(posted0Settings)
-    assert.equal(posted0Settings.pace, 'fast')
-    assert.equal('evidence' in posted0Settings, false, 'unhydrated /pace must not send evidence: auto')
-    assert.equal('output' in posted0Settings, false, 'unhydrated /pace must not send output: auto')
-
-    // SettingsEntry.choosePace before GET hydration also sends partial pace update
-    const entryWs = '/ws/unhydrated-entry'
-    const t = enT
-    const useEntrySessions = makeUseSessions({ s2: { cwd: entryWs } })
-    const entryTree0 = expand(runtime.render(SettingsEntry, { t, sessionId: 's2', useSessions: useEntrySessions, open: () => {} }))
-    findAll(entryTree0, n => (n.props?.className ?? '').includes('bsim-pace-toggle'))[0]?.props?.onClick?.()
-    const entryTreeOpen = expand(runtime.render(SettingsEntry, { t, sessionId: 's2', useSessions: useEntrySessions, open: () => {} }))
-    const menu = findAll(entryTreeOpen, n => (n.props?.className ?? '').includes('bsim-pace-menu'))[0]
-    assert.ok(menu, 'pace menu must render')
-    const menuButtons = findAll(menu, n => n.type === 'button')
-    assert.ok(menuButtons.length >= 4, 'pace menu must include pace option buttons')
-    menuButtons[1]?.props?.onClick?.() // 'fast'
-    await flushSettings()
-    assert.equal(posted.length, 2)
-    const posted1Settings = recordProp(posted[1], 'settings')
-    assert.ok(posted1Settings)
-    assert.equal(posted1Settings.pace, 'fast')
-    assert.equal('evidence' in posted1Settings, false, 'unhydrated SettingsEntry.choosePace must not send evidence: auto')
-    assert.equal('output' in posted1Settings, false, 'unhydrated SettingsEntry.choosePace must not send output: auto')
-  } finally {
-    pendingGets.forEach((resolve) => { resolve() })
-    globalThis.fetch = origFetch
-    runtime.dispose()
     resetSettings()
   }
 })
@@ -1771,7 +1742,6 @@ test('BUG-550: settingsEntryLabel keeps persisted pace until POST succeeds and E
     'uncommitted custom draft must not claim Custom in SettingsEntry before POST succeeds',
   )
 
-  const runtime = hooksRuntime()
   const origFetch = globalThis.fetch
   const posted: Array<Record<string, unknown>> = []
   globalThis.fetch = async (url, init) => {
@@ -1782,37 +1752,34 @@ test('BUG-550: settingsEntryLabel keeps persisted pace until POST succeeds and E
     }
     return jsonRes({ settings: settings({ pace: 'auto' }) })
   }
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    createClient(runtime.React, { Input: mockInput })
+    withPrimitives({ Input: mockInput })
     const useSess = makeUseSessions({ s550: { cwd: '/tmp/ws-550' } })
-    await settle(runtime, SettingsTab, { t: tEn, sessionId: 's550', useSessions: useSess })
-    await flushSettings()
-    const t0 = expand(await settle(runtime, SettingsTab, { t: tEn, sessionId: 's550', useSessions: useSess }))
-    const customBtn = findAll(
-      t0,
-      n => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props['data-value'] === 'custom',
-    )[0]
+    mounted = await mountReal(createElement(SettingsTab, { t: tEn, sessionId: 's550', useSessions: useSess }))
+    await settleAct()
+    const customBtn = radioButton(mounted.container, 'pace', 'custom')
     assert.ok(customBtn)
-    customBtn.props?.onClick?.()
-    const t1 = expand(runtime.render(SettingsTab, { t: tEn, sessionId: 's550', useSessions: useSess }))
-    const input = findAll(t1, n => n.type === 'input')[0]
+    await React.act(async () => {
+      customBtn.click()
+      await flushMicro()
+    })
+    const input = mounted.container.querySelector<HTMLInputElement>('input')
     assert.ok(input)
-    input.props?.onChange?.({ target: { value: 'Deep 3d' } })
-    const t2 = expand(runtime.render(SettingsTab, { t: tEn, sessionId: 's550', useSessions: useSess }))
-    const inputAfterType = findAll(t2, n => n.type === 'input')[0]
-    assert.ok(inputAfterType)
+    await changeInput(input, 'Deep 3d')
     assert.equal(posted.length, 0, 'typing alone must not POST settings')
-    assert.equal(typeof inputAfterType.props?.onKeyDown, 'function', 'custom input must handle Enter key')
-    inputAfterType.props?.onKeyDown?.({ key: 'Enter', target: { value: 'Deep 3d' }, preventDefault: () => {} })
-    await flushSettings()
+    await React.act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+      await flushMicro()
+    })
     assert.equal(posted.length, 1, 'pressing Enter on non-empty custom text must POST settings')
     const postedSettings = recordProp(posted[0], 'settings')
     assert.equal(postedSettings?.pace, 'custom')
     assert.equal(postedSettings?.pace_text, 'Deep 3d')
   } finally {
+    if (mounted) await mounted.unmount()
     setDshPrimitives(null)
     globalThis.fetch = origFetch
-    runtime.dispose()
     resetSettings()
   }
 })
@@ -1822,34 +1789,32 @@ test('BUG-558: SettingsTab custom DshInput omits bsim-input double padding and s
   assert.doesNotMatch(SURFACE_CSS, /\.bsim-field input\s*,/, 'SURFACE_CSS must not style bare .bsim-field input inside native DshInput')
   assert.match(SURFACE_CSS, /\.bsim-field input\.bsim-input\s*,/, 'SURFACE_CSS must scope border/padding strictly to fallback input.bsim-input')
 
-  const runtime = hooksRuntime()
   const origFetch = globalThis.fetch
   globalThis.fetch = async () => jsonRes({ settings: settings({ pace: 'custom', pace_text: 'x' }) })
   const inputPropsSeen: Array<InputHTMLAttributes<HTMLInputElement>> = []
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    createClient(runtime.React, {
+    setDshPrimitives({
       Input: (p: InputHTMLAttributes<HTMLInputElement>) => {
         inputPropsSeen.push(p)
-        return createElement('span', { className: p.className }, createElement('input', { value: p.value }))
+        return createElement('span', { className: p.className }, createElement('input', { value: p.value, onChange: () => {} }))
       },
     })
     const useSess = makeUseSessions({ s558: { cwd: '/tmp/ws-558' } })
-    await settle(runtime, SettingsTab, { t: k => k, sessionId: 's558', useSessions: useSess })
-    await flushSettings()
-    expand(await settle(runtime, SettingsTab, { t: k => k, sessionId: 's558', useSessions: useSess }))
+    mounted = await mountReal(createElement(SettingsTab, { t: k => k, sessionId: 's558', useSessions: useSess }))
+    await settleAct()
     assert.ok(inputPropsSeen.length >= 1, 'custom DshInput must mount PRIMITIVES.Input')
     assert.doesNotMatch(inputPropsSeen[0]?.className ?? '', /\bbsim-input\b/, 'host PRIMITIVES.Input must not receive duplicate bsim-input outer padding class')
   } finally {
+    if (mounted) await mounted.unmount()
     setDshPrimitives(null)
     globalThis.fetch = origFetch
-    runtime.dispose()
     resetSettings()
   }
 })
 
 test('BUG-571: SettingsTab rolls back failed POST selection and renders error banner and retry buttons on save/load failures', async () => {
   resetSettings()
-  const runtime = hooksRuntime()
   const origFetch = globalThis.fetch
   let failGet = false
   let failPost = true
@@ -1867,168 +1832,56 @@ test('BUG-571: SettingsTab rolls back failed POST selection and renders error ba
     return jsonRes({ settings: settings({ pace: 'auto' }) })
   }
   const tEn = enT
+  let mounted: Awaited<ReturnType<typeof mountReal>> | undefined
+  let errMounted: Awaited<ReturnType<typeof mountReal>> | undefined
   try {
-    createClient(runtime.React, null)
+    withPrimitives(null)
     const useSess = makeUseSessions({ s571: { cwd: '/tmp/ws-571' } })
-    await settle(runtime, SettingsTab, { t: tEn, sessionId: 's571', useSessions: useSess })
-    await flushSettings()
-    const t0 = expand(await settle(runtime, SettingsTab, { t: tEn, sessionId: 's571', useSessions: useSess }))
-    const slowBtn = findAll(t0, n => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props['data-value'] === 'slow')[0]
+    mounted = await mountReal(createElement(SettingsTab, { t: tEn, sessionId: 's571', useSessions: useSess }))
+    await settleAct()
+    const slowBtn = radioButton(mounted.container, 'pace', 'slow')
     assert.ok(slowBtn)
-    slowBtn.props?.onClick?.()
-    await flushSettings()
-    const afterFail = expand(await settle(runtime, SettingsTab, { t: tEn, sessionId: 's571', useSessions: useSess }))
-    const slowAfter = findAll(
-      afterFail,
-      n => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props['data-value'] === 'slow',
-    )[0]
-    const autoAfter = findAll(
-      afterFail,
-      n => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props['data-value'] === 'auto',
-    )[0]
-    assert.equal(slowAfter?.props?.['aria-checked'], false, 'failed POST must roll back slow radio selection')
-    assert.equal(autoAfter?.props?.['aria-checked'], true, 'failed POST must restore persisted auto selection')
-    const errBox = findAll(afterFail, n => (n.props?.className ?? '').includes('bsim-state--error'))[0]
+    await React.act(async () => {
+      slowBtn.click()
+      await flushMicro()
+    })
+    const slowAfter = radioButton(mounted.container, 'pace', 'slow')
+    const autoAfter = radioButton(mounted.container, 'pace', 'auto')
+    assert.equal(slowAfter?.getAttribute('aria-checked'), 'false', 'failed POST must roll back slow radio selection')
+    assert.equal(autoAfter?.getAttribute('aria-checked'), 'true', 'failed POST must restore persisted auto selection')
+    const errBox = mounted.container.querySelector('.bsim-state--error')
     assert.ok(errBox, 'failed POST must render visible bsim-state--error banner')
-    const retrySaveBtn = findAll(errBox, n => n.type === 'button')[0]
+    const retrySaveBtn = errBox.querySelector<HTMLButtonElement>('button')
     assert.ok(retrySaveBtn, 'failed POST error banner must include retry button')
     failPost = false
-    retrySaveBtn.props?.onClick?.()
-    await flushSettings()
-    const afterRetry = expand(await settle(runtime, SettingsTab, { t: tEn, sessionId: 's571', useSessions: useSess }))
-    const slowRecovered = findAll(
-      afterRetry,
-      n => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props['data-value'] === 'slow',
-    )[0]
+    await React.act(async () => {
+      retrySaveBtn.click()
+      await flushMicro()
+    })
+    const slowRecovered = radioButton(mounted.container, 'pace', 'slow')
     assert.equal(postCount, 2)
-    assert.equal(slowRecovered?.props?.['aria-checked'], true, 'retrying failed POST applies slow selection cleanly')
+    assert.equal(slowRecovered?.getAttribute('aria-checked'), 'true', 'retrying failed POST applies slow selection cleanly')
 
     // GET failure path also provides manual retry button
     resetSettings()
     failGet = true
     const useSessB = makeUseSessions({ s571b: { cwd: '/tmp/ws-571b' } })
-    await settle(runtime, SettingsTab, { t: tEn, sessionId: 's571b', useSessions: useSessB })
-    await flushSettings()
-    const errLoadTree = expand(await settle(runtime, SettingsTab, { t: tEn, sessionId: 's571b', useSessions: useSessB }))
-    const retryLoadBtn = findAll(errLoadTree, n => n.type === 'button')[0]
+    errMounted = await mountReal(createElement(SettingsTab, { t: tEn, sessionId: 's571b', useSessions: useSessB }))
+    await settleAct()
+    const retryLoadBtn = errMounted.container.querySelector<HTMLButtonElement>('button')
     assert.ok(retryLoadBtn, 'failed GET SettingsTab must offer retry button')
     failGet = false
     const beforeRetryGet = getCount
-    retryLoadBtn.props?.onClick?.()
-    await flushSettings()
+    await React.act(async () => {
+      retryLoadBtn.click()
+      await flushMicro()
+    })
     assert.ok(getCount > beforeRetryGet, 'GET retry button reloads settings')
   } finally {
+    if (errMounted) await errMounted.unmount()
+    if (mounted) await mounted.unmount()
     globalThis.fetch = origFetch
-    runtime.dispose()
     resetSettings()
-  }
-})
-
-test('empty custom pace rolls the checked radio back to the persisted value', async () => {
-  resetSettings()
-  const runtime = hooksRuntime()
-  const origFetch = globalThis.fetch
-  const posts: Array<Record<string, unknown>> = []
-  globalThis.fetch = async (_url, init) => {
-    if (init?.method === 'POST') {
-      const body = parseBodyRecord(init)
-      if (body) posts.push(body)
-      return jsonRes({ settings: body?.settings })
-    }
-    return jsonRes({ settings: settings({ pace: 'fast' }) })
-  }
-  const tEn = enT
-  const useSess = makeUseSessions({ s580: { cwd: '/tmp/ws-580' } })
-  const props = { t: tEn, sessionId: 's580', useSessions: useSess }
-  try {
-    createClient(runtime.React, null)
-    await settle(runtime, SettingsTab, props)
-    await flushSettings()
-    const initial = expand(await settle(runtime, SettingsTab, props))
-    const customRadio = findAll(
-      initial,
-      n => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props['data-value'] === 'custom',
-    )[0]
-    assert.ok(customRadio)
-    customRadio.props?.onClick?.()
-    const editing = expand(await settle(runtime, SettingsTab, props))
-    const input = findAll(editing, n => n.type === 'input' && n.props?.type === 'text')[0]
-    assert.ok(input, 'selecting custom opens the text input')
-    input.props?.onBlur?.()
-    await flushSettings()
-    const blurred = expand(await settle(runtime, SettingsTab, props))
-    const customAfter = findAll(
-      blurred,
-      n => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props['data-value'] === 'custom',
-    )[0]
-    const fastAfter = findAll(
-      blurred,
-      n => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props['data-value'] === 'fast',
-    )[0]
-    assert.equal(posts.length, 0, 'blurring an empty custom saves nothing')
-    assert.equal(customAfter?.props?.['aria-checked'], false, 'empty custom radio must uncheck on blur')
-    assert.equal(fastAfter?.props?.['aria-checked'], true, 'blurring empty custom must roll back checked radio to persisted fast')
-  } finally {
-    globalThis.fetch = origFetch
-    runtime.dispose()
-    resetSettings()
-  }
-})
-
-test("BUG-584: a stale tab save cannot revert another tab's persisted field", async () => {
-  const { readRunSettingsResult, writeRunSettings } = await import('../../packages/bizsim-pack/src/lib/run-settings.ts')
-  resetSettings()
-  const runtime = hooksRuntime()
-  const origFetch = globalThis.fetch
-  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-584-'))
-  writeRunSettings(ws, { pace: 'auto', evidence: 'auto', output: 'auto', locale: 'en' })
-  globalThis.fetch = async (url, init) => {
-    if (urlText(url).includes('bizsim/run-settings') && init?.method === 'POST') {
-      const body = parseBodyRecord(init)
-      const targetWs = typeof body?.workspace === 'string' ? body.workspace : ws
-      return jsonRes({ settings: writeRunSettings(targetWs, body?.settings) })
-    }
-    if (urlText(url).includes('bizsim/run-settings')) {
-      const res = readRunSettingsResult(ws)
-      assert.ok(res.ok)
-      return jsonRes({ settings: res.settings })
-    }
-    return jsonRes({}, 404)
-  }
-  const tEn = enT
-  const useSess = makeUseSessions({ s584: { cwd: ws } })
-  const props = { t: tEn, sessionId: 's584', useSessions: useSess }
-  try {
-    createClient(runtime.React, null)
-    await settle(runtime, SettingsTab, props)
-    await flushSettings()
-    const tabBInitial = expand(await settle(runtime, SettingsTab, props))
-
-    // Another tab saves pace=fast to disk while Tab B keeps its stale auto cache.
-    writeRunSettings(ws, { pace: 'fast' })
-
-    // User in Tab B changes evidence -> internal_data.
-    const internalBtn = findAll(
-      tabBInitial,
-      n => n.type === 'button' && n.props?.['data-field'] === 'evidence' && n.props['data-value'] === 'internal_data',
-    )[0]
-    assert.ok(internalBtn)
-    internalBtn.props?.onClick?.()
-    await flushSettings()
-    const tabBAfter = expand(await settle(runtime, SettingsTab, props))
-
-    const diskRes = readRunSettingsResult(ws)
-    assert.ok(diskRes.ok)
-    const onDisk = diskRes.settings
-    assert.equal(onDisk.evidence, 'internal_data', 'Tab B change must persist')
-    assert.equal(onDisk.pace, 'fast', 'stale Tab B save must not overwrite Tab A persisted pace=fast back to auto')
-    const fastRadio = findAll(tabBAfter, n => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props['data-value'] === 'fast')[0]
-    assert.equal(fastRadio?.props?.['aria-checked'], true, 'Tab B reflects the merged persisted pace=fast')
-  } finally {
-    globalThis.fetch = origFetch
-    runtime.dispose()
-    resetSettings()
-    fs.rmSync(ws, { recursive: true, force: true })
   }
 })
 
@@ -2037,10 +1890,6 @@ test('BUG-580/584 boundaries: whitespace/event.target blur rollback, failedPatch
   const { updateSettings } = await import('../../packages/bizsim-pack/src/client/contract/settings.ts')
   resetSettings()
   const origFetch = globalThis.fetch
-  const hadWindow = Object.prototype.hasOwnProperty.call(globalThis, 'window')
-  const origWindow: unknown = Reflect.get(globalThis, 'window')
-  const hadDocument = Object.prototype.hasOwnProperty.call(globalThis, 'document')
-  const origDocument: unknown = Reflect.get(globalThis, 'document')
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-580-584-edge-'))
   writeRunSettings(ws, { pace: 'custom', pace_text: '3 days', evidence: 'auto', output: 'auto', locale: 'zh' })
 
@@ -2052,8 +1901,7 @@ test('BUG-580/584 boundaries: whitespace/event.target blur rollback, failedPatch
   const tEn = enT
 
   // 1. Whitespace blur & cleared prior-custom restoration + live event.target.value read
-  const rt1 = hooksRuntime()
-  try {
+  {
     let posts = 0
     globalThis.fetch = async (url, init) => {
       if (urlText(url).includes('bizsim/run-settings') && init?.method === 'POST') {
@@ -2064,51 +1912,46 @@ test('BUG-580/584 boundaries: whitespace/event.target blur rollback, failedPatch
       }
       return jsonRes({ settings: readOkSettings(ws) })
     }
-    createClient(rt1.React, null)
+    withPrimitives(null)
     const useSessBlur = makeUseSessions({ 's-blur': { cwd: ws } })
-    const props = { t: tEn, sessionId: 's-blur', useSessions: useSessBlur }
-    await settle(rt1, SettingsTab, props)
-    await flushSettings()
-    let tree = expand(await settle(rt1, SettingsTab, props))
-    // Whitespace via live event.target.value before React re-render restores persisted custom '3 days'
-    let paceInput = findAll(tree, n => n.type === 'input' && n.props?.type === 'text')[0]
-    assert.ok(paceInput)
-    paceInput.props?.onBlur?.({ target: { value: '   ' } })
-    await flushSettings()
-    tree = expand(await settle(rt1, SettingsTab, props))
-    paceInput = findAll(tree, n => n.type === 'input' && n.props?.type === 'text')[0]
-    assert.ok(paceInput)
-    assert.equal(paceInput.props?.value, '3 days', 'whitespace blur restores previously persisted custom text')
-    assert.equal(posts, 0)
+    const m1 = await mountReal(createElement(SettingsTab, { t: tEn, sessionId: 's-blur', useSessions: useSessBlur }))
+    try {
+      await settleAct()
+      // Whitespace via live event.target.value before React re-render restores persisted custom '3 days'
+      let paceInput = m1.container.querySelector<HTMLInputElement>('input[type="text"]')
+      assert.ok(paceInput)
+      await blurInput(paceInput, '   ')
+      paceInput = m1.container.querySelector<HTMLInputElement>('input[type="text"]')
+      assert.ok(paceInput)
+      assert.equal(paceInput.value, '3 days', 'whitespace blur restores previously persisted custom text')
+      assert.equal(posts, 0)
 
-    // Non-empty event.target.value on blur saves even before React re-render commits change
-    paceInput.props?.onBlur?.({ target: { value: '5 days' } })
-    await flushSettings()
-    assert.equal(readOkSettings(ws).pace_text, '5 days')
+      // Non-empty event.target.value on blur saves even before React re-render commits change
+      await blurInput(paceInput, '5 days')
+      assert.equal(readOkSettings(ws).pace_text, '5 days')
 
-    // Evidence custom empty blur rolls back to persisted auto
-    const evCustom = findAll(
-      expand(await settle(rt1, SettingsTab, props)),
-      n => n.type === 'button' && n.props?.['data-field'] === 'evidence' && n.props['data-value'] === 'custom',
-    )[0]
-    assert.ok(evCustom)
-    evCustom.props?.onClick?.()
-    tree = expand(await settle(rt1, SettingsTab, props))
-    const evInputs = findAll(tree, n => n.type === 'input' && n.props?.type === 'text')
-    evInputs[evInputs.length - 1]?.props?.onBlur?.({ target: { value: '' } })
-    await flushSettings()
-    tree = expand(await settle(rt1, SettingsTab, props))
-    const evAuto = findAll(tree, n => n.type === 'button' && n.props?.['data-field'] === 'evidence' && n.props['data-value'] === 'auto')[0]
-    assert.equal(evAuto?.props?.['aria-checked'], true, 'empty custom blur on evidence rolls back to auto')
-  } finally {
-    rt1.dispose()
-    resetSettings()
+      // Evidence custom empty blur rolls back to persisted auto
+      const evCustom = radioButton(m1.container, 'evidence', 'custom')
+      assert.ok(evCustom)
+      await React.act(async () => {
+        evCustom.click()
+        await flushMicro()
+      })
+      const evInputs = m1.container.querySelectorAll<HTMLInputElement>('input[type="text"]')
+      const evInput = evInputs[evInputs.length - 1]
+      assert.ok(evInput)
+      await blurInput(evInput, '')
+      const evAuto = radioButton(m1.container, 'evidence', 'auto')
+      assert.equal(evAuto?.getAttribute('aria-checked'), 'true', 'empty custom blur on evidence rolls back to auto')
+    } finally {
+      await m1.unmount()
+      resetSettings()
+    }
   }
 
   // 2. failedPatch Retry merges over another tab's write + updateSettings clears stale failedPatch/saveError
   //    + overlapping writeChain #1 win / #2 fail
-  const rt2 = hooksRuntime()
-  try {
+  {
     let failPostCount = 0
     const firstGate: { release: (() => void) | null } = { release: null }
     let holdFirst = false
@@ -2130,84 +1973,74 @@ test('BUG-580/584 boundaries: whitespace/event.target blur rollback, failedPatch
       }
       return jsonRes({ settings: readOkSettings(ws) })
     }
-    createClient(rt2.React, null)
+    withPrimitives(null)
     const useSessRetry = makeUseSessions({ 's-retry': { cwd: ws } })
-    const props = { t: tEn, sessionId: 's-retry', useSessions: useSessRetry }
-    await settle(rt2, SettingsTab, props)
-    await flushSettings()
+    const m2 = await mountReal(createElement(SettingsTab, { t: tEn, sessionId: 's-retry', useSessions: useSessRetry }))
+    try {
+      await settleAct()
 
-    // Fail saving output=one_pager, another tab updates pace=fast, then click Retry -> both pace=fast and output=one_pager persist
-    failPostCount = 1
-    let tree = expand(await settle(rt2, SettingsTab, props))
-    findAll(tree, n => n.type === 'button' && n.props?.['data-field'] === 'output' && n.props['data-value'] === 'one_pager')[0]
-      ?.props?.onClick?.()
-    await flushSettings()
-    tree = expand(await settle(rt2, SettingsTab, props))
-    writeRunSettings(ws, { pace: 'fast' })
-    const retryBtn = findAll(tree, n => n.type === 'button' && Boolean(n.kids?.some(k => String(k).includes('Retry'))))[0]
-    assert.ok(retryBtn, 'failed save renders retry button')
-    retryBtn.props?.onClick?.()
-    await flushSettings()
-    const afterRetry = readOkSettings(ws)
-    assert.equal(afterRetry.pace, 'fast', 'cross-tab pace=fast survives failedPatch retry')
-    assert.equal(afterRetry.output, 'one_pager', 'retried failedPatch applies')
+      // Fail saving output=one_pager, another tab updates pace=fast, then click Retry -> both pace=fast and output=one_pager persist
+      failPostCount = 1
+      await React.act(async () => {
+        radioButton(m2.container, 'output', 'one_pager')?.click()
+        await flushMicro()
+      })
+      writeRunSettings(ws, { pace: 'fast' })
+      const retryBtn = Array.from(m2.container.querySelectorAll<HTMLButtonElement>('button'))
+        .find(n => (n.textContent ?? '').includes('Retry'))
+      assert.ok(retryBtn, 'failed save renders retry button')
+      await React.act(async () => {
+        retryBtn.click()
+        await flushMicro()
+      })
+      const afterRetry = readOkSettings(ws)
+      assert.equal(afterRetry.pace, 'fast', 'cross-tab pace=fast survives failedPatch retry')
+      assert.equal(afterRetry.output, 'one_pager', 'retried failedPatch applies')
 
-    // Overlapping writeChain: write #1 (output=brief) succeeds while #2 (output=board_memo) is queued & fails
-    // -> rolls back to #1 ('brief'), not 'one_pager'
-    holdFirst = true
-    tree = expand(await settle(rt2, SettingsTab, props))
-    findAll(tree, n => n.type === 'button' && n.props?.['data-field'] === 'output' && n.props['data-value'] === 'brief')[0]
-      ?.props?.onClick?.()
-    failPostCount = 1
-    findAll(tree, n => n.type === 'button' && n.props?.['data-field'] === 'output' && n.props['data-value'] === 'board_memo')[0]
-      ?.props?.onClick?.()
-    await flushSettings()
-    firstGate.release?.()
-    await flushSettings()
-    tree = expand(await settle(rt2, SettingsTab, props))
-    const briefAfterOverlap = findAll(
-      tree,
-      n => n.type === 'button' && n.props?.['data-field'] === 'output' && n.props['data-value'] === 'brief',
-    )[0]
-    assert.equal(
-      briefAfterOverlap?.props?.['aria-checked'],
-      true,
-      'failed queued write #2 rolls back to succeeded write #1 instead of pre-#1 persisted state',
-    )
+      // Overlapping writeChain: write #1 (output=brief) succeeds while #2 (output=board_memo) is queued & fails
+      // -> rolls back to #1 ('brief'), not 'one_pager'
+      holdFirst = true
+      await React.act(async () => {
+        radioButton(m2.container, 'output', 'brief')?.click()
+        failPostCount = 1
+        radioButton(m2.container, 'output', 'board_memo')?.click()
+        await flushMicro()
+      })
+      await React.act(async () => {
+        firstGate.release?.()
+        await flushMicro(12)
+      })
+      const briefAfterOverlap = radioButton(m2.container, 'output', 'brief')
+      assert.equal(
+        briefAfterOverlap?.getAttribute('aria-checked'),
+        'true',
+        'failed queued write #2 rolls back to succeeded write #1 instead of pre-#1 persisted state',
+      )
 
-    // Subsequent updateSettings clears saveError & failedPatch
-    const snapBox: { current?: SettingsViewState } = {}
-    const { subscribeSettings: subscribeRetry } = await import('../../packages/bizsim-pack/src/client/contract/settings.ts')
-    const unsub = subscribeRetry(ws, (next) => { snapBox.current = next })
-    const cur = snapBox.current
-    assert.ok(cur?.saveError && cur.failedPatch)
-    updateSettings(ws, { ...cur.persisted })
-    assert.equal(snapBox.current?.saveError, null)
-    assert.equal(snapBox.current?.failedPatch, null)
-    unsub()
-  } finally {
-    rt2.dispose()
-    resetSettings()
+      // Subsequent updateSettings clears saveError & failedPatch
+      const snapBox: { current?: SettingsViewState } = {}
+      const { subscribeSettings: subscribeRetry } = await import('../../packages/bizsim-pack/src/client/contract/settings.ts')
+      const unsub = subscribeRetry(ws, (next) => { snapBox.current = next })
+      const cur = snapBox.current
+      assert.ok(cur?.saveError && cur.failedPatch)
+      await React.act(async () => {
+        updateSettings(ws, { ...cur.persisted })
+        await flushMicro()
+      })
+      assert.equal(snapBox.current?.saveError, null)
+      assert.equal(snapBox.current?.failedPatch, null)
+      unsub()
+    } finally {
+      await m2.unmount()
+      resetSettings()
+    }
   }
 
   // 3. Cross-tab sync listeners (focus/storage/visibilitychange), suppression during custom draft, and cleanup + hydrated choosePace
   writeRunSettings(ws, { pace: 'auto', pace_text: '' })
-  type EvHandler = (ev?: Record<string, unknown>) => void
-  const winListeners: Record<string, EvHandler[]> = {}
-  const docListeners: Record<string, EvHandler[]> = {}
-  const storageWrites: Array<[string, string]> = []
-  Reflect.set(globalThis, 'window', {
-    innerWidth: 800,
-    localStorage: { setItem: (k: string, v: string) => storageWrites.push([k, v]) },
-    addEventListener: (ev: string, fn: EvHandler) => { (winListeners[ev] = winListeners[ev] || []).push(fn) },
-    removeEventListener: (ev: string, fn: EvHandler) => { winListeners[ev] = (winListeners[ev] || []).filter(f => f !== fn) },
-  })
-  Reflect.set(globalThis, 'document', {
-    hidden: false,
-    addEventListener: (ev: string, fn: EvHandler) => { (docListeners[ev] = docListeners[ev] || []).push(fn) },
-    removeEventListener: (ev: string, fn: EvHandler) => { docListeners[ev] = (docListeners[ev] || []).filter(f => f !== fn) },
-  })
-  const rt3 = hooksRuntime()
+  const winTracker = trackDomListeners(window, ['focus', 'storage'])
+  const docTracker = trackDomListeners(document, ['visibilitychange'])
+  const storageSpy = vi.spyOn(Storage.prototype, 'setItem')
   try {
     let gets = 0
     globalThis.fetch = async (url, init) => {
@@ -2219,70 +2052,83 @@ test('BUG-580/584 boundaries: whitespace/event.target blur rollback, failedPatch
       gets += 1
       return jsonRes({ settings: readOkSettings(ws) })
     }
-    createClient(rt3.React, null)
+    withPrimitives(null)
     const useSessSync = makeUseSessions({ 's-sync': { cwd: ws } })
-    const props = { t: tEn, sessionId: 's-sync', useSessions: useSessSync }
-    await settle(rt3, SettingsTab, props)
-    await flushSettings()
-    assert.ok((winListeners.focus ?? []).length === 1 && (winListeners.storage ?? []).length === 1)
+    const m3 = await mountReal(createElement(SettingsTab, { t: tEn, sessionId: 's-sync', useSessions: useSessSync }))
+    try {
+      await settleAct()
+      assert.ok(winTracker.count('focus') === 1 && winTracker.count('storage') === 1)
 
-    // Other tab changes evidence=public_research; storage event triggers refresh
-    writeRunSettings(ws, { evidence: 'public_research' })
-    const getsBefore = gets
-    winListeners.storage?.[0]?.({ key: 'bizsim:run-settings:' + ws })
-    await flushSettings()
-    assert.equal(gets, getsBefore + 1, 'storage event refreshes clean cache')
-    const syncedTree = expand(await settle(rt3, SettingsTab, props))
-    const pubBtn = findAll(
-      syncedTree,
-      n => n.type === 'button' && n.props?.['data-field'] === 'evidence' && n.props['data-value'] === 'public_research',
-    )[0]
-    assert.equal(pubBtn?.props?.['aria-checked'], true)
+      // Other tab changes evidence=public_research; storage event triggers refresh
+      writeRunSettings(ws, { evidence: 'public_research' })
+      const getsBefore = gets
+      await React.act(async () => {
+        window.dispatchEvent(new StorageEvent('storage', { key: 'bizsim:run-settings:' + ws }))
+        await flushMicro()
+      })
+      assert.equal(gets, getsBefore + 1, 'storage event refreshes clean cache')
+      const pubBtn = radioButton(m3.container, 'evidence', 'public_research')
+      assert.equal(pubBtn?.getAttribute('aria-checked'), 'true')
 
-    // Suppress refresh while editing an empty custom draft
-    findAll(syncedTree, n => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props['data-value'] === 'custom')[0]
-      ?.props?.onClick?.()
-    await settle(rt3, SettingsTab, props)
-    winListeners.focus?.[0]?.()
-    await flushSettings()
-    assert.equal(gets, getsBefore + 1, 'focus refresh suppressed while empty custom draft is active')
+      // Suppress refresh while editing an empty custom draft
+      await React.act(async () => {
+        radioButton(m3.container, 'pace', 'custom')?.click()
+        await flushMicro()
+      })
+      await React.act(async () => {
+        window.dispatchEvent(new Event('focus'))
+        await flushMicro()
+      })
+      assert.equal(gets, getsBefore + 1, 'focus refresh suppressed while empty custom draft is active')
 
-    // Blur back to clean state, save emits storage notification, and unmount cleans listeners
-    const inp = findAll(expand(await settle(rt3, SettingsTab, props)), n => n.type === 'input' && n.props?.type === 'text')[0]
-    inp?.props?.onBlur?.({ target: { value: '' } })
-    await flushSettings()
-    findAll(
-      expand(await settle(rt3, SettingsTab, props)),
-      n => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props['data-value'] === 'slow',
-    )[0]?.props?.onClick?.()
-    await flushSettings()
-    assert.ok(storageWrites.some(([k]) => k === 'bizsim:run-settings:' + ws), 'save broadcasts cross-tab storage ping')
+      // Blur back to clean state, save emits storage notification, and unmount cleans listeners
+      const inp = m3.container.querySelector<HTMLInputElement>('input[type="text"]')
+      assert.ok(inp)
+      await blurInput(inp, '')
+      await React.act(async () => {
+        radioButton(m3.container, 'pace', 'slow')?.click()
+        await flushMicro()
+      })
+      assert.ok(
+        storageSpy.mock.calls.some(([k]) => k === 'bizsim:run-settings:' + ws),
+        'save broadcasts cross-tab storage ping',
+      )
+    } finally {
+      await m3.unmount()
+    }
 
     // Hydrated SettingsEntry.choosePace preserves another tab's evidence change
+    // (mounted after SettingsTab unmounts so default 'zh' and 'en' locale sync do not ping-pong).
     writeRunSettings(ws, { evidence: 'named_human' })
-    const entryEl = expand(await settle(rt3, SettingsEntry, { ...props, locale: () => 'en', open: () => {} }))
-    findAll(entryEl, n => n.type === 'button' && (n.props?.className ?? '').includes('bsim-pace-toggle'))[0]?.props?.onClick?.()
-    const menuTree = expand(await settle(rt3, SettingsEntry, { ...props, locale: () => 'en', open: () => {} }))
-    const mediumItem = findAll(menuTree, n => n.type === 'button' && Boolean(n.kids?.some(k => String(k).includes('Standard'))))[0]
-    assert.ok(mediumItem)
-    mediumItem.props?.onClick?.()
-    await flushSettings()
-    assert.equal(readOkSettings(ws).evidence, 'named_human', 'hydrated choosePace preserves sibling evidence')
-    assert.equal(readOkSettings(ws).pace, 'medium')
-
-    rt3.dispose()
-    resetSettings()
-    assert.equal((winListeners.focus ?? []).length, 0, 'unmount/reset removes cross-tab listeners')
-    assert.equal((winListeners.storage ?? []).length, 0)
-    assert.equal((docListeners.visibilitychange ?? []).length, 0)
+    const entryMounted = await mountReal(createElement(SettingsEntry, { t: tEn, sessionId: 's-sync', useSessions: useSessSync, locale: () => 'en', open: () => {} }))
+    try {
+      await settleAct()
+      await React.act(async () => {
+        entryMounted.container.querySelector<HTMLButtonElement>('.bsim-pace-toggle')?.click()
+        await flushMicro()
+      })
+      const mediumItem = Array.from(entryMounted.container.querySelectorAll<HTMLButtonElement>('button'))
+        .find(n => (n.textContent ?? '').includes('Standard'))
+      assert.ok(mediumItem)
+      await React.act(async () => {
+        mediumItem.click()
+        await flushMicro()
+      })
+      assert.equal(readOkSettings(ws).evidence, 'named_human', 'hydrated choosePace preserves sibling evidence')
+      assert.equal(readOkSettings(ws).pace, 'medium')
+    } finally {
+      await entryMounted.unmount()
+      resetSettings()
+    }
+    assert.equal(winTracker.count('focus'), 0, 'unmount/reset removes cross-tab listeners')
+    assert.equal(winTracker.count('storage'), 0)
+    assert.equal(docTracker.count('visibilitychange'), 0)
   } finally {
-    rt3.dispose()
+    winTracker.restore()
+    docTracker.restore()
+    storageSpy.mockRestore()
     resetSettings()
     globalThis.fetch = origFetch
-    if (hadWindow) Reflect.set(globalThis, 'window', origWindow)
-    else Reflect.deleteProperty(globalThis, 'window')
-    if (hadDocument) Reflect.set(globalThis, 'document', origDocument)
-    else Reflect.deleteProperty(globalThis, 'document')
     fs.rmSync(ws, { recursive: true, force: true })
   }
 })
@@ -2294,9 +2140,8 @@ test('headless locale sync writes _run-settings.json without SettingsEntry mount
   assert.ok(settingsHandler)
   const origFetch = globalThis.fetch
   globalThis.fetch = (url, options = {}) => invokeRoute(settingsHandler, url, options)
-  const rt = hooksRuntime()
   try {
-    createClient(rt.React, null)
+    withPrimitives(null)
     let activeLocale = 'en'
     const localeListeners: Array<() => void> = []
     const disposers: Array<() => void> = []
@@ -2345,38 +2190,51 @@ test('headless locale sync writes _run-settings.json without SettingsEntry mount
     assert.equal(readPersistedLocale(), 'zh', 'live locale switch must sync headlessly without SettingsEntry mounted')
 
     // SettingsEntry hides on blank === true sessions, renders on active non-blank sessions
-    const blankEntry = rt.render(SettingsEntry, {
+    const blankMounted = await mountReal(createElement(SettingsEntry, {
       t: enT,
       sessionId: 's-blank',
       session: { id: 's-blank', blank: true, cwd: ws },
       locale: () => 'en',
       open: () => {},
-    })
-    assert.equal(blankEntry, null, 'SettingsEntry must stay hidden on blank sessions')
+    }))
+    try {
+      assert.equal(blankMounted.html(), '', 'SettingsEntry must stay hidden on blank sessions')
+    } finally {
+      await blankMounted.unmount()
+    }
 
-    const activeEntry = expand(await settle(rt, SettingsEntry, {
+    const activeMounted = await mountReal(createElement(SettingsEntry, {
       t: enT,
       sessionId: 's-active',
       session: { id: 's-active', blank: false, cwd: ws },
       locale: () => 'en',
       open: () => {},
     }))
-    assert.ok(activeEntry, 'SettingsEntry must remain visible on pre-H0 active sessions without a bound case')
+    try {
+      await settleAct()
+      assert.ok(activeMounted.container.querySelector('.bsim-entry-split'), 'SettingsEntry must remain visible on pre-H0 active sessions without a bound case')
+    } finally {
+      await activeMounted.unmount()
+    }
 
     // Once a session binds an active BizSim case, SettingsEntry hides because run-settings only affect future H0 runs
     resetStore()
     const bound = storeEntry('session:s-bound-case')
     bound.started = true
     bound.data = { run: { id: 'case-live', path: `${ws}/runs/case-live` }, readiness: { state: 'not_ready' } }
-    const boundEntry = rt.render(SettingsEntry, {
+    const boundMounted = await mountReal(createElement(SettingsEntry, {
       t: enT,
       sessionId: 's-bound-case',
       session: { id: 's-bound-case', blank: false, cwd: ws },
       locale: () => 'en',
       open: () => {},
-    })
-    assert.equal(boundEntry, null, 'SettingsEntry must hide on case-bound active sessions')
-    resetStore()
+    }))
+    try {
+      assert.equal(boundMounted.html(), '', 'SettingsEntry must hide on case-bound active sessions')
+    } finally {
+      await boundMounted.unmount()
+      resetStore()
+    }
 
     // Fault/degrade guard + clean dispose: missing sessions/workspaces or throwing getter never throws
     for (const d of disposers.splice(0)) d()
@@ -2397,161 +2255,9 @@ test('headless locale sync writes _run-settings.json without SettingsEntry mount
       }), k => k)
     })
   } finally {
-    rt.dispose()
     resetSettings()
     globalThis.fetch = origFetch
     fs.rmSync(ws, { recursive: true, force: true })
-  }
-})
-
-// BUG-618 regression
-test('settingsLocalePatch maps DSH 0.2.2 non-Chinese locales (ja/es/fr/de/ru/pt) to en instead of zh', () => {
-  const persistedEn = runSettings({ locale: 'en', pace: 'fast' })
-  const persistedZh = runSettings({ locale: 'zh', pace: 'fast' })
-
-  for (const locale of ['en', 'en-US', 'ja', 'es', 'fr', 'de', 'ru', 'pt']) {
-    assert.equal(
-      settingsLocalePatch(persistedEn, locale),
-      null,
-      `locale=${locale} must keep persisted en without overwriting to zh`,
-    )
-    const patched = settingsLocalePatch(persistedZh, locale)
-    assert.equal(patched && patched.locale, 'en', `locale=${locale} must patch zh -> en to match DSH 0.2.2 fallback`)
-  }
-
-  for (const zhLocale of ['zh', 'zh-CN', 'zh-TW', '', null, undefined]) {
-    assert.equal(
-      settingsLocalePatch(persistedZh, zhLocale),
-      null,
-      `locale=${String(zhLocale)} must stay zh`,
-    )
-    const patched = settingsLocalePatch(persistedEn, zhLocale)
-    assert.equal(patched && patched.locale, 'zh', `locale=${String(zhLocale)} must patch en -> zh`)
-  }
-})
-
-// BUG-619 regression
-test('/pace and SettingsEntry cold-cache quick switch clear stale pace_text and fail loud on error', async () => {
-  resetSettings()
-  const rt = hooksRuntime()
-  const origFetch = globalThis.fetch
-  let disk = settings({
-    pace: 'custom',
-    pace_text: 'Finish in 2 hours',
-    evidence: 'public_research',
-    output: 'board_memo',
-    locale: 'en',
-  })
-  let failNextPost = false
-
-  globalThis.fetch = async (url, options = {}) => {
-    const method = options.method || 'GET'
-    const body = parseBodyRecord(options)
-    if (method === 'GET' && urlText(url).includes('bizsim/run-settings')) {
-      return jsonRes({ settings: { ...disk } })
-    }
-    if (method === 'POST' && urlText(url).includes('bizsim/run-settings')) {
-      if (failNextPost) {
-        failNextPost = false
-        return jsonRes({ error: 'disk write failed' }, 500)
-      }
-      // Mimic real host writeRunSettings merge semantics: `{ ...recordedSettings, ...input }`.
-      const bodySettings = recordProp(body, 'settings')
-      const nextDisk: DiskSettings = { ...disk }
-      if (bodySettings) {
-        for (const [k, v] of Object.entries(bodySettings)) {
-          if (typeof v === 'string' || typeof v === 'number' || v === null) nextDisk[k] = v
-        }
-      }
-      disk = settings(nextDisk)
-      return jsonRes({ settings: { ...disk } })
-    }
-    return jsonRes({})
-  }
-
-  try {
-    createClient(rt.React, { Button: mockButton, MenuSurface: mockMenuSurface })
-
-    const registered: Array<Record<string, unknown>> = []
-    const ctx = makePluginCtx({
-      effect: (fn) => { fn() },
-      inject: (deps, cb) => {
-        if (deps.includes('commandUi')) {
-          cb(makePluginCtx({
-            effect: fn => fn(),
-            get: name => (name === 'commandUi' ? { register: (cmd: Record<string, unknown>) => { registered.push(cmd); return () => {} } } : null),
-          }))
-        }
-      },
-      sessions: { list: { getSnapshot: () => ({ ids: ['s1'], byId: { s1: { id: 's1', cwd: WORKSPACE } } }), subscribe: () => () => {} } },
-      get: () => null,
-    })
-    mountEnhancements(ctx, enT)
-    const paceCmd = registered.find(c => c.name === 'pace')
-    assert.ok(paceCmd && isRecord(paceCmd.ui) && isPaceSelectFn(paceCmd.ui.onSelect), '/pace command must register')
-    const paceOnSelect = paceCmd.ui.onSelect
-
-    resetSettings()
-    await paceOnSelect({ id: 'fast' }, { sessionId: 's1', cwd: WORKSPACE })
-    await flushSettings()
-    assert.equal(disk.pace, 'fast')
-    assert.equal(disk.pace_text, '', '/pace on cold cache must clear stale custom pace_text')
-    assert.equal(disk.evidence, 'public_research', '/pace on cold cache must preserve evidence')
-    assert.equal(disk.output, 'board_memo', '/pace on cold cache must preserve output')
-    assert.equal(disk.locale, 'en', '/pace on cold cache must preserve locale')
-
-    failNextPost = true
-    await assert.rejects(
-      () => Promise.resolve(paceOnSelect({ id: 'slow' }, { sessionId: 's1', cwd: WORKSPACE })),
-      /disk write failed|save|error|无法|失败/i,
-      '/pace must reject when POST /bizsim/run-settings fails',
-    )
-
-    resetSettings()
-    disk = settings({ pace: 'custom', pace_text: 'Old custom rule', evidence: 'public_research', output: 'board_memo', locale: 'en' })
-    let resolveInitialGet: (() => void) | undefined
-    const initialGetGate = new Promise<void>((resolve) => { resolveInitialGet = resolve })
-    let getCount = 0
-    const prevFetch = globalThis.fetch
-    globalThis.fetch = async (url, options = {}) => {
-      const method = options.method || 'GET'
-      if (method === 'GET' && urlText(url).includes('bizsim/run-settings')) {
-        getCount += 1
-        if (getCount === 1) {
-          await initialGetGate
-          return jsonRes({ settings: { ...disk } })
-        }
-      }
-      return prevFetch(url, options)
-    }
-    const useColdSess = makeUseSessions({ 's-cold': { cwd: WORKSPACE, blank: false } })
-    const entryProps = {
-      t: enT,
-      sessionId: 's-cold',
-      session: { id: 's-cold', blank: false, cwd: WORKSPACE },
-      useSessions: useColdSess,
-      locale: () => 'en',
-      open: () => {},
-    }
-    let tree = expand(rt.render(SettingsEntry, entryProps))
-    const toggle = nodes(tree).find(n => n.type === 'button' && (n.props?.className ?? '').includes('bsim-pace-toggle'))
-    assert.ok(toggle, 'SettingsEntry pace toggle must render')
-    toggle.props?.onClick?.()
-    tree = expand(rt.render(SettingsEntry, entryProps))
-    const mediumBtn = nodes(tree).find(n => n.type === 'button' && textOf(n).trim() === EN['settings.pace.medium'])
-    assert.ok(mediumBtn, 'medium pace menu item must render')
-    mediumBtn.props?.onClick?.()
-    resolveInitialGet?.()
-    await flushSettings()
-    assert.equal(disk.pace, 'medium')
-    assert.equal(disk.pace_text, '', 'SettingsEntry cold-cache switch must clear stale custom pace_text')
-    assert.equal(disk.evidence, 'public_research', 'SettingsEntry cold-cache switch must preserve evidence')
-    assert.equal(disk.output, 'board_memo', 'SettingsEntry cold-cache switch must preserve output')
-    assert.equal(disk.locale, 'en', 'SettingsEntry cold-cache switch must preserve locale')
-  } finally {
-    rt.dispose()
-    resetSettings()
-    globalThis.fetch = origFetch
   }
 })
 

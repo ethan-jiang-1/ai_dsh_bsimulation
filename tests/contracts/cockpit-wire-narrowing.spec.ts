@@ -20,7 +20,10 @@ import {
 } from '../../packages/bizsim-pack/src/client/contract/wire.ts'
 import { resetStore, subscribe } from '../../packages/bizsim-pack/src/client/contract/store.ts'
 import type { ProjectionViewState } from '../../packages/bizsim-pack/src/client/contract/types.ts'
-import { flushMicro } from '../helpers/cockpit-client-fixture.ts'
+
+async function flushMicro(): Promise<void> {
+  for (let i = 0; i < 6; i += 1) await new Promise(resolve => setImmediate(resolve))
+}
 
 function jsonRes(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

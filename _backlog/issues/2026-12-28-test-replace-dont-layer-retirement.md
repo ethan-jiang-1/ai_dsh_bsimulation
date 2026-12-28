@@ -1,5 +1,5 @@
 ---
-status: 推敲中
+status: 待落地
 opened: 2026-12-28
 type: Task
 ---
@@ -13,16 +13,16 @@ type: Task
 
 当前 443 个测试文件（141,977 LOC）中存在两类典型「叠加而不替换」债：
 
-1. **20 份假 React 测试 + 3 个辅助文件（含 `tests/helpers/client-hooks.ts` 篡改 React 19 私有 `__CLIENT_INTERNALS...`）约 22,023 LOC** 与真实 React 的 `tests/contracts/dsh-whole-client-*.vitest.ts` 及 `cockpit-surface-parity.spec.ts` 并存。
+1. **20 份假 React 测试 + 3 个辅助文件（含已退役的 `client-hooks.ts` 篡改 React 19 私有 `__CLIENT_INTERNALS...`）约 22,023 LOC** 与真实 React 的 `tests/contracts/dsh-whole-client-*.vitest.ts` 及 `cockpit-surface-parity.spec.ts` 并存。
 2. **32 份按修复轮次命名的 `round<N>-*` 文件（7,658 LOC）** 持续堆积，测试按历史轮次而非稳定域契约组织。
 
-期望结果：按 Expand → Migrate → Contract 顺序、**零断言丢失**：把遗留 `client-hooks.ts` 测试中的唯一断言迁移至真实 React `dsh-whole-client-*.vitest.ts` 或零 monkey-patch 的纯单元测试，同步迁移 `docs/reference/spec-trace.md`、`checks/mutants/run.ts`、`checks/quality/gate-red-proofs.json` 及 `tests/*/README.md` 引用，随后删除退役文件（目标彻底删除 `tests/helpers/client-hooks.ts` 与 `tests/helpers/cockpit-client-fixture.ts`）；并在既有卫生检查中固化 `round<N>-*` 新增禁令（棘轮只减不增，零新增第 33 个 gate）。
+期望结果：按 Expand → Migrate → Contract 顺序、**零断言丢失**：把遗留 `client-hooks.ts` 测试中的唯一断言迁移至真实 React `dsh-whole-client-*.vitest.ts` 或零 monkey-patch 的纯单元测试，同步迁移 `docs/reference/spec-trace.md`、`checks/mutants/run.ts`、`checks/quality/gate-red-proofs.json` 及 `tests/*/README.md` 引用，随后删除退役文件（目标彻底删除 `client-hooks.ts` 与 `cockpit-client-fixture.ts`）；并在既有卫生检查中固化 `round<N>-*` 新增禁令（棘轮只减不增，零新增第 33 个 gate）。
 
 ## 当前情况
 
-- `rg -l "client-hooks" tests/` 共命中 18 个测试文件（15 个 `tests/contracts/*.spec.ts` + 3 个 `tests/lib/cockpit/*.spec.ts`）与 `tests/helpers/cockpit-client-fixture.ts`。
+- `rg -l "client-hooks" tests/` 共命中 18 个测试文件（15 个 `tests/contracts/*.spec.ts` + 3 个 `tests/lib/cockpit/*.spec.ts`）与已退役的 `cockpit-client-fixture.ts`。
 - `docs/reference/spec-trace.md` 有多条 proof row 指向遗留 `cockpit-*.spec.ts` 与 `situation-engine.spec.ts`；`checks/mutants/run.ts` 有 8 处 `suite:` 指向 `cockpit-*`。
-- `tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts` 同时属于 `roundN-*` 和 `client-hooks.ts` 债务，可直接优先合并消减。
+- 已合并消除的 `round1-cockpit-truth-boundaries.spec.ts` 同时属于 `roundN-*` 和 `client-hooks.ts` 债务，可直接优先合并消减。
 
 ## 未决问题
 
@@ -43,7 +43,7 @@ type: Task
 ## OpenSpec 落点
 
 - capability: none: 测试体系替换迁移、文档规则与既有卫生检查棘轮，无外部产品行为变更（`skip_specs: true`）
-- 入口: `tests/contracts/dsh-whole-client-*.vitest.ts`、`tests/helpers/client-hooks.ts`、`docs/engineering/testing.md`、`checks/gates/hygiene.ts`
+- 入口: `tests/contracts/dsh-whole-client-*.vitest.ts`、已退役 `client-hooks.ts`、`docs/engineering/testing.md`、`checks/gates/hygiene.ts`
 - 看到: `tests/` 下 `client-hooks.ts` 引用清零且文件已删除；`spec-trace.md` 与 `checks/mutants/run.ts` 全量指向有效新测试；`round<N>-*` 文件数严格下降且新增任意 `round<N>-*` 测试文件立即变红；净测试债 LOC 显著减少。
 - 反例: 若任意 mutant 逃逸、任意 `spec-trace` 行失效或删掉了无替代覆盖的唯一断言，验证立即变红；若新增形如 round99-bar.spec.ts 的轮次命名测试文件，既有卫生棘轮立即变红。
 - 证据面: `pnpm test:client:whole`、`pnpm test:spec`、`pnpm test:checks`、`pnpm test:mutants`、`pnpm verify:closeout`
@@ -61,6 +61,10 @@ type: Task
 
 - [ ] AC1: 所有遗留 `client-hooks.ts` 测试中的唯一断言迁移至 `dsh-whole-client-*.vitest.ts` 或纯单元测试，零断言丢失。
 - [ ] AC2: `docs/reference/spec-trace.md`、`checks/mutants/run.ts`、`checks/quality/gate-red-proofs.json` 与 `tests/*/README.md` 同步更新且无断链。
-- [ ] AC3: `tests/helpers/client-hooks.ts` 与 `tests/helpers/cockpit-client-fixture.ts` 退役删除（或若遇硬阻断已回退规划并显式列出未迁项）。
+- [ ] AC3: 已退役 `client-hooks.ts` 与 `cockpit-client-fixture.ts` 退役删除（或若遇硬阻断已回退规划并显式列出未迁项）。
 - [ ] AC4: `docs/engineering/testing.md` 明确 `Replace, Don't Layer` 与禁新 `round<N>-*` 规则；既有卫生检查加入 `round<N>-*` 棘轮并合并消除至少 `round1-cockpit-truth-boundaries.spec.ts`。
 - [ ] AC5: `pnpm test:client:whole`、`pnpm test:spec`、`pnpm test:checks`、`pnpm test:mutants`、`pnpm verify:closeout` 全绿，且 `git diff --stat` 显示显著净删 LOC。
+
+## 落地关联
+
+- change: `test-replace-dont-layer-retirement` (proposed)

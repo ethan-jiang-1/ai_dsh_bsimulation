@@ -43,6 +43,40 @@ const IMAGE_ALLOWED = [
 const BINARY_DATA = /\.(pdf|xlsx?|docx?|pptx?|zip|tar|gz|zst|sqlite|db|bin|dmg|exe)$/
 const INGEST_FIXTURE_ALLOWED = /^tests\/fixtures\/ingest\/[^/]+\.(pdf|docx|pptx)$/
 const MAX_INGEST_FIXTURE_TOTAL_BYTES = 150 * 1024
+const ROUND_TEST_BASENAME_RE = /^round\d+-/
+const ROUND_TEST_ALLOWLIST = new Set([
+  'tests/checks/analyze/round8-defect-class-truth.test.ts',
+  'tests/checks/dev/round8-closeout-proof-truth.test.ts',
+  'tests/checks/eval/round8-eval-report-truth.test.ts',
+  'tests/checks/gates/round8-pack-gate-truth.test.ts',
+  'tests/checks/gates/round8-rule-enforcement.test.ts',
+  'tests/cli/round7-cli-truth.e2e.ts',
+  'tests/hitl/round1-host-guard-boundary.spec.ts',
+  'tests/hitl/round8-shell-guard.spec.ts',
+  'tests/hitl/round9-harness-audit.spec.ts',
+  'tests/lib/cockpit/round2-projection-truth.spec.ts',
+  'tests/lib/cockpit/round7-cockpit-and-client.spec.ts',
+  'tests/lib/cockpit/round8-cockpit-truth.spec.ts',
+  'tests/lib/gates/round1-artifact-grammar-gates.spec.ts',
+  'tests/lib/gates/round2-brief-roundtrip.spec.ts',
+  'tests/lib/gates/round2-gate-totality.spec.ts',
+  'tests/lib/gates/round4-field-semantics.spec.ts',
+  'tests/lib/gates/round7-gates-and-unit.spec.ts',
+  'tests/lib/gates/round8-state-gates-truth.spec.ts',
+  'tests/lib/host/round2-takeover-journal.spec.ts',
+  'tests/lib/host/round7-host-fences.spec.ts',
+  'tests/lib/method/round1-numeric-truth.spec.ts',
+  'tests/lib/run/round1-cli-deployment-trace.e2e.ts',
+  'tests/lib/run/round1-protocol-evidence.spec.ts',
+  'tests/lib/run/round1-untrusted-input-containment.e2e.ts',
+  'tests/lib/run/round2-containment-residuals.spec.ts',
+  'tests/lib/run/round2-parser-budgets.e2e.ts',
+  'tests/lib/run/round2-question-roundtrip.spec.ts',
+  'tests/lib/run/round2-read-containment.spec.ts',
+  'tests/lib/run/round2-rerun-transaction.spec.ts',
+  'tests/lib/run/round2-writer-roundtrip.spec.ts',
+  'tests/lib/run/round8-ingest-truth.spec.ts',
+])
 
 const TEXT = /\.(md|mjs|js|ts|tsx|css|json|jsonl|ya?ml|sh|txt)$/
 const CODE_FILE = /\.(mjs|js|ts|tsx|sh)$/
@@ -191,6 +225,9 @@ export function hygieneViolations(
     }
     if (BINARY_DATA.test(rel) && !INGEST_FIXTURE_ALLOWED.test(rel)) {
       errors.push(`${rel}: binary or archived data must stay local`)
+    }
+    if (rel.startsWith('tests/') && ROUND_TEST_BASENAME_RE.test(path.posix.basename(rel)) && !ROUND_TEST_ALLOWLIST.has(rel)) {
+      errors.push(`${rel}: new round<N>-* test file forbidden (R-063); add regression tests to the owning domain-contract suite`)
     }
   }
   if (ingestFixtureBytes > MAX_INGEST_FIXTURE_TOTAL_BYTES) {

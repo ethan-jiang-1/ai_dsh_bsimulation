@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import * as React from 'react'
+import { createRoot } from 'react-dom/client'
 import { FORMULAS, computeMetric } from '../../packages/bizsim-pack/src/lib/calc.ts'
 import { DECISION_OPTIONS, DECISION_PHASES } from '../../packages/bizsim-pack/src/lib/decisions.ts'
 import { EVIDENCE_VALUES, LOCALE_VALUES, OUTPUT_VALUES, PACE_VALUES } from '../../packages/bizsim-pack/src/lib/run-settings.ts'
@@ -22,10 +24,19 @@ import { EvidenceCoverageBar, PanelSpectrumMatrix, SensitivityTornado, parseEffe
 import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts'
 import { EN } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts'
 import { deriveTrustProof, isSpecimenOfflineProjection } from '../../packages/bizsim-pack/src/client/contract/trust-proof.ts'
-import { childrenOf, hooksRuntime, settle } from '../helpers/client-hooks.ts'
 import { textOf } from '../helpers/client-bundle.ts'
 
 import type { StudioData, StudioDerivedEntry } from '../../packages/bizsim-pack/src/client/contract/types.ts'
+
+function childrenOf(node: unknown): unknown[] {
+  if (node === null || node === undefined || typeof node !== 'object') return []
+  if (Array.isArray(node)) return node.flat(Infinity)
+  const el = node as { kids?: unknown; props?: { children?: unknown } }
+  if (Array.isArray(el.kids) && el.kids.length > 0) return el.kids.flat(Infinity)
+  const raw = el.props?.children
+  if (raw === null || raw === undefined || typeof raw === 'boolean') return []
+  return Array.isArray(raw) ? raw.flat(Infinity) : [raw]
+}
 
 const t = (key: string, fallback?: string): string => fallback ?? key
 
@@ -702,7 +713,11 @@ test('PanelSpectrumMatrix renders bilingual seat labels, strengths/risks/kill/ba
 })
 
 test('EvidenceCoverageBar expands B-* items into verified, conditional, and missing groups with provenance badges', async () => {
-  const runtime = hooksRuntime()
+  const prevAct: unknown = Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT')
+  Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
   const tZh = (k: string, fb?: string): string => ZH[k] ?? fb ?? k
   const props = {
     t: tZh,
@@ -714,17 +729,11 @@ test('EvidenceCoverageBar expands B-* items into verified, conditional, and miss
     ],
   }
   try {
-    const rawTree = EvidenceCoverageBar(props)
-    const detailNode = findAll(rawTree, n => typeof n.type === 'function')[0]
-    assert.ok(detailNode && typeof detailNode.type === 'function', 'expandable details component renders when B-* items provided')
-    const detailFn = detailNode.type as (p: Record<string, unknown>) => unknown
-    const detailProps = detailNode.props ?? {}
-    const collapsed = await settle(runtime, detailFn, detailProps)
-    const toggle = findAll(collapsed, n => n.props?.['aria-expanded'] === false && typeof n.props?.onClick === 'function')[0]
-    assert.ok(toggle && typeof toggle.props?.onClick === 'function', 'expand button renders when B-* items provided')
-    ;(toggle.props.onClick as () => void)()
-    const expanded = runtime.render(detailFn, detailProps)
-    const expandedText = textOf(expandChartTree(expanded))
+    await React.act(async () => { root.render(React.createElement(EvidenceCoverageBar, props)) })
+    const toggle = container.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')
+    assert.ok(toggle, 'expand button renders when B-* items provided')
+    await React.act(async () => { toggle.click() })
+    const expandedText = container.textContent ?? ''
     assert.match(expandedText, /B-01/)
     assert.match(expandedText, /B-02/)
     assert.match(expandedText, /B-05/)
@@ -732,6 +741,8 @@ test('EvidenceCoverageBar expands B-* items into verified, conditional, and miss
     assert.match(expandedText, /含条件假设/)
     assert.match(expandedText, /显式缺失/)
   } finally {
-    runtime.dispose()
+    await React.act(async () => { root.unmount() })
+    container.remove()
+    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', prevAct)
   }
 })

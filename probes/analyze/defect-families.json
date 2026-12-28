@@ -16,7 +16,7 @@
     "cockpit-projection-truth": {
       "label": "R1: Cockpit projection derived-view truth",
       "owner": "packages/bizsim-pack/src/cockpit/projection.ts + src/cockpit/projection-enrichment.ts",
-      "asset": "tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts",
+      "asset": "tests/lib/cockpit/routes-adversarial.spec.ts + tests/contracts/cockpit-surface-parity.spec.ts",
       "status": "covered",
       "roundDates": [
         "2026-12-05",
@@ -187,7 +187,7 @@
     "cockpit-route-input-boundary": {
       "label": "R1: Cockpit route input boundary and refusal atomicity",
       "owner": "packages/bizsim-pack/src/cockpit/routes.ts + src/cockpit/cases.ts + src/cockpit/new-case.ts",
-      "asset": "tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts",
+      "asset": "tests/lib/cockpit/routes-adversarial.spec.ts + tests/contracts/cockpit-surface-parity.spec.ts",
       "status": "covered",
       "roundDates": [
         "2026-12-20"

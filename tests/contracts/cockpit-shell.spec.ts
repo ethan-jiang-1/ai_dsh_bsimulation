@@ -1,10 +1,9 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { createElement } from 'react'
+import { Children, createElement, isValidElement, type ReactElement } from 'react'
 import { at } from '../helpers/paths.ts'
 import { loadClientBundle } from '../helpers/client-bundle.ts'
-import { normalizeTree } from '../helpers/client-hooks.ts'
 import { SURFACE_CSS as SOURCE_SURFACE_CSS } from '../../packages/bizsim-pack/src/client/contract/shell.tsx'
 
 // The bundle is a browser module; evaluate the loader wrapper with a React stub
@@ -36,23 +35,24 @@ test('the cockpit shell fills the pane and owns its scroll', () => {
 
 test('the cockpit shell renders a fixed header and a scrolling body', () => {
   const { exported } = loadBundle()
-  const tree = normalizeTree(exported.CockpitShell({
+  const raw = exported.CockpitShell({
     kind: 'cases',
     header: createElement('header-stub'),
     children: createElement('body-stub'),
-  }))
-  assert.equal(tree.type, 'div')
-  assert.equal(tree.props['data-bizsim-shell'], 'cases')
-  assert.equal(tree.props.style, exported.SHELL.root)
-  const [header, body] = tree.kids
+  }) as ReactElement<Record<string, unknown>>
+  assert.ok(isValidElement(raw))
+  assert.equal(raw.type, 'div')
+  assert.equal(raw.props['data-bizsim-shell'], 'cases')
+  assert.equal(raw.props.style, exported.SHELL.root)
+  const [header, body] = Children.toArray(raw.props.children as React.ReactNode) as ReactElement<Record<string, unknown>>[]
   assert.ok(header && body, 'the shell must render header and body')
   assert.equal(header.props.style, exported.SHELL.header)
   assert.equal(body.props.style, exported.SHELL.body)
   assert.equal(body.props['data-bizsim-body'], '')
-  const content = body.kids[0]
+  const content = Children.toArray(body.props.children as React.ReactNode)[0] as ReactElement<Record<string, unknown>>
   assert.ok(content, 'the body must render its content wrapper')
   assert.equal(content.props.style, exported.SHELL.content)
-  const inner = content.kids[0]
+  const inner = Children.toArray(content.props.children as React.ReactNode)[0] as ReactElement<Record<string, unknown>>
   assert.ok(inner, 'the content wrapper must render its child')
   assert.equal(inner.type, 'body-stub')
 })

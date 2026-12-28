@@ -92,6 +92,13 @@ cross rows; give each row its own evidence.
    predicate that skips or exempts a case must be the *same* predicate the suite
    uses: a probe wider than the test exempts a file whose suite would have run,
    which is a silent hole dressed as green.
+5. **Replace, Don't Layer (`R-063`).** Retire superseded harnesses and duplicate
+   suites atomically instead of stacking parallel test layers. Client suites run
+   on real React 19 (`jsdom` via `tests/helpers/real-react.ts` or
+   `tests/helpers/whole-client-harness.ts`) — never monkey-patch private React
+   `__CLIENT_INTERNALS`. Place new regression tests inside stable domain-contract
+   suites; zero new `tests/**/round<N>-*` files are permitted (existing legacy
+   files are ratcheted read-only in `checks/gates/hygiene.ts`).
 
 ## Fixture provenance: producer-shaped or fake green
 

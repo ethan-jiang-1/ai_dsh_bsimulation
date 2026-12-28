@@ -13,8 +13,7 @@ seam can be read independently.
 | `adversarial.ts` | shared adversarial-world builder (symlink placements, corrupt JSON corpus, ambient & outside byte-hash canaries) |
 | `brief.ts` | `sampleBrief(runDir)` — a complete v9 brief every run type accepts |
 | `client-bundle.ts` | the generated client bundle text plus an element-only React stub for client contract suites |
-| `client-hooks.ts` | the minimal mount/effect/state runtime used by client data-flow tests; not a renderer |
-| `cockpit-client-fixture.ts` | shared boot, mountTab, tree-query, and case-row fixtures for split `cockpit-client*.spec.ts` suites |
+| `real-react.ts` | shared real React 19 jsdom harness (`mountReal`, `renderHtml`, `renderMarkup`, `flushMicro`, `bootClient`, `childrenOf`, `findElement`) with zero `__CLIENT_INTERNALS` |
 | `fake-dsh.ts` | the smallest DSH stand-in for deployment tests (`--version`, profile creation, `plugin add`) |
 | `hash.ts` | `fileHashes(dir)` — SHA-256 per file, keyed by relative path |
 | `guard-contract.ts` | `assertGuardContract()` — executable 6-cell + `symlink` / `unreadable` Guard Decision Table harness |
