@@ -15,14 +15,13 @@ materiality | use_mode | status | confidence | frame_ref | route_or_revisit
 ```
 
 Exact step order:
-1. Run `./bin/bsim advance <run> --to basis` first (if in `framed`). Write `basis/BASIS.md` with a `## Sources` section, then run `./bin/bsim basis <run> --seed-sources` (it needs that file).
+1. Run `./bin/bsim advance <run> --to basis` first (if in `framed`). Write `basis/BASIS.md` with a `## Sources` section (and `## Coverage` when `input/materials/manifest.json` reports gaps), then run `./bin/bsim basis <run> --seed-sources` (it needs that file).
 2. Write `basis/basis.json` using this exact schema:
 ```json
 {"schema_version":1,"items":[{"basis_id":"B-001","role":"bp_number","source_ref":"SRC-1","value_kind":"number","value":"120","unit":"EUR","time_scope":"month 1-12","materiality":"decision_critical","use_mode":"base","status":"usable","confidence":"high","frame_ref":"","route_or_revisit":"none"}]}
 ```
    `basis/sources.json` uses top-level `"schema": 1` (not `schema_version`) and a `sources` array:
    `{"schema":1,"sources":[{"source_id":"SRC-1","kind":"bp","locator":"input/BP.md","owner":"human","sha256":"<state.bp_sha256>","readiness":"evidence_ready","sensitivity":"internal"}]}`.
-   `--seed-sources` needs an existing `basis/BASIS.md` with a `## Sources` section; write that file before seeding.
 3. Fill `## Readiness Summary` (`readiness_class | basis_refs | safe_summary | route_or_revisit`) and `## Coverage` (`item | requirement | state | route`) in `basis/BASIS.md`, then run `./bin/bsim basis <run> --write` (only at `phase === 'basis'`, `basis_digest === null`). On v13+, `value`/`unit`/`time_scope` must match across views.
 4. Verify with `bizsim_state` and `bizsim_check` (`./bin/bsim check <run> --gate basis` and `--gate sources`).
 

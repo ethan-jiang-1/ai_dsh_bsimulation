@@ -2,9 +2,9 @@
 
 ## 1. Skill carriers name the real contract
 
-- [x] 1.1 Add a contract test in `tests/contracts/preset-instruction-truth.spec.ts` for: intake has no `human/ANSWERS.json`; validator skill+preset name `pev/a/iter-<n>/PLAN.md` and `candidates/<id>/pev/c/iter-<n>/PLAN.md`; basis skill names the top-level `"schema":1` sources shape and the `--seed-sources` prerequisite.
-- [x] 1.2 Edit `packages/bizsim-pack/presets/lead/skills/intake/SKILL.md` (drop the answer-file name), `presets/validator/skills/pev-validate/SKILL.md` + `presets/validator/preset.patch.yml` (concrete lanes), `presets/lead/skills/basis/SKILL.md` (sources schema + seed prerequisite + step-1 order).
-- [x] 1.3 `pnpm build:pack` and `pnpm surface:record`; confirm `sizes.totals.patchBytes <= 16500`, lead patch <= 6200, catalog <= 2200.
+- [x] 1.1 Add a contract test in `tests/contracts/preset-instruction-truth.spec.ts` for: intake has no `human/ANSWERS.json`; validator skill+preset name the assessment/candidate PLAN and VALIDATE paths; basis skill names the top-level `"schema":1` sources shape and the `--seed-sources` prerequisite including the `## Coverage` manifest-gap condition.
+- [x] 1.2 Edit `packages/bizsim-pack/presets/lead/skills/intake/SKILL.md` (drop the answer-file name), `presets/validator/skills/pev-validate/SKILL.md` + `presets/validator/preset.patch.yml` (concrete lanes for PLAN and VALIDATE), `presets/lead/skills/basis/SKILL.md` (sources schema + seed prerequisite incl. Coverage + step-1 order; trimmed to 3957 B ≤ 4096 B).
+- [x] 1.3 `pnpm build:pack` and `pnpm surface:record`; confirm `sizes.totals.patchBytes <= 16500`, lead patch <= 6200, catalog <= 2200, and every unbudgeted surface file <= 4096 B.
 
 ## 2. Sighting
 
@@ -29,4 +29,4 @@
 
 ## Deviation Register
 
-- none: no deviation from the issue's change map.
+- Deviation: review-driven — validator output paths were still `<lane>` and the first basis prerequisite missed the `## Coverage` manifest-gap case; both fixed, and the basis skill was trimmed from 4124 B to 3957 B to stay under the 4096 B unbudgeted-surface threshold. Landed in the same carriers; no scope change.

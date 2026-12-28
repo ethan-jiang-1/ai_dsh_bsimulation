@@ -12,7 +12,7 @@ description: Use when the Lead assigns a PEV lane and the validator must check t
 2. Read the validated artifact, `basis/`, `scenarios/`, and only the sources
    the PLAN names. Do not read, `glob`, or `grep` any `EXECUTE.md` (not even to check existence).
 3. For each hook, record pass/fail and the exact evidence.
-4. Write `pev/<lane>/iter-<n>/VALIDATE.md`:
+4. Write `pev/a/iter-<n>/VALIDATE.md` for the assessment lane, or `candidates/<id>/pev/c/iter-<n>/VALIDATE.md` for a candidate lane:
    - `validated_by: validator`;
    - `source_iteration` and `source_basis_digest` (PEV-A) or `plan_digest`,
      `comparison_round`, and `source_set` naming `PLAN.md` (PEV-C), copied from
