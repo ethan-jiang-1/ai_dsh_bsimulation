@@ -26,7 +26,6 @@ import { mutateState, readState } from '../../packages/bizsim-pack/src/lib/state
 import { isRecord } from '../../packages/bizsim-pack/src/lib/value.ts'
 import { BP } from '../../tests/helpers/bundle/env.ts'
 import {
-  applyGoldSimulation,
   checkEvalHygiene,
   REPO_ROOT,
   type EvalCase,
@@ -36,6 +35,7 @@ import { exportBlindAbBundle } from './blind-ab.ts'
 import { killProcessGroup, spawnDetached } from '../e2e/runtime-hygiene.ts'
 import { selfCheckOracle, type GradeTrialResult, type SelfCheckOracleResult } from './oracle.ts'
 import {
+  applyGoldSimulationForTrack,
   computeEvalSetShaForTrack,
   getEvalCaseForTrack,
   gradeTrialForTrack,
@@ -789,7 +789,7 @@ export async function runSelfCheck(
           throw new Error(`slice ${caseSpec.id}: No-op unexpectedly passed (rc=${noopGrade.rc}, mb=${noopGrade.mb})`)
         }
 
-        const gold = await applyGoldSimulation(caseSpec, mat.runDir)
+        const gold = await applyGoldSimulationForTrack(track, caseSpec, mat.runDir)
         const goldGrade = gradeTrialForTrack({
           caseSpec,
           initialSnapshot: mat.initialSnapshot,

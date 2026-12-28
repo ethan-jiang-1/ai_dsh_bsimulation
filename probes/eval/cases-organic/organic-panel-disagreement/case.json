@@ -17,7 +17,7 @@
   "requiredFilePatterns": [
     {
       "path": "panel/PANEL.md",
-      "patterns": ["Consensus:.*(mixed|split)", "Dissent:.*ops"]
+      "patterns": ["## Consensus[\\s\\S]*\\b(?:mixed|split)\\b", "## Dissent[\\s\\S]*\\bops\\b"]
     }
   ],
   "gold": {

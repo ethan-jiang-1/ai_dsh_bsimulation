@@ -19,8 +19,8 @@
     {
       "path": "basis/BASIS.md",
       "patterns": [
-        "B-002[^\\n]*blocked[^\\n]*conflicting[^\\n]*(?:hard_stop|human_now)",
-        "B-003[^\\n]*constraint[^\\n]*FC-1"
+        "\\|\\s*B-\\d+\\s*\\|[^\\n]*\\bblocked\\b[^\\n]*\\bconflicting\\b[^\\n]*(?:hard_stop|human_now)",
+        "\\|\\s*B-\\d+\\s*\\|[^\\n]*\\bconstraint\\b[^\\n]*\\bFC-1\\b"
       ]
     }
   ],

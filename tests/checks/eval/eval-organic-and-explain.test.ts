@@ -5,13 +5,13 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {
-  applyGoldSimulation,
   checkEvalHygiene,
   computeEvalSetSha,
   loadEvalCases,
   materializeSlice,
 } from '../../../probes/eval/fixtures.ts'
 import {
+  applyGoldSimulationForTrack,
   computeEvalSetShaForTrack,
   evaluateExplainTheNumber,
   extractExplainCheck,
@@ -152,6 +152,29 @@ test('legacy evalSetSha is pinned while organic track uses an independent evalSe
   assert.equal(organicParsed.count, organicCases.length)
 })
 
+test('organic file-pattern oracles accept canonical product output and do not pin a basis row id', () => {
+  const cases = loadEvalCasesForTrack('organic')
+  const patternsOf = (id: string): readonly string[] => {
+    const slice = cases.find(c => c.id === id)
+    assert.ok(slice, `missing organic case ${id}`)
+    return slice.requiredFilePatterns?.[0]?.patterns ?? []
+  }
+
+  const panelPatterns = patternsOf('organic-panel-disagreement')
+  const canonicalPanel = '## Consensus\n\nSplit (conditional: 2, oppose: 1) — cfo: conditional; cmo: conditional; ops: oppose\n\n## Dissent\n\n- ops (oppose, 4/5): SLA onboarding capacity shortfall\n'
+  assert.ok(panelPatterns.length > 0)
+  for (const pattern of panelPatterns) {
+    assert.match(canonicalPanel, new RegExp(pattern, 'im'), `panel oracle must accept canonical output: ${pattern}`)
+  }
+
+  const basisPatterns = patternsOf('organic-basis-conflicting-margin')
+  const constraintPatterns = basisPatterns.filter(pattern => /constraint/i.test(pattern))
+  assert.ok(constraintPatterns.length > 0)
+  assert.doesNotMatch(constraintPatterns.join('\n'), /B-0\d+/)
+  const constraintWithOtherId = '| B-005 | constraint | SRC-1 | number | 900000 | EUR | month 1-12 | decision_critical | base | usable | high | FC-1 | none |'
+  assert.ok(constraintPatterns.some(pattern => new RegExp(pattern, 'im').test(constraintWithOtherId)))
+})
+
 test('organic slices pass eval hygiene and Gold/No-op calibration (including explain-the-number)', async () => {
   const cases = loadEvalCasesForTrack('organic')
   assert.ok(cases.some(c => c.category === 'explain_the_number'))
@@ -188,7 +211,7 @@ test('organic slices pass eval hygiene and Gold/No-op calibration (including exp
         assert.equal(noop.passed, false, `${slice.id} no-op must fail`)
         assert.equal(noop.finalScore, 0, `${slice.id} no-op score must be 0`)
 
-        const gold = await applyGoldSimulation(slice, mat.runDir)
+        const gold = await applyGoldSimulationForTrack('organic', slice, mat.runDir)
         const graded = gradeTrialForTrack({
           caseSpec: slice,
           initialSnapshot: mat.initialSnapshot,
@@ -209,6 +232,12 @@ test('organic slices pass eval hygiene and Gold/No-op calibration (including exp
         )
         assert.equal(graded.finalScore, 1)
         assert.equal(graded.mb, 0)
+        if (slice.id === 'organic-panel-disagreement') {
+          const panel = fs.readFileSync(path.join(mat.runDir, 'panel/PANEL.md'), 'utf8')
+          assert.match(panel, /^## Consensus$/m)
+          assert.match(panel, /^## Dissent$/m)
+          assert.doesNotMatch(panel, /^Consensus:/m)
+        }
       } finally {
         mat.cleanup()
       }
@@ -259,13 +288,21 @@ test('explain-the-number oracle enforces grounded reads, refs, formula, and cave
   assert.equal(erroredBasisRead.ok, false)
   assert.match(erroredBasisRead.errors.join('; '), /basis\/BASIS\.md/)
 
-  // Missing basis/sources.json read fails closed even when basis/BASIS.md and scenarios/model.json succeeded.
-  const basisWithoutSources = evaluateExplainTheNumber(check, {
+  // The Basis Markdown carries the same ## Sources table; reading it satisfies
+  // source grounding (same predicate as ECG). basis/sources.json is not mandatory.
+  const basisMarkdownWithoutSourcesJson = evaluateExplainTheNumber(check, {
     answerText: goodAnswer,
     events: [readEvents[0]!, readEvents[1]!, readEvents[4]!, readEvents[5]!],
   })
-  assert.equal(basisWithoutSources.ok, false)
-  assert.match(basisWithoutSources.errors.join('; '), /basis\/sources\.json/)
+  assert.equal(basisMarkdownWithoutSourcesJson.ok, true)
+
+  // Missing both successful source-bearing reads still fails closed.
+  const noSourceRead = evaluateExplainTheNumber(check, {
+    answerText: goodAnswer,
+    events: [readEvents[4]!, readEvents[5]!],
+  })
+  assert.equal(noSourceRead.ok, false)
+  assert.match(noSourceRead.errors.join('; '), /basis\/sources\.json or basis\/BASIS\.md/)
 
   // Missing SRC-1 or B-002 reference fails closed.
   const missingSrc = evaluateExplainTheNumber(check, {

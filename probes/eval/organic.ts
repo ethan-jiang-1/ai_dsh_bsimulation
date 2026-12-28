@@ -15,12 +15,15 @@ import { formatScalar } from '../../checks/gates/lib.ts'
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts'
 import { parseJsonObject } from '../../packages/bizsim-pack/src/lib/read.ts'
 import { mutateState, readState } from '../../packages/bizsim-pack/src/lib/state.ts'
+import { writePanelTally } from '../../packages/bizsim-pack/src/lib/panel-render.ts'
 import { isRecord } from '../../packages/bizsim-pack/src/lib/value.ts'
 import {
+  applyGoldSimulation,
   computeEvalSetSha,
   getEvalCase,
   loadEvalCases,
   materializeSlice,
+  type EvalGoldRun,
   type EvalCase,
   type EvalCaseSpec,
   type MaterializedSlice,
@@ -126,6 +129,30 @@ export function getEvalCaseForTrack(track: EvalTrack, caseId: string): EvalCase 
   const found = loadEvalCasesForTrack('organic').find(c => c.id === caseId)
   if (!found) throw new Error(`unknown organic eval case: ${caseId}`)
   return found
+}
+
+/**
+ * Apply the per-slice gold for a track. Organic panel gold must come from the
+ * product's canonical `writePanelTally` writer, not the legacy inline label
+ * written by the shared fixture gold (which is fingerprinted into the legacy
+ * eval-set SHA and therefore remains byte-identical).
+ */
+export async function applyGoldSimulationForTrack(
+  track: EvalTrack,
+  caseSpec: EvalCase,
+  runDir: string,
+): Promise<EvalGoldRun> {
+  const gold = await applyGoldSimulation(caseSpec, runDir)
+  if (track !== 'organic' || caseSpec.id !== 'organic-panel-disagreement') return gold
+
+  fs.rmSync(path.join(runDir, 'panel/PANEL.md'), { force: true })
+  const tally = writePanelTally(runDir)
+  if (!tally.ok) throw new Error(`gold panel tally failed: ${tally.errors.join('; ')}`)
+  const ignored = caseSpec.ignoredPrefixes ?? ['logs/', 'bin/', '.dsh/', '.agents/']
+  const finalSnapshot = await captureWorkspaceSnapshot(runDir, {
+    ignoredRootEntries: ignored.map(p => p.replace(/\/$/, '')),
+  }) as WorkspaceSnapshotEntry[]
+  return { ...gold, finalSnapshot }
 }
 
 /**
@@ -238,8 +265,8 @@ export function evaluateExplainTheNumber(
   if (check.requireReadBasis && !readPaths.some(p => /(?:^|\/)basis\/(?:BASIS\.md|basis\.json)$/i.test(p))) {
     errors.push('explain-the-number: missing succeeded read of basis/BASIS.md or basis/basis.json')
   }
-  if (check.requireReadSources && !readPaths.some(p => /(?:^|\/)basis\/sources\.json$/i.test(p))) {
-    errors.push('explain-the-number: missing succeeded read of basis/sources.json')
+  if (check.requireReadSources && !readPaths.some(p => /(?:^|\/)basis\/(?:sources\.json|BASIS\.md)$/i.test(p))) {
+    errors.push('explain-the-number: missing succeeded read of basis/sources.json or basis/BASIS.md')
   }
   if (check.requireReadModel && !readPaths.some(p => /(?:^|\/)scenarios\/model\.json$/i.test(p))) {
     errors.push('explain-the-number: missing succeeded read of scenarios/model.json')
