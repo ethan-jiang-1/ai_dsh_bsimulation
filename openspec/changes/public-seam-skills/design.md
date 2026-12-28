@@ -29,8 +29,8 @@
 
 ## Risks / Trade-offs
 
-- Skill body bytes grow (+~560 B) but only `patchBytes`/catalog have ceilings; `lead.patchBytes` stays 5792 ≤ 6200 and totals 16354 ≤ 16500 (recorded snapshot).
-- Wording assertions can be brittle: they pin the actual lane addresses and the schema key, not prose.
+- Skill body bytes grow (+~560 B); besides the patch/catalog budgets (lead 5792 ≤ 6200, totals 16408 ≤ 16500, catalog 1853 ≤ 2200), the unbudgeted-surface threshold is 4096 B per file (basis SKILL.md trimmed to 3957 B).
+- Wording assertions can be brittle: they pin the actual lane addresses, the schema key, and the seed prerequisite wording.
 - `surface` snapshot must be re-recorded or `surface` gate fails; we do it in the same change.
 
 ## Migration Plan
