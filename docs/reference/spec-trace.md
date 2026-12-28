@@ -142,6 +142,7 @@ block instead of scanning the whole table.
 | run/evidence | A closed run keeps a frozen trace summary | `tests/lib/evidence/trace.spec.ts` :: a closed run keeps its projection when the home is gone |
 | run/evidence | Trajectory diagnosis analyzes a run's session tree read-only | `tests/lib/evidence/trajectory-diagnose.spec.ts` :: diagnoseRun isolates its workspace bucket, computes per-role ledger, detects smells/projection drift, and correlates host logs |
 | run/evidence | Child-session discovery is strictly bound to the parent v4 catalog | `tests/lib/evidence/session-log-cost.spec.ts` :: a child outside the parent catalogue is not discovered |
+| run/evidence | Standalone worker eval runs execute with live write scope and isolated context | `tests/checks/eval/eval-runner.test.ts` :: standalone validator session created on runDir can load skill and write VALIDATE.md while blind reads stay denied |
 | run/gates | PEV gate requires a passing verdict with hook coverage | `tests/lib/gates/pev-contract.e2e.ts` :: PEV gate rejects empty hooks, missing results, and a failing hook under pass |
 | run/gates | Advance enforces phase acceptance gates and adoption guards | `tests/lib/run/adoption-guard.e2e.ts` :: corrupt or null DECISION.json fails closed on adoption |
 | run/gates | bsim check evaluates one named gate and audits failures | `tests/cli/surface.e2e.ts` :: a failing check appends an audit row and touches no state; a pass stays silent |

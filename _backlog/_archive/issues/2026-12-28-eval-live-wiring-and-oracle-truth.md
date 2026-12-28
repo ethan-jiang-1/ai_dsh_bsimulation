@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-28
 type: Task
+review: agent
+reviewed: 2026-12-28
+reviewer: subagent
+review_note: AC1: probes/eval/run.ts + tests/checks/eval/eval-runner.test.ts; AC2: probes/eval/run.ts writeBizSimWebPatch + tests/checks/eval/eval-runner.test.ts; AC3: probes/eval/cases-organic/organic-explain-runway-number/case.json + probes/eval/cases-organic/organic-h0-missing-horizon/case.json + probes/eval/organic.ts; AC4: packages/bizsim-pack/src/lib/trajectory-diagnose.ts + tests/lib/evidence/trajectory-diagnose.spec.ts; AC5: verify --strict-warnings 32/32 + test:spec 199/199 + test:e2e PASS + test:checks 126/126; AC6: runtime/evals/2026-12-28-w1-organic-baseline.json (4/21 = 19.05%)
 ---
 
 # Issue: Wave 1: Fix organic eval live-wiring, fixtures, and redirect oracle contradictions
@@ -70,4 +74,4 @@ type: Task
 
 ## 落地关联
 
-- change: `eval-live-wiring-and-oracle-truth` (proposed)
+- change: `eval-live-wiring-and-oracle-truth` (archived 2026-12-28)

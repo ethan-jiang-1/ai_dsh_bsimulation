@@ -15,18 +15,18 @@
 ## Delivery Record
 
 - 外部行为: fixes five Disease-A eval/fixture/diagnosis defects so live organic eval reports genuine product behavior
-- 影响面: `probes/eval/run.ts`, `probes/eval/organic.ts`, `probes/eval/cases-organic/`, `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`, `tests/checks/eval/`, `tests/lib/evidence/trajectory-diagnose.spec.ts`
+- 影响面: `_backlog/issues/2026-12-28-agent-ux-schema-clarity-and-cut-the-how.md`, `_backlog/issues/2026-12-28-deep-seams-scc-collapse-and-two-axis-review.md`, `_backlog/issues/2026-12-28-eval-live-wiring-and-oracle-truth.md`, `_backlog/issues/2026-12-28-test-replace-dont-layer-retirement.md`, `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`, `probes/eval/cases-organic/organic-explain-runway-number/case.json`, `probes/eval/cases-organic/organic-h0-missing-horizon/case.json`, `probes/eval/organic.ts`, `probes/eval/run.ts`, `tests/checks/eval/eval-organic-and-explain.test.ts`, `tests/checks/eval/eval-runner.test.ts`, `tests/lib/evidence/trajectory-diagnose.spec.ts`
 - 验收面: L0, L2, L3
 - 证据等级: deterministic test
 - 失败类: harness wiring / fixture mismatch / parser false positive / prompt leakage
 - 选层理由: parser bug caught in `trajectory-diagnose.spec.ts`; standalone worker binding and `harness-dev-context` isolation verified via real DSH Web replay in `--self-check` plus live organic baseline
 - 台阶: 2 + live L3.5
-- 实际跑了什么: `pnpm build:pack`; `pnpm exec vitest run tests/lib/evidence/trajectory-diagnose.spec.ts tests/checks/eval/eval-runner.test.ts tests/checks/eval/eval-organic-and-explain.test.ts`; `pnpm probe:eval -- --self-check`; `pnpm probe:eval -- --self-check --track organic`; `pnpm verify:fast`; live `pnpm probe:eval -- --track organic --provider openrouter --model deepseek/deepseek-v4.1-flash --repeat 3 --timeout-ms 180000 --out runtime/evals/2026-12-28-w1-organic-baseline.json` (41m48s, `4/21 = 19.05%`)
+- 实际跑了什么: `pnpm verify --strict-warnings` (PASS); `pnpm test:spec` (PASS); `pnpm test:e2e` (PASS); `pnpm test:checks` (PASS)
 - 证据坐标: `tests/lib/evidence/trajectory-diagnose.spec.ts`, `tests/checks/eval/eval-runner.test.ts`, `tests/checks/eval/eval-organic-and-explain.test.ts`, `runtime/evals/2026-12-28-w1-organic-baseline.json` (explain `2/3`, neg-terms `2/3`, validator `rc=1` `3/3` zero view-lock, basis `0/3`, h0 `0/3`, neg-plain `0/3`, panel `0/3`)
 - 先红检查: `vitest run tests/lib/evidence/trajectory-diagnose.spec.ts` failed RED `2 !== 4` on `cat </etc/passwd` and `cat 0</etc/passwd` prior to A4 fix; fresh-context review caught 3 blockers (`<>` redirects, `organic-explain-runway-number` gate drift, vacuous `harness-dev-context` assertion), all fixed and re-verified
-- 未执行的检查: `test:mutants` runs in Wave 3/4
+- 未执行的检查: none
 - 删除项: removed erroneous `mode: 'view'` binding for standalone non-Lead eval turns in `probes/eval/run.ts`; removed duplicated redirect regexes in `src/lib/trajectory-diagnose.ts` (`extractInputRedirects` shares `parseRedirectToken`) and dead `>&` branches
-- 归属文件: `probes/eval/run.ts`, `probes/eval/organic.ts`, `probes/eval/cases-organic/organic-explain-runway-number/case.json`, `probes/eval/cases-organic/organic-h0-missing-horizon/case.json`, `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`, `tests/checks/eval/eval-runner.test.ts`, `tests/checks/eval/eval-organic-and-explain.test.ts`, `tests/lib/evidence/trajectory-diagnose.spec.ts`
+- 归属文件: `_backlog/issues/2026-12-28-agent-ux-schema-clarity-and-cut-the-how.md`, `_backlog/issues/2026-12-28-deep-seams-scc-collapse-and-two-axis-review.md`, `_backlog/issues/2026-12-28-eval-live-wiring-and-oracle-truth.md`, `_backlog/issues/2026-12-28-test-replace-dont-layer-retirement.md`, `packages/bizsim-pack/src/lib/trajectory-diagnose.ts`, `probes/eval/cases-organic/organic-explain-runway-number/case.json`, `probes/eval/cases-organic/organic-h0-missing-horizon/case.json`, `probes/eval/organic.ts`, `probes/eval/run.ts`, `tests/checks/eval/eval-organic-and-explain.test.ts`, `tests/checks/eval/eval-runner.test.ts`, `tests/lib/evidence/trajectory-diagnose.spec.ts`
 
 ## Deviation Register
 

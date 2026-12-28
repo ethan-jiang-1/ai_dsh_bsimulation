@@ -67,7 +67,7 @@ Closing a run SHALL persist a frozen trace summary inside the case so the case r
 
 ### Requirement: Trajectory diagnosis analyzes a run's session tree read-only
 
-Multi-role trajectory diagnosis (`diagnoseRun` / `diagnoseExportZip`) SHALL analyze a run's session tree read-only from its isolated workspace bucket or a DSH export ZIP (`session.v4.jsonl` + `subagents/<id>/session.v4.jsonl`), computing per-role ledgers, detecting behavioral smells (including allowlisted/deduped `outside-case-read` and `zh`-only Lead `tool-desc-language-drift`) and projection drift, and correlating redacted host logs without mutating any case or session file.
+Multi-role trajectory diagnosis (`diagnoseRun` / `diagnoseExportZip`) SHALL inspect a run's session tree read-only from its isolated bucket or export ZIP, reporting per-role ledgers, behavioral smells, projection drift, and redacted host logs. Shell output and fd-duplication redirects SHALL NOT trigger `outside-case-read`, while input redirects and genuine out-of-case reads SHALL remain flagged.
 
 #### Scenario: Read-only bucket and ZIP diagnosis isolates workspace and correlates host logs
 
@@ -81,8 +81,8 @@ Multi-role trajectory diagnosis (`diagnoseRun` / `diagnoseExportZip`) SHALL anal
 
 #### Scenario: Out-of-case reads and zh tool-description drift are flagged without false positives or double-reporting
 
-- **WHEN** diagnosis inspects known-bad v4 fixtures for `outside-case-read` (`T-035`) and `tool-desc-language-drift` (`T-036`) alongside valid `bsim` CLI calls, allowlisted workspace/inbox/attachment/pack reads, fishing smells, and English-locale runs, and `probe:eval -- --self-check` validates the 3 high-risk slices
-- **THEN** both smells fire on their known-bad fixtures, `outside-case-read` exempts `BSIM_CLI_INVOCATION_RE` and allowlisted roots without duplicating `source-tree-fishing`/`host-home-fishing`, `tool-desc-language-drift` fires only on `zh` Lead sessions, and all 3 high-risk L3.5 slices pass `--self-check`
+- **WHEN** diagnosis inspects known-bad v4 fixtures for `outside-case-read` (`T-035`) and `tool-desc-language-drift` (`T-036`) alongside valid `bsim` CLI calls, allowlisted workspace/inbox/attachment/pack reads, shell output/fd-duplication redirects (`2>/dev/null`, `2>&1`, `&>/dev/null`), fishing smells, and English-locale runs, and `probe:eval -- --self-check` validates the 3 high-risk slices
+- **THEN** both smells fire on their known-bad fixtures, `outside-case-read` exempts `BSIM_CLI_INVOCATION_RE`, allowlisted roots, and output/fd-duplication redirects without suppressing `</etc/passwd` or `cat /etc/passwd 2>/dev/null`, and without duplicating `source-tree-fishing`/`host-home-fishing`, `tool-desc-language-drift` fires only on `zh` Lead sessions, and all 3 high-risk L3.5 slices pass `--self-check`
 
 ### Requirement: Child-session discovery is strictly bound to the parent v4 catalog
 
@@ -107,3 +107,12 @@ Session-log child discovery SHALL take its candidate set strictly from the paren
 
 - **WHEN** the case's session id is not present in the current home while matching child logs are
 - **THEN** discovery returns no children even though those matching logs exist
+
+### Requirement: Standalone worker eval runs execute with live write scope and isolated context
+
+The L3.5 DSH Web eval runner SHALL create standalone non-Lead worker sessions (`validator`, `analyst`, `critic`, `panelist`) directly on `cwd: runDir` without marking them read-only via `mode: 'view'`, SHALL disable `harness-dev-context` in the generated eval profile patch, and SHALL default live trial timeouts to `180_000` ms while preserving Lead `workspaceId` + `bind` and worker blind-read fences (`BIZSIM_VALIDATOR_BLIND_READ`).
+
+#### Scenario: Validator eval session writes its artifact while blind reads stay denied
+
+- **WHEN** a standalone `validator` session runs inside `runWebProfileTurn` on a materialized case
+- **THEN** it is not marked as a read-only view session, can invoke `skill` and write `pev/a/iter-1/VALIDATE.md`, remains denied on `read("pev/a/iter-1/EXECUTE.md")` with `BIZSIM_VALIDATOR_BLIND_READ`, and receives no `harness-dev-context` checkout path reminder
