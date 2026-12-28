@@ -11,7 +11,7 @@ import {
   summarizeSessionLog,
   type SessionSummary,
 } from '../session-log.ts'
-import { effectiveStateSchemaVersion, readState, type RunState } from '../state.ts'
+import { effectiveStateSchemaVersion, readState, type RunState } from '../state-core.ts'
 import {
   VERDICT_PAYLOAD_HINT,
   VERDICT_REDIRECT_RE,
@@ -20,7 +20,7 @@ import {
   matchedWriteTargets,
   targetBasename,
 } from '../tamper-audit.ts'
-import { childSessionsForRun, type ChildSessionRecord } from '../trace.ts'
+import { childSessionsForRun, type ChildSessionRecord } from '../trace-read.ts'
 import { asText, errorMessageOf } from '../value.ts'
 import { checkPev } from './pev.ts'
 import type { GateCheckResult } from './read-state.ts'

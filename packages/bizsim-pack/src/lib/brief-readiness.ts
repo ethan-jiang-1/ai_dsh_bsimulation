@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { parseDocument, registerColumn, registerTable } from './document.ts'
-import { effectiveStateSchemaVersion, readState, type RunState } from './state.ts'
+import { effectiveStateSchemaVersion, readState, type RunState } from './state-core.ts'
 import { caseFiles, isArtifactReadError } from './read.ts'
 import { errorMessageOf } from './value.ts'
 import {

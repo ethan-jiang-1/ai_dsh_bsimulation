@@ -5,7 +5,7 @@
  * `- Gate:` line against the same table `bsim advance` enforces without
  * importing the registry that owns every gate (an import cycle).
  */
-import { RUN_SCHEMA_VERSION } from '../state.ts'
+import { RUN_SCHEMA_VERSION } from '../state-core.ts'
 
 /** The run types that carry the panel and PEV lanes. */
 const PANEL_RUN_TYPES = ['stress_test', 'decision_review']

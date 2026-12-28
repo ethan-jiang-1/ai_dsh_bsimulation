@@ -9,7 +9,7 @@ import {
 } from './present-receipt.ts'
 import { caseFiles, readJsonObject } from './read.ts'
 import { describeSessionLookup, forEachSessionEvent, type SessionEventRecord } from './session-log.ts'
-import type { RunState } from './state.ts'
+import type { RunState } from './state-core.ts'
 import { errorMessageOf, isRecord } from './value.ts'
 import type { TransactionEntry } from './write.ts'
 import { assertNever } from '../shared/contracts.ts'

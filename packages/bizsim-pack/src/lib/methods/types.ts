@@ -7,7 +7,7 @@ import type {
   StudioModelScenario,
 } from '../../shared/contracts.ts'
 import type { GateCheckResult } from '../gates/read-state.ts'
-import type { RunState } from '../state.ts'
+import type { RunState } from '../state-core.ts'
 
 export type { StudioModelScenario }
 

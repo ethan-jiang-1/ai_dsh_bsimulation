@@ -24,9 +24,13 @@ import { compareAgentPack } from '../lib/pack-id.ts'
 import { readQuestionSafe } from '../lib/navigation.ts'
 import { detectDeterministicCalc } from '../lib/pack.ts'
 import { phaseGates } from '../lib/check.ts'
-import { briefStatus, type ReadinessMissingItem, type ReadinessSummary } from '../lib/brief-readiness.ts'
+import {
+  briefStatus,
+  type DecisionBrief,
+  type ReadinessMissingItem,
+  type ReadinessSummary,
+} from '../lib/brief.ts'
 import { checkBrief } from '../lib/gates/brief.ts'
-import type { DecisionBrief } from '../lib/brief-core.ts'
 import { findSection, parseDocument, registerRows, tableOf, tableRows } from '../lib/document.ts'
 import { validationVerdict } from '../lib/md.ts'
 import { canonicalPath } from '../lib/paths.ts'

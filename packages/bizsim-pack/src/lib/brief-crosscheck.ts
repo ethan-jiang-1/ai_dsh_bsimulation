@@ -18,7 +18,7 @@ import { GrammarError } from './document.ts'
 import { headerValue, sectionTable } from './md.ts'
 import { assertContainedPath } from './paths.ts'
 import { caseFiles, isArtifactReadError, readJsonObject } from './read.ts'
-import { effectiveStateSchemaVersion, readState, simulationMethodOf, type RunState } from './state.ts'
+import { effectiveStateSchemaVersion, readState, simulationMethodOf, type RunState } from './state-core.ts'
 import { errorMessageOf, isRecord } from './value.ts'
 import { writeTransaction } from './write.ts'
 

@@ -11,6 +11,7 @@ export {
   REGION_START,
   ROUTE_KINDS,
   SEVERITIES,
+  adoptionGuardsRejection,
   assessmentPath,
   briefDigest,
   briefPath,
@@ -24,7 +25,13 @@ export {
   type ValidatedBrief,
 } from './brief-core.ts'
 export { stableStringify } from './value.ts'
-export { briefStatus, judgmentState, readiness } from './brief-readiness.ts'
+export {
+  briefStatus,
+  judgmentState,
+  readiness,
+  type ReadinessMissingItem,
+  type ReadinessSummary,
+} from './brief-readiness.ts'
 export { readRegion, regionDigest, renderBriefText, syncFinalSections, writeBrief, type SyncFinalSectionsResult } from './brief-render.ts'
 export {
   crossCheckBrief,

@@ -1,5 +1,5 @@
 ---
-status: 推敲中
+status: 待落地
 opened: 2026-12-28
 type: Task
 ---
@@ -66,3 +66,7 @@ HEAD `252bcdd9` 实时 AST 导入图审计发现三类结构性硬伤与一类�
 - [ ] AC3: `src/lib/brief.ts` 门面注释与跨层调用方对齐；`checks/gates/openspec.ts` 与 `checks/mutants/run.ts`（M76/M77）同步更新并实跑 `pnpm test:mutants` 全杀。
 - [ ] AC4: `tools/openspec/closeout.ts#renderReviewPacket` 升级为双轴新鲜上下文审查协议并有 `tests/checks/dev/` 测试；`openspec/methods/issues-to-openspec.md` 与 `docs/engineering/evaluation.md` 更新；`GATE_LIST <= 32`。
 - [ ] AC5: `pnpm build:pack`、`pnpm test:spec -- tests/contracts/module-surface.spec.ts`、`pnpm test:checks`、`pnpm test:mutants`、`pnpm verify:closeout` 全绿。
+
+## 落地关联
+
+- change: `deep-seams-scc-collapse-and-two-axis-review` (proposed)

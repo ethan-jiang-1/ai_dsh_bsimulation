@@ -547,7 +547,7 @@ export const MUTANTS: MutantSpec[] = [
   {
     id: 'M50',
     name: 'host trace-log isProtectedBashWrite misses protected artifact shell mutation',
-    file: 'packages/bizsim-pack/src/host/trace-log.ts',
+    file: 'packages/bizsim-pack/src/lib/tool-trace-rules.ts',
     from: 'export function isProtectedBashWrite(command: unknown, cwd = \'/\'): boolean {\n  if (typeof command !== \'string\') return false',
     to: 'export function isProtectedBashWrite(command: unknown, cwd = \'/\'): boolean {\n  if (true || typeof command !== \'string\') return false',
     suite: 'tests/lib/host/dsh-agent-loop-host.spec.ts',
@@ -777,7 +777,7 @@ export const MUTANTS: MutantSpec[] = [
   {
     id: 'M76',
     name: 'state isTransitionAllowed accepts arbitrary phase skips',
-    file: 'packages/bizsim-pack/src/lib/state.ts',
+    file: 'packages/bizsim-pack/src/lib/state-core.ts',
     from: `export function isTransitionAllowed(from: string, to: string): boolean {
   const allowed = (TRANSITIONS as Readonly<Record<string, readonly string[]>>)[from]
   return Boolean(allowed?.includes(to))
@@ -790,7 +790,7 @@ export const MUTANTS: MutantSpec[] = [
   {
     id: 'M77',
     name: 'state validateState accepts status outside STATUSES enum',
-    file: 'packages/bizsim-pack/src/lib/state.ts',
+    file: 'packages/bizsim-pack/src/lib/state-core.ts',
     from: `  if (typeof state.status !== 'string' || !(STATUSES as readonly string[]).includes(state.status)) {
     throw new Error(\`invalid status: \${asText(state.status)}\`)
   }`,

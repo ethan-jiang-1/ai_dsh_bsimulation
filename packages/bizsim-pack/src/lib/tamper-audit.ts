@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { SHELL_TOOLS as HOST_SHELL_TOOLS, WRITE_TOOLS as HOST_WRITE_TOOLS } from '../host/trace-log.ts'
+import { SHELL_TOOLS as HOST_SHELL_TOOLS, WRITE_TOOLS as HOST_WRITE_TOOLS } from './tool-trace-rules.ts'
 import { describeSessionLookup, forEachSessionEvent, type SessionEventRecord } from './session-log.ts'
 import { shellWriteTargets } from './shell.ts'
 import { asText, errorMessageOf, isRecord } from './value.ts'

@@ -12,7 +12,7 @@ import {
   assertRunSetChild,
   insidePath,
 } from './paths.ts'
-import { nowIso, withLock, type RunState } from './state.ts'
+import { nowIso, withLock, type RunState } from './state-core.ts'
 import { parseJsonObject } from './read.ts'
 import { errorCodeOf, errorMessageOf, fsFailureClauseOf } from './value.ts'
 import { isDirectoryPath } from './workspace.ts'

@@ -2,8 +2,6 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import * as zlib from 'node:zlib'
-import { buildProcessDetail } from '../cockpit/process.ts'
-import { buildStudioDetail } from '../cockpit/studio.ts'
 import {
   BSIM_CLI_INVOCATION_RE,
   HOST_LOG_BACKUP_FILE,
@@ -14,7 +12,7 @@ import {
   PROTECTED_ARTIFACT_RE,
   WRITE_TOOLS,
   argPathsOf,
-} from '../host/trace-log.ts'
+} from './tool-trace-rules.ts'
 import { GrammarError, parseDocument, tableRows } from './document.ts'
 import { findBriefAnchoringErrors } from './gates/panel.ts'
 import { crc32 } from './ingest-zip.ts'
@@ -29,8 +27,8 @@ import {
   resolveSessionLog,
   type SessionEventRecord,
 } from './session-log.ts'
-import { readState, type RunState } from './state.ts'
-import { readTraceSummary } from './trace.ts'
+import { readState, type RunState } from './state-core.ts'
+import { readTraceSummary } from './trace-read.ts'
 import { asText, isRecord } from './value.ts'
 
 const EOCD_SIG = 0x06054b50
@@ -1151,35 +1149,35 @@ function checkProjectionConsistency(
     }
   }
   const sessionsDir = home ? path.join(path.resolve(home), 'sessions') : undefined
-  const processFn: (runDir: string, state: RunState, opts?: { readonly sessionsDir?: string }) => unknown =
-    typeof projectors.buildProcess === 'function' ? projectors.buildProcess : buildProcessDetail
-  const studioFn: (runDir: string, state: RunState) => unknown =
-    typeof projectors.buildStudio === 'function' ? projectors.buildStudio : buildStudioDetail
-  try {
-    const proc = processFn(runDir, state, sessionsDir ? { sessionsDir } : undefined)
-    if (isRecord(proc)) {
-      if (children.length > 0 && Array.isArray(proc.subagents) && proc.subagents.length === 0) {
-        issues.push({ kind: 'process-missing-subagents', detail: `buildProcessDetail reported 0 subagents while raw bucket has ${children.length}` })
+  if (typeof projectors.buildProcess === 'function') {
+    try {
+      const proc = projectors.buildProcess(runDir, state, sessionsDir ? { sessionsDir } : undefined)
+      if (isRecord(proc)) {
+        if (children.length > 0 && Array.isArray(proc.subagents) && proc.subagents.length === 0) {
+          issues.push({ kind: 'process-missing-subagents', detail: `buildProcessDetail reported 0 subagents while raw bucket has ${children.length}` })
+        }
+        const phases = Array.isArray(proc.phases) ? proc.phases.filter(isRecord) : []
+        const closedPhase = phases.find(p => p.id === 'closed') ?? null
+        if (state.phase === 'closed' && closedPhase?.stage === 'blocked') {
+          issues.push({ kind: 'process-closed-blocked', detail: 'state.phase is closed but buildProcessDetail marks closed stage as blocked' })
+        }
       }
-      const phases = Array.isArray(proc.phases) ? proc.phases.filter(isRecord) : []
-      const closedPhase = phases.find(p => p.id === 'closed') ?? null
-      if (state.phase === 'closed' && closedPhase?.stage === 'blocked') {
-        issues.push({ kind: 'process-closed-blocked', detail: 'state.phase is closed but buildProcessDetail marks closed stage as blocked' })
-      }
+    } catch {
+      /* projection consistency check is best-effort for incomplete fixtures */
     }
-  } catch {
-    /* projection consistency check is best-effort for incomplete fixtures */
   }
-  try {
-    const studio = studioFn(runDir, state)
-    const basisObj = isRecord(studio) && isRecord(studio.basis) ? studio.basis : null
-    const items = basisObj && Array.isArray(basisObj.items) ? basisObj.items.filter(isRecord) : []
-    const emptyLabels = items.filter(item => typeof item.label !== 'string' || item.label.trim() === '')
-    if (items.length > 0 && emptyLabels.length === items.length) {
-      issues.push({ kind: 'studio-empty-basis-labels', detail: `all ${items.length} studio basis items have empty label` })
+  if (typeof projectors.buildStudio === 'function') {
+    try {
+      const studio = projectors.buildStudio(runDir, state)
+      const basisObj = isRecord(studio) && isRecord(studio.basis) ? studio.basis : null
+      const items = basisObj && Array.isArray(basisObj.items) ? basisObj.items.filter(isRecord) : []
+      const emptyLabels = items.filter(item => typeof item.label !== 'string' || item.label.trim() === '')
+      if (items.length > 0 && emptyLabels.length === items.length) {
+        issues.push({ kind: 'studio-empty-basis-labels', detail: `all ${items.length} studio basis items have empty label` })
+      }
+    } catch {
+      /* studio consistency check is best-effort for incomplete fixtures */
     }
-  } catch {
-    /* studio consistency check is best-effort for incomplete fixtures */
   }
   return issues
 }

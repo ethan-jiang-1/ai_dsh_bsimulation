@@ -1,6 +1,6 @@
 import { basisDigest } from '../digest.ts'
 import { gateData } from './gate-data.ts'
-import { decisionNoteValue, latestDecision } from '../ledger.ts'
+import { decisionNoteValue, latestDecision } from '../decisions.ts'
 import { errorMessageOf } from '../value.ts'
 import { readVersionedGateState, type GateCheckResult } from './read-state.ts'
 

@@ -17,7 +17,7 @@ import {
 import { templateDir } from './paths.ts'
 import { caseFiles, describeReadFailure, readJsonObject, readTextResult } from './read.ts'
 import { readQuestionSafe } from './run-question.ts'
-import { readState, withGuardedCaseLock, type RunState } from './state.ts'
+import { readState, withGuardedCaseLock, type RunState } from './state-core.ts'
 import { asText, errorMessageOf, isRecord } from './value.ts'
 import { writeAtomic } from './write.ts'
 

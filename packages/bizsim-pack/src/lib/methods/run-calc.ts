@@ -2,7 +2,7 @@
  * Single-owner deterministic case calculation runner shared by CLI `bsim calc`
  * and Cordis host service `ctx.bizsim.runCaseCalc`.
  */
-import { readState, simulationMethodOf, withGuardedCaseLock } from '../state.ts'
+import { readState, simulationMethodOf, withGuardedCaseLock } from '../state-core.ts'
 import { getNodeSimulationMethod } from './registry.ts'
 import type { MethodCalcResult } from './types.ts'
 

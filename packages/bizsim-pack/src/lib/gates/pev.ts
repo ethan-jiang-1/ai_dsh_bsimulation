@@ -3,10 +3,10 @@ import { planDigest } from '../digest.ts'
 import { comparisonSet, iterationNumber } from '../decisions.ts'
 import { caseFiles, type CaseFilesHandle } from '../read.ts'
 import { type DocumentTable } from '../document.ts'
-import { childSessionsForRun, type ChildSessionRecord } from '../trace.ts'
+import { childSessionsForRun, type ChildSessionRecord } from '../trace-read.ts'
 import { isSessionId } from '../session-log.ts'
 import { headerValue, sectionBody, sectionTable } from '../md.ts'
-import { effectiveStateSchemaVersion, readState, type RunState } from '../state.ts'
+import { effectiveStateSchemaVersion, readState, type RunState } from '../state-core.ts'
 import {
   VALIDATE_PAYLOAD_HINT,
   VALIDATE_REDIRECT_RE,

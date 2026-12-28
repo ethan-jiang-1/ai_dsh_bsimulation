@@ -1,9 +1,9 @@
 import { findSection, parseDocument, splitRow, tableOf } from './document.ts'
-import { decisionRows } from './ledger.ts'
+import { decisionRows } from './decisions.ts'
 import { caseFiles, readJsonObject } from './read.ts'
 import { writeAtomic, writeTransaction, type TransactionEntry } from './write.ts'
 import { asText, isRecord } from './value.ts'
-import { readState } from './state.ts'
+import { readState } from './state-core.ts'
 
 const PLAN_FILE = 'research/plan.json'
 const RESULTS_FILE = 'research/results.json'

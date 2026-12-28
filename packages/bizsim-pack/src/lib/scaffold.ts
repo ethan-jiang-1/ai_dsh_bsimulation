@@ -14,7 +14,7 @@ import { basisDigest, planDigest } from './digest.ts'
 import { normalizeLines, parseDocument } from './document.ts'
 import { templateDir } from './paths.ts'
 import { caseFiles, describeReadFailure, readJsonObject, readTextResult } from './read.ts'
-import { readState, withGuardedCaseLock, type RunState } from './state.ts'
+import { readState, withGuardedCaseLock, type RunState } from './state-core.ts'
 import { errorMessageOf, isRecord } from './value.ts'
 import { writeAtomic, writeTransaction, type TransactionEntry } from './write.ts'
 

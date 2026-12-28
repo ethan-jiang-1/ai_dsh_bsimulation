@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { caseFiles, finalFile, isArtifactReadError } from '../read.ts'
 import { sectionBody } from '../md.ts'
-import { RUN_SCHEMA_VERSION, effectiveStateSchemaVersion, readState, type RunState } from '../state.ts'
+import { RUN_SCHEMA_VERSION, effectiveStateSchemaVersion, readState, type RunState } from '../state-core.ts'
 import {
   BRIEF_SCHEMA_VERSION,
   assessmentPath,

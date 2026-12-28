@@ -1,6 +1,6 @@
 import { isSupportedSchema } from '../compat.ts'
 import { compareAgentPack, describeAgentPack, type CompareAgentPackResult } from '../pack-id.ts'
-import { assertAgentPackCompat, effectiveStateSchemaVersion, readState, unsupportedSchemaError, type RunState } from '../state.ts'
+import { assertAgentPackCompat, effectiveStateSchemaVersion, readState, unsupportedSchemaError, type RunState } from '../state-core.ts'
 import { errorMessageOf } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
 

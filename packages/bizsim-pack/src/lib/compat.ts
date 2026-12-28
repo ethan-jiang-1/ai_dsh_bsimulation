@@ -1,4 +1,4 @@
-import { describeSupportedSchemaRange, isSupportedSchemaVersion, type RunState } from './state.ts'
+import { describeSupportedSchemaRange, isSupportedSchemaVersion, type RunState } from './state-core.ts'
 
 /** Return true when `version` is within the supported schema range (or unversioned legacy). */
 export const isSupportedSchema = isSupportedSchemaVersion

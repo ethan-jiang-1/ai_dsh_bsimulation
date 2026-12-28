@@ -3,7 +3,7 @@ import { isRegisteredFormulaId } from '../shared/methods/registry.ts'
 import { latestDecision } from './decisions.ts'
 import { isPlaceholderText } from './document.ts'
 import { caseFiles, describeReadFailure, readJsonObject } from './read.ts'
-import { PHASES, RUN_SCHEMA_VERSION, recordSchemaVersionOf, sha256, type RunState } from './state.ts'
+import { PHASES, RUN_SCHEMA_VERSION, recordSchemaVersionOf, sha256, type RunState } from './state-core.ts'
 import { asText, errorMessageOf, isRecord, stableStringify } from './value.ts'
 import type { ProjectionBrief } from '../shared/contracts.ts'
 

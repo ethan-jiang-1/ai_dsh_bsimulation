@@ -16,7 +16,7 @@ import { checkScenario } from './gates/scenario.ts'
 import { checkSources } from './gates/sources.ts'
 import { checkStructure } from './gates/structure.ts'
 import { checkTrace } from './gates/trace.ts'
-import { RUN_SCHEMA_VERSION, unsupportedSchemaError } from './state.ts'
+import { RUN_SCHEMA_VERSION, unsupportedSchemaError } from './state-core.ts'
 import { errorMessageOf } from './value.ts'
 import { isArtifactReadError } from './read.ts'
 

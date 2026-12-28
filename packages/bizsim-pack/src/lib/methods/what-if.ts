@@ -23,7 +23,7 @@ import {
   validateMetricUnits,
   type ComputeMetricResult,
 } from '../calc.ts'
-import { effectiveStateSchemaVersion, type RunState } from '../state.ts'
+import { effectiveStateSchemaVersion, type RunState } from '../state-core.ts'
 import { isPlaceholderText } from '../document.ts'
 import type { GateCheckResult } from '../gates/read-state.ts'
 import { columnIndex, sectionContentLines, sectionTable } from '../md.ts'

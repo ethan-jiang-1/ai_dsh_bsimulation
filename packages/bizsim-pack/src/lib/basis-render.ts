@@ -15,7 +15,7 @@ import {
 import { findSection, isPlaceholderBlock, normalizeLines, parseDocument, tableOf } from './document.ts'
 import { COVERAGE_COLUMNS, SOURCE_COLUMNS, escapeSourceMdCell } from './gates/sources.ts'
 import { describeReadFailure, readJsonObject, readTextResult } from './read.ts'
-import { withGuardedCaseLock } from './state.ts'
+import { withGuardedCaseLock } from './state-core.ts'
 import { asText, errorMessageOf, isRecord } from './value.ts'
 import { writeAtomic, writeTransaction, type TransactionEntry } from './write.ts'
 

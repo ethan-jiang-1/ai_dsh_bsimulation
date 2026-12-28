@@ -16,6 +16,8 @@ import {
   diagnoseRun,
   formatDiagnosisReport,
 } from '../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts'
+import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.ts'
+import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.ts'
 export { findBriefAnchoringErrors as findDispatchAnchoringFindings } from '../../packages/bizsim-pack/src/lib/gates/panel.ts'
 
 const USAGE = 'usage: node probes/analyze/trajectory.ts (--run <runDir> | --zip <export.zip>) [--home <dshHome>] [--json] [--strict]\n'
@@ -89,7 +91,11 @@ export function runCli(argv: string[] = process.argv.slice(2), io: CliIo = { std
   }
 
   const report = runDir !== null
-    ? diagnoseRun(runDir, home ? { home } : {})
+    ? diagnoseRun(runDir, {
+      ...(home ? { home } : {}),
+      buildProcess: buildProcessDetail,
+      buildStudio: buildStudioDetail,
+    })
     : diagnoseExportZip(zipPath ?? '', home ? { home } : {})
 
   io.stdout.write(asJson ? `${JSON.stringify(report, null, 2)}\n` : formatDiagnosisReport(report))

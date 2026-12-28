@@ -87,6 +87,11 @@ Before review, verify semantically: proposal matches approved scope and names
 the real owner; scenarios distinguish pass from failure; design does not
 smuggle product choices; claims match their evidence owner and limits.
 
+**Frontier + Pre-agreed Seam (before editing code):** inspect the real source
+files, import graph, and existing gates first; agree on the deep module seam
+and architectural invariants before writing edits, rather than piling adapters
+or guessing exports from memory.
+
 ## Step 4 — create the change
 
 ```sh

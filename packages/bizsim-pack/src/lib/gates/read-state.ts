@@ -1,7 +1,6 @@
 import { readJsonObject } from '../read.ts'
-import { readState, type RunState } from '../state.ts'
+import { readState, recordSchemaVersionOf, type RunState } from '../state-core.ts'
 import { errorMessageOf } from '../value.ts'
-import { declaredRecordVersion } from './record.ts'
 
 export type ValidatorProvenance = 'session_verified' | 'unverified_no_home' | 'unverified_no_session'
 
@@ -38,7 +37,7 @@ export function readVersionedGateState(runDir: string): VersionedGateStateResult
   const res = readRunState(runDir)
   if (res.error !== undefined) return { early: { ok: false, errors: [res.error] } }
   if (!Number.isInteger(res.state.run_schema_version)) {
-    const recordVersion = declaredRecordVersion(runDir)
+    const recordVersion = recordSchemaVersionOf(runDir)
     if (recordVersion !== null) {
       return {
         early: {
@@ -61,5 +60,5 @@ export function runSchemaVersion(runDir: string): number | null {
   }
   // A version-declaring record means the state lost its version, not that the
   // run is legacy: use the record so the gates run and the mismatch is reported.
-  return declaredRecordVersion(runDir) ?? 0
+  return recordSchemaVersionOf(runDir) ?? 0
 }

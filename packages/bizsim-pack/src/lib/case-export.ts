@@ -13,7 +13,7 @@ import {
 } from './case-ops.ts'
 import { packIdentity } from './pack-id.ts'
 import { parseJsonObject } from './read.ts'
-import { readState, validateState } from './state.ts'
+import { readState, validateState } from './state-core.ts'
 import { buildTar, readTar } from './case-tar.ts'
 import { asText, errorMessageOf, isRecord } from './value.ts'
 

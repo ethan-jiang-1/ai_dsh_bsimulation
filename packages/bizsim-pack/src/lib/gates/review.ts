@@ -1,4 +1,4 @@
-import { latestDecision } from '../ledger.ts'
+import { latestDecision } from '../decisions.ts'
 import { gateData } from './gate-data.ts'
 import { readVersionedGateState, type GateCheckResult } from './read-state.ts'
 

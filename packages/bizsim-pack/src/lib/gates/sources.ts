@@ -9,7 +9,7 @@ import { caseFiles, readJsonObject } from '../read.ts'
 import { hasSectionContent, sectionTable } from '../md.ts'
 import { parseDocument, registerColumn, registerTable } from '../document.ts'
 import { readEvidencePosture } from '../posture.ts'
-import { RUN_SCHEMA_VERSION, effectiveStateSchemaVersion, type RunState } from '../state.ts'
+import { RUN_SCHEMA_VERSION, effectiveStateSchemaVersion, type RunState } from '../state-core.ts'
 import { asText, isRecord } from '../value.ts'
 import { readVersionedGateState, type GateCheckResult } from './read-state.ts'
 

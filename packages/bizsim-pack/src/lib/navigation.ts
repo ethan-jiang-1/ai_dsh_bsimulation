@@ -3,7 +3,7 @@ import { DECISION_OPTIONS, comparisonSet, decisionRejection, latestDecision, ret
 import { postureSummary } from './posture.ts'
 import { finalFile } from './read.ts'
 import { readQuestion, readQuestionSafe } from './run-question.ts'
-import { effectiveStateSchemaVersion, readState, simulationMethodOf, type RunState } from './state.ts'
+import { effectiveStateSchemaVersion, readState, simulationMethodOf, type RunState } from './state-core.ts'
 
 export { readQuestion, readQuestionSafe }
 

@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { SHELL_TOOLS, WRITE_TOOLS, argCommandOf, argPathsOf } from '../host/trace-log.ts'
-import { adoptionGuardsRejection } from '../lib/brief-core.ts'
+import { adoptionGuardsRejection } from '../lib/brief.ts'
 import { decisionRejection } from '../lib/decisions.ts'
 import { pendingBlockRequest } from '../lib/ledger.ts'
 import { readEvidencePosture } from '../lib/posture.ts'

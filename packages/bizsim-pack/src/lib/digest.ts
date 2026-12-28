@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { findSection, parseDocument, splitRow, tableOf } from './document.ts'
-import { readState, sha256 } from './state.ts'
+import { readState, sha256 } from './state-core.ts'
 import {
   caseFiles,
   describeArtifactProblem,

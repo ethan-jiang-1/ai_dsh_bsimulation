@@ -11,7 +11,7 @@ import {
   writeExclusiveFile,
 } from './case-ops.ts'
 import { RUN_SET_MARKER, packRoot } from './paths.ts'
-import { RUN_TYPES } from './state.ts'
+import { RUN_TYPES } from './state-core.ts'
 import { codedError, errorCodeOf } from './value.ts'
 import { runSetDir } from './workspace.ts'
 

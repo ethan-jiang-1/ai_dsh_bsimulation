@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { sectionBody } from './md.ts'
 import { caseFiles } from './read.ts'
-import { latestDecision } from './ledger.ts'
+import { latestDecision } from './decisions.ts'
 import { errorCodeOf } from './value.ts'
 import { isPlaceholderText } from './document.ts'
 

@@ -12,7 +12,7 @@ import type {
   IterationPanelChange,
 } from '../shared/contracts.ts'
 import { caseFiles, readJsonObject } from './read.ts'
-import { readState } from './state.ts'
+import { readState } from './state-core.ts'
 import { isRecord } from './value.ts'
 
 export type {

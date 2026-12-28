@@ -13,7 +13,7 @@ import {
   writeKernelFile,
 } from './case-ops.ts'
 import { appendCheckLog } from './ledger.ts'
-import { readState } from './state.ts'
+import { readState } from './state-core.ts'
 import { asText, errorCodeOf, errorMessageOf } from './value.ts'
 
 const ARCHIVE_DIR = '.archive'

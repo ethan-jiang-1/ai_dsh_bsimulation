@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { caseFiles } from '../read.ts'
 import { sectionTable } from '../md.ts'
-import { recordSchemaVersionOf } from '../state.ts'
+import { recordSchemaVersionOf } from '../state-core.ts'
 import { readRunState, type GateCheckResult } from './read-state.ts'
 import { gateData } from './gate-data.ts'
 

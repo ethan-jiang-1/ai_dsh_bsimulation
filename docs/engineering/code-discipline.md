@@ -46,6 +46,7 @@ Following `vendor/dsh`, **code files do not carry an artificial per-file `max-li
 3. **Line width & style separation**: `@stylistic/max-len` (code width limit `140`, forbidding compressed single lines) + `*.module.css` separation for stylesheets.
 4. **Clone prevention**: `.jscpd.json` (`minTokens: 60`, `minLines: 6`, `mode: "mild"`, ignoring `**/tests/**`, `**/tsdown*.config.ts`, and exact `packages/bizsim-pack/lib/**`).
 5. **Function complexity ratchet & doc budgets**: `checks/gates/complexity.ts` (monotonically non-increasing per-function cyclomatic ceiling) plus disclosure line budgets on `AGENTS.md` and `CHARTER.md`.
+6. **`src/lib/` acyclic & layered boundary**: `packages/bizsim-pack/src/lib/` maintains zero static value import cycles (Tarjan SCC) and zero imports into `host/`, `cockpit/`, or `client/` (pure core modules such as `state-core.ts` and `tool-trace-rules.ts` sit below orchestrators and host adapters), pinned in `tests/contracts/module-surface.spec.ts`.
 
 When splitting large modules, split along independent mutable state machines or cohesive domain boundaries—never create shallow helper bags that leak internal state.
 

@@ -7,7 +7,7 @@ import { GrammarError, RULE, parseDocument, unfencedText } from './document.ts'
 import { topHeaderValue } from './md.ts'
 import { readQuestionSafe } from './navigation.ts'
 import { readPosture } from './posture.ts'
-import { effectiveStateSchemaVersion, languageOf, readState, type RunLanguage, type RunState } from './state.ts'
+import { effectiveStateSchemaVersion, languageOf, readState, type RunLanguage, type RunState } from './state-core.ts'
 import { errorMessageOf, isRecord } from './value.ts'
 import {
   renderExecutiveBriefExport,

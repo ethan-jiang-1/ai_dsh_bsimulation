@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { lstatOrNull } from './case-ops.ts'
 import { parseJsonObject } from './read.ts'
-import { DEFAULT_LANGUAGE, assertLanguage, withFileLock, type RunLanguage } from './state.ts'
+import { DEFAULT_LANGUAGE, assertLanguage, withFileLock, type RunLanguage } from './state-core.ts'
 import { asText, errorCodeOf, errorMessageOf, isRecord } from './value.ts'
 import {
   EVIDENCE_VALUES,

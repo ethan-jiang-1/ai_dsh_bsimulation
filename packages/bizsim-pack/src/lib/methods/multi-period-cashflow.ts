@@ -25,7 +25,7 @@ import {
 import { eligibleBasisForCalc } from '../calc.ts'
 import type { GateCheckResult } from '../gates/read-state.ts'
 import { caseFiles, describeArtifactProblem, readJsonObject } from '../read.ts'
-import { effectiveStateSchemaVersion, type RunState } from '../state.ts'
+import { effectiveStateSchemaVersion, type RunState } from '../state-core.ts'
 import { errorMessageOf, isRecord } from '../value.ts'
 import { writeAtomic } from '../write.ts'
 import {

@@ -93,6 +93,17 @@ a core drop whose Fisher exact p > 0.05 as inconclusive (exit 3) instead of
 blocking, and a failed trial's raw transcript is retained under
 `<report dir>/transcripts/` for re-audit.
 
+Three non-negotiable eval rules (internalized alongside `R-054`):
+
+1. **Disease A before Disease B**: fix harness, oracle, and overlay truth defects
+   and re-capture a clean baseline before editing prompts, skills, or tool UX.
+2. **Falsifiable smoke on real channels**: smoke checks must assert against the
+   real assembled channel (for example `systemPrompt.context()` / emitted events
+   and session header `cwd`), never only `system/message` or mock shapes.
+3. **No-key is explicit `BLOCKED`, never silent pass**: CI keeps keyless skip,
+   but any change claiming live model behavior improvement without credentials
+   or `repeat >= 3` evidence must declare `BLOCKED` / `未执行` explicitly.
+
 ## What L0 does not prove
 
 L0 green does not prove the agent reasons well, the panel is independent, or the

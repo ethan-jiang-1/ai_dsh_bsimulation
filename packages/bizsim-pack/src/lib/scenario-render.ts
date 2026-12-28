@@ -10,7 +10,7 @@ import { findSection, normalizeLines, parseDocument, tableOf } from './document.
 import { V6_DERIVED_COLUMNS } from './methods/what-if.ts'
 import { sectionContentLines } from './md.ts'
 import { describeReadFailure, readJsonObject, readTextResult } from './read.ts'
-import { readState, simulationMethodOf, withGuardedCaseLock } from './state.ts'
+import { readState, simulationMethodOf, withGuardedCaseLock } from './state-core.ts'
 import { asText, errorMessageOf, isRecord } from './value.ts'
 import { writeAtomic } from './write.ts'
 

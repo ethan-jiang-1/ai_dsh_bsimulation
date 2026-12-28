@@ -10,6 +10,8 @@ import {
   diagnoseRun,
   formatDiagnosisReport,
 } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts'
+import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.ts'
+import { buildStudioDetail } from '../../../packages/bizsim-pack/src/cockpit/studio.ts'
 import { runCli } from '../../../probes/analyze/trajectory.ts'
 import { newState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { packRoot } from '../../../packages/bizsim-pack/src/lib/paths.ts'
@@ -254,7 +256,11 @@ test('diagnoseRun isolates its workspace bucket, computes per-role ledger, detec
     JSON.stringify({ ts: '2026-11-28T10:00:25.000Z', level: 'warn', name: 'bizsim:egress', data: { kind: 'egress.deny', sessionId: leadId, tool: 'web_fetch' } }),
   ].join('\n') + '\n')
 
-  const report = diagnoseRun(runDir, { home })
+  const report = diagnoseRun(runDir, {
+    home,
+    buildProcess: buildProcessDetail,
+    buildStudio: buildStudioDetail,
+  })
   assert.equal(report.source.kind, 'run')
   assert.equal(report.scannedBuckets, 1, 'must scan only the Lead workspace bucket')
   assert.equal(report.sessions.length, 3, 'Lead + 2 children from own bucket; unrelated decoy excluded')
@@ -536,7 +542,11 @@ test('diagnoseRun extracts DSH v4 error.code & error.info.code, triggers FS_NOT_
     }))
     writeJsonl(path.join(home, 'sessions', '--err-ws--', 'session-err-code', 'session.v4.jsonl'), sessionEvents)
 
-    const report = diagnoseRun(runDir, { home })
+    const report = diagnoseRun(runDir, {
+      home,
+      buildProcess: buildProcessDetail,
+      buildStudio: buildStudioDetail,
+    })
     assert.deepEqual(report.sessions[0]!.errorCodes, {
       FS_NOT_OBSERVED: 1,
       BIZSIM_WEB_URL_NOT_APPROVED: 1,
@@ -652,7 +662,11 @@ test('diagnoseRun flags corrupt and missing cataloged children', () => {
     { type: 'subagent/catalog', data: { childId: '33333333-3333-4333-8333-333333333333', mode: 'external' } },
   ]
   fs.writeFileSync(path.join(leadDir, 'session.v4.jsonl'), `${leadLines.map(l => JSON.stringify(l)).join('\n')}\n`)
-  const report = diagnoseRun(runDir, { home })
+  const report = diagnoseRun(runDir, {
+    home,
+    buildProcess: buildProcessDetail,
+    buildStudio: buildStudioDetail,
+  })
   const details = report.smells.filter(s => s.kind === 'unreadable-session').map(s => s.detail).join('\n')
   assert.ok(details.includes('11111111-1111-4111-8111-111111111111'), details)
   assert.ok(details.includes('22222222-2222-4222-8222-222222222222'), details)

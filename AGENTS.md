@@ -32,6 +32,8 @@ Issue 推敲中→待落地→已结; bug 调查中→修就绪→已落修→�
 - **Backlog flow.** Unknown → research; settled → issue with `## OpenSpec 落点` + `## Change map`. One active change at a time. Group bugs by contract family with per-bug RED→GREEN.
 - **Finish means archive.** Closeout archives change, issue/bug, carried cards; orphaned research uses `git mv`. "收口 / 告一段落" = sweep. Never ask to archive; pause only on method stops, `需要人`, or `protected` Approval.
 - **Fast landing.** Targeted specs / `test:client:whole` + `verify:fast`; close via `verify:closeout` / `closeout -- --apply`; default 1 change. [dev-loop](docs/engineering/dev-loop.md#fast-landing-cadence).
+- **Eval truth first.** Fix eval harness/oracle defects (Disease A) before tuning prompts/skills (Disease B); keyless runs never claim model behavior (`BLOCKED` if uncredentialed, [evaluation](docs/engineering/evaluation.md)).
+- **Deep seams & dual-axis review.** Keep `src/lib/` acyclic and layered ([module-surface](tests/contracts/module-surface.spec.ts)); run fresh-context dual-axis review (`Spec` vs `Standards/Code Smells`) at closeout.
 
 ## Commands
 ```sh

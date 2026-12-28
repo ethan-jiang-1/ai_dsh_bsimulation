@@ -371,7 +371,10 @@ test('closeout CLI helpers support --status, --sync-record preservation, --revie
     assert.match(packetBefore, /# Review Packet: chg-one/)
     assert.match(packetBefore, /## Guard Decision Table/)
     assert.match(packetBefore, /`verify:fast`: HIT/)
-    assert.match(packetBefore, /Blocker-Only Review Checklist/)
+    assert.match(packetBefore, /## Dual-Axis Fresh-Context Review/)
+    assert.match(packetBefore, /### Axis 1 — Spec & Behavioral Truth \(`<= 400 words`\)/)
+    assert.match(packetBefore, /### Axis 2 — Engineering Standards & Code Smells \(`<= 400 words`\)/)
+    assert.match(packetBefore, /non-vacuous falsifiers/)
     assert.match(packetBefore, /dsh-prose-standard.*dsh-trim-cot-leakage/)
 
     const synced = syncDeliveryRecord(root, 'chg-one', { base: null, env: cleanEnv })

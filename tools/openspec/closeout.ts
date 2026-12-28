@@ -383,14 +383,23 @@ export function renderReviewPacket(
     `- machine record: \`${path.relative(root, reviewBindingPath(root, changeId))}\` (written by \`--review-packet\`)`,
     '- `--apply` compares this digest with the current tree and reports `review expired` if code changed after the packet',
     '',
-    '## Blocker-Only Review Checklist',
+    '## Dual-Axis Fresh-Context Review',
+    'Run in a fresh context (no author chain-of-thought). Form hypotheses, verify against real files, and stop once settled.',
+    '',
+    '### Axis 1 — Spec & Behavioral Truth (`<= 400 words`)',
+    '- [ ] Verify `proposal.md` assertions, delta/main specs, and real-entry evidence honestly match the diff',
     '- [ ] Falsify every Guard Decision Table cell (if present) before reading green tests',
-    '- [ ] Zero assertion loss, zero baseline relaxation, `vendor/dsh/` untouched',
+    '- [ ] For model-visible changes, require real-model `repeat >= 3` evidence or explicit `BLOCKED` (never silent pass, `R-054`)',
+    '',
+    '### Axis 2 — Engineering Standards & Code Smells (`<= 400 words`)',
+    '- [ ] Check new/edited test assertions can genuinely go RED (non-vacuous falsifiers)',
+    '- [ ] Zero assertion loss, zero baseline relaxation, `vendor/dsh/` untouched, `src/lib/` acyclic and layered',
     '- [ ] Carried bug cards (if any) keep per-card `backlog:prove-red` RED/GREEN notes (`R-050`)',
     '- [ ] New/edited comments pass `dsh-prose-standard` & `dsh-trim-cot-leakage`'
       + ' (no code narration, type-confession comments, or `used to ... now ...` change narration;'
       + ' keep `HEAD`-verifiable invariants & `(BUG-NNN)` traces, `R-062`)',
-    '- [ ] Report blockers only, ending with `VERDICT: APPROVED` or `VERDICT: CHANGES REQUESTED`',
+    '',
+    'Report blockers only (exact `file:line`), ending with `VERDICT: APPROVED` or `VERDICT: CHANGES REQUESTED`.',
     '',
   ]
   return parts.join('\n')

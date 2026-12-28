@@ -1,6 +1,6 @@
 import { getNodeSimulationMethod } from '../methods/registry.ts'
 import { checkWhatIfScenario } from '../methods/what-if.ts'
-import { readState, simulationMethodOf, type RunState } from '../state.ts'
+import { readState, simulationMethodOf, type RunState } from '../state-core.ts'
 import { errorMessageOf } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
 import { gateData } from './gate-data.ts'
