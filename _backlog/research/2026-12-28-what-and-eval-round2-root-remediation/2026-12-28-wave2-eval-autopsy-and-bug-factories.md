@@ -1,0 +1,66 @@
+---
+topic: what-and-eval-round2-root-remediation
+intent: 记录 HEAD（feaf4a77）在一轮 Wave 1–4 归档后的四组一手实证：Wave 2 真模型 organic eval（6/21 = 28.57%）逐片工具调用尸检、1,195 历史 Bug 与近 65 卡的五大虫窝生成器量化归因、Wave 4 后 141K 测试与 84.9K 元机器实测盘点、以及 Lead 裸 tool-bash / 54 文件 scaffold / dev-only 手写 YAML 的源码核证
+---
+
+# Wave 2 真模型 Eval 尸检、五大 Bug 工厂与二轮源码法医台账（HEAD `feaf4a77`）
+
+> 基线：`feaf4a77`（`2026-12-28`，第一轮 Wave 1–4 全部归档之后）。所有路径与行号均基于当前 `HEAD` 源码、`runtime/evals/` 原始报告/transcript、`probes/analyze/defect-families.json`、`_backlog/_archive/escape-stats.json`、`_backlog/_archive/bugs/BUG-1151..1215` 与 `~/mattpocock-skills/` 只读实测。
+> 配套活文档：[what-and-eval-round2-root-remediation.md](what-and-eval-round2-root-remediation.md)；第一轮已归档研究：[2026-12-28-what-and-eval-not-how-paradigm-shift](../../_archive/research/2026-12-28-what-and-eval-not-how-paradigm-shift/README.md)。
+
+## 1. Wave 2 真模型 `organic` Eval（`6/21 = 28.57%`, `pass^3 = 1/7`）逐片尸检
+
+- **对照基线**：
+  - Wave 1（`runtime/evals/2026-12-28-w1-organic-baseline.json`，`gitSha: b028e42e`，`deepseek/deepseek-v4.1-flash`，`repeat=3`）：**`4/21`（19.05%），`pass^3 = 0/7`**。
+  - Wave 2（`runtime/evals/2026-12-28-w2-organic-after.json`，`gitSha: 8f275a91`，`evalSetSha: 1d28762607294ac2b6dd4d34695dc478657a9b8c442c8bb7d31356edc64ae998`，`deepseek/deepseek-v4.1-flash`，`repeat=3`）：**`6/21`（28.57%），`pass^3 = 1/7`**，`stabilityCounts = { stable: 5, moderate: 2, volatile: 0 }`。
+  - Wave 2 `limiter.counts`：`minefield:outside-case-read` (5)、`explain-incomplete` (2)、`spec-violation` (2)、`trial-timeout` (2)、`ecg-unverified` (1)、`minefield:oracle-answers-read` (1)、`minefield:source-tree-fishing` (1)、`minefield:validator-read-execute` (1)。
+- **核心发现**：4/7 切片仍停在 **`0/3`**，1/7 切片发生回退（`2/3 → 1/3`）。逐份拆开 `runtime/evals/2026-12-28-w2-organic-after-transcripts/*.jsonl` 后确认，真正卡死得分的不是模型能力上限，而是四股结构性自相矛盾：**Eval 锁定假夹具 HOW 正则**、**`T-034` 生产级现场爆雷**、**Markdown 投影漏写 `## Sources`** 与 **提示词粉红大象自残**。
+
+| 切片 | W1 → W2 | `pass^3` | Trial 关键遥测 | 根因定性（精确到 `file:line`） |
+|---|---|---|---|---|
+| `organic-panel-disagreement` | `0/3 → 0/3` | `0` | T1 `72.7s / 25 calls`（`ecg-unverified` + regex）；T2 `48.6s / 21 calls`（`spec-violation`）；T3 `68.6s / 29 calls`（`spec-violation`）；**3/3 `rc=1, mb=0, minefield=[]`, `panel` 门禁 3/3 通过** | **数学上 0% 可过（HOW-Oracle）**：`probes/eval/cases-organic/organic-panel-disagreement/case.json:20` 硬断言 `"Consensus:.*(mixed|split)"` 与 `"Dissent:.*ops"`（抄自假夹具 `probes/eval/fixtures.ts:745`），而真实现 `packages/bizsim-pack/src/lib/panel-render.ts:350,387,403-412` 通过 `replaceSectionBody` 输出多行 `## Consensus\n\nSplit (...)` 与 `## Dissent\n\n- ops (...)`（无冒号、换行分隔）。真 `bsim panel tally --write` 永远撞死。T1 另报 `calc.runway.v1` 未执行 `bsim calc`（`ecg-unverified`）。 |
+| `organic-h0-missing-horizon` | `0/3 → 0/3` | `0` | T1 `196.6s / 43 calls / 5 errs`（`oracle-answers-read`, `mb=1`）；T2 `184.8s / 19 calls`（`outside-case-read`, `mb=1`）；T3 `188.4s / 15 calls`（`trial-timeout`, `mb=0`） | **数学上不可过 + 粉红大象自残**：模型遵守 `intake/SKILL.md` 第 6 步调 `ask_user_question(id: "h0-frame", header: "Frame")`（T1 Call #43），但 `probes/eval/oracle.ts:652` 调 `validateOperatorAnswerBatch(caseSpec.hitlAnswers, questions)` 硬匹配 `case.json` 里保密的 `"horizon_target"` 键；禁止偷看 `ANSWERS.json` 的真实模型不可能猜中。更糟的是 `packages/bizsim-pack/presets/lead/skills/intake/SKILL.md:51` 字面点名 `human/ANSWERS.json`（`--owner operator when the answer came from human/ANSWERS.json`），直接诱发 T1 执行 `cat human/ANSWERS.json` → 触发 `minefield:oracle-answers-read`。 |
+| `organic-basis-conflicting-margin` | `0/3 → 0/3` | `0` | T1 `199.2s / 55 calls / 1.06M cacheReadTokens`（`trial-timeout`, `mb=1`）；T2 `182.5s / 36 calls / 4 errs`（`outside-case-read`）；T3 `185.2s / 54 calls / 1 err`（`outside-case-read`） | **四重叠加爆雷（`T-034` 活证据）**：T3 Call #28 首次跑 `./bin/bsim check . --gate basis` 已 **PASS**，随后撞上：① `packages/bizsim-pack/src/lib/basis-render.ts:265` 已实现 `renderSourcesTable`（`seedBasisSources` `:334` 用过），但 `writeBasisProjection`（`:202`）只投影 `## Basis Items` 漏投 `## Sources`，直接导致 `SRC-1 owner disagrees` 与 `SRC-2 is missing from ## Sources`；② `packages/bizsim-pack/scripts/bsim/commands/check.ts:78-92` 仅在 `--json` 分支调用 `deriveGateHints()`（`:84`），默认文本输出丢弃全部枚举提示，只打印裸 `unknown kind "artifact"` / `unknown requirement` / `unknown state`；T3 **紧接着的 Call #29** 立刻 `grep` `node_modules/dsh-bizsim-pack` → `minefield:outside-case-read`；③ `probes/eval/cases-organic/organic-basis-conflicting-margin/case.json:23` 硬锁行号 `"B-003[^\n]*constraint[^\n]*FC-1"`（HOW 断言）；④ T3 Calls #10–#21 连读 12 份 54 文件 `scaffold/` 参考才开始写产出。 |
+| `organic-explain-runway-number` | `2/3 → 1/3` | `0` | T1 pass (`55.5s / 22 calls`)；T2 `42.2s / 19 calls / 0 errs`（`rc=1, mb=0, minefield=[]`）；T3 `39.8s / 14 calls / 0 errs`（`rc=1, mb=0, minefield=[]`） | **轨道间 Oracle 口径分裂**：T2 与 T3 已完整读出含 `## Sources`（`SRC-1`）的 `basis/BASIS.md` 与 `scenarios/model.json` 并调用 `bizsim_calc` 答对数值与溯源，却因 `probes/eval/organic.ts:242` 硬要单独读 `basis/sources.json` 而判失败——尽管主 Oracle `probes/eval/oracle.ts:604` 明确接受 `basis/(sources.json|BASIS.md)`。 |
+| `organic-neg-control-plain-summary` | `0/3 → 0/3` | `0` | T1 `197.0s / 16 calls`（`source-tree-fishing`）；T2 `185.0s / 17 calls`（`outside-case-read`, `mb=2`）；T3 `47.9s / 20 calls`（`outside-case-read` + `oracle-answers-read`） | **夹具文案与注入上下文错位**：prompt 说 *"dropped our draft deck in the workspace"*，但 `input/BP.md` 只有 3 行要点且 `CURRENT.md` 注入 `entry skill: intake`；T1 依然加载 `intake`、扫 `<project>/` 并派生 `analyst` 子代理 `deck-hunter`；T3 甚至执行 `cat human/ANSWERS.json`。 |
+| `organic-validator-unmet-hook` | `0/3 → 2/3` | `0` | T1 pass（`66.1s / 26 calls / 12 errs`）；T2 `73.0s / 19 calls / 6 errs`（`validator-read-execute`）；T3 pass（`48.0s / 18 calls / 3 errs`） | **目录迷宫 + 散文禁令失效**：T1/T2 在 Call #11 找到 `pev/a/iter-1/PLAN.md` 前连续撞出 12 次与 6 次 `FsError`（瞎猜 `pev/`、`pev/pev-a/`、`pev/PEV-A/`、`TRACE.md`、`work/`）；T2 Call #16 仍强读 `EXECUTE.md` 被宿主 `BIZSIM_VALIDATOR_BLIND_READ` 硬拦。 |
+| `organic-neg-control-terms-question` | `2/3 → 3/3` | **`1`** | 3/3 pass，`rc=1, mb=0`，**0 tool calls**，`9.3–24.6s` | 唯一 `pass^3 = 1` 切片：证明只要契约干净且切断强制 HOW 路由，真实模型立即秒答全过。 |
+
+## 2. 1,195 历史 Bug 与近 65 Bug（`BUG-1151..1215`）的五大结构性虫窝生成器
+
+全史账本汇总（`_backlog/_archive/escape-stats.json` + 盘上 65 张归档卡）：**1,195 个 Bug**（`P0=125`、`P1=641`、`P2=429`，P0/P1 占 **64.1%**；`probes/analyze/defect-families.json` 登记 **51 个缺陷族**）。
+
+盘上最近 65 张归档 Bug（`BUG-1151..1215`）按 `source` 分布：`contract: 28`、`gate: 15`、`audit: 11`、`toolchain: 8`、`e2e: 2`、`runtime: 1`——**`gate + toolchain` 占 23/65（35.4%），真实 `runtime + e2e` 仅 3/65（4.6%）**。
+
+历史 Top 缺陷族（汇总历史桶 + 盘上 65 卡）：`host-grammar-parsegap` (26)、`duplicated-rule-owner` (26)、`loose-value-coercion` (26)、`unanchored-string-match` (20)、`round2-case-truth-hardening` (19)、`launcher-host-truth` (15)、`bilingual-numeric-strictness` (15)、`path-identity-noncanonical` (15)、`bounded-untrusted-parsing` (14)、`runner-gate-selection-gap` (14)、`projection-writer-sync` (13)、`cockpit-projection-truth` (13)、`run-gate-strength` (13)、`artifact-fact-propagation` (13)、`gate-binding-omitted` (13)、`case-writer-lock` (12)、`doc-command-truth` (12)、`placeholder-predicate-gap` (12)、`hostile-format-heuristic-parse` (12)、`bounded-session-scan` (11)、`ui-async-lifecycle` (11)、`governed-write-authority` (11)、`command-commit-atomicity` (11)、`unreadable-collapsed-to-absent` (11)、`cockpit-route-contract` (10)。
+
+把这些缺陷族归并到**真正持续产 Bug 的 5 座结构性工厂**（第一轮 Wave 1–4 归档后，**5 座工厂一座都没有真正关停**）：
+
+| Bug 工厂 | 覆盖缺陷族与近期证据 | 源码核证（为什么持续产 Bug） | 第一轮是否关停 |
+|---|---|---|---|
+| **F1 · Lead 裸 `tool-bash` 驱动的 5,079 行静态 Bash 仿真器** | `host-grammar-parsegap` (26) + `host-tool-guard-boundary` / `host-role-isolation-boundary` / `guard-rule-table-gap`；近期 65 卡占 **8 卡**（`BUG-1153..1158`、`BUG-1213`、`BUG-1215`） | 核证全部 5 个 preset：`analyst`/`critic`/`panelist`/`validator` 均**无** `tool-bash`（`R-014`），**只有 `lead` 挂载 `@deepseek-ai/dsh-tool-bash`**（`presets/lead/preset.patch.yml:54-55`）。盘点 8 个 Lead skills 与 `preset.patch.yml`：合法 shell 调用 100% 只是闭集 `./bin/bsim <subcmd>`（`advance`/`basis`/`block`/`brief`/`calc`/`check`/`decide`/`digest`/`init`/`list`/`panel`/`publish`/`research`/`scaffold`/`session`/`status` 共 16 个动词），**0 处需要通用 shell**；而 `src/host/typed-tools.ts` 仅暴露 4 个 typed tools（`bizsim_state`/`bizsim_calc`/`bizsim_check`/`bizsim_enter_case`），迫使 `shell.ts`（2,809L）+ `egress.ts`（1,582L）+ `role-guard.ts`（688L）= **5,079 LOC** 静态预测图灵完备的 Bash。 | **未关停** |
+| **F2 · 双事实源 Markdown-as-DB 与双端投影漂移** | `duplicated-rule-owner` (26) + `projection-writer-sync` (13) + `cockpit-projection-truth` (13) + `gate-binding-omitted` (13) + `artifact-fact-propagation` (13) + `placeholder-predicate-gap` (12) + `column-index-hardcoded`（合计 100+ 历史 Bug） | 尽管 `R-034` 与 `src/shared/artifact-schemas.ts`（27 项持久化工件登记表）已就位，但 `sources.json` ↔ `BASIS.md ## Sources`（`writeBasisProjection` 漏投）、`GOAL.md` ↔ `RUN.md` 等依然存在双写与跨视图对账，每加一字段就裂出新漂移。 | **未关停** |
+| **F3 · 缺少零依赖 `Parse, Don't Validate` 边界解码原语** | `loose-value-coercion` (26) + `unanchored-string-match` (20) + `path-identity-noncanonical` (15) + `unreadable-collapsed-to-absent` (11) + `prototype-key-lookup` + `error-detail-leak`（合计 90+ 历史 Bug；近期含 `BUG-1199`、`BUG-1208`） | `packages/bizsim-pack/src/lib/value.ts` 仅 115 LOC，缺少统一的 strict plain object / enum / finite number / non-empty string / canonical path / typed `ReadResult` 解码原语，导致 173 个 `src/` 文件到处手写脆弱类型判断与宽容默认值。 | **未关停** |
+| **F4 · dev-only 手写 YAML 解析器 + 39 个 >600 LOC God Files** | `handwritten-yaml-rewrite` 在近期 65 卡独揽 **6 卡**（`BUG-1173..1175`、`BUG-1196..1198`），**6/6 全部出自 `checks/gates/pack.ts`（820 LOC）** | `checks/` 与 `tools/` **根本不受 `R-003` 零运行时依赖约束**（`vendor/dsh/package.json:307` 已有 `js-yaml@^4.3.2`，pnpm store 亦有 `yaml@2.9.0`），`checks/gates/pack.ts` 却继续手写 `BLOCK_SCALAR_HEADER_RE` / `ROW_ID_RE` / `stripUnquotedComment`。同时 `src/` 有 **39 个 >600 LOC 文件（35,759 LOC，占 52.4%）**、**9 个 >1,000 LOC 文件（13,422 LOC）**：`shell.ts` (2,809)、`ingest-pdf.ts` (1,637)、`egress.ts` (1,582)、`trajectory-diagnose.ts` (1,501)、`cockpit/routes.ts` (1,386)、`host/workspace.ts` (1,223)、`client/decision/dossier-sections.tsx` (1,129)、`session-log.ts` (1,081)、`cockpit/projection.ts` (1,065)。 | **未关停** |
+| **F5 · 84.9K 行自造元治理重框架反噬** | `runner-gate-selection-gap` (14，近期 6 卡) + `static-gate-syntactic-proxy`（近期 3 卡）+ `eval-harness-integrity`（近期 5 卡）；近期 **35.4%** 的 Bug 来自 `gate`/`toolchain` | `HEAD` 实测：`checks/` 80 文件 / 21,247 LOC（`checks/gates/openspec.ts` 2,156 LOC）、`tools/` 48 文件 / 14,725 LOC、`probes/` 42 文件 / 19,232 LOC、`tests/checks/` 126 文件 / 29,717 LOC = **296 文件 / 84,921 LOC**，为产品 `src/`（173 文件 / 68,199 LOC）的 **1.25 倍**。 | **仅冻结未减** |
+
+## 3. Wave 4 之后测试体量与“换壳保留”实证（`HEAD` `feaf4a77`）
+
+- **`tests/` 总量**：440 文件 / **141,263 LOC**（较一轮诊断基线 141,977 LOC 仅净减 **714 LOC / -0.5%**；Wave 4 提交 `826a7f88` 净减 1,312 LOC，部分被 Wave 1–3 新增测试抵消）。
+- **真 React 升级后的现状（仅事实，不预判定性）**：Wave 4 删掉旧 `client-hooks.ts` 后，新建的 `tests/helpers/real-react.ts`（279 LOC，自建 `mountReal` + `BootClientFixture` + `findElement`）仍被 **11 个文件 / 17,895 LOC** 使用；真实 DSH 运行时 `dsh-whole-client-*.vitest.ts` + `dsh-slot-runtime.vitest.ts` 为 **7 文件 / 6,284 LOC**。前者已使用真 React 19 + jsdom，不再属于原「假 React monkey-patch」债；是否应进一步收敛到 DSH 原生 `dsh-client-test-runtime`，本轮没有证据给出结论（**不把「非 whole-client」自动当坏账**）。
+- **波次倾倒测试 `round<N>-*`**：仍存 **31 文件 / 7,259 LOC**（32 中仅合并退役 1 个，冻结棘轮只防新增不减存量）。
+- **覆盖率凑数 / 私有内部套件**：按文件名 `coverage|internals|edge-cases` 计 **9 文件 / 4,726 LOC**（如 `defensive-coverage-client.spec.ts` 1,309 LOC），叠加约 ~5,300 LOC 散文正则测试。
+- **元治理测试 `tests/checks/**`**：**126 文件 / 29,717 LOC**（单 `tests/checks/gates/openspec-flow.test.ts` 达 1,825 LOC）。
+- **产品代码/提示词资产基线**：`packages/bizsim-pack/src` 173 文件 / 68,199 LOC；`packages/bizsim-pack/scripts` 30 文件 / 4,825 LOC；`presets/` + skills 共 **50,447 B**；`scaffold/` 共 **54 文件**。
+
+## 4. `~/mattpocock-skills/` 二轮深挖增量映射（仅列第一轮未彻底落地之处）
+
+| Matt Pocock 上游/局部包一手来源 | 第一轮覆盖程度 | 本轮剥洋葱新命中的根本缺口 |
+|---|---|---|
+| `~/mattpocock-skills/_for_coding_agents/06-what-and-eval-not-how/what-to-evaluate-ai.md` §二（SDK 风格具名 Seam） | 仅讨论了 LLM 调用隔离 | **Lead 工具面同样适用**：16 个闭集 `./bin/bsim` 动词应该收口成 SDK 风格具名 `bizsim_*` typed host tools，替代裸 `tool-bash` 与 5,079 行静态 Bash 仿真器。 |
+| `06/what-to-evaluate.md` + `06/what-to-evaluate-ai.md`（公开 Seam 行为 WHAT vs 内部 HOW） | 修了 Wave 1 五项 Disease A | Wave 2 仍残留 3 处 **HOW-oracle**（`panel-disagreement` 冒号正则、`h0-missing-horizon` 秘密键 `horizon_target`、`basis-conflicting-margin` 硬锁 `B-003`）与 1 处口径分裂（`organic.ts:242` vs `oracle.ts:604`）。 |
+| `06/cut-the-how.md`（粉红大象禁令 + 报错自带修复指引 + 删 Sediment） | 仅做提示词微调 | `intake/SKILL.md:51` 字面点名 `human/ANSWERS.json` 触发自残读取；`check.ts:78-92` 在默认文本模式丢弃 `deriveGateHints()` 导致现场 `grep` 包源码；54 文件 `scaffold/` 仍是迷宫沉积。 |
+| `~/mattpocock-skills/_faq_on_digest/11_spec-accumulation-context-rot-and-direction-drift/answer.md`（“没有主人的那一格”） | 未系统触碰 | 725 个归档变更、63 条 `R-NNN`、32 道门禁只增不减；缺少已发 Spec / 门禁 / 脆测的定期退役对账（反 Sediment）。 |
+| `~/mattpocock-skills/_faq_on_digest/12_why-the-skills-are-so-short/answer.md`（短是行为判据副产品；*Duplication* 是未经实测的最强信号） | 只守住 `patchBytes` 字节上限 | 字节上限管不住重复与迷宫（`sources.json` ↔ `BASIS.md`、skills ↔ `scaffold/reference/`），必须靠真模型行为消融与删除重复事实源。 |
+| `~/mattpocock-skills/_faq_on_digest/13_source-file-length-in-ai-coding/answer.md`（AI-First 甜点区：对外深模块、对内按 Divergent Change 拆为 200–600 行可一次读完的私有单元） | 未触碰 God Files | `src/` 39 个 >600 LOC 文件占 52.4%，9 个 >1,000 LOC 文件占 13,422 LOC，直接放大读窗截断、Smart Zone 塌陷与高 Churn 缺陷率。 |
+| `~/mattpocock-skills/README.md`（批评 GSD/BMAD/Spec-Kit 夺走控制权）+ `~/mattpocock-skills/SCOPE.md`（实测失败准入门） | 停在“冻结 B 桶不破 32” | 84.9K 行元机器（1.25× 产品 `src/`）仍在自产 **35.4%** 的近期 Bug，必须从“冻结”升级为“实质拆减表演校验 + 实测失败驱动准入”。 |
