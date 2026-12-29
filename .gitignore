@@ -67,6 +67,14 @@ _backlog/**/evidence/**/*.log
 _backlog/**/evidence/**/*.json
 _backlog/**/evidence/**/*.snapshot.md
 
+# Local screenshots and raster captures never enter git
+# (curated README figures under docs/assets/ stay tracked explicitly).
+*.png
+*.jpg
+*.jpeg
+*.webp
+!docs/assets/*.png
+
 # OS/editor noise
 .DS_Store
 .vscode/
