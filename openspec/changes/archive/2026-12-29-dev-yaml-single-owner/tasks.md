@@ -28,7 +28,7 @@
 - 失败类: gate YAML parsing drift / shadow parser divergence / lockfile consistency
 - 选层理由: 两个改动对象都是 L0 repo gate（`checkPack` 与 `parseConformsTo`），最小真实可观察层是 `tests/checks/gates/` 单测 + `pnpm verify:closeout`（含 `verify` 与 `test:checks`）。
 - 台阶: n/a
-- 实际跑了什么: `pnpm install --frozen-lockfile; targeted vitest (pack-gate, zero-approval, openspec-flow, framework, repo-gates, archive-change: 6 files, 192 passed; dsh-plugin-lifecycle: 6 passed); BSIM_TEST_WORKERS=2 pnpm verify:closeout (verify --strict-warnings: 32/32 PASS; pnpm test: 401/401 files, 3814/3814 tests PASS)`
+- 实际跑了什么: `pnpm install --frozen-lockfile; targeted vitest (pack-gate, zero-approval, openspec-flow, framework, repo-gates, archive-change: 6 files, 192 passed; dsh-plugin-lifecycle: 6 passed); BSIM_TEST_WORKERS=2 pnpm verify:closeout (verify --strict-warnings: 32/32 PASS; pnpm test: 401/401 files, 3814/3814 tests PASS); post-review fixes (9856d875e + 31b20c0ff): pack-gate.test.ts (14/14), verify:fast (30/30), env -u CI pnpm test:checks (126/126 files, 1097/1097 tests PASS)`
 - 证据坐标: `tests/checks/gates/pack-gate.test.ts` (14 tests), `tests/checks/gates/zero-approval.test.ts`, `tests/checks/gates/openspec-flow.test.ts`, `pnpm verify:closeout`
 - 先红检查: `pnpm exec vitest run --config vitest.config.ts --project node tests/checks/gates/pack-gate.test.ts` failed RED on unmodified `checks/gates/pack.ts` (5 failed | 9 passed: multi-line flow false-fail, unicode-escaped `"conf\u0069g"` false-pass, anchor/alias false-fail, `config.plugins` treated as row, malformed YAML silent pass)
 - 未执行的检查: `none`
