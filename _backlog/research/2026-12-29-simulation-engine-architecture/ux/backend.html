@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>1. 后台逻辑 · 流程、动态选择与易扩充架构</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <nav class="proto-nav" aria-label="多页原型导航">
+    <div class="proto-nav-inner">
+      <a class="proto-brand" href="./index.html">
+        <span class="brand-mark">B</span>
+        <span>BizSim 推演引擎蓝图</span>
+        <span class="brand-sub">页面 1 / 4 · 后台逻辑</span>
+      </a>
+      <div class="nav-links">
+        <a class="nav-link" href="./index.html"><span class="nav-step">0</span>总览导读</a>
+        <a class="nav-link is-active" href="./backend.html"><span class="nav-step">1</span>后台逻辑（流程·选型·扩充）</a>
+        <a class="nav-link" href="./frontend.html"><span class="nav-step">2</span>前台表现（看懂流程·赢信任）</a>
+        <a class="nav-link" href="./controls.html"><span class="nav-step">3</span>可调整内容（三层边界）</a>
+        <a class="nav-link" href="./missing-data.html"><span class="nav-step">4</span>少数据怎么问（补数·倒推）</a>
+      </div>
+      <div class="nav-tools">
+        <button type="button" id="btn-theme" class="btn btn-sm">☾ 深色</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="page-wrap">
+    <header class="page-hero">
+      <div class="hero-kicker">
+        <span class="tag tag-accent">后台架构设计</span>
+        <span class="tag tag-teal">显性 ID + ENGINE.md Frontmatter</span>
+        <span class="tag">Host · bsim CLI · Browser 三端同构</span>
+      </div>
+      <h1>后台逻辑：怎么自动选对引擎、怎么纠偏、以后怎么轻松加引擎？</h1>
+      <p class="lead">
+        核心思路：<strong>每个引擎自带显性 ID 与类 SKILL 的 <code>ENGINE.md</code></strong>，经 <code>tools/build/method-manifests.ts --check</code> 生成双份受跟踪 `.ts`（<code>manifests.generated.ts</code> 进三端、<code>guides.generated.ts</code> 仅进 Node，兼容 <code>vitest</code>/<code>cli.mjs</code> 直跑）。Lead 通过<strong>专属静态路由 Skill <code>sim-engines</code>（杜绝全局泄漏给子代理，守 R-014/R-015）+ 第 8 个进程内工具 <code>bizsim_methods</code></strong> 发现与调用，并在 Basis 阶段开放带审批硬锁的模拟前纠偏口。
+      </p>
+    </header>
+
+    <!-- Section 1: ENGINE.md Frontmatter Inspector -->
+    <div class="section-head">
+      <h2>1. 显性引擎 ID + <code>ENGINE.md</code> 自说明浏览器（点击切换 5 大引擎）</h2>
+      <p>智能体与前端共同读取的单一事实源，零文档/代码两张皮</p>
+    </div>
+
+    <div class="card">
+      <div id="be-engine-pills" class="pill-bar"></div>
+      <div class="split-55-45 mt-16">
+        <div>
+          <div class="flex-between">
+            <strong class="small">ENGINE.md · YAML Frontmatter（路由元数据，供模型与 UI 读取）</strong>
+            <span id="be-file-path" class="tag mono"></span>
+          </div>
+          <pre id="be-frontmatter" class="code-block mt-8"></pre>
+          <div class="mt-12">
+            <strong class="small">ENGINE.md · Markdown 建模流程正文（按需加载，不占常驻上下文）</strong>
+            <pre id="be-procedure" class="code-block mt-8" style="white-space:pre-wrap"></pre>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div class="card card-muted">
+            <h3 id="be-title"></h3>
+            <p id="be-question" class="small"></p>
+            <div class="small" style="margin-top:8px">
+              <strong>何时选用（use_when）：</strong>
+              <ul id="be-use" style="margin:4px 0 8px 18px;padding:0"></ul>
+              <strong>防重叠排斥（avoid_when）：</strong>
+              <ul id="be-avoid" style="margin:4px 0 0 18px;padding:0"></ul>
+            </div>
+          </div>
+          <div class="card card-muted">
+            <h3>三级输入锚点（支撑后台选型 &amp; 少数据问数）</h3>
+            <div class="small">
+              <p style="margin-bottom:6px"><span class="tag tag-danger">A类·生死必填</span> <span id="be-a-req"></span></p>
+              <p style="margin-bottom:6px"><span class="tag tag-accent">B类·口袋账单反推</span> <span id="be-a-der"></span></p>
+              <p class="mb-0"><span class="tag tag-warn">C类·可暂估标黄</span> <span id="be-a-opt"></span></p>
+            </div>
+          </div>
+          <div class="card card-muted">
+            <h3>闭集审计公式 ID（<code>DECISION.json</code> 强校验引用）</h3>
+            <div id="be-formulas" class="flex-row"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 2: Dynamic Selection + H0->Basis Rebinding Simulator -->
+    <div class="section-head">
+      <h2>2. 动态选型与「H0 暂定 → Basis 纠偏 → Simulated 冻结」模拟器</h2>
+      <p>选一个真实混乱的中小企业材料，观察后台如何自动匹配并破解“H0 过早锁死引擎”盲区</p>
+    </div>
+
+    <div class="card">
+      <div class="pill-bar" id="route-case-pills"></div>
+      <div class="grid-3 mt-16" id="route-steps"></div>
+      <div id="route-audit-bar" class="mt-12"></div>
+    </div>
+
+    <!-- Section 3: R-015 Budget & S1 vs S2 -->
+    <div class="section-head">
+      <h2>3. DSH 原生渐进披露：S1 vs S2 与 <code>R-015</code> 字节预算实测</h2>
+      <p>实测自 <code>snapshots/surface/assembled.json</code>：当前 <code>skillCatalogBytes</code> 仅剩 347 B，<code>patchBytes</code> 仅剩 64 B</p>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="flex-between">
+          <h3>切换 DSH Skill 暴露策略（实时算预算）</h3>
+          <div class="seg-tabs">
+            <button type="button" class="seg-tab is-active" data-s-mode="s1">强化版 S1：Lead 静态 sim-engines + bizsim_methods（推荐）</button>
+            <button type="button" class="seg-tab" data-s-mode="s2">S2：5 份 Lead 静态引擎 Skill</button>
+          </div>
+        </div>
+        <div id="budget-panel" class="mt-12"></div>
+      </div>
+
+      <div class="card">
+        <h3>为什么红蓝对抗砍掉 B / C / JSON-DSL，定型「方案 A+」？</h3>
+        <table class="data-table mt-8">
+          <thead>
+            <tr><th>被砍路线</th><th>实测致命伤（代码与门禁证据）</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>PTC / MCP 算账（方案 C）</strong></td>
+              <td><code>cli.mjs</code> 离线不可复算、打穿保密案件 <code>egress.ts</code> 围栏、杀死浏览器 &lt;16ms 滑块，且 MCP UI 属被禁实验包。<em>仅留作远期只读上游取数。</em></td>
+            </tr>
+            <tr>
+              <td><strong>一期多包生态（方案 B）</strong></td>
+              <td>违背 <code>R-002</code> 单包交付；<code>cli.mjs</code> 看不到 Cordis 内存；动态 import 破坏 <code>behaviorDigest</code>（<code>R-011</code>）与小老板 5 分钟装机体验。</td>
+            </tr>
+            <tr>
+              <td><strong>案例内 JSON 公式 DSL</strong></td>
+              <td>允许 LLM 自编公式自证（瓦解 <code>R-032</code>/<code>R-033</code>），二维队列与 FIFO 陷入 Greenspun 陷阱，零真实人类作者。</td>
+            </tr>
+            <tr>
+              <td><strong>一刀切通用表单 Lab</strong></td>
+              <td>抹杀“毛利瀑布 / 压款红线 / 断流谷底”的老板说服力；改为<strong>共享 SVG 原语 + 5 套 ~200 行精调薄 Lab</strong>。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Section 4: True Open-Closed Extensibility -->
+    <div class="section-head">
+      <h2>4. 以后怎么轻松扩充引擎？（先清零全部 20 处硬编码泄漏 → 新引擎只需“四件套”）</h2>
+      <p>对抗审计在原 10 处基础上再揪出 10 处隐蔽泄漏（含服务端 specimen 400、rerun 跨引擎 diff、case-anchor 截断等）</p>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Phase 0 必须先清零的 20 处硬编码泄漏（归类摘要）</h3>
+        <table class="data-table mt-8">
+          <thead><tr><th>原硬编码泄漏组</th><th>重构后归口（真开闭，详见审计台账 §4）</th></tr></thead>
+          <tbody>
+            <tr><td><code>scenario-render</code> / <code>panel-render</code> / <code>pack.ts:212</code></td><td><code>projectToMarkdown</code> · <code>summarizeForPanel</code> · <code>hasComputedOutputs</code></td></tr>
+            <tr><td><code>brief-crosscheck.ts:137-297</code></td><td>多态 <code>MethodBriefLedger</code>（支持比例/天数/计数等非币种单位）</td></tr>
+            <tr><td><code>iteration-diff</code> + <code>contracts.ts:535</code> + <code>rerun.ts:44</code></td><td>放宽 <code>source: string</code> + 遍历全引擎 + <code>rerun</code> 快照 <code>state.json</code></td></tr>
+            <tr><td><strong><code>specimen.ts:146</code>(报 400!)</strong> + <code>specimen-store.ts:38</code> + <code>studio.ts:220,575,740</code></td><td>同构 <code>hasStudioModelData()</code> + 泛化载荷与 <code>conditionalRefs</code> 透传</td></tr>
+            <tr><td><code>studio-labs.tsx</code> + <code>case-anchor.ts:90</code> + <code>gate-hints.ts:351</code></td><td>DSH <code>SlotFactory</code> 子槽 + 高优保留 <code>method=</code> + 透传 <code>methodId</code></td></tr>
+            <tr><td><code>lifecycle.ts:99</code> + <code>new-case.ts:106</code> + <code>artifact-schemas</code> + <code>workspace.ts:48</code> + <code>pack.ts:62</code> + <code>what-if.ts:317</code></td><td>接入 <code>_run-settings</code> + 纳管 <code>ENGINE.md</code> 哈希 + <code>primitives.ts</code> 拆分时长与速率单位</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3>未来新增第 #6 号引擎（例：<code>deal-waterfall</code> 合伙分账）工作量清单</h3>
+        <div class="callout callout-ok mt-8"><strong>改动的核心编排 / 门禁 / 简报 / 差异 / 技能文件数：0 个</strong></div>
+        <ol class="small" style="margin:12px 0 0 18px;padding:0;display:grid;gap:8px">
+          <li><strong>① 纯数学内核</strong>（<code>src/shared/methods/deal-waterfall.ts</code>）：零 Node 依赖，供 Host / CLI / 浏览器复用，复用 <code>primitives.ts</code> 单位与舍入原语。</li>
+          <li><strong>② 薄门禁适配器</strong>（<code>src/lib/methods/deal-waterfall.ts</code>）：复用 <code>method-kit.ts</code>，只需实现领域守恒校验与 <code>minimalExampleJson()</code>。</li>
+          <li><strong>③ 自说明清单</strong>（<code>methods-specs/deal-waterfall/ENGINE.md</code>）：显性 ID + YAML frontmatter + 建模流程，自动同步进 <code>bizsim_methods</code>、Skill 与 <code>Settings</code>。</li>
+          <li><strong>④ 薄交互沙盘 + 样例</strong>（<code>DealWaterfallLab.tsx</code> ~200 行 + 1 份样例）：组合 <code>chart-kit.tsx</code> 挂载进 DSH <code>bizsim.studio.lab</code> 子槽。</li>
+        </ol>
+        <div class="callout callout-accent mt-12">
+          <strong>远期外部伴生插件预留（触发器 <code>T-038</code>）：</strong>因宿主 <code>ctx.bizsim</code> 与客户端 <code>bizsim.studio.lab</code> 已在内部 5 引擎狗食跑通，未来出现真实外部定制方时，只需补上“经审计的纯 ESM CLI 清单加载器 + <code>custom_method_pack</code> 溯源字段”，无需推倒重来。
+        </div>
+      </div>
+    </div>
+
+    <footer class="page-footer-nav">
+      <a class="btn" href="./index.html">← 返回总览</a>
+      <a class="btn btn-primary" href="./frontend.html">下一页：页面 2 · 前台表现（看懂流程·赢信任）→</a>
+    </footer>
+  </main>
+
+  <script src="./app.js"></script>
+  <script>
+    (function () {
+      const { ENGINES } = window.BizSimProto;
+      let selected = 'funnel-cohort';
+
+      function renderInspector() {
+        const pills = document.getElementById('be-engine-pills');
+        pills.innerHTML = Object.keys(ENGINES).map(id => {
+          const e = ENGINES[id];
+          return `<button type="button" class="pill-btn ${id === selected ? 'is-active' : ''}" data-be="${id}"><span class="mono">${id}</span> · ${e.title}</button>`;
+        }).join('');
+        pills.querySelectorAll('[data-be]').forEach(b => b.addEventListener('click', () => { selected = b.getAttribute('data-be'); renderInspector(); }));
+
+        const e = ENGINES[selected];
+        document.getElementById('be-file-path').textContent = `methods-specs/${e.id}/ENGINE.md`;
+        document.getElementById('be-frontmatter').textContent = e.frontmatter;
+        document.getElementById('be-procedure').textContent = e.procedure;
+        document.getElementById('be-title').textContent = `${e.title}（${e.en}）`;
+        document.getElementById('be-question').textContent = `老板核心问题：${e.bossQuestion}`;
+        document.getElementById('be-use').innerHTML = e.useWhen.map(x => `<li>${x}</li>`).join('');
+        document.getElementById('be-avoid').innerHTML = e.avoidWhen.map(x => `<li>${x}</li>`).join('');
+        document.getElementById('be-a-req').textContent = e.anchors.required.join(' · ');
+        document.getElementById('be-a-der').textContent = e.anchors.derivable.join(' · ');
+        document.getElementById('be-a-opt').textContent = e.anchors.optional.join(' · ');
+        document.getElementById('be-formulas').innerHTML = e.formulas.map(f => `<span class="tag tag-teal mono">${f}</span>`).join('');
+      }
+
+      const ROUTE_CASES = [
+        {
+          id: 'switch-case',
+          label: '典型纠偏：以为是单店算账，抽完依据发现是抖音退货黑洞',
+          input: '老板发来一页 BP：“我想做自有女装品牌，月投抖+ 10 万，客单 199，毛利 58%，想看多久回本。”',
+          h0Engine: 'what-if',
+          h0Reason: '初看只有客单、毛利和月投入，先暂定 what-if（单期保本），并在 H0 标明“缺退货率与复购口径”。',
+          basisFinding: '整理 Basis 时追问出后台流水：退货率高达 42%、平台扣点 5%、老板指望老客半年复购拉平首单亏损。Anchor Readiness 诊断：funnel-cohort 匹配度 95% > what-if 40%。',
+          finalEngine: 'funnel-cohort',
+          switched: true,
+          cmd: '1) bsim method set <run> --method funnel-cohort --reason "..." (必须在 approve 前，不耗 ask_receipt)\n2) bsim decide <run> --type basis_authorize --option approve --digest <64-hex> --note "method=funnel-cohort"'
+        },
+        {
+          id: 'cashflow-case',
+          label: '精准命中：3 店扩 10 店担心资金链断流',
+          input: '老板发来 12 页扩店计划书：账上 60 万，计划前 4 个月新开 7 家店、月均拓店投入 15 万，大客户月结 45 天。',
+          h0Engine: 'multi-period-cashflow',
+          h0Reason: '命中 use_when：分期 CapEx + 12 个月爬坡 + 45 天应收账期，H0 直接推荐 multi-period-cashflow。',
+          basisFinding: 'Basis 抽取完成：期初现金 B-001、分期 CapEx B-012、应收账期 B-014 全部 usable，锚点齐备度 100%（绿灯）。',
+          finalEngine: 'multi-period-cashflow',
+          switched: false,
+          cmd: 'bsim advance <run> --to simulated  # 冻结 state.json#simulation = multi-period-cashflow v1'
+        },
+        {
+          id: 'promo-case',
+          label: '精准命中：餐饮上美团 75 折团购怕白忙活',
+          input: '老板问：“美团业务员叫我上 66 元双人餐（原价 88，抽佣 18%），我担心老客都去团券，到底划不划算？”',
+          h0Engine: 'pricing-channel-mix',
+          h0Reason: '命中 use_when：平台抽佣 + 促销折扣 + 老客分流；明确避开 multi-period-cashflow。',
+          basisFinding: 'Basis 抽取完成：原价/食材成本/抽佣已确认；老客分流比例老板真不知道 → 标 conditional + 直接启动“倒推保本销量涨幅 +68%”。',
+          finalEngine: 'pricing-channel-mix',
+          switched: false,
+          cmd: 'bsim calc <run> --project  # 写入 scenarios/pricing-mix.json 与 SCENARIOS.md 保本增量'
+        },
+        {
+          id: 'inv-case',
+          label: '精准命中：冬季羽绒服工厂 MOQ 备货压款',
+          input: '老板发来供应商报价单：起订量 6,000 件、单件 68 元、下单先付 30% 定金、交期 1 个月、怕暖冬滞销。',
+          h0Engine: 'inventory-working-capital',
+          h0Reason: '命中 use_when：起订量 MOQ + 预付款 + 交期提前 + 季末清仓，直选 inventory-working-capital。',
+          basisFinding: 'Basis 锚点齐备（含老板硬约束 FC-02 最多压款 42 万），直接核算峰值资金占用与 GMROI。',
+          finalEngine: 'inventory-working-capital',
+          switched: false,
+          cmd: 'bsim check <run> --gate scenario  # 校验逐期实物库存守恒与 MOQ 倍数合规'
+        }
+      ];
+      let activeRoute = 'switch-case';
+
+      function renderRouteSim() {
+        const pills = document.getElementById('route-case-pills');
+        pills.innerHTML = ROUTE_CASES.map(c => `<button type="button" class="pill-btn ${c.id === activeRoute ? 'is-active' : ''}" data-rc="${c.id}">${c.label}</button>`).join('');
+        pills.querySelectorAll('[data-rc]').forEach(b => b.addEventListener('click', () => { activeRoute = b.getAttribute('data-rc'); renderRouteSim(); }));
+
+        const c = ROUTE_CASES.find(x => x.id === activeRoute);
+        document.getElementById('route-steps').innerHTML = `
+          <div class="card card-muted">
+            <div class="flex-between"><span class="tag tag-accent">步骤 A · H0 暂定匹配</span><span class="mono small">${c.h0Engine}</span></div>
+            <p class="small mt-8"><strong>老板输入：</strong>${c.input}</p>
+            <p class="small mb-0"><strong>路由决策：</strong>${c.h0Reason}</p>
+          </div>
+          <div class="card card-muted" style="${c.switched ? 'border-color:var(--warn);background:var(--warn-soft)' : ''}">
+            <div class="flex-between"><span class="tag ${c.switched ? 'tag-warn' : 'tag-ok'}">步骤 B · Basis 锚点体检</span><span class="small">${c.switched ? '触发模拟前纠偏！' : '锚点对齐，无需改选'}</span></div>
+            <p class="small mt-8 mb-0">${c.basisFinding}</p>
+          </div>
+          <div class="card card-muted" style="border-color:var(--teal)">
+            <div class="flex-between"><span class="tag tag-teal">步骤 C · Simulated 正式冻结</span><span class="mono small">${c.finalEngine}</span></div>
+            <p class="small mt-8">进入 <code>simulated</code> 后 <code>state.json#simulation</code> 不可篡改，<code>[BizSim Case Anchor]</code>（≤250 B）全程携带 <code>method=${c.finalEngine}</code>。</p>
+            <p class="small mb-0">单写者落盘 + <code>journal.md</code> 留痕。</p>
+          </div>
+        `;
+        document.getElementById('route-audit-bar').innerHTML = `<div class="callout ${c.switched ? 'callout-warn' : 'callout-ok'}">
+          <strong>${c.switched ? '合并在现有 basis_authorize 确认卡向人披露（不增加第 5 张卡片，守 R-017）：' : '标准冻结流转：'}</strong>
+          <code style="display:block;margin-top:4px">${c.cmd}</code>
+        </div>`;
+      }
+
+      function renderBudget(mode) {
+        const isS1 = mode === 's1';
+        const used = isS1 ? 1874 : 2373;
+        const cap = 2200;
+        const pct = Math.min(100, Math.round((used / cap) * 100));
+        const over = used > cap;
+        document.getElementById('budget-panel').innerHTML = `
+          <div class="flex-between small">
+            <strong><code>totals.skillCatalogBytes</code>（R-015 上限 2,200 B）</strong>
+            <span class="${over ? 'tag tag-danger' : 'tag tag-ok'}">${used} / ${cap} B（${over ? '超出 +' + (used - cap) + ' B' : '余量 ' + (cap - used) + ' B'}）</span>
+          </div>
+          <div class="meter-track"><div class="meter-fill" style="width:${pct}%;background:${over ? 'var(--danger)' : 'var(--ok)'}"></div></div>
+          <div class="flex-between small mt-12">
+            <strong><code>totals.patchBytes</code>（5 角色常驻总上限 16,500 B）</strong>
+            <span class="tag tag-ok">16,436 / 16,500 B（零新增，余 64 B）</span>
+          </div>
+          <div class="meter-track"><div class="meter-fill" style="width:99.6%;background:var(--teal)"></div></div>
+          <div class="callout ${over ? 'callout-warn' : 'callout-ok'} mt-12">
+            ${isS1
+              ? '<strong>强化版 S1 优势（对抗审计定案）：</strong>弃用会泄漏给子代理且逃逸计量器的全局 <code>registerProvider</code>；退役旧 <code>multi-period-cashflow/SKILL.md</code>（-179 B），放 1 份 Lead 专属静态 <code>sim-engines/SKILL.md</code>（~200 B，净增 <strong>+21 B</strong>）+ 第 8 工具 <code>bizsim_methods</code>（+17 B 在 64 B 余量内）。100% 隔离、100% 诚实过 R-015！'
+              : '<strong>S2 权衡：</strong>5 份 Lead 静态 <code>sim-&lt;id&gt;/SKILL.md</code> 直入 <code>&lt;available_skills&gt;</code>，最贴合“一引擎一 Skill 卡”直觉，但会超 2,200 B 上限 173 B——若选 S2，需同步压缩现有 7 份 Skill 描述约 200 B 或经评审正式调高 R-015 上限。'}
+          </div>
+        `;
+      }
+
+      document.querySelectorAll('[data-s-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-s-mode]').forEach(x => x.classList.remove('is-active'));
+          btn.classList.add('is-active');
+          renderBudget(btn.getAttribute('data-s-mode'));
+        });
+      });
+
+      renderInspector();
+      renderRouteSim();
+      renderBudget('s1');
+    })();
+  </script>
+</body>
+</html>

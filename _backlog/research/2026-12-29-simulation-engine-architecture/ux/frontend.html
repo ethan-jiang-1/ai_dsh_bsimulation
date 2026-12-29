@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>2. 前台表现 · 让老板 10 秒看懂流程、赢得信任</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <nav class="proto-nav" aria-label="多页原型导航">
+    <div class="proto-nav-inner">
+      <a class="proto-brand" href="./index.html">
+        <span class="brand-mark">B</span>
+        <span>BizSim 推演引擎蓝图</span>
+        <span class="brand-sub">页面 2 / 4 · 前台表现</span>
+      </a>
+      <div class="nav-links">
+        <a class="nav-link" href="./index.html"><span class="nav-step">0</span>总览导读</a>
+        <a class="nav-link" href="./backend.html"><span class="nav-step">1</span>后台逻辑（流程·选型·扩充）</a>
+        <a class="nav-link is-active" href="./frontend.html"><span class="nav-step">2</span>前台表现（看懂流程·赢信任）</a>
+        <a class="nav-link" href="./controls.html"><span class="nav-step">3</span>可调整内容（三层边界）</a>
+        <a class="nav-link" href="./missing-data.html"><span class="nav-step">4</span>少数据怎么问（补数·倒推）</a>
+      </div>
+      <div class="nav-tools">
+        <button type="button" id="btn-xray" class="btn btn-warn btn-sm">🔍 DSH 槽位透视</button>
+        <button type="button" id="btn-theme" class="btn btn-sm">☾ 深色</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="page-wrap">
+    <header class="page-hero">
+      <div class="hero-kicker">
+        <span class="tag tag-teal">前台高保真交互原型</span>
+        <span class="tag tag-accent">点击右上角「🔍 DSH 槽位透视」可看真实挂载槽位</span>
+        <span class="tag">零修改 vendor/dsh · 零外部图表库</span>
+      </div>
+      <h1>前台表现：用「能现场拉滑块验真的沙盘」替代静态说教，10 秒赢得老板信任</h1>
+      <p class="lead">
+        小老板为什么不信普通 AI？因为普通 AI 只会写漂亮话、瞎编数字。我们把旧的静态「推演原理与示例」改造成<strong>一进来就能拉滑块、点“一键挑衅”看红线翻红的 5 大生意沙盘体验台</strong>，并在案中对话流嵌入<strong>程序验算回执卡 + 依据来源徽章 + 保留专家反方分歧</strong>，全程证明“账是程序死算的、风险不糊弄、决定权归你”。
+      </p>
+    </header>
+
+    <!-- DSH Authentic Web Frame Mockup -->
+    <div class="dsh-frame">
+      <aside class="dsh-sidebar">
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div class="flex-row" style="padding:4px 8px 10px" data-dsh-slot="sidebar.brand.mark + name">
+            <span class="brand-mark" style="width:24px;height:24px;font-size:12px">B</span>
+            <strong style="font-size:14px">BizSim 商业推演</strong>
+          </div>
+          <div data-dsh-slot="sidebar.panellist" style="display:flex;flex-direction:column;gap:4px">
+            <button type="button" class="dsh-side-item is-active" data-view="showcase">
+              <span>🧪 5 大生意沙盘体验台</span><span class="tag tag-accent">新</span>
+            </button>
+            <button type="button" class="dsh-side-item" data-view="incase">
+              <span>💬 案中对话与验算回执</span><span class="tag tag-teal">案中</span>
+            </button>
+            <button type="button" class="dsh-side-item" data-view="trust">
+              <span>🛡 老板怎么看懂流程</span><span class="tag">4 锚点</span>
+            </button>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div class="callout small" data-dsh-slot="sidebar.footer.action" style="padding:9px 10px">
+            <strong>左下角入口升级：</strong><br />
+            从“推演原理与示例”→「<strong>沙盘体验台</strong>」，首次进入带绿点引导。
+          </div>
+          <a href="./controls.html" class="btn btn-sm" style="width:100%">⚙ 查看推演设置（页面 3）</a>
+        </div>
+      </aside>
+
+      <section class="dsh-main">
+        <!-- View 1: 5-Engine Interactive Sandbox Showcase -->
+        <div id="view-showcase" data-dsh-slot="main [key=bizsim-guide]">
+          <div class="flex-between">
+            <div>
+              <span class="tag tag-ok">首屏 10 秒信任证明 · 取代原静态三栏文字与“不包含多期现金流”免责声明</span>
+              <h2 style="margin:6px 0 4px;font-size:20px">选一种生意，现场拉滑块算生死账</h2>
+              <p class="small muted mb-0">以下 5 份均为过全量 14 道门禁的真实中小生意样例。拖任何滑块或点红色「⚡ 一键挑衅」，亲眼看程序如何按会计守恒重算红线。</p>
+            </div>
+          </div>
+          <div id="frontend-sandbox" class="mt-12"></div>
+        </div>
+
+        <!-- View 2: In-Case Chat Receipt + Provenance & Panel Dissent -->
+        <div id="view-incase" style="display:none">
+          <div class="flex-between">
+            <div>
+              <span class="tag tag-teal">案中透明感 · 对话流 + 决策台联动</span>
+              <h2 style="margin:6px 0 4px;font-size:20px">算完一轮后，老板在对话流里立刻看到什么？</h2>
+              <p class="small muted mb-0">告别黑盒长文：程序验算回执卡直接亮出红绿生死线，点击任意 <code>B-*</code> 标签即见出处与是否暂估。</p>
+            </div>
+            <div class="tag" data-dsh-slot="conversation.session.header.utilities">状态：推演测算完成 · 投流复购</div>
+          </div>
+
+          <div class="chat-stream mt-16">
+            <div class="chat-bubble chat-user">
+              好的，我按你问的查了后台：退货率 42%，最近 10 万投流进了 1,220 单，客单 199，毛利 58%。复购单数我真不太准，先按行业保守人均 0.25 单算一轮看看！
+            </div>
+
+            <div class="tool-receipt" data-dsh-slot="tool.call.toolview [key=bizsim_calc]">
+              <div class="flex-between">
+                <div class="flex-row">
+                  <span class="tag tag-teal">✓ 程序已验算 · 守恒校验通过</span>
+                  <span class="tag tag-accent">投流获客与复购留存 (funnel-cohort)</span>
+                  <span class="tag tag-warn">含 1 项暂估假设 (B-006)</span>
+                </div>
+                <div class="flex-row">
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-jump-lab">打开决策简报 / 沙盘 ↗</button>
+                  <span class="small muted">（调真实 openCockpitTab + openDocument，守 R-042）</span>
+                </div>
+              </div>
+              <div id="live-receipt-kpis" class="kpi-grid mt-12"></div>
+              <div id="b-inspect-drawer" class="mt-12"></div>
+            </div>
+
+            <div class="chat-bubble chat-agent" data-dsh-slot="conversation.chat.turnTail">
+              <strong>专家会审摘要（保留分歧，不拉平均分）：</strong>
+              <div class="grid-3 mt-8">
+                <div class="card" style="padding:10px 12px">
+                  <div class="flex-between"><strong>财务视角 (CFO)</strong><span class="tag tag-danger">反对</span></div>
+                  <p class="small mt-8 mb-0">42% 退货率下每投 10 万首单即实亏 3.6 万，除非退货压到 30% 以下，否则放量即加速失血。</p>
+                </div>
+                <div class="card" style="padding:10px 12px">
+                  <div class="flex-between"><strong>增长视角 (CMO)</strong><span class="tag tag-warn">有条件支持</span></div>
+                  <p class="small mt-8 mb-0">若私域微信沉淀能把 6 个月人均复购从暂估 0.25 单拉到 0.50+ 单，且降低运费险损耗，可小预算试跑 2 周验证。</p>
+                </div>
+                <div class="card" style="padding:10px 12px">
+                  <div class="flex-between"><strong>红队挑刺 (Critic)</strong><span class="tag tag-danger">止损红线</span></div>
+                  <p class="small mt-8 mb-0"><strong>Kill Criterion：</strong>首周测试退货率 &gt; 40% 或单单获客 &gt; ¥85，立即停投，禁止追加预算。</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="card card-muted flex-between" data-dsh-slot="conversation.input.left + dock">
+              <div class="flex-row">
+                <span class="tag">⚙ 稳健 · 投流复购 ▾</span>
+                <span class="tag">📁 导入文件夹</span>
+                <span class="small muted">原生 DSH 输入框保持不动（守 R-038），不劫持快捷键与附件上传</span>
+              </div>
+              <span class="small muted">阶段 4/5：等你拍板</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- View 3: Trust Anchors & Plain Boss Process -->
+        <div id="view-trust" style="display:none">
+          <span class="tag tag-accent">如何用人话赢得中小老板信任</span>
+          <h2 style="margin:6px 0 12px;font-size:20px">四个「一看就懂」的信任锚点（彻底取代内部工程黑话）</h2>
+          <div class="grid-2">
+            <div class="card">
+              <h3>锚点 1：绝不让大模型心算数字</h3>
+              <p class="small">所有保本线、资金谷底、真实 CAC、保本销量涨幅，一律由确定性封闭公式程序死算并过守恒校验；任何滑块拖动在浏览器里毫秒级透明重算。</p>
+              <div class="callout callout-ok small">老板白话承诺：<strong>“数字只认账本和算式，不靠大模型猜。”</strong></div>
+            </div>
+            <div class="card">
+              <h3>锚点 2：事实、反推、暂估三色分明</h3>
+              <p class="small">每个数字挂上 <code>B-*</code> 来源牌：<span class="b-chip is-ok">B-002 账本实数</span> 与 <span class="b-chip is-cond">B-006 暂估假设</span> 视觉彻底隔离。只要用了暂估项，结论卡必挂琥珀色提醒并附「开工前实测清单」。</p>
+              <div class="callout callout-warn small">老板白话承诺：<strong>“哪里是拍脑袋暂估的，我会用黄牌标出来提醒你。”</strong></div>
+            </div>
+            <div class="card">
+              <h3>锚点 3：保留红队挑刺与专家分歧</h3>
+              <p class="small">绝不把 3 位意见打架的专家揉成“综合建议 7.5 分”。反对意见、成立前提和停损红线（Kill Criteria）原样端给老板看。</p>
+              <div class="callout callout-danger small">老板白话承诺：<strong>“先帮你找最可能亏钱的死穴，不唱赞歌。”</strong></div>
+            </div>
+            <div class="card">
+              <h3>锚点 4：标清哪几步需要你拍板</h3>
+              <p class="small">五步全程可见（确认问题 → 整理依据 → 推演测算 → 专家会审 → 定案交付），中间只有推演测算自动跑，其余 4 个生死关口全部等老板点头。</p>
+              <div class="callout callout-accent small">老板白话承诺：<strong>“随时可改、随时可停，拍板权永远在你手里。”</strong></div>
+            </div>
+          </div>
+
+          <div class="card mt-16">
+            <h3>中文化表达对照（严守不向老板吐工程黑话）</h3>
+            <table class="data-table mt-8">
+              <thead><tr><th>内部工程词（禁止露出）</th><th>老板一眼能懂的前台白话</th></tr></thead>
+              <tbody>
+                <tr><td><code>BASIS / basis_digest / schema</code></td><td><strong>推演依据 / 已确认账本</strong></td></tr>
+                <tr><td><code>H0 / H1 / H2 / PEV-A / gate scenario</code></td><td><strong>确认问题 / 专家会审 / 程序验算复核</strong></td></tr>
+                <tr><td><code>conditional_refs / use_mode: sensitivity</code></td><td><strong>暂估假设（黄牌提示：落地前须实测）</strong></td></tr>
+                <tr><td><code>payback_kind: unrecovered</code></td><td><strong>当前参数下无法回本（附倒推保本红线）</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="page-footer-nav">
+      <a class="btn" href="./backend.html">← 上一页：后台逻辑</a>
+      <a class="btn btn-primary" href="./controls.html">下一页：页面 3 · 可以调整的内容（三层边界）→</a>
+    </footer>
+  </main>
+
+  <script src="./app.js"></script>
+  <script>
+    (function () {
+      const { ENGINES, evalFunnel, fmtWan } = window.BizSimProto;
+      const sb = window.BizSimProto.mountSandbox('frontend-sandbox', { initialEngine: 'funnel-cohort', showDraftButton: false });
+      const rf = evalFunnel(ENGINES['funnel-cohort'].defaults);
+      document.getElementById('live-receipt-kpis').innerHTML = `
+        <div class="kpi-box tone-danger">
+          <div class="kpi-label"><span>退货后真实净 CAC</span><span class="b-chip is-ok" data-inspect="B-003">B-003</span></div>
+          <div class="kpi-val">¥${rf.trueNetCac.toFixed(0)} / 净客</div>
+          <div class="kpi-sub">表面毛 CAC ¥${ENGINES['funnel-cohort'].defaults.grossCac} × 退货放大 ${(1 / (1 - ENGINES['funnel-cohort'].defaults.returnRate / 100)).toFixed(2)} 倍</div>
+        </div>
+        <div class="kpi-box tone-danger">
+          <div class="kpi-label"><span>首单真实净利（投 10 万）</span><span class="b-chip is-ok" data-inspect="B-002">B-002</span></div>
+          <div class="kpi-val">${fmtWan(rf.firstOrderNet)}</div>
+          <div class="kpi-sub">表面 ROAS ${rf.grossRoas.toFixed(2)} → 首单净 ROAS ${rf.netRoas.toFixed(2)}</div>
+        </div>
+        <div class="kpi-box tone-warn">
+          <div class="kpi-label"><span>6 个月单位队列回本</span><span class="b-chip is-cond" data-inspect="B-006">B-006 暂估</span></div>
+          <div class="kpi-val">${rf.paybackKind === 'unrecovered' ? '6 个月未回本' : '已回本'}</div>
+          <div class="kpi-sub">倒推保本需人均复购 ${rf.neededRepeatOrders.toFixed(2)} 单/净客</div>
+        </div>`;
+
+      const views = ['showcase', 'incase', 'trust'];
+      function showView(name) {
+        views.forEach(v => {
+          document.getElementById('view-' + v).style.display = v === name ? 'block' : 'none';
+        });
+        document.querySelectorAll('[data-view]').forEach(btn => {
+          btn.classList.toggle('is-active', btn.getAttribute('data-view') === name);
+        });
+      }
+      document.querySelectorAll('[data-view]').forEach(btn => {
+        btn.addEventListener('click', () => showView(btn.getAttribute('data-view')));
+      });
+      document.getElementById('btn-jump-lab').addEventListener('click', () => {
+        showView('showcase');
+        if (sb) sb.setEngine('funnel-cohort');
+      });
+
+      const B_META = {
+        'B-003': { tone: 'ok', text: '<strong>B-003 退货率 = 42%</strong> · 状态：已确认账本实数（usable）· 来源：老板核对抖店近 30 天后台订单统计（SRC-human）。' },
+        'B-002': { tone: 'ok', text: '<strong>B-002 标称毛利率 = 58%</strong> · 状态：已确认实数（usable）· 由“售价 199 CNY、进货含包材 83.6 CNY”透明换算并经老板确认。' },
+        'B-006': { tone: 'warn', text: '<strong>B-006 6 个月人均净复购 = 0.25 单/净客</strong> · 状态：<strong>暂估假设（conditional）</strong>· 来源：SRC-3（readiness: reference_only）；已按公式 DAG 仅标黄队列回本项，并自动列入《开工前 2 周必测清单》。' }
+      };
+      document.querySelectorAll('[data-inspect]').forEach(chip => {
+        chip.addEventListener('click', () => {
+          const m = B_META[chip.getAttribute('data-inspect')];
+          document.getElementById('b-inspect-drawer').innerHTML = `<div class="callout callout-${m.tone} small">${m.text}</div>`;
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

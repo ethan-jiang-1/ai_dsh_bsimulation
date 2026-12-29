@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>4. 少数据怎么问 · 口袋账单问数、倒推保本与优雅降级</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <nav class="proto-nav" aria-label="多页原型导航">
+    <div class="proto-nav-inner">
+      <a class="proto-brand" href="./index.html">
+        <span class="brand-mark">B</span>
+        <span>BizSim 推演引擎蓝图</span>
+        <span class="brand-sub">页面 4 / 4 · 少数据问数</span>
+      </a>
+      <div class="nav-links">
+        <a class="nav-link" href="./index.html"><span class="nav-step">0</span>总览导读</a>
+        <a class="nav-link" href="./backend.html"><span class="nav-step">1</span>后台逻辑（流程·选型·扩充）</a>
+        <a class="nav-link" href="./frontend.html"><span class="nav-step">2</span>前台表现（看懂流程·赢信任）</a>
+        <a class="nav-link" href="./controls.html"><span class="nav-step">3</span>可调整内容（三层边界）</a>
+        <a class="nav-link is-active" href="./missing-data.html"><span class="nav-step">4</span>少数据怎么问（补数·倒推）</a>
+      </div>
+      <div class="nav-tools">
+        <button type="button" id="btn-theme" class="btn btn-sm">☾ 深色</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="page-wrap">
+    <header class="page-hero">
+      <div class="hero-kicker">
+        <span class="tag tag-danger">少数据真实攻坚</span>
+        <span class="tag tag-accent">口袋账单翻译器 · 每次最多 3 问</span>
+        <span class="tag tag-teal">老板真不知道 → 直接倒推保本红线</span>
+      </div>
+      <h1>少数据的时候怎么问，才能真正要到支撑数据（而不是把老板问跑）？</h1>
+      <p class="lead">
+        现实中 80% 的中国中小老板一开始只有零散想法或几张截图，根本说不出“毛利率、CAC、月度留存向量、DSO”。核心原则：<strong>① 绝不问金融黑话，改问老板每天盯的进价/流水/定金；② 每次只挑决定生死的 ≤3 问；③ 给 4 种零心理压力的答法（含“真不知道 → 倒推保本线”）；④ 极缺数时红黄绿灯诚实降级，绝不硬编假预测。</strong>
+      </p>
+    </header>
+
+    <!-- Section 1: Bad AI vs BizSim Pocket-Ledger Translator -->
+    <div class="section-head">
+      <h2>1. 金融黑话 vs BizSim「口袋账单翻译器」（选一个常见少数据场景）</h2>
+      <p>同样是要齐引擎必填锚点，问法不同直接决定老板是“关页面走人”还是“立刻能答出来”</p>
+    </div>
+
+    <div class="card">
+      <div class="pill-bar" id="md-scene-pills"></div>
+      <div class="grid-2 mt-16">
+        <div class="card" style="border-color:var(--danger-border);background:var(--danger-soft)">
+          <div class="flex-between">
+            <h3 style="color:var(--danger)">❌ 反面教材：普通 AI 照搬金融术语逼问</h3>
+            <span class="tag tag-danger">老板直接放弃</span>
+          </div>
+          <p id="md-bad-q" class="small mt-8" style="color:var(--ink)"></p>
+          <p id="md-bad-react" class="small muted mb-0"></p>
+        </div>
+        <div class="card" style="border-color:var(--ok-border);background:var(--ok-soft)">
+          <div class="flex-between">
+            <h3 style="color:var(--ok)">✅ BizSim 问法：口袋账单翻译器（≤3 问）</h3>
+            <span class="tag tag-ok">老板 30 秒能答出</span>
+          </div>
+          <ol id="md-good-q" class="small mt-8" style="margin:8px 0 0 18px;padding:0;color:var(--ink);display:grid;gap:6px"></ol>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 2: Interactive 4 Zero-Pressure Answer Paths -->
+    <div class="section-head">
+      <h2>2. 老板回答缺口时的「4 种零压力路径」交互演练（适配真实 DSH <code>QuestionComposer</code> 防误跳！）</h2>
+      <p>在 Pre-Case Triage（<code>create_goal</code> 后、H0 前）发出 ≤3 问：单选只放「行业暂估 / 倒推红线」，粗数与流水直接填在 DSH 原生内置的自由文本框</p>
+    </div>
+
+    <div class="card">
+      <div class="grid-4" id="ans-mode-cards"></div>
+      <div id="ans-mode-demo" class="mt-16"></div>
+    </div>
+
+    <!-- Section 3: Live Reverse-Breakeven Calculator -->
+    <div class="section-head">
+      <h2>3. 杀手锏体验：「老板真不知道未来能卖多少/复购多少 → 别猜了，直接倒推保本红线！」</h2>
+      <p>把“你猜能做到多少？”变成“程序算出你至少得做到 X 才不亏，你凭经验判断做不做得到？”</p>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="flex-between">
+          <h3>案例 A · 抖音投流：不知复购多少，倒推「6 个月人均保本复购单数」</h3>
+          <span class="tag tag-accent">funnel-cohort · reverse_breakeven</span>
+        </div>
+        <p class="small muted">老板只需要填自己已经知道的 3 个日常数，不用猜复购（用“单/净客”无上界计量，兼容快消高频复购）：</p>
+        <div class="slider-list mt-8" style="grid-template-columns:1fr">
+          <div class="slider-row">
+            <div class="slider-head"><label>客单价（卖多少钱一件）</label><strong id="rb-f-aov-v">¥199</strong></div>
+            <input class="range-input" id="rb-f-aov" type="range" min="99" max="399" step="10" value="199" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><label>后台大概退货率</label><strong id="rb-f-ret-v">42%</strong></div>
+            <input class="range-input" id="rb-f-ret" type="range" min="10" max="65" step="1" value="42" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><label>花 1,000 元投流大概进多少单（反推毛 CAC）</label><strong id="rb-f-ord-v">12 单（¥83/单）</strong></div>
+            <input class="range-input" id="rb-f-ord" type="range" min="5" max="30" step="1" value="12" />
+          </div>
+        </div>
+        <div id="rb-f-out" class="mt-12"></div>
+      </div>
+
+      <div class="card">
+        <div class="flex-between">
+          <h3>案例 B · 美团团购：不知能拉多少新客，倒推「保本最低新客涨幅」</h3>
+          <span class="tag tag-accent">pricing-channel-mix</span>
+        </div>
+        <p class="small muted">老板不用拍脑袋猜“活动能涨多少单”，只填折扣、抽佣和估计老客分流：</p>
+        <div class="slider-list mt-8" style="grid-template-columns:1fr">
+          <div class="slider-row">
+            <div class="slider-head"><label>团购降价幅度（75 折 = 25% 降价）</label><strong id="rb-p-disc-v">25%</strong></div>
+            <input class="range-input" id="rb-p-disc" type="range" min="5" max="42" step="1" value="25" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><label>美团/抖音抽佣比例</label><strong id="rb-p-comm-v">18%</strong></div>
+            <input class="range-input" id="rb-p-comm" type="range" min="6" max="28" step="1" value="18" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><label>估计几成堂食老客会顺手团券</label><strong id="rb-p-can-v">45%</strong></div>
+            <input class="range-input" id="rb-p-can" type="range" min="10" max="80" step="5" value="45" />
+          </div>
+        </div>
+        <div id="rb-p-out" class="mt-12"></div>
+      </div>
+    </div>
+
+    <!-- Section 4: Anchor Readiness Traffic Light & Graceful Fallback Ladder -->
+    <div class="section-head">
+      <h2>4. 锚点齐备度红绿灯与「优雅降级梯子」（勾选老板目前手头有的数字，看系统怎么诚实处理）</h2>
+      <p>原则：绝不在数据严重缺失时硬编 24 个月假曲线，宁可降级或先给 5 分钟随手查数清单</p>
+    </div>
+
+    <div class="card">
+      <div class="split-40-60">
+        <div>
+          <strong class="small">勾选老板已提供的线索（模拟抖音投流项目）：</strong>
+          <div id="ladder-checks" style="display:grid;gap:8px;margin-top:10px"></div>
+          <div class="flex-row mt-12">
+            <button type="button" class="btn btn-sm" id="preset-green">全部齐备（绿灯）</button>
+            <button type="button" class="btn btn-sm" id="preset-yellow">缺复购和扣点（黄灯）</button>
+            <button type="button" class="btn btn-sm" id="preset-red">只有客单价和想法（红灯）</button>
+          </div>
+        </div>
+        <div id="ladder-result"></div>
+      </div>
+    </div>
+
+    <footer class="page-footer-nav">
+      <a class="btn" href="./controls.html">← 上一页：可以调整的内容</a>
+      <a class="btn btn-primary" href="./index.html">回到总览填写 Review 拍板表 ✓</a>
+    </footer>
+  </main>
+
+  <script src="./app.js"></script>
+  <script>
+    (function () {
+      const { evalFunnel, evalPricing } = window.BizSimProto;
+
+      /* 1. Bad vs Good Elicitation */
+      const SCENES = [
+        {
+          id: 'douyin',
+          title: '抖音/小红书投流电商（缺毛利率、CAC、留存向量）',
+          badQ: '“请补充您的精确毛利率 gross_margin、单客获客成本 gross_cac、月度留存率向量 retention_rates[0..11]、平台佣金率及逆向物流单均损耗。”',
+          badReact: '老板心理活动：啥叫留存率向量？我哪算过精确毛利率，我就知道拿货大概 80 卖 199，这软件太难用了，关了。',
+          goodQ: [
+            '<strong>问日常进销价（换算毛利）：</strong>「这件衣服平时卖多少钱？拿货+包装大概多少钱一件？（说个区间也行，比如 75~85 元）」',
+            '<strong>问最近一笔投流流水（换算退货与真实 CAC）：</strong>「最近花 5,000 或 10,000 块投抖+，大概进了多少单？最后退回来几成？」',
+            '<strong>复购不强求精确（选档位或直接倒推）：</strong>「老客会不会回来买第二次？如果心里没底，直接选『先倒推保本复购率』，我帮你反算最低线！」'
+          ]
+        },
+        {
+          id: 'inventory',
+          title: '旺季工厂备货（缺 MOQ、DIO、现金周转期 CCC）',
+          badQ: '“请提供您的库存周转天数 DIO、应付账款周期 DPO、最小起订量约束函数、FIFO 滞销折损率及目标 GMROI。”',
+          badReact: '老板心理活动：DIO/DPO/FIFO 都是啥天书？我就想知道这批冬装打 30% 定金会不会压死钱！',
+          goodQ: [
+            '<strong>问拿货门槛与单价：</strong>「工厂最低要你定多少件？每件进价多少、你平时正价卖多少？」',
+            '<strong>问打款节奏（换算压款周期）：</strong>「下单先打几成定金？货到仓库多久要结尾款？平台卖出去几天回款？」',
+            '<strong>问最坏情况底价：</strong>「万一暖冬卖剩三成，清仓一般打几折能甩掉？你手头最多能腾出多少钱压在这批货里？」'
+          ]
+        },
+        {
+          id: 'meituan',
+          title: '餐饮/美业上美团团购（缺弹性系数、交叉分流矩阵）',
+          badQ: '“请给出各 SKU×渠道的需求价格弹性系数、零和 cannibalized_from 迁移矩阵及边际履约成本拆分。”',
+          badReact: '老板心理活动：需求价格弹性？我连今天来吃的老客明天会不会团券都不知道，别问了！',
+          goodQ: [
+            '<strong>问原价与食材成本：</strong>「这个套餐堂食原价卖多少？食材+打包大概占多少钱？」',
+            '<strong>问平台扣点与活动价：</strong>「打算上几折团购？美团/抖音一单抽你几个点？」',
+            '<strong>老客分流三选一（不逼猜新客增量）：</strong>「来吃的老客里，你凭感觉大概几成会顺手团券（2 成 / 一半 / 7 成）？至于能拉多少新客，<strong>不用猜</strong>，我直接倒算至少要涨多少单才保平！」'
+          ]
+        }
+      ];
+      let activeScene = 'douyin';
+      function renderScene() {
+        const pills = document.getElementById('md-scene-pills');
+        pills.innerHTML = SCENES.map(s => `<button type="button" class="pill-btn ${s.id === activeScene ? 'is-active' : ''}" data-sc="${s.id}">${s.title}</button>`).join('');
+        pills.querySelectorAll('[data-sc]').forEach(b => b.addEventListener('click', () => { activeScene = b.getAttribute('data-sc'); renderScene(); }));
+        const s = SCENES.find(x => x.id === activeScene);
+        document.getElementById('md-bad-q').textContent = s.badQ;
+        document.getElementById('md-bad-react').textContent = s.badReact;
+        document.getElementById('md-good-q').innerHTML = s.goodQ.map(q => `<li>${q}</li>`).join('');
+      }
+      renderScene();
+
+      /* 2. 4 Zero-Pressure Answer Modes */
+      const ANS_MODES = [
+        {
+          id: 'range',
+          tag: '答法 1 · 粗数/区间',
+          title: '“我只知道大概区间”',
+          boss: '老板答：“拿货含包材大概 78 到 88 块一件吧，不同面料差一点。”',
+          system: '系统处理：<strong>自动取中值 ¥83 入基准</strong>，并把 ¥78（乐观）与 ¥88（悲观）自动写入 <code>scenarios[]</code> 上下行敏感性测试，零需老板手算平均值。',
+          basis: 'B-002 | role: assumption | value: 83 | unit: CNY | status: usable (附区间 78..88 敏感性)'
+        },
+        {
+          id: 'receipt',
+          tag: '答法 2 · 报流水让系统算',
+          title: '“给你最近一笔微信/后台流水”',
+          boss: '老板答：“上周花 5,000 投抖+，一共出了 60 单，最后退回来 25 单。”',
+          system: '系统透明换算：<strong>毛 CAC = 5,000 ÷ 60 = ¥83.3/单</strong>；<strong>退货率 = 25 ÷ 60 = 41.7%</strong>；<strong>退货后真实净 CAC = 5,000 ÷ 35 = ¥142.9/净客</strong>。把换算过程亮给老板一眼确认后入账。',
+          basis: 'B-003 (return_rate=0.417, usable) + B-004 (gross_cac=83.3, usable) · 来源：SRC-human 流水核对'
+        },
+        {
+          id: 'bench',
+          tag: '答法 3 · 行业保守暂估（单选项）',
+          title: '“先按行业参考值算一轮”',
+          boss: '老板点选：「女装私域 6 个月人均净复购先按行业保守档 0.25 单/净客 暂估」。',
+          system: '系统诚实护栏：<strong>绝不悄悄冒充确定事实！</strong>强制写为 <code>status: conditional</code>、<code>use_mode: sensitivity</code>，并登记独立 <code>SRC-3 (readiness: reference_only)</code>，按公式 DAG 仅对依赖它的 KPI 挂<strong>琥珀色「含暂估」牌</strong>。',
+          basis: 'B-006 | role: assumption | source_ref: SRC-3 | value: 0.25 | unit: orders/buyer | status: conditional | use_mode: sensitivity'
+        },
+        {
+          id: 'reverse',
+          tag: '答法 4 · 杀手锏倒推（单选项）',
+          title: '“我真不知道 → 倒推保本红线！”',
+          boss: '老板点选：「复购我真心里没底，别让我瞎猜」。',
+          system: '系统反客为主：切入 <code>mode: "reverse_breakeven"</code>（不把 <code>missing</code> 项塞进数值输入，100% 过 <code>eligibleBasisForCalc</code> 与 <code>checkBasis</code>），直接反算——<strong>“按 42% 退货率和 82 CNY 毛获客价，每名净客 6 个月内必须至少复购 0.49 单才打平！”</strong>',
+          basis: 'B-006 | status: missing | use_mode: blocked | route_or_revisit: "human_now: verify against reverse_breakeven threshold" (solved_for_basis_ref 关联)'
+        }
+      ];
+      let activeAns = 'reverse';
+      function renderAnsModes() {
+        document.getElementById('ans-mode-cards').innerHTML = ANS_MODES.map(m => `
+          <button type="button" class="choice-card ${m.id === activeAns ? 'is-selected' : ''}" data-am="${m.id}">
+            <span class="tag ${m.id === 'reverse' ? 'tag-teal' : m.id === 'bench' ? 'tag-warn' : 'tag-accent'}">${m.tag}</span>
+            <div style="font-weight:700;margin-top:6px">${m.title}</div>
+          </button>`).join('');
+        document.querySelectorAll('[data-am]').forEach(b => b.addEventListener('click', () => { activeAns = b.getAttribute('data-am'); renderAnsModes(); }));
+        const m = ANS_MODES.find(x => x.id === activeAns);
+        document.getElementById('ans-mode-demo').innerHTML = `
+          <div class="grid-2">
+            <div class="callout callout-accent"><strong>老板真实回复：</strong><br />${m.boss}</div>
+            <div class="callout ${m.id === 'bench' ? 'callout-warn' : 'callout-ok'}"><strong>BizSim 处理方式：</strong><br />${m.system}</div>
+          </div>
+          <pre class="code-block mt-12"><span class="code-cmt"># 严格落入 basis/basis.json（绝不混淆实数与暂估，守 R-032 / R-033）</span>\n${m.basis}</pre>
+        `;
+      }
+      renderAnsModes();
+
+      /* 3. Live Reverse Breakeven Calculators */
+      function updateReverse() {
+        const aov = Number(document.getElementById('rb-f-aov').value);
+        const ret = Number(document.getElementById('rb-f-ret').value);
+        const ord = Number(document.getElementById('rb-f-ord').value);
+        const grossCac = Math.round(1000 / ord);
+        document.getElementById('rb-f-aov-v').textContent = '¥' + aov;
+        document.getElementById('rb-f-ret-v').textContent = ret + '%';
+        document.getElementById('rb-f-ord-v').textContent = `${ord} 单（毛 CAC ¥${grossCac}）`;
+        const rf = evalFunnel({ aov, grossCac, returnRate: ret, margin: 58, repeatOrders: 0 });
+        const need = rf.neededRepeatOrders;
+        const impossible = need === null;
+        document.getElementById('rb-f-out').innerHTML = rf.paybackKind === 'positive_from_start'
+          ? `<div class="callout callout-ok"><strong>首单就已经赚钱！</strong>退货后真实净 CAC ¥${rf.trueNetCac.toFixed(0)}，哪怕<strong>0 复购</strong>首单也净赚（首单净 ROAS ${rf.netRoas.toFixed(2)}），可放心放量。</div>`
+          : `<div class="callout ${impossible || need > 1.2 ? 'callout-danger' : 'callout-warn'}">
+              <strong>倒推保本红线（不靠你猜复购，公式 <code>fc.breakeven_repeat_orders_per_buyer.v1</code>）：</strong><br />
+              按退货 ${ret}% 算，真实净 CAC 已飙到 <strong>¥${rf.trueNetCac.toFixed(0)}</strong>。${impossible
+                ? '复购单边际净贡献为负，<strong>单靠复购永远无法回本</strong>——结论：必须先把退货率或投流成本打下来，否则停投！'
+                : `6 个月内每名净客必须至少再复购 <strong>${need.toFixed(2)} 净单</strong> 才能打平（若按每次复购买 1 单折算，相当于约 ${(need * 100).toFixed(0)}% 人次复购）！你凭经验判断：你的品类能做到 ${need.toFixed(2)} 单/客吗？`}
+            </div>`;
+
+        const disc = Number(document.getElementById('rb-p-disc').value);
+        const comm = Number(document.getElementById('rb-p-comm').value);
+        const can = Number(document.getElementById('rb-p-can').value);
+        document.getElementById('rb-p-disc-v').textContent = disc + '%';
+        document.getElementById('rb-p-comm-v').textContent = comm + '%';
+        document.getElementById('rb-p-can-v').textContent = can + '%';
+        const rp = evalPricing({ listPrice: 88, cogs: 30, promoDisc: disc, commRate: comm, cannibPct: can, newLiftPct: 0, minCommFloor: 4.5 });
+        document.getElementById('rb-p-out').innerHTML = rp.breakevenStatus === 'unachievable_negative_margin'
+          ? `<div class="callout callout-danger"><strong>倒推红警：每卖一单倒贴 ¥${Math.abs(rp.promoUnitCm).toFixed(1)}！</strong>不管拉来多少新客都是越卖越亏，无需再猜销量涨幅，直接否决该团购方案。</div>`
+          : `<div class="callout ${rp.breakevenLiftPct > 60 ? 'callout-danger' : 'callout-warn'}">
+              <strong>倒推保本红线（统一闭式解 <code>pm.breakeven_volume_lift_ratio.v1</code>，含 ¥4.5 保底抽佣）：</strong><br />
+              团购单均净利仅剩 ¥${rp.promoUnitCm.toFixed(1)}（原价堂食 ¥${rp.baseUnitCm}）。因 ${can}% 老客分流，这场活动必须净拉来 <strong>+${rp.breakevenLiftPct.toFixed(1)}%</strong> 的新客订单才能跟不做活动打平！你觉得店里能扛住这么多新单吗？
+            </div>`;
+      }
+      ['rb-f-aov', 'rb-f-ret', 'rb-f-ord', 'rb-p-disc', 'rb-p-comm', 'rb-p-can'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateReverse);
+      });
+      updateReverse();
+
+      /* 4. Anchor Readiness Traffic Light & Graceful Fallback */
+      const ANCHORS = [
+        { k: 'aov', label: 'A类·必填：客单价（卖多少钱）', tier: 'A', checked: true },
+        { k: 'cost', label: 'A类·必填：拿货成本/毛利', tier: 'A', checked: true },
+        { k: 'ret', label: 'A类·必填：大概退货率', tier: 'A', checked: true },
+        { k: 'cac', label: 'A类·必填：近期投流花费与出单量', tier: 'A', checked: true },
+        { k: 'rep', label: 'B类·可暂估/倒推：老客复购率', tier: 'B', checked: false },
+        { k: 'fee', label: 'C类·可暂估：平台扣点与单单运费险', tier: 'C', checked: false }
+      ];
+      function renderLadder() {
+        const box = document.getElementById('ladder-checks');
+        box.innerHTML = ANCHORS.map((a, idx) => `
+          <label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);cursor:pointer;font-size:13px">
+            <input type="checkbox" data-ak="${idx}" ${a.checked ? 'checked' : ''} />
+            <span>${a.label}</span>
+          </label>`).join('');
+        box.querySelectorAll('[data-ak]').forEach(cb => {
+          cb.addEventListener('change', () => { ANCHORS[Number(cb.getAttribute('data-ak'))].checked = cb.checked; renderLadder(); });
+        });
+
+        const aMissing = ANCHORS.filter(a => a.tier === 'A' && !a.checked);
+        const bcMissing = ANCHORS.filter(a => a.tier !== 'A' && !a.checked);
+        const out = document.getElementById('ladder-result');
+
+        if (aMissing.length === 0 && bcMissing.length === 0) {
+          out.innerHTML = `<div class="callout callout-ok">
+            <div class="flex-between"><strong>🟢 绿灯：核心锚点 100% 齐备</strong><span class="tag tag-ok">直跑 funnel-cohort</span></div>
+            <p class="small mt-8 mb-0">所有必填与辅助依据均为老板确认实数（<code>usable</code>）。直接进入确定性队列推演，产出完整 GMV→真利润瀑布、真实 CAC 与复购回本曲线，无任何暂估警报。</p>
+          </div>`;
+        } else if (aMissing.length === 0) {
+          out.innerHTML = `<div class="callout callout-warn">
+            <div class="flex-between"><strong>🟡 黄灯：核心生死数已齐，缺失项走「暂估标黄 / 倒推红线」</strong><span class="tag tag-warn">带黄牌跑 funnel-cohort</span></div>
+            <p class="small mt-8">缺失项：<strong>${bcMissing.map(x => x.label).join('、')}</strong>。</p>
+            <ul class="small" style="margin:6px 0 0 18px;padding:0">
+              <li>正常跑 <code>funnel-cohort</code>，但引用缺失项的 KPI 强制挂<strong>琥珀色「含暂估」徽章</strong>；</li>
+              <li>同时输出<strong>倒推保本复购率</strong>（老板不用猜也能看清生死线）；</li>
+              <li>简报自动附上《放量前 2 周实测验证清单》，确保暂估项不会被当成真数去砸大钱。</li>
+            </ul>
+          </div>`;
+        } else {
+          out.innerHTML = `<div class="callout callout-danger">
+            <div class="flex-between"><strong>🔴 红灯：缺少 ${aMissing.length} 项生死必填数，拒绝硬编假曲线！</strong><span class="tag tag-danger">优雅降级 / 先查数</span></div>
+            <p class="small mt-8">缺少：<strong>${aMissing.map(x => x.label).join('、')}</strong>。硬跑多期队列纯属算命，系统诚实给出两条路：</p>
+            <div class="grid-2 mt-8">
+              <div class="card" style="padding:10px 12px">
+                <strong>路 1 · 优雅降级到 <code>what-if</code></strong>
+                <p class="small muted mb-0 mt-8" style="margin-top:4px">先用现有客单/成本算一版「单单毛利底线与保本订单门槛」，不画虚构的 12 个月曲线。</p>
+              </div>
+              <div class="card" style="padding:10px 12px">
+                <strong>路 2 · 5 分钟随手查数清单</strong>
+                <p class="small muted mb-0 mt-8" style="margin-top:4px">只请老板翻手机拍 3 样东西：① 抖店近 7 天退货率截图；② 最近一笔进货单；③ 巨量千川上周消耗与成交单数——拿回来 1 分钟即跑真账。</p>
+              </div>
+            </div>
+          </div>`;
+        }
+      }
+      document.getElementById('preset-green').addEventListener('click', () => { ANCHORS.forEach(a => { a.checked = true; }); renderLadder(); });
+      document.getElementById('preset-yellow').addEventListener('click', () => { ANCHORS.forEach(a => { a.checked = a.tier === 'A'; }); renderLadder(); });
+      document.getElementById('preset-red').addEventListener('click', () => { ANCHORS.forEach(a => { a.checked = a.k === 'aov'; }); renderLadder(); });
+      renderLadder();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>3. 可以调整的内容 · 三层可控面板与只读护栏</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <nav class="proto-nav" aria-label="多页原型导航">
+    <div class="proto-nav-inner">
+      <a class="proto-brand" href="./index.html">
+        <span class="brand-mark">B</span>
+        <span>BizSim 推演引擎蓝图</span>
+        <span class="brand-sub">页面 3 / 4 · 可以调整的内容</span>
+      </a>
+      <div class="nav-links">
+        <a class="nav-link" href="./index.html"><span class="nav-step">0</span>总览导读</a>
+        <a class="nav-link" href="./backend.html"><span class="nav-step">1</span>后台逻辑（流程·选型·扩充）</a>
+        <a class="nav-link" href="./frontend.html"><span class="nav-step">2</span>前台表现（看懂流程·赢信任）</a>
+        <a class="nav-link is-active" href="./controls.html"><span class="nav-step">3</span>可调整内容（三层边界）</a>
+        <a class="nav-link" href="./missing-data.html"><span class="nav-step">4</span>少数据怎么问（补数·倒推）</a>
+      </div>
+      <div class="nav-tools">
+        <button type="button" id="btn-xray" class="btn btn-warn btn-sm">🔍 DSH 槽位透视</button>
+        <button type="button" id="btn-theme" class="btn btn-sm">☾ 深色</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="page-wrap">
+    <header class="page-hero">
+      <div class="hero-kicker">
+        <span class="tag tag-warn">可控性与边界设计</span>
+        <span class="tag tag-accent">三层分离：推演前配置 · 推演中依据 · 沙盘内内存试算</span>
+        <span class="tag">守住 R-037 只读沙盘 &amp; R-019 单写者</span>
+      </div>
+      <h1>可以调整的内容：让老板放手乱拉不怕弄脏账本，确认后再正式入账重跑</h1>
+      <p class="lead">
+        对照现有截图 1（「推演设置」里看不到任何引擎），我们把老板能调整的东西清晰拆成三层：<strong>层 1 推演前设置</strong>（选引擎、定档位、定证据与交付格式）、<strong>层 2 推演中依据/口径</strong>（改真实数字、授权暂估、模拟前切换引擎、设止损约束）、<strong>层 3 沙盘内纯内存试算</strong>（滑块+精确数字框+安全垫红线+一键带回对话正式重跑）。
+      </p>
+    </header>
+
+    <!-- Layer 1: Upgraded SettingsTab -->
+    <div class="section-head">
+      <h2>层 1 · 推演前配置（升级版「推演设置」—— 显性化测算引擎，对应原截图 1 改造）</h2>
+      <p>实时联动下方 <code>runs/_run-settings.json</code> 与输入框左侧快捷条预览</p>
+    </div>
+
+    <div class="split-55-45">
+      <div class="card" data-dsh-slot="sidebar.right.pane.tab [SettingsTab] + settings.section">
+        <div class="flex-between">
+          <h3>推演设置（工作区默认 · 后续新案生效）</h3>
+          <span class="tag tag-teal">数据来自 GET /bizsim/methods</span>
+        </div>
+
+        <div class="mt-12">
+          <strong class="small">① 推演档位（pace）</strong>
+          <div class="grid-4 mt-8" id="set-pace"></div>
+        </div>
+
+        <div class="mt-16">
+          <div class="flex-between">
+            <strong class="small">② 测算引擎（simulation_method · 本次核心新增！）</strong>
+            <span class="small muted">默认「智能自动匹配」，零学习负担</span>
+          </div>
+          <div id="set-method-auto" class="mt-8"></div>
+          <div class="grid-2 mt-8" id="set-method-cards"></div>
+        </div>
+
+        <div class="grid-2 mt-16">
+          <div>
+            <strong class="small">③ 证据边界（evidence）</strong>
+            <div class="pill-bar mt-8" id="set-evidence"></div>
+          </div>
+          <div>
+            <strong class="small">④ 交付物格式（output）</strong>
+            <div class="pill-bar mt-8" id="set-output"></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="card">
+          <h3>输入框左侧快捷条实时预览</h3>
+          <div class="card card-muted mt-8 flex-between" data-dsh-slot="conversation.input.left [SettingsEntry]">
+            <div class="flex-row">
+              <span class="btn btn-sm" id="preview-chip">⚙ 智能档 · 智能引擎 ▾</span>
+              <span class="btn btn-sm">📁 导入文件夹</span>
+            </div>
+            <span class="small muted">输入框保留原生 DSH</span>
+          </div>
+          <p class="small muted mt-8 mb-0">老用户可点快捷条 1 秒切换档位或指定引擎，不用每次打开右侧设置面板。</p>
+        </div>
+
+        <div class="card">
+          <h3>实际落盘内容：<code>&lt;workspace&gt;/runs/_run-settings.json</code>（稳守 <code>v: 1</code>）</h3>
+          <pre id="settings-json" class="code-block mt-8"></pre>
+          <div id="settings-h0-note" class="callout callout-accent small mt-12"></div>
+          <p class="small muted mt-8 mb-0">审计加固：<code>simulation_method</code> 像 <code>locale</code> 一样独立于 <code>SETTINGS_FIELDS</code> / <code>POSTURE_FIELDS</code>，不写入 <code>frame/GOAL.md</code>，且仅接受 <code>auto</code> 或已注册引擎 ID（去掉无意义的 <code>custom</code>），同时接入 <code>bsim init</code> 与 <code>createCase</code>。</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Layer 2: Governance Boundary Matrix -->
+    <div class="section-head">
+      <h2>层 2 · 推演中可调依据与不可乱改红线（审计诚实边界）</h2>
+      <p>什么能随时改、什么改完必须重过门禁、什么绝不允许静默篡改</p>
+    </div>
+
+    <div class="card">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>可调项</th>
+            <th>允许时机</th>
+            <th>谁来写盘</th>
+            <th>触发动作与审计保障</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>真实数字 / 口径修正（<code>B-*</code>）</strong></td>
+            <td><code>basis</code> 阶段任意改；<code>simulated</code> 后须触发重跑（Iteration N+1）</td>
+            <td>仅 <code>bsim basis --write</code></td>
+            <td>自动重算 <code>basis_digest</code>；旧版情景与评估自动标记过期，防止“改了原料还拿旧菜充数”</td>
+          </tr>
+          <tr>
+            <td><strong>暂估授权（<code>conditional</code>）</strong></td>
+            <td>补数卡片或 <code>basis_authorize</code> 卡显性勾选</td>
+            <td><code>bsim basis</code> + <code>decide</code></td>
+            <td>强透传 <code>conditional_refs</code> 到沙盘红牌与简报《开工前实测清单》，绝不冒充已证实事实</td>
+          </tr>
+          <tr>
+            <td><strong>切换推演引擎（<code>simulation.method</code>）</strong></td>
+            <td><code>intake / framed / basis</code>（<code>basis_digest === null</code> 且尚未批准 <code>basis_authorize</code>）</td>
+            <td>仅 <code>bsim method set</code>（<code>bizsim_case.method_set</code>）</td>
+            <td>合入现有 <code>basis_authorize</code> 卡披露，硬锁定须在 <code>approve</code> 之前执行（关闭批后偷换漏洞）；进 <code>simulated</code> 后冻结</td>
+          </tr>
+          <tr>
+            <td><strong>硬约束与止损线（<code>FC-* / DP-*</code>）</strong></td>
+            <td>H0 确认、Basis 或 H1 重跑</td>
+            <td><code>frame/GOAL.md</code> + <code>bsim</code></td>
+            <td>同步联动沙盘红线（如安全垫 15 万、最大压款 42 万、目标回本 14 个月）</td>
+          </tr>
+          <tr>
+            <td><strong>禁止静默修改项</strong></td>
+            <td>全程禁止前端直写</td>
+            <td>前端严格只读（<code>R-037</code>）</td>
+            <td>禁止驾驶舱直接改写 <code>state.json</code> / <code>BASIS.md</code> / <code>DECISION.json</code> 或跳过专家分歧与红队</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Layer 3: Live Dual-Control In-Memory Sandbox + Draft Handback -->
+    <div class="section-head">
+      <h2>层 3 · 沙盘内实时试算（滑块 + 精确数字框 + 安全垫红线 + 草稿回流对话）</h2>
+      <p>下面可自由拖动滑块或直接输入精确数值，再点右下角蓝按钮体验「带参数回对话正式复算」</p>
+    </div>
+
+    <div id="controls-sandbox"></div>
+
+    <footer class="page-footer-nav">
+      <a class="btn" href="./frontend.html">← 上一页：前台表现</a>
+      <a class="btn btn-primary" href="./missing-data.html">下一页：页面 4 · 少数据怎么问（口袋账单与倒推保本）→</a>
+    </footer>
+  </main>
+
+  <script src="./app.js"></script>
+  <script>
+    (function () {
+      const { ENGINES, mountSandbox } = window.BizSimProto;
+      const PACES = [
+        { v: 'auto', l: '自动（推荐）', h: '按问题轻重自动定' },
+        { v: 'fast', l: '快评', h: '几分钟看生死线' },
+        { v: 'medium', l: '压测', h: '含红队与关键情景' },
+        { v: 'slow', l: '深度会审', h: '全专家团与候选方案' }
+      ];
+      const EVIDENCES = [
+        { v: 'auto', l: '自动' }, { v: 'bp_only', l: '仅看材料' },
+        { v: 'public_research', l: '可查公开资料' }, { v: 'internal_data', l: '结合内部账本' }
+      ];
+      const OUTPUTS = [
+        { v: 'auto', l: '自动' }, { v: 'brief', l: '决策简报' },
+        { v: 'one_pager', l: '一页纸结论' }, { v: 'board_memo', l: '合伙人/董事会备忘' }
+      ];
+
+      const cfg = { pace: 'auto', simulation_method: 'auto', evidence: 'auto', output: 'auto', locale: 'zh' };
+
+      function renderSettings() {
+        document.getElementById('set-pace').innerHTML = PACES.map(p => `
+          <button type="button" class="choice-card ${cfg.pace === p.v ? 'is-selected' : ''}" data-set="pace:${p.v}">
+            <div style="font-weight:700;font-size:13px">${p.l}</div>
+            <div class="small muted">${p.h}</div>
+          </button>`).join('');
+
+        document.getElementById('set-method-auto').innerHTML = `
+          <button type="button" class="choice-card ${cfg.simulation_method === 'auto' ? 'is-selected' : ''}" data-set="simulation_method:auto">
+            <div class="flex-between">
+              <strong style="font-size:13.5px">✨ 智能自动匹配（推荐）</strong>
+              <span class="tag tag-accent">零门槛默认</span>
+            </div>
+            <div class="small muted mt-8" style="margin-top:4px">读完你的计划书或聊天数字后，Lead 按各引擎 <code>ENGINE.md</code> 触发条件自动挑最贴合的沙盘；整理完依据、开算前会向你确认，随时可换。</div>
+          </button>`;
+
+        document.getElementById('set-method-cards').innerHTML = Object.keys(ENGINES).map(id => {
+          const e = ENGINES[id];
+          const sel = cfg.simulation_method === id;
+          return `<button type="button" class="choice-card ${sel ? 'is-selected' : ''}" data-set="simulation_method:${id}">
+            <div class="flex-between">
+              <strong style="font-size:13px">${e.title}</strong>
+              <span class="tag ${sel ? 'tag-accent' : ''}">${e.badge}</span>
+            </div>
+            <div class="small muted" style="margin:4px 0 6px">${e.bossQuestion}</div>
+            <div class="flex-row">${e.pills.map(p => `<span class="tag">${p}</span>`).join('')}</div>
+          </button>`;
+        }).join('');
+
+        document.getElementById('set-evidence').innerHTML = EVIDENCES.map(x => `<button type="button" class="pill-btn ${cfg.evidence === x.v ? 'is-active' : ''}" data-set="evidence:${x.v}">${x.l}</button>`).join('');
+        document.getElementById('set-output').innerHTML = OUTPUTS.map(x => `<button type="button" class="pill-btn ${cfg.output === x.v ? 'is-active' : ''}" data-set="output:${x.v}">${x.l}</button>`).join('');
+
+        const paceLabel = (PACES.find(x => x.v === cfg.pace) || PACES[0]).l.replace('（推荐）', '');
+        const methLabel = cfg.simulation_method === 'auto' ? '智能引擎' : ENGINES[cfg.simulation_method].title.slice(0, 6);
+        document.getElementById('preview-chip').textContent = `⚙ ${paceLabel} · ${methLabel} ▾`;
+
+        document.getElementById('settings-json').textContent = JSON.stringify({
+          v: 1,
+          pace: cfg.pace,
+          simulation_method: cfg.simulation_method,
+          evidence: cfg.evidence,
+          output: cfg.output,
+          locale: cfg.locale
+        }, null, 2);
+
+        document.getElementById('settings-h0-note').innerHTML = cfg.simulation_method === 'auto'
+          ? '<strong>H0 生效效果：</strong>Lead 结合材料特征自动匹配引擎，在 H0 卡给出推荐理由；Basis 阶段若发现更精准的引擎，仍可在 <code>basis_authorize</code> 卡内一键改选。'
+          : `<strong>H0 生效效果：</strong>新案优先按你指定的 <code>${cfg.simulation_method}</code>（${ENGINES[cfg.simulation_method].title}）准备锚点清单；若你的材料缺少该引擎必填数字，Lead 会在 H0 如实提醒并给出备选。`;
+
+        document.querySelectorAll('[data-set]').forEach(el => {
+          el.addEventListener('click', () => {
+            const parts = el.getAttribute('data-set').split(':');
+            cfg[parts[0]] = parts[1];
+            renderSettings();
+          });
+        });
+      }
+
+      renderSettings();
+      mountSandbox('controls-sandbox', { initialEngine: 'pricing-channel-mix', showDraftButton: true });
+    })();
+  </script>
+</body>
+</html>

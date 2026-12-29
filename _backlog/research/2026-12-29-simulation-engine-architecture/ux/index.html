@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>总览 · BizSim 推演引擎架构与中小老板沙盘交互蓝图</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <nav class="proto-nav" aria-label="多页原型导航">
+    <div class="proto-nav-inner">
+      <a class="proto-brand" href="./index.html">
+        <span class="brand-mark">B</span>
+        <span>BizSim 推演引擎蓝图</span>
+        <span class="brand-sub">UX v10 · 对抗加固版</span>
+      </a>
+      <div class="nav-links">
+        <a class="nav-link is-active" href="./index.html"><span class="nav-step">0</span>总览导读</a>
+        <a class="nav-link" href="./backend.html"><span class="nav-step">1</span>后台逻辑（流程·选型·扩充）</a>
+        <a class="nav-link" href="./frontend.html"><span class="nav-step">2</span>前台表现（看懂流程·赢信任）</a>
+        <a class="nav-link" href="./controls.html"><span class="nav-step">3</span>可调整内容（三层边界）</a>
+        <a class="nav-link" href="./missing-data.html"><span class="nav-step">4</span>少数据怎么问（补数·倒推）</a>
+      </div>
+      <div class="nav-tools">
+        <button type="button" id="btn-theme" class="btn btn-sm">☾ 深色</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="page-wrap">
+    <header class="page-hero">
+      <div class="hero-kicker">
+        <span class="tag tag-accent">UX v10（承接主干 UX v9）</span>
+        <span class="tag tag-teal">红蓝对抗 + 三路源码审计加固</span>
+        <span class="tag tag-ok">24 项暗雷已闭环 · 20 处硬编码已定位 · 守 v14</span>
+      </div>
+      <h1>让中国中小老板 10 秒信服的「动态推演引擎与沙盘架构」</h1>
+      <p class="lead">
+        本 5 页交互蓝图围绕你关心的四大核心命题展开：<strong>① 后台怎么选、怎么跑、怎么轻松扩充</strong>；<strong>② 前台怎么让老板 10 秒看懂流程并建立信任</strong>；<strong>③ 哪些内容给老板调、怎么防止弄脏账本</strong>；<strong>④ 老板一开始缺数据、不知道专业指标时，系统如何问出支撑数据或诚实倒推保本线</strong>。所有页面均可直接点选、拉滑块、实时验算。
+      </p>
+    </header>
+
+    <div class="section-head">
+      <h2>四大核心板块（点击卡片直接进入对应交互页）</h2>
+      <p>建议按 1 → 2 → 3 → 4 顺序 Review，每页均含真实交互演示与架构证据</p>
+    </div>
+
+    <div class="grid-2">
+      <a class="card" href="./backend.html" style="display:block;color:inherit;text-decoration:none">
+        <div class="flex-between">
+          <span class="tag tag-accent">页面 1 · 后台逻辑</span>
+          <span class="small muted">点此进入 →</span>
+        </div>
+        <h3 class="mt-8">流程 · 动态选择 · 易扩充架构（DSH 原生）</h3>
+        <p>显性引擎 ID + 类 SKILL 的 <code>ENGINE.md</code>（经 <code>method-manifests.ts --check</code> 生成双份受跟踪 `.ts`）；Lead 专属静态路由 Skill <code>sim-engines</code>（+21 B）+ 第 8 工具 <code>bizsim_methods</code>；带防偷换硬锁的 <code>bsim method set</code>；清零全部 20 处历史硬编码。</p>
+        <div class="flex-row mt-8">
+          <span class="tag">ENGINE.md 浏览器</span>
+          <span class="tag">H0→Basis 选型模拟器</span>
+          <span class="tag">R-015 字节预算仪</span>
+        </div>
+      </a>
+
+      <a class="card" href="./frontend.html" style="display:block;color:inherit;text-decoration:none">
+        <div class="flex-between">
+          <span class="tag tag-teal">页面 2 · 前台表现</span>
+          <span class="small muted">点此进入 →</span>
+        </div>
+        <h3 class="mt-8">让老板 10 秒看明白流程、赢得信任（DSH 实景原型）</h3>
+        <p>把旧静态「推演原理与示例」升级为 <strong>5 大生意互动沙盘体验台</strong>（首屏可拉滑块 + 一键挑衅试算）；五段老板白话旅程标出「需要你」节点；案中对话 <code>tool.call.toolview</code> 升级为红绿生死 KPI 程序验算回执卡；内置 <strong>🔍 DSH 槽位透视</strong> 核验真实挂载点。</p>
+        <div class="flex-row mt-8">
+          <span class="tag">5 引擎实时 SVG 沙盘</span>
+          <span class="tag">一键挑衅试算</span>
+          <span class="tag">验算回执与分歧溯源</span>
+        </div>
+      </a>
+
+      <a class="card" href="./controls.html" style="display:block;color:inherit;text-decoration:none">
+        <div class="flex-between">
+          <span class="tag tag-warn">页面 3 · 可以调整的内容</span>
+          <span class="small muted">点此进入 →</span>
+        </div>
+        <h3 class="mt-8">三层可控边界：推演前配置 · 推演中依据 · 沙盘内内存试算</h3>
+        <p>升级「推演设置」加入<strong>测算引擎卡片（智能自动匹配 + 5 引擎显性卡）</strong>；明确区分“可随时拉动的只读内存滑块（<code>R-037</code>）”与“须经 <code>bsim</code> 单写者确认落盘的正式重跑”；支持滑块+数字框双向微调、自定义安全垫红线与一键生成追问草稿。</p>
+        <div class="flex-row mt-8">
+          <span class="tag">新版推演设置体验</span>
+          <span class="tag">三层权限边界表</span>
+          <span class="tag">双控滑块与草稿回流</span>
+        </div>
+      </a>
+
+      <a class="card" href="./missing-data.html" style="display:block;color:inherit;text-decoration:none">
+        <div class="flex-between">
+          <span class="tag tag-danger">页面 4 · 少数据怎么问</span>
+          <span class="small muted">点此进入 →</span>
+        </div>
+        <h3 class="mt-8">阶梯式「口袋账单问数」+ 倒推保本红线 + 优雅降级梯子</h3>
+        <p>解决中小老板“一开始真不知道 CAC/毛利率/留存率”的现实困局：绝不甩金融黑话，改问老板每天盯的微信/流水数；提供 4 种零压力答法（粗数区间 / 流水反推 / 行业暂估标黄 <code>conditional</code> / <strong>直接倒推保本红线</strong>），极缺数时诚实降级绝不瞎编。</p>
+        <div class="flex-row mt-8">
+          <span class="tag">黑话 vs 老板问法对比</span>
+          <span class="tag">实时倒推保本计算器</span>
+          <span class="tag">红黄绿灯降级模拟</span>
+        </div>
+      </a>
+    </div>
+
+    <div class="section-head">
+      <h2>全链路闭环：后台引擎 × 少数据补数 × 前台信任 × 老板可控</h2>
+      <p>五段老板语言旅程（全程零内部 gate / PEV / schema 黑话暴露）</p>
+    </div>
+
+    <div class="pipeline">
+      <div class="pipe-step is-human">
+        <div class="pipe-num">Stage 1 · intake/framed</div>
+        <div class="pipe-title"><span>① 确认问题</span><span class="tag tag-accent">需要你</span></div>
+        <p class="pipe-desc">读材料与工作区设置；用 <code>ENGINE.md</code> 匹配暂定沙盘，说清「为何选这套账本」与风险缺口，确认后建案。</p>
+      </div>
+      <div class="pipe-step is-human">
+        <div class="pipe-num">Stage 2 · basis</div>
+        <div class="pipe-title"><span>② 整理依据</span><span class="tag tag-accent">需要你</span></div>
+        <p class="pipe-desc">抠数字做 <code>B-*</code> 锚点体检；少数据时走<strong>口袋账单≤3问</strong>或暂估标黄；若发现更贴合引擎，本卡内一键改选后冻结。</p>
+      </div>
+      <div class="pipe-step is-auto">
+        <div class="pipe-num">Stage 3 · simulated</div>
+        <div class="pipe-title"><span>③ 推演测算</span><span class="tag tag-teal">系统自动</span></div>
+        <p class="pipe-desc">确定性 <code>bsim calc</code> 跑封闭公式与守恒门禁，零幻觉算账；对话流弹出<strong>程序验算回执卡</strong>与红绿生死 KPI。</p>
+      </div>
+      <div class="pipe-step is-human">
+        <div class="pipe-num">Stage 4 · reviewed</div>
+        <div class="pipe-title"><span>④ 专家会审</span><span class="tag tag-accent">需要你</span></div>
+        <p class="pipe-desc">红队专挑脆弱假设，多视角专家独立打分保留分歧；老板在<strong>决策台拉滑块压测</strong>，可带参数触发复算或进入定案。</p>
+      </div>
+      <div class="pipe-step is-human">
+        <div class="pipe-num">Stage 5 · closed</div>
+        <div class="pipe-title"><span>⑤ 定案交付</span><span class="tag tag-accent">需要你</span></div>
+        <p class="pipe-desc">由 <code>DECISION.json</code> 生成带数字来源链、暂估项验证清单与止损红线的《决策简报》；人保留最终拍板权。</p>
+      </div>
+    </div>
+
+    <div class="section-head">
+      <h2>强烈建议 5 大引擎谱系速览（正交不重叠）</h2>
+      <p>覆盖国内中小老板 80%+ 高频真实生意账，全部同构内嵌于单包零依赖内核</p>
+    </div>
+
+    <div class="grid-5">
+      <div class="card">
+        <div class="flex-between"><span class="tag">已有 #1</span><span class="mono small muted">what-if</span></div>
+        <h3 class="mt-8">单店经营与保本</h3>
+        <p class="small">每天卖多少杯不亏？静态几个月回本？适合单店/单项目稳态算账。</p>
+      </div>
+      <div class="card">
+        <div class="flex-between"><span class="tag">已有 #2</span><span class="mono small muted">multi-period-cashflow</span></div>
+        <h3 class="mt-8">多期现金流谷底</h3>
+        <p class="small">3 店扩 10 店：账面赚钱会不会第 5 月断流？最多要准备多少过冬钱？</p>
+      </div>
+      <div class="card" style="border-top:3px solid var(--accent)">
+        <div class="flex-between"><span class="tag tag-accent">新增 #3</span><span class="mono small muted">funnel-cohort</span></div>
+        <h3 class="mt-8">投流获客与复购</h3>
+        <p class="small">抖音/小红书扣完 42% 退货真实 CAC 多少？靠复购第几个月回本？</p>
+      </div>
+      <div class="card" style="border-top:3px solid var(--accent)">
+        <div class="flex-between"><span class="tag tag-accent">新增 #4</span><span class="mono small muted">inventory-working-capital</span></div>
+        <h3 class="mt-8">备货周转与压款</h3>
+        <p class="small">旺季 MOQ + 30% 预付 + 尾货清仓，最多压死多少流动资金？</p>
+      </div>
+      <div class="card" style="border-top:3px solid var(--accent)">
+        <div class="flex-between"><span class="tag tag-accent">新增 #5</span><span class="mono small muted">pricing-channel-mix</span></div>
+        <h3 class="mt-8">定价促销与抽佣</h3>
+        <p class="small">上美团 75 折团购 + 抽佣 + 45% 老客分流，新客销量必须暴涨 +78.6% 才保平？</p>
+      </div>
+    </div>
+
+    <div class="section-head">
+      <h2>UI/UX 版本变迁跟踪（v1–v6 → v7 → v8 → v9 → 本轮 UX v10）</h2>
+      <p>继承 UX v9 IA-1 极净主台与左下角独立页骨架，聚焦“多引擎沙盘显性化 + 少数据问数”</p>
+    </div>
+
+    <div class="card">
+      <table class="data-table">
+        <thead><tr><th>版本</th><th>日期</th><th>里程碑重点</th><th>本轮 UX v10 继承/跃迁</th></tr></thead>
+        <tbody>
+          <tr><td><strong>UX v1–v6</strong></td><td>2026-10 ~ 12-04</td><td>DSH 原生只读 Brief/Process/Studio + What-If 滑块 + 多格式幕僚入库</td><td>坚守只读沙盘（R-037）、不动原生 composer（R-038）、双语词典</td></tr>
+          <tr><td><strong>UX v7</strong></td><td>2026-12-06</td><td>去工作区/预设/权限摩擦极净首屏（方案 A）+ 零选择 Lead</td><td>保留极净默认入口，不退回复杂表单</td></tr>
+          <tr><td><strong>UX v8</strong></td><td>2026-12-06 ~ 09</td><td>全旅程零困惑决策台 + 精简对话明细 + 五段白话路标</td><td>沿用五段白话旅程与「需要你」标注</td></tr>
+          <tr><td><strong>UX v9</strong></td><td>2026-12-15 ~ 29</td><td>中间态诚实可恢复 + 指南针品牌 + 左下角独立原理页 IA-1 + 全界面体检清零</td><td>保留 IA-1 骨架，清零服务端/前端双端样例硬编码</td></tr>
+          <tr style="background:var(--accent-soft)"><td><strong>UX v10（本轮）</strong></td><td>2026-12-29</td><td><strong>5 引擎真开闭 + 首屏 5 大生意可拉滑块体验台 + 推演设置显性引擎卡 + 程序验算回执卡 + 口袋账单问数与倒推保本</strong></td><td><strong>三路对抗审计 24 项暗雷已全部加固，待拍板晋升 Issue</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section-head">
+      <h2>你的 Review 拍板检查表（本地记录，看完 4 页后可一并反馈）</h2>
+      <p>勾选并确认后即可把研究题转成 `已定性` 并拆出 Phase 0 / 1 / 2 卡片</p>
+    </div>
+
+    <div class="card">
+      <div id="review-checklist" style="display:grid;gap:10px"></div>
+    </div>
+
+    <footer class="page-footer-nav">
+      <span class="small muted">离线交互原型 · 零外部依赖 · 数据全部按确定性公式实时计算</span>
+      <a class="btn btn-primary" href="./backend.html">开始审阅：页面 1 · 后台逻辑 →</a>
+    </footer>
+  </main>
+
+  <script src="./app.js"></script>
+  <script>
+    (function () {
+      const items = [
+        { id: 'd1', title: '1. 总架构方向（方案 A+ 对抗加固版）', desc: '单包 5 引擎真开闭 + Phase 0 先清零全部 20 处泄漏 + 狗食 DSH SlotFactory (bizsim.studio.lab.host)；拒绝 PTC/MCP 算账、一期多包与 JSON DSL，外部伴生包挂触发器 T-038。' },
+        { id: 'd2', title: '2. ENGINE.md 在 DSH 的暴露方式（强化版 S1 vs S2）', desc: '强化版 S1（推荐）：1 份 Lead 专属静态 sim-engines/SKILL.md（净增仅 +21 B，杜绝子代理泄漏并诚实过 R-015）+ 第 8 工具 bizsim_methods；S2：5 份 Lead 静态 Skill（需压缩旧描述 ~200 B）。' },
+        { id: 'd3', title: '3. 引擎两段式绑定与防偷换（H0 暂定 → Basis 可改选 → Simulated 冻结）', desc: '改选提议合入现有 basis_authorize 确认卡，硬锁定 bsim method set 须在 approve 前执行；RUN_SCHEMA_VERSION 稳守 v14 不升版。' },
+        { id: 'd4', title: '4. 少数据「口袋账单问数 + 倒推保本红线 + 优雅降级」', desc: 'Pre-Case ≤3 问适配 DSH QuestionComposer（单选不误跳+内置自由文本框）；倒推用 mode: reverse_breakeven + human_now 前缀；行业暂估强标 conditional 与 reference_only 来源。' },
+        { id: 'd5', title: '5. UX v10 分期落地节奏（Phase 0 → Phase 1 → Phase 2）', desc: 'Phase 0 清零 20 处泄漏 + UX v10 体验台/设置焕新（首批 2 样例即拉即算）→ Phase 1 上 funnel-cohort → Phase 2 上 inventory-working-capital 与 pricing-channel-mix。' }
+      ];
+      const box = document.getElementById('review-checklist');
+      const KEY = 'bizsim.proto.review.v1';
+      let saved = {};
+      try { saved = JSON.parse(window.localStorage.getItem(KEY) || '{}'); } catch (_) { saved = {}; }
+      function render() {
+        box.innerHTML = items.map(it => {
+          const st = saved[it.id] || 'pending';
+          return `<div class="flex-between" style="padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)">
+            <div style="max-width:780px">
+              <strong>${it.title}</strong>
+              <p class="small muted mb-0 mt-8" style="margin-top:3px">${it.desc}</p>
+            </div>
+            <div class="seg-tabs">
+              <button type="button" class="seg-tab ${st === 'ok' ? 'is-active' : ''}" data-rev="${it.id}:ok">同意</button>
+              <button type="button" class="seg-tab ${st === 'tweak' ? 'is-active' : ''}" data-rev="${it.id}:tweak">需微调</button>
+              <button type="button" class="seg-tab ${st === 'pending' ? 'is-active' : ''}" data-rev="${it.id}:pending">待看</button>
+            </div>
+          </div>`;
+        }).join('');
+        box.querySelectorAll('[data-rev]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const parts = btn.getAttribute('data-rev').split(':');
+            saved[parts[0]] = parts[1];
+            try { window.localStorage.setItem(KEY, JSON.stringify(saved)); } catch (_) {}
+            render();
+          });
+        });
+      }
+      render();
+    })();
+  </script>
+</body>
+</html>
