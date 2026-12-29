@@ -20,7 +20,7 @@ export const calc = {
     validateFlags(flags, calc.flags)
     const runDir = requireDir(positional[1])
     const asJson = flags.json === true
-    // Preflight target Markdown sections/columns before mutating model.json or timeseries.json.
+    // Preflight target Markdown sections/columns before mutating the declared scenario artifact.
     if (flags.project) {
       const preflight = preflightScenarioProjection(runDir)
       if (!preflight.ok) {

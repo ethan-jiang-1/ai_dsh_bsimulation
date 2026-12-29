@@ -11,6 +11,8 @@ import type {
   IterationMetricChange,
   IterationPanelChange,
 } from '../shared/contracts.ts'
+import { listNodeSimulationMethods } from './methods/registry.ts'
+import type { MethodIterationMetricSnap } from './methods/types.ts'
 import { caseFiles, readJsonObject } from './read.ts'
 import { readState } from './state-core.ts'
 import { isRecord } from './value.ts'
@@ -87,37 +89,11 @@ function diffBasis(runDir: string, fromPrefix: string, toPrefix: string | null):
   return { available: true, changes }
 }
 
-interface MetricSnap {
-  readonly source: 'model' | 'timeseries'
-  readonly unit: string | null
-  readonly value: number
-}
-
-function readMetricMap(runDir: string, iterPrefix: string | null): Map<string, MetricSnap> {
-  const map = new Map<string, MetricSnap>()
-  const modelRes = readJsonObject(runDir, prefixRel(iterPrefix, 'scenarios/model.json'))
-  if (modelRes.ok && Array.isArray(modelRes.value.derived)) {
-    for (const row of modelRes.value.derived) {
-      if (!isRecord(row)) continue
-      const id = typeof row.metric_id === 'string' ? row.metric_id : null
-      const val = numOrNull(row.output)
-      if (id && val !== null) {
-        map.set(id, { source: 'model', unit: strOrNull(row.unit), value: val })
-      }
-    }
-  }
-  const tsRes = readJsonObject(runDir, prefixRel(iterPrefix, 'scenarios/timeseries.json'))
-  if (tsRes.ok && Array.isArray(tsRes.value.strategies)) {
-    const unit = strOrNull(tsRes.value.currency)
-    for (const strat of tsRes.value.strategies) {
-      if (!isRecord(strat) || typeof strat.id !== 'string') continue
-      const computed = isRecord(strat.computed) ? strat.computed : null
-      const summary = computed && isRecord(computed.summary) ? computed.summary : null
-      if (!summary) continue
-      for (const [k, v] of Object.entries(summary)) {
-        const val = numOrNull(v)
-        if (val !== null) map.set(`${strat.id}.${k}`, { source: 'timeseries', unit, value: val })
-      }
+function readMetricMap(runDir: string, iterPrefix: string | null): Map<string, MethodIterationMetricSnap> {
+  const map = new Map<string, MethodIterationMetricSnap>()
+  for (const method of listNodeSimulationMethods()) {
+    for (const [id, snap] of method.extractIterationMetrics(runDir, iterPrefix)) {
+      map.set(id, snap)
     }
   }
   return map

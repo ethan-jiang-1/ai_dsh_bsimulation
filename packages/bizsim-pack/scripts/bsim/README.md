@@ -24,6 +24,7 @@ always named after the verb**. This table is that mapping.
 | `compat.ts` | accept-pack |
 | `doctor.ts` | doctor |
 | `ingest.ts` | ingest |
+| `method.ts` | method, methods |
 | `migrate.ts` | migrate-case |
 | `pack.ts` | pack |
 | `panel.ts` | panel |

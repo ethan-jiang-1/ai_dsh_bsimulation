@@ -9,13 +9,13 @@
  * Enforced on `run_schema_version >= 13`; `v9–v12` stay exempt (`R-028`).
  */
 import path from 'node:path'
-import { CASHFLOW_FORMULA_IDS, roundCashflow2 } from '../shared/methods/multi-period-cashflow.ts'
 import { parseStrictNumeric } from '../shared/what-if.ts'
-import type { SensitivityRow } from '../shared/contracts.ts'
 import { BRIEF_SCHEMA, array, briefPath, readBrief, text, type DecisionBrief, type ParsedBriefRecord } from './brief-core.ts'
 import { comparisonSet, decisionRows, iterationNumber } from './decisions.ts'
 import { GrammarError } from './document.ts'
 import { headerValue, sectionTable } from './md.ts'
+import { getNodeSimulationMethod } from './methods/registry.ts'
+import type { MethodBriefScenarioLedger } from './methods/types.ts'
 import { assertContainedPath } from './paths.ts'
 import { caseFiles, isArtifactReadError, readJsonObject } from './read.ts'
 import { effectiveStateSchemaVersion, readState, simulationMethodOf, type RunState } from './state-core.ts'
@@ -44,16 +44,6 @@ const BRIEF_CROSSCHECK_SCHEMA_VERSION = 13
 const NUMERIC_TOLERANCE = 1e-6
 const OPPOSING_VERDICTS = new Set(['oppose', 'strong_oppose'])
 const CRITICAL_GAP_STATUSES = new Set(['missing', 'conflicting'])
-const CF_SUMMARY_KEY_BY_FORMULA: Readonly<Record<string, string>> = {
-  'cf.min_cash.v1': 'min_cash',
-  'cf.cash_trough_period.v1': 'cash_trough_period',
-  'cf.peak_funding_need.v1': 'peak_funding_need',
-  'cf.payback_period.v1': 'payback_period',
-  'cf.cumulative_net_cash.v1': 'cumulative_net_cash',
-  'cf.ending_cash.v1': 'ending_cash',
-  'cf.tco_total.v1': 'tco_total',
-}
-const CF_FORMULA_SET = new Set<string>(CASHFLOW_FORMULA_IDS)
 
 function oneLine(raw: unknown, fallback: string): string {
   const cleaned = text(raw).replace(/[\r\n]+/g, ' ').replace(/<!--|-->/g, '').trim()
@@ -133,171 +123,12 @@ function crossCheckBasis(runDir: string, brief: DecisionBrief): string[] {
   return errors
 }
 
-interface WhatIfLedger {
-  readonly kind: 'what-if'
-  readonly computedFormulas: Set<string>
-  readonly derivedById: Map<string, { formula_ref: string; output: number; unit: string }>
-  readonly derivedByFormula: Map<string, string[]>
-  readonly scenariosById: Map<string, {
-    outputs: Record<string, unknown> | null
-    deltas: Record<string, unknown> | null
-    uncomputed_reason: string
-  }>
-  readonly derivedCount: number
-}
-
-interface CashflowLedger {
-  readonly kind: 'multi-period-cashflow'
-  readonly computedFormulas: Set<string>
-  readonly summariesByStrategy: Map<string, Record<string, unknown>>
-  readonly currency: string
-  readonly periodUnit: string
-}
-
 function loadScenarioLedger(
   runDir: string,
   state: RunState,
-): { ok: true; ledger: WhatIfLedger | CashflowLedger } | { ok: false; error: string } {
+): { readonly ok: true; readonly ledger: MethodBriefScenarioLedger } | { readonly ok: false; readonly error: string } {
   const { method } = simulationMethodOf(state)
-  if (method === 'multi-period-cashflow') {
-    const res = readJsonObject(runDir, 'scenarios/timeseries.json')
-    if (!res.ok) return { ok: false, error: `scenarios/timeseries.json is ${res.status}: ${res.error.message}` }
-    const strategies = Array.isArray(res.value.strategies) ? res.value.strategies : []
-    const computedFormulas = new Set<string>()
-    const summariesByStrategy = new Map<string, Record<string, unknown>>()
-    for (const rawStrat of strategies) {
-      if (!isRecord(rawStrat)) continue
-      const id = text(rawStrat.id).toLowerCase()
-      const computed = isRecord(rawStrat.computed) && isRecord(rawStrat.computed.summary) ? rawStrat.computed.summary : null
-      if (!id || !computed) continue
-      summariesByStrategy.set(id, computed)
-      for (const [formulaRef, key] of Object.entries(CF_SUMMARY_KEY_BY_FORMULA)) {
-        if (parseStrictNumeric(computed[key]) !== null) computedFormulas.add(formulaRef)
-      }
-    }
-    return {
-      ok: true,
-      ledger: {
-        kind: 'multi-period-cashflow',
-        computedFormulas,
-        summariesByStrategy,
-        currency: text(res.value.currency),
-        periodUnit: text(res.value.period_unit),
-      },
-    }
-  }
-  const res = readJsonObject(runDir, 'scenarios/model.json')
-  if (!res.ok) return { ok: false, error: `scenarios/model.json is ${res.status}: ${res.error.message}` }
-  const derived = Array.isArray(res.value.derived) ? res.value.derived : []
-  const computedFormulas = new Set<string>()
-  const derivedById = new Map<string, { formula_ref: string; output: number; unit: string }>()
-  const derivedByFormula = new Map<string, string[]>()
-  for (const entry of derived) {
-    if (!isRecord(entry)) continue
-    const metricId = text(entry.metric_id)
-    const formulaRef = text(entry.formula_ref)
-    const output = parseStrictNumeric(entry.output)
-    if (metricId && formulaRef && output !== null) {
-      computedFormulas.add(formulaRef)
-      derivedById.set(metricId, { formula_ref: formulaRef, output, unit: text(entry.unit) })
-      const list = derivedByFormula.get(formulaRef) ?? []
-      list.push(metricId)
-      derivedByFormula.set(formulaRef, list)
-    }
-  }
-  const scenariosById = new Map<string, {
-    outputs: Record<string, unknown> | null
-    deltas: Record<string, unknown> | null
-    uncomputed_reason: string
-  }>()
-  for (const rawScen of Array.isArray(res.value.scenarios) ? res.value.scenarios : []) {
-    if (!isRecord(rawScen)) continue
-    const id = text(rawScen.id).toLowerCase()
-    if (!id) continue
-    scenariosById.set(id, {
-      outputs: isRecord(rawScen.outputs) ? rawScen.outputs : null,
-      deltas: isRecord(rawScen.deltas) ? rawScen.deltas : null,
-      uncomputed_reason: text(rawScen.uncomputed_reason),
-    })
-  }
-  return {
-    ok: true,
-    ledger: {
-      kind: 'what-if',
-      computedFormulas,
-      derivedById,
-      derivedByFormula,
-      scenariosById,
-      derivedCount: derived.length,
-    },
-  }
-}
-
-function resolveWhatIfExpected(
-  row: SensitivityRow,
-  ledger: WhatIfLedger,
-): { ok: true; value: number; unit: string } | { ok: false; error: string } {
-  if (ledger.derivedCount === 0) {
-    return { ok: false, error: 'no computed derived metrics exist; mark not_computed: true with a reason' }
-  }
-  let metricId = text(row.metric_id)
-  if (!metricId) {
-    const formulaRef = text(row.formula_ref)
-    const matches = formulaRef ? (ledger.derivedByFormula.get(formulaRef) ?? []) : []
-    if (matches.length === 1 && matches[0]) metricId = matches[0]
-  }
-  if (!metricId) return { ok: false, error: 'needs metric_id (or unique formula_ref) to cross-check computed effect' }
-  const derived = ledger.derivedById.get(metricId)
-  if (!derived) return { ok: false, error: `metric_id "${metricId}" was not computed in scenarios/model.json` }
-  const declaredFormula = text(row.formula_ref)
-  if (declaredFormula && declaredFormula !== derived.formula_ref) {
-    return { ok: false, error: `formula_ref "${declaredFormula}" does not match ${metricId} (${derived.formula_ref})` }
-  }
-  const kind = text(row.effect_kind)
-  const scenarioId = text(row.scenario_id).toLowerCase()
-  if (kind === 'delta') {
-    if (!scenarioId) return { ok: false, error: 'delta row needs scenario_id pointing to a computed scenario' }
-    const scen = ledger.scenariosById.get(scenarioId)
-    if (!scen || !scen.deltas) return { ok: false, error: `scenario "${scenarioId}" has no computed deltas` }
-    const expected = parseStrictNumeric(scen.deltas[metricId])
-    if (expected === null) return { ok: false, error: `scenario "${scenarioId}" delta for ${metricId} is not finite` }
-    return { ok: true, value: expected, unit: derived.unit }
-  }
-  if (scenarioId && scenarioId !== 'base') {
-    const scen = ledger.scenariosById.get(scenarioId)
-    if (!scen || !scen.outputs) return { ok: false, error: `scenario "${scenarioId}" has no computed outputs` }
-    const expected = parseStrictNumeric(scen.outputs[metricId])
-    if (expected === null) return { ok: false, error: `scenario "${scenarioId}" output for ${metricId} is not finite` }
-    return { ok: true, value: expected, unit: derived.unit }
-  }
-  return { ok: true, value: derived.output, unit: derived.unit }
-}
-
-function resolveCashflowExpected(
-  row: SensitivityRow,
-  ledger: CashflowLedger,
-): { ok: true; value: number; unit: string } | { ok: false; error: string } {
-  const kind = text(row.effect_kind)
-  const formulaRef = text(row.formula_ref) || (kind === 'ending_cash' ? 'cf.ending_cash.v1' : '')
-  if (!formulaRef || !CF_FORMULA_SET.has(formulaRef)) {
-    return { ok: false, error: `needs registered cashflow formula_ref (got "${formulaRef || 'missing'}")` }
-  }
-  const summaryKey = CF_SUMMARY_KEY_BY_FORMULA[formulaRef]
-  if (!summaryKey) return { ok: false, error: `unmapped cashflow formula ${formulaRef}` }
-  const strategyId = (text(row.strategy_id) || text(row.scenario_id) || 'base').toLowerCase()
-  const strat = ledger.summariesByStrategy.get(strategyId)
-  if (!strat) return { ok: false, error: `strategy "${strategyId}" has no computed summary in scenarios/timeseries.json` }
-  const stratVal = parseStrictNumeric(strat[summaryKey])
-  if (stratVal === null) return { ok: false, error: `strategy "${strategyId}" ${summaryKey} is not finite` }
-  const unit = summaryKey === 'cash_trough_period' || summaryKey === 'payback_period' ? ledger.periodUnit : ledger.currency
-  if (kind === 'delta') {
-    if (strategyId === 'base') return { ok: false, error: 'delta row must target a non-base strategy_id' }
-    const baseStrat = ledger.summariesByStrategy.get('base')
-    const baseVal = baseStrat ? parseStrictNumeric(baseStrat[summaryKey]) : null
-    if (baseVal === null) return { ok: false, error: `base strategy ${summaryKey} is not finite for delta comparison` }
-    return { ok: true, value: roundCashflow2(stratVal - baseVal), unit }
-  }
-  return { ok: true, value: stratVal, unit }
+  return getNodeSimulationMethod(method).loadBriefScenarioLedger(runDir)
 }
 
 function crossCheckScenarios(runDir: string, brief: DecisionBrief, state: RunState): string[] {
@@ -320,9 +151,7 @@ function crossCheckScenarios(runDir: string, brief: DecisionBrief, state: RunSta
       errors.push(`crossCheck.scenarios: change[${idx}].effect must be numeric unless not_computed is true`)
       continue
     }
-    const resolved = ledger.kind === 'what-if'
-      ? resolveWhatIfExpected(row, ledger)
-      : resolveCashflowExpected(row, ledger)
+    const resolved = ledger.resolveExpected(row)
     if (!resolved.ok) {
       errors.push(`crossCheck.scenarios: change[${idx}] ${resolved.error}`)
       continue
@@ -632,9 +461,7 @@ function syncGapsAndChange(runDir: string, brief: Record<string, unknown>, state
       }
     }
     if (row.not_computed !== true && scenLoaded.ok) {
-      const resolved = scenLoaded.ledger.kind === 'what-if'
-        ? resolveWhatIfExpected(row, scenLoaded.ledger)
-        : resolveCashflowExpected(row, scenLoaded.ledger)
+      const resolved = scenLoaded.ledger.resolveExpected(row)
       if (resolved.ok) {
         if (row.effect !== resolved.value) { row.effect = resolved.value; changeChanged = true }
         if (resolved.unit && row.unit !== resolved.unit) { row.unit = resolved.unit; changeChanged = true }

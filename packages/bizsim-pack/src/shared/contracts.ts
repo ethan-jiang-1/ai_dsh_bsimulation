@@ -542,7 +542,7 @@ export interface IterationBasisChange {
 /** One changed derived metric or strategy summary value between two iterations. */
 export interface IterationMetricChange {
   readonly id: string
-  readonly source: 'model' | 'timeseries'
+  readonly source: string
   readonly unit: string | null
   readonly before: number | null
   readonly after: number | null

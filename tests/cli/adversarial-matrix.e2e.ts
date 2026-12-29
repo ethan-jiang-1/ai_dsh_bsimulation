@@ -65,6 +65,11 @@ test('auto-enumerated CLI COMMANDS reject hostile targets without touching outsi
     basis: [['basis', corruptRun, '--write']],
     publish: [['publish', corruptRun, '--summary', 'hostile']],
     'accept-pack': [['accept-pack', corruptRun]],
+    method: [
+      ['method', 'set', corruptRun, '--method', 'funnel-cohort'],
+      ['method', 'set', world.runDir, '--method', 'nonexistent-method'],
+    ],
+    methods: [['methods', '--describe', 'nonexistent-method']],
     'migrate-case': [['migrate-case', world.linkCase, path.join(freshWs, 'runs', 'case-migrated')]],
     export: [['export', world.runDir, '--out', path.join(world.linkParent, 'out.tar')]],
     import: [['import', validTar, path.join(world.linkParent, 'runs', 'case-imported')]],

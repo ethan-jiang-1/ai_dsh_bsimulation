@@ -75,7 +75,13 @@ function digestRelFiles(packDir: string, rels: readonly string[]): string {
 function collectPackInputFiles(packDir: string): { files: string[]; symlinks: string[] } {
   const files: string[] = []
   const symlinks: string[] = []
-  walkRelFiles(packDir, 'src', rel => rel.endsWith('.ts') && !rel.startsWith('src/client/'), files, symlinks)
+  walkRelFiles(
+    packDir,
+    'src',
+    rel => (rel.endsWith('.ts') && !rel.startsWith('src/client/')) || rel.endsWith('/ENGINE.md'),
+    files,
+    symlinks,
+  )
   walkRelFiles(packDir, 'scripts', rel => rel.endsWith('.ts') || rel === 'scripts/bsim/cli.mjs', files, symlinks)
   // Exclude package.json so manifest-only edits (checked separately by checkPack) do not falsely invalidate built JS/d.ts.
   for (const single of ['tsconfig.host.json', 'host-env.d.ts']) {

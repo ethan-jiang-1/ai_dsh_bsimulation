@@ -1,5 +1,6 @@
 import { phaseGates } from './check.ts'
 import { DECISION_OPTIONS, comparisonSet, decisionRejection, latestDecision, retryExhausted } from './decisions.ts'
+import { getNodeSimulationMethod } from './methods/registry.ts'
 import { postureSummary } from './posture.ts'
 import { finalFile } from './read.ts'
 import { readQuestion, readQuestionSafe } from './run-question.ts'
@@ -136,9 +137,7 @@ export function nextAction(state: RunState, facts: CompassFacts = {}): string {
     return 'Record basis_authorize approve with `./bin/bsim digest`; then advance to simulated.'
   }
   if (state.phase === 'simulated') {
-    const methodSuffix = simulationMethodOf(state).method === 'multi-period-cashflow'
-      ? ' (model in `scenarios/timeseries.json` via `multi-period-cashflow`)'
-      : ''
+    const methodSuffix = getNodeSimulationMethod(simulationMethodOf(state).method).compassHint ?? ''
     return `Continue analysis, red team, panel, and PEV-A${methodSuffix}; when complete load synthesize, write the assessment, and advance to reviewed.`
   }
   if (state.phase === 'candidates') {

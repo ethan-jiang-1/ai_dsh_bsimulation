@@ -43,7 +43,7 @@ export const rerun = {
       const invalidation = preparePresentEvidenceInvalidation(runDir, state.session_id)
       const askInvalidation = prepareAskEvidenceInvalidation(runDir, state.session_id, old)
       const rotation = rotateRunIterationDirs(runDir, old, ARCHIVE_DIRS, templateDir(), {
-        snapshotFiles: ['basis/basis.json', 'basis/sources.json'],
+        snapshotFiles: ['basis/basis.json', 'basis/sources.json', 'state.json'],
         ...(version < 9 ? { skipTemplateFiles: ['assessment/DECISION.template.json'] } : {}),
       })
       let next

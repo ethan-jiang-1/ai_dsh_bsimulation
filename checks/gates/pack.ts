@@ -6,6 +6,7 @@ import { collectVendorExperimentalPackages, errorMessage, errorStderrOrMessage, 
 import { parseHostYamlArray } from './yaml.ts'
 import { readPlatformModules } from '../../tools/build/client.ts'
 import { verifyPackFreshness } from '../../tools/build/pack.ts'
+import { checkMethodManifests } from '../../tools/build/method-manifests.ts'
 import { resolveBundledSpecimen } from '../../packages/bizsim-pack/src/cockpit/specimen.ts'
 import { ARTIFACT_SCHEMA_REGISTRY, checkArtifactSchemaRegistryIntegrity } from '../../packages/bizsim-pack/src/shared/artifact-schemas.ts'
 import { RUN_SCHEMA_VERSION } from '../../packages/bizsim-pack/src/lib/state.ts'
@@ -576,6 +577,9 @@ function checkPackStatic(root: string): {
     if (spec.templateRel && !isRegularFile(path.join(pack, spec.templateRel))) {
       errors.push(`artifact-schemas: ${spec.id} templateRel missing: ${spec.templateRel}`)
     }
+  }
+  for (const err of checkMethodManifests(root).errors) {
+    errors.push(err)
   }
   checkBundledSpecimens(pack, errors)
   return { errors, checkClientBundle, earlyReturn: false }

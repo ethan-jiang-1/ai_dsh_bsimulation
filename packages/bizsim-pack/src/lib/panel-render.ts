@@ -15,9 +15,10 @@ import {
   panelVerdictClass,
 } from './gates/panel.ts'
 import { templateDir } from './paths.ts'
+import { getNodeSimulationMethod, listNodeSimulationMethods } from './methods/registry.ts'
 import { caseFiles, describeReadFailure, readJsonObject, readTextResult } from './read.ts'
 import { readQuestionSafe } from './run-question.ts'
-import { readState, withGuardedCaseLock, type RunState } from './state-core.ts'
+import { readState, simulationMethodOf, withGuardedCaseLock, type RunState } from './state-core.ts'
 import { asText, errorMessageOf, isRecord } from './value.ts'
 import { writeAtomic } from './write.ts'
 
@@ -87,44 +88,17 @@ function summarizeBasisForBrief(runDir: string): { text: string; errors: string[
   return { text: parts.join('; '), errors: [] }
 }
 
-function summarizeScenariosForBrief(runDir: string): { text: string; errors: string[] } {
-  const tsRes = readJsonObject(runDir, 'scenarios/timeseries.json', { rejectSymlinks: true })
-  if (tsRes.ok && Array.isArray(tsRes.value.strategies) && tsRes.value.strategies.length > 0) {
-    const currency = singleLine(tsRes.value.currency)
-    const parts: string[] = []
-    for (const s of tsRes.value.strategies) {
-      if (!isRecord(s) || typeof s.id !== 'string' || s.id.trim() === '') continue
-      const summary = isRecord(s.computed) && isRecord(s.computed.summary) ? s.computed.summary : null
-      if (summary) {
-        parts.push(`${s.id.trim()} (min_cash=${asText(summary.min_cash)} ${currency}, ending_cash=${asText(summary.ending_cash)} ${currency})`)
-      } else {
-        parts.push(s.id.trim())
-      }
-    }
-    if (parts.length > 0) return { text: parts.join('; '), errors: [] }
+function summarizeScenariosForBrief(runDir: string, state: RunState): { text: string; errors: string[] } {
+  const activeMethod = getNodeSimulationMethod(simulationMethodOf(state).method)
+  const primary = activeMethod.summarizeForPanel(runDir)
+  if (primary !== null) return primary
+  for (const method of listNodeSimulationMethods()) {
+    if (method.id === activeMethod.id) continue
+    const fallback = method.summarizeForPanel(runDir)
+    if (fallback !== null) return fallback
   }
-  const modelRes = readJsonObject(runDir, 'scenarios/model.json', { rejectSymlinks: true })
-  if (modelRes.ok) {
-    const scenarios = Array.isArray(modelRes.value.scenarios) ? modelRes.value.scenarios : []
-    const parts: string[] = []
-    for (const s of scenarios) {
-      if (!isRecord(s) || typeof s.id !== 'string' || s.id.trim() === '') continue
-      if (isRecord(s.outputs)) {
-        const kv = Object.entries(s.outputs).map(([k, v]) => `${k}=${v === null ? 'unrecoverable' : asText(v)}`).join(', ')
-        parts.push(kv ? `${s.id.trim()} (${kv})` : s.id.trim())
-      } else {
-        parts.push(s.id.trim())
-      }
-    }
-    if (parts.length > 0) return { text: parts.join('; '), errors: [] }
-    if (Array.isArray(modelRes.value.derived) && modelRes.value.derived.length > 0) {
-      const baseKv = modelRes.value.derived
-        .filter((d): d is Record<string, unknown> => isRecord(d) && typeof d.metric_id === 'string')
-        .map(d => `${d.metric_id as string}=${asText(d.output)} ${singleLine(d.unit)}`.trim())
-      if (baseKv.length > 0) return { text: `base (${baseKv.join(', ')})`, errors: [] }
-    }
-  }
-  return { text: '', errors: ['no scenarios/model.json or scenarios/timeseries.json scenario entries found'] }
+  const expectedFiles = listNodeSimulationMethods().map(m => m.artifactFile).join(' or ')
+  return { text: '', errors: [`no computed scenario entries found in ${expectedFiles}`] }
 }
 
 function summarizeConstraintsForBrief(runDir: string): string {
@@ -185,7 +159,7 @@ function mergePanelBriefFields(existingText: string | null, fields: Readonly<Rec
 
 function buildPanelBrief(runDir: string, state: RunState): PanelBriefResult {
   const basis = summarizeBasisForBrief(runDir)
-  const scenarios = summarizeScenariosForBrief(runDir)
+  const scenarios = summarizeScenariosForBrief(runDir, state)
   const errors = [...basis.errors, ...scenarios.errors]
   if (errors.length > 0) return { ok: false, errors }
   let question = 'Assess this run independently against its Basis and scenario outputs.'

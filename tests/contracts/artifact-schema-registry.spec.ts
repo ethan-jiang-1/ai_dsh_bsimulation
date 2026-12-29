@@ -24,8 +24,8 @@ import { sampleBrief, writeBriefFile } from '../helpers/brief.ts'
 const REPO = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const PACK = path.join(REPO, 'packages/bizsim-pack')
 
-test('ARTIFACT_SCHEMA_REGISTRY declares all 27 persisted artifacts with valid template paths', () => {
-  assert.equal(ARTIFACT_SCHEMA_REGISTRY.length, 27)
+test('ARTIFACT_SCHEMA_REGISTRY declares all 30 persisted artifacts with valid template paths', () => {
+  assert.equal(ARTIFACT_SCHEMA_REGISTRY.length, 30)
   assert.deepEqual(checkArtifactSchemaRegistryIntegrity(), [])
   for (const spec of ARTIFACT_SCHEMA_REGISTRY) {
     if (spec.templateRel) {

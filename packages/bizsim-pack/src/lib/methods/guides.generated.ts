@@ -1,0 +1,24 @@
+/**
+ * Auto-generated Node-only modeling SOP guides derived from
+ * `packages/bizsim-pack/src/methods-specs/<id>/ENGINE.md` Markdown bodies.
+ * Do not hand-edit; run `pnpm manifests:gen`.
+ */
+
+/** Modeling SOP Markdown bodies keyed by registered simulation method ID. */
+export const SIMULATION_METHOD_GUIDES: Readonly<Record<string, string>> = {
+  'funnel-cohort': '# 投流获客与复购留存推演流程（`funnel-cohort`）\n\n## 1. 开算前依据核对（Basis 锚点）\n1. 冻结明确 ISO 币种与基准量级，每条渠道严格二选一提供 `(cpc + click_to_order_cvr)` 或 `gross_cac`，毛利口径严格二选一提供 `gross_margin` 或 `unit_cogs`。\n2. 当复购次数未知时可声明 `mode: "reverse_breakeven"` 并用 `solved_for_basis_ref` 指向 `status: "missing"` 的 `B-*` 项（该 `B-*` 不得放入数值 `basis_refs`），倒推保本所需复购单数。\n\n## 2. 编写 `scenarios/funnel-cohort.json` 与 `scenarios/SCENARIOS.md`\n1. 声明 `schema: "bizsim-funnel-cohort/1"`、`horizon_months`（3–36）及至少包含 `base` 与 1 个压力对比策略（如高退货或私域提复购）的 `strategies[]`。\n2. `retention_rates` 长度必须等于 `horizon_months` 且 `retention_rates[0] === 1`；在 `scenarios/SCENARIOS.md` 的 `## Scenario Matrix` 中 1-to-1 对齐每个策略。\n\n## 3. 执行验算与门禁\n1. 运行 `./bin/bsim calc <run> --project` 校验分渠道无辛普森坍缩、双轴回本（单位队列轴 vs 日历现金轴）及无上界倒推保本复购单数。\n2. 推进前必过 `./bin/bsim check <run> --gate scenario` 与 `--gate structure`，并在 `DECISION.json` 引用 `fc.*.v1`。',
+  'inventory-working-capital': '# 备货周转与压款推演流程（`inventory-working-capital`）\n\n## 1. 开算前依据核对（Basis 锚点）\n1. 冻结明确 ISO 币种与周期粒度（`week` 按 7 天或 `month` 按 30 天），`ar_days` 等时长标量（`days`/`天`）可与周度模型共存，严禁无声单位换算（`R-033`）。\n2. 每期下单量须严格满足 `order_units === 0` 或 `(order_units >= moq_units && (order_units - moq_units) % order_multiple_units === 0)`。\n\n## 2. 编写 `scenarios/inventory-wc.json` 与 `scenarios/SCENARIOS.md`\n1. 声明 `schema: "bizsim-inventory-wc/1"`、`horizon_periods`（3–52）、供应商条款及至少包含 `base` 与 1 个对比策略（如需求不及预期滞销或压账期）的 `strategies[]`。\n2. 在 `scenarios/SCENARIOS.md` 的 `## Scenario Matrix` 中 1-to-1 对齐每个策略的 `trigger` 与 `human_owner`。\n\n## 3. 执行验算与门禁\n1. 运行 `./bin/bsim calc <run> --project` 校验实物守恒、FIFO 批次成本与账龄守恒、多期精确滞后应收、供应商资产负债递推及带符号净流动资金占用（`Horizon GMROI` 严禁季节性虚夸年化）。\n2. 推进前必过 `./bin/bsim check <run> --gate scenario` 与 `--gate structure`，并在 `DECISION.json` 引用 `inv.*.v1`。',
+  'multi-period-cashflow': '# 多期现金流与资金谷底推演流程（`multi-period-cashflow`）\n\n## 1. 开算前依据核对（Basis 锚点）\n1. 冻结明确 ISO 币种（如 `CNY`/`USD`）与单一期粒度（`month` 或 `quarter`），确保 `opening_cash_basis_ref` 指向有效 `B-*` 现金锚点。\n2. 所有期数现金流与成本口径须统一至基准单位，严禁无声单位换算（`R-033`）。\n\n## 2. 编写 `scenarios/timeseries.json` 与 `scenarios/SCENARIOS.md`\n1. 声明 `schema: "bizsim-timeseries/1"`、`horizon_periods`（3–60）、`opening_cash_basis_ref` 及至少包含 `base` 与 1 个对比策略的 `strategies[]`。\n2. 每期严格二选一提供 `gross_margin`（0..1）或 `cogs`（>= 0），并在 `scenarios/SCENARIOS.md` 的 `## Scenario Matrix` 中 1-to-1 对齐每个策略的 `trigger` 与 `human_owner`。\n\n## 3. 执行验算与门禁\n1. 运行 `./bin/bsim calc <run> --project` 逐期计算现金守恒轨迹与 `payback_kind`（仅 `recovered` 时 `payback_period` 非空）。\n2. 推进前必过 `./bin/bsim check <run> --gate scenario` 与 `--gate structure`，并在 `DECISION.json` 引用 `cf.*.v1`。',
+  'pricing-channel-mix': '# 定价促销与渠道抽佣推演流程（`pricing-channel-mix`）\n\n## 1. 开算前依据核对（Basis 锚点）\n1. 冻结明确 ISO 币种与单期时间标签（`day|week|month|quarter|year`），所有比例字段统一使用小数 `0..1` 避免百倍量级误用（`R-033`）。\n2. 当拉新销量涨幅未知时可声明 `mode: "reverse_breakeven"` 并用 `solved_for_basis_ref` 指向 `status: "missing"` 的 `B-*` 项，直接读取闭式保本增量涨幅。\n\n## 2. 编写 `scenarios/pricing-mix.json` 与 `scenarios/SCENARIOS.md`\n1. 声明 `schema: "bizsim-pricing-mix/1"`、`period_label` 及至少包含 `base` 与 1 个促销对比策略的 `strategies[]`；每条 `migrations[]` 迁移出量不得超过来源格可用基准销量。\n2. 在 `scenarios/SCENARIOS.md` 的 `## Scenario Matrix` 中 1-to-1 对齐每个策略的 `trigger` 与 `human_owner`。\n\n## 3. 执行验算与门禁\n1. 运行 `./bin/bsim calc <run> --project` 校验净到手价瀑布守恒、有向零和迁移、老客分流侵蚀额及与假设拉新无关的闭式保本增量涨幅（负边际贡献诚实输出 `unachievable_negative_margin` 与 `null`）。\n2. 推进前必过 `./bin/bsim check <run> --gate scenario` 与 `--gate structure`，并在 `DECISION.json` 引用 `pm.*.v1`。',
+  'what-if': '# 单点经营与保本测算流程（`what-if`）\n\n## 1. 开算前依据核对（Basis 锚点）\n1. 在 `basis/basis.json` 冻结同一币种与基准量级的数值依据，严禁混用“万元”与“元”（遵循 `R-033`）。\n2. 所有用于公式的参数必须对应 `usable` 或 `conditional` 状态的 `B-*` 编号，缺失或冲突项严禁带入算式。\n\n## 2. 编写 `scenarios/model.json` 与 `scenarios/SCENARIOS.md`\n1. 在 `derived[]` 中声明封闭公式 `calc.*.v1` 及 `inputs` 绑定关系，在 `drivers[]` 中声明合理滑块边界与步长。\n2. 在 `scenarios[]` 中至少包含 `base` 与 1 个对比情景（覆写关键驱动项），并与 `scenarios/SCENARIOS.md` 的 `## Scenario Matrix` 行 1-to-1 对齐。\n\n## 3. 执行验算与门禁\n1. 运行 `./bin/bsim calc <run> --project` 生成确定性输出并同步回填 Markdown 表格，禁止手抄衍生数字。\n2. 推进阶段前必过 `./bin/bsim check <run> --gate scenario` 与 `--gate structure`。',
+}
+
+/** Return the modeling SOP Markdown body for one registered method, or throw fail-closed. */
+export function getSimulationMethodGuide(id: string): string {
+  if (!Object.hasOwn(SIMULATION_METHOD_GUIDES, id)) {
+    throw new Error(`unknown simulation method guide: ${id}`)
+  }
+  const found = SIMULATION_METHOD_GUIDES[id]
+  if (!found) throw new Error(`unknown simulation method guide: ${id}`)
+  return found
+}

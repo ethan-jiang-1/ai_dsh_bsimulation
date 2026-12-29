@@ -49,8 +49,20 @@ test('shared and node simulation method registries register what-if, reject dupl
   assert.equal(getSharedSimulationMethod('multi-period-cashflow').version, 1)
   assert.equal(getNodeSimulationMethod('what-if').version, 1)
   assert.equal(getNodeSimulationMethod('multi-period-cashflow').version, 1)
-  assert.deepEqual(listSharedSimulationMethods().map(m => m.id), ['multi-period-cashflow', 'what-if'])
-  assert.deepEqual(listNodeSimulationMethods().map(m => m.id), ['multi-period-cashflow', 'what-if'])
+  assert.deepEqual(listSharedSimulationMethods().map(m => m.id), [
+    'funnel-cohort',
+    'inventory-working-capital',
+    'multi-period-cashflow',
+    'pricing-channel-mix',
+    'what-if',
+  ])
+  assert.deepEqual(listNodeSimulationMethods().map(m => m.id), [
+    'funnel-cohort',
+    'inventory-working-capital',
+    'multi-period-cashflow',
+    'pricing-channel-mix',
+    'what-if',
+  ])
   assert.equal(assertSimulationMethodId('what-if'), 'what-if')
 
   // 2. Fail-closed registry invariants on isolated registries.

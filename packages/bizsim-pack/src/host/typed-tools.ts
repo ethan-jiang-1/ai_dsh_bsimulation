@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { GATES } from '../lib/check.ts'
 import { deriveGateHints } from '../lib/gate-hints.ts'
+import { readJsonObject } from '../lib/read.ts'
 import { languageOf, readState } from '../lib/state.ts'
 import { isRecord } from '../lib/value.ts'
 import { BIZSIM_ERROR_CODES } from '../shared/contracts.ts'
@@ -453,7 +454,7 @@ const CALC_TOOL_OUTPUT_SCHEMA: Record<string, unknown> = {
         properties: {
           metric_id: { type: 'string' },
           formula_ref: { type: 'string' },
-          value: { type: 'number' },
+          value: nullableSchema('number'),
           unit: { type: 'string' },
           conditional_refs: { type: 'array', items: { type: 'string' } },
         },
@@ -662,7 +663,7 @@ function buildCalcTool(
         outputs: calc.outputs.map(item => ({
           metric_id: item.metric_id,
           formula_ref: item.formula_ref,
-          value: sanitizeFiniteNumber(item.value, `outputs.${item.metric_id}.value`),
+          value: item.value === null ? null : sanitizeFiniteNumber(item.value, `outputs.${item.metric_id}.value`),
           unit: item.unit,
           ...(item.conditional_refs && item.conditional_refs.length > 0 ? { conditional_refs: [...item.conditional_refs] } : {}),
         })),
@@ -742,6 +743,9 @@ function buildCheckTool(
       const service = resolveService(ctx, fallback)
       const gate = isRecord(rawArgs) ? nonEmptyString(rawArgs.gate) ?? 'all' : 'all'
       const res = service.checkCase(runDir, gate)
+      const stateRes = readJsonObject(runDir, 'state.json')
+      const rawSim = stateRes.ok && isRecord(stateRes.value.simulation) ? stateRes.value.simulation : null
+      const methodId = rawSim && typeof rawSim.method === 'string' && rawSim.method.trim() ? rawSim.method.trim() : undefined
       const warning = !res.ok
         ? readGateStreakHint(breakerTracker, agentSessionIdOf(exec.agent), res.gate, res.errors)
         : null
@@ -759,7 +763,7 @@ function buildCheckTool(
             errors: [...part.errors],
           }))
           : [],
-        ...(!res.ok ? { hints: deriveGateHints(res.gate, res.errors, res.parts ?? []) } : {}),
+        ...(!res.ok ? { hints: deriveGateHints(res.gate, res.errors, res.parts ?? [], { methodId }) } : {}),
       }
     }),
   }

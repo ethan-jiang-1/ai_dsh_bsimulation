@@ -35,6 +35,7 @@ import {
   SOURCE_SENSITIVITY,
 } from './gates/sources.ts'
 import { POSTURE_VALUES } from './posture.ts'
+import { getNodeSimulationMethod, hasNodeSimulationMethod } from './methods/registry.ts'
 import { DECISION_OPTIONS } from '../shared/contracts.ts'
 
 /** Maximum repair hints returned by one `bizsim_check` invocation. */
@@ -247,8 +248,8 @@ const GATE_DEFAULTS: Readonly<Record<string, GateRepairHint>> = {
     command: './bin/bsim brief <run> --sync-facts',
   },
   scenario: {
-    file: 'scenarios/model.json',
-    section_or_key: 'scenarios[] / derived[] (or scenarios/timeseries.json)',
+    file: 'scenarios/<method-artifact>.json',
+    section_or_key: 'run `bsim methods --describe <id>` for required schema and formulas',
     command: './bin/bsim calc <run>',
   },
   final: {
@@ -326,7 +327,15 @@ function collectForGate(
   errors: readonly string[],
   out: GateRepairHint[],
   seen: Set<string>,
+  methodId?: string,
 ): void {
+  if (gateName === 'scenario' && methodId && hasNodeSimulationMethod(methodId)) {
+    for (const hint of getNodeSimulationMethod(methodId).gateHints(errors)) {
+      pushUnique(out, seen, hint)
+      if (out.length >= MAX_GATE_HINTS) return
+    }
+    return
+  }
   const rules = GATE_RULES[gateName] ?? []
   for (const err of errors) {
     for (const rule of rules) {
@@ -338,6 +347,11 @@ function collectForGate(
   if (fallback) pushUnique(out, seen, fallback)
 }
 
+/** Optional method context forwarded into {@link deriveGateHints}. */
+export interface DeriveGateHintsOptions {
+  readonly methodId?: string | undefined
+}
+
 /**
  * Derive up to `MAX_GATE_HINTS` (5) deduplicated repair coordinates from a
  * failed gate result using only exported owner constants.
@@ -346,13 +360,15 @@ export function deriveGateHints(
   gate: string,
   errors: readonly string[],
   parts: readonly NamedGateResult[] = [],
+  options: DeriveGateHintsOptions = {},
 ): GateRepairHint[] {
   const out: GateRepairHint[] = []
   const seen = new Set<string>()
+  const methodId = options.methodId
   const failingParts = parts.filter(part => !part.ok)
   if (failingParts.length > 0) {
     for (const part of failingParts) {
-      collectForGate(part.name, part.errors, out, seen)
+      collectForGate(part.name, part.errors, out, seen, methodId)
       if (out.length >= MAX_GATE_HINTS) return out
     }
     return out
@@ -360,7 +376,7 @@ export function deriveGateHints(
   if (errors.length === 0) return out
   const gateNames = gate.split(/[/,+]/).map(s => s.trim()).filter(Boolean)
   for (const name of gateNames) {
-    collectForGate(name, errors, out, seen)
+    collectForGate(name, errors, out, seen, methodId)
     if (out.length >= MAX_GATE_HINTS) return out
   }
   if (out.length === 0) {

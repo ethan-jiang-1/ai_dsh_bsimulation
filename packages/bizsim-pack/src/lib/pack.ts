@@ -5,7 +5,8 @@ import { briefBindingErrors, checkBrief } from './gates/brief.ts'
 import { caseFiles, finalFile, readJsonObject, type CaseFilesHandle } from './read.ts'
 import { GrammarError, RULE, parseDocument, unfencedText } from './document.ts'
 import { topHeaderValue } from './md.ts'
-import { readQuestionSafe } from './navigation.ts'
+import { listNodeSimulationMethods } from './methods/registry.ts'
+import { readQuestionSafe } from './run-question.ts'
 import { readPosture } from './posture.ts'
 import { effectiveStateSchemaVersion, languageOf, readState, type RunLanguage, type RunState } from './state-core.ts'
 import { errorMessageOf, isRecord } from './value.ts'
@@ -209,7 +210,7 @@ function loadPostureOutput(runDir: string): string | null {
   }
 }
 
-/** Detect whether a run contains deterministic model or timeseries calculation outputs. */
+/** Detect whether a run contains deterministic scenario calculation outputs from any registered method. */
 export function detectDeterministicCalc(
   runDir: string,
   brief: unknown,
@@ -219,26 +220,8 @@ export function detectDeterministicCalc(
   if (changes.length > 0 && changes.every(row => row.not_computed === true)) {
     return false
   }
-  const modelRes = readJsonObject(runDir, 'scenarios/model.json')
-  if (options.propagateEscaped !== false && modelRes.status === 'escaped') throw modelRes.error
-  if (modelRes.ok) {
-    const model = modelRes.value
-    if (typeof model.derived_not_applicable_reason === 'string' && model.derived_not_applicable_reason.trim() !== '') {
-      return false
-    }
-    const hasDerived = Array.isArray(model.derived) && model.derived.some(
-      row => isRecord(row) && typeof row.output === 'number' && Number.isFinite(row.output),
-    )
-    const hasScenario = Array.isArray(model.scenarios) && model.scenarios.some(
-      row => isRecord(row) && isRecord(row.outputs) && Object.values(row.outputs).some(v => typeof v === 'number' && Number.isFinite(v)),
-    )
-    if (hasDerived || hasScenario) return true
-  }
-  const tsRes = readJsonObject(runDir, 'scenarios/timeseries.json')
-  if (options.propagateEscaped !== false && tsRes.status === 'escaped') throw tsRes.error
-  if (tsRes.ok) {
-    const strategies = Array.isArray(tsRes.value.strategies) ? tsRes.value.strategies : []
-    return strategies.some(s => isRecord(s) && isRecord(s.computed) && Array.isArray(s.computed.series) && s.computed.series.length > 0)
+  for (const method of listNodeSimulationMethods()) {
+    if (method.hasComputedOutputs(runDir, options)) return true
   }
   return false
 }

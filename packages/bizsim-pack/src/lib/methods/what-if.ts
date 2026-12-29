@@ -24,12 +24,19 @@ import {
   type ComputeMetricResult,
 } from '../calc.ts'
 import { effectiveStateSchemaVersion, type RunState } from '../state-core.ts'
-import { isPlaceholderText } from '../document.ts'
+import { replaceSectionTable } from '../basis-render.ts'
+import { findSection, isPlaceholderText, normalizeLines, parseDocument, tableOf, type ParsedDocument } from '../document.ts'
 import type { GateCheckResult } from '../gates/read-state.ts'
 import { columnIndex, sectionContentLines, sectionTable } from '../md.ts'
-import { caseFiles, describeArtifactProblem, readJsonObject } from '../read.ts'
+import { caseFiles, describeArtifactProblem, describeReadFailure, readJsonObject } from '../read.ts'
 import { asText, errorMessageOf, isRecord } from '../value.ts'
 import { writeAtomic } from '../write.ts'
+import {
+  escapeMarkdownTableCell,
+  projectScenarioMatrixTable,
+  renderOutputsSummaryTable,
+  singleLineText,
+} from './method-kit.ts'
 import {
   checkScenarioMatrix,
   clipStudioText,
@@ -39,9 +46,13 @@ import {
   readSectionTableSafe,
 } from './studio-helpers.ts'
 import type {
+  MethodBriefScenarioLedger,
   MethodCalcMetricOutput,
   MethodCalcResult,
   MethodCalcScenarioOutput,
+  MethodGateRepairHint,
+  MethodIterationMetricSnap,
+  MethodMarkdownProjectionResult,
   NodeSimulationMethod,
   StudioDerivedMetric,
   StudioDriverSpec,
@@ -954,13 +965,400 @@ export function explainWhatIfRef(ref: string): string | null {
   return `${label}: ${ref}(${def.params.join(', ')}) -> ${def.unit} (decimals=${def.decimals})`
 }
 
+const WHAT_IF_FILE = 'scenarios/model.json'
+
+function formatWhatIfMetricMap(
+  outputs: Record<string, unknown>,
+  deltas: Record<string, unknown> | null,
+  unitsByMetric: ReadonlyMap<string, string>,
+  isBase: boolean,
+): string {
+  const parts: string[] = []
+  for (const [metricId, value] of Object.entries(outputs)) {
+    if (value === null) {
+      parts.push(`${metricId}=unrecoverable`)
+      continue
+    }
+    const unit = unitsByMetric.get(metricId)
+    const valText = unit ? `${asText(value)} ${unit}` : asText(value)
+    if (isBase || !deltas) {
+      parts.push(`${metricId}=${valText}`)
+      continue
+    }
+    const delta = deltas[metricId]
+    if (typeof delta === 'number' && Number.isFinite(delta)) {
+      const sign = delta > 0 ? '+' : ''
+      parts.push(`${metricId}=${valText} (delta ${sign}${delta})`)
+    } else {
+      parts.push(`${metricId}=${valText}`)
+    }
+  }
+  return parts.join('; ')
+}
+
+function whatIfScenarioOutputsById(model: Record<string, unknown>): Map<string, string> {
+  const out = new Map<string, string>()
+  const derived = Array.isArray(model.derived) ? model.derived : []
+  const unitsByMetric = new Map<string, string>()
+  for (const entry of derived) {
+    if (!isRecord(entry) || typeof entry.metric_id !== 'string') continue
+    if (typeof entry.unit === 'string' && entry.unit.trim() !== '') {
+      unitsByMetric.set(entry.metric_id.trim(), entry.unit.trim())
+    }
+  }
+  const scenarios = Array.isArray(model.scenarios) ? model.scenarios : []
+  for (const scenario of scenarios) {
+    if (!isRecord(scenario) || typeof scenario.id !== 'string' || scenario.id.trim() === '') continue
+    const id = scenario.id.trim()
+    if (typeof scenario.uncomputed_reason === 'string' && scenario.uncomputed_reason.trim() !== '' && !isRecord(scenario.outputs)) {
+      out.set(id, `uncomputed: ${scenario.uncomputed_reason.trim()}`)
+      continue
+    }
+    if (!isRecord(scenario.outputs)) continue
+    const isBase = id.toLowerCase() === 'base'
+    const deltas = isRecord(scenario.deltas) ? scenario.deltas : null
+    out.set(id, formatWhatIfMetricMap(scenario.outputs, deltas, unitsByMetric, isBase))
+  }
+  return out
+}
+
+function projectWhatIfDerivedTable(mdText: string, model: Record<string, unknown>): { text: string; count: number } {
+  const rawDerived = Array.isArray(model.derived) ? model.derived : []
+  const naReason = typeof model.derived_not_applicable_reason === 'string'
+    ? model.derived_not_applicable_reason.trim()
+    : ''
+  if (rawDerived.length === 0 && naReason !== '') {
+    const headerOnly = [
+      `| ${V6_DERIVED_COLUMNS.join(' | ')} |`,
+      `|${V6_DERIVED_COLUMNS.map(() => '---').join('|')}|`,
+    ]
+    const withHeader = replaceSectionTable(mdText, 'Derived Metrics', headerOnly, 'scenarios/SCENARIOS.md')
+    const hasDisclosure = sectionContentLines(withHeader, 'Derived Metrics').some(line => line.includes(naReason))
+    if (hasDisclosure) return { text: withHeader, count: 0 }
+    const docAfter = parseDocument(withHeader)
+    const sectionAfter = findSection(docAfter, 'Derived Metrics')
+    if (!sectionAfter) throw new Error('scenarios/SCENARIOS.md is missing ## Derived Metrics section')
+    const linesAfter = normalizeLines(withHeader)
+    let insertAt = sectionAfter.bodyEnd
+    while (insertAt > sectionAfter.bodyStart && (linesAfter[insertAt - 1] ?? '').trim() === '') insertAt -= 1
+    const nextLines = [
+      ...linesAfter.slice(0, insertAt),
+      '',
+      `Not applicable: ${naReason}`,
+      '',
+      ...linesAfter.slice(sectionAfter.bodyEnd),
+    ]
+    const joined = nextLines.join('\n')
+    return { text: joined.endsWith('\n') ? joined : `${joined}\n`, count: 0 }
+  }
+
+  const doc = parseDocument(mdText)
+  const section = findSection(doc, 'Derived Metrics')
+  if (!section) throw new Error('scenarios/SCENARIOS.md is missing ## Derived Metrics section')
+  const existing = tableOf(section)
+  const existingMeta = new Map<string, { formula: string; time_scope: string }>()
+  if (existing) {
+    const idIdx = existing.headers.indexOf('metric_id')
+    const formulaIdx = existing.headers.indexOf('formula')
+    const scopeIdx = existing.headers.indexOf('time_scope')
+    for (const cells of existing.data) {
+      const id = (idIdx >= 0 ? (cells[idIdx] ?? '') : '').trim()
+      if (!id) continue
+      existingMeta.set(id, {
+        formula: (formulaIdx >= 0 ? (cells[formulaIdx] ?? '') : '').trim(),
+        time_scope: (scopeIdx >= 0 ? (cells[scopeIdx] ?? '') : '').trim(),
+      })
+    }
+  }
+
+  const rows: string[] = []
+  for (const [index, entry] of rawDerived.entries()) {
+    if (!isRecord(entry)) throw new Error(`scenarios/model.json derived[${index}] must be an object`)
+    const metricId = typeof entry.metric_id === 'string' ? entry.metric_id.trim() : ''
+    if (!metricId) throw new Error(`scenarios/model.json derived[${index}] has no metric_id`)
+    const formulaRef = typeof entry.formula_ref === 'string' ? entry.formula_ref.trim() : ''
+    if (!formulaRef) throw new Error(`derived metric ${metricId} has no formula_ref`)
+    if (entry.output === undefined || entry.output === null || typeof entry.unit !== 'string' || entry.unit.trim() === '') {
+      throw new Error(`derived metric ${metricId} has no computed output/unit; run bsim calc first`)
+    }
+    const prev = existingMeta.get(metricId)
+    const formula = prev?.formula || (typeof entry.formula === 'string' && entry.formula.trim() !== '' ? entry.formula.trim() : formulaRef)
+    const timeScope = prev?.time_scope || (typeof entry.time_scope === 'string' && entry.time_scope.trim() !== '' ? entry.time_scope.trim() : 'model horizon')
+    const inputs = isRecord(entry.inputs)
+      ? Object.values(entry.inputs).filter((v): v is string => typeof v === 'string' && v.trim() !== '').join(', ')
+      : ''
+    const values: Record<string, string> = {
+      metric_id: metricId,
+      formula,
+      formula_ref: formulaRef,
+      input_basis_refs: inputs,
+      output: asText(entry.output),
+      unit: entry.unit.trim(),
+      time_scope: timeScope,
+    }
+    rows.push(`| ${V6_DERIVED_COLUMNS.map(col => escapeMarkdownTableCell(values[col] ?? '')).join(' | ')} |`)
+  }
+  const tableLines = [
+    `| ${V6_DERIVED_COLUMNS.join(' | ')} |`,
+    `|${V6_DERIVED_COLUMNS.map(() => '---').join('|')}|`,
+    ...rows,
+  ]
+  return { text: replaceSectionTable(mdText, 'Derived Metrics', tableLines, 'scenarios/SCENARIOS.md'), count: rows.length }
+}
+
+function preflightWhatIfMarkdown(doc: ParsedDocument): readonly string[] {
+  const errors: string[] = []
+  if (!findSection(doc, 'Derived Metrics')) {
+    errors.push('scenarios/SCENARIOS.md is missing ## Derived Metrics section')
+  }
+  const matrix = findSection(doc, 'Scenario Matrix')
+  const table = matrix ? tableOf(matrix) : null
+  if (table && (table.headers.indexOf('scenario') < 0 || table.headers.indexOf('outputs') < 0)) {
+    errors.push('scenarios/SCENARIOS.md ## Scenario Matrix needs scenario and outputs columns')
+  }
+  return errors
+}
+
+function projectWhatIfMarkdown(runDir: string, mdText: string): MethodMarkdownProjectionResult {
+  const modelRes = readJsonObject(runDir, WHAT_IF_FILE, { rejectSymlinks: true })
+  if (!modelRes.ok) {
+    return {
+      ok: false,
+      errors: [modelRes.status === 'absent' ? `missing ${WHAT_IF_FILE}` : `${WHAT_IF_FILE}: ${describeReadFailure(modelRes)}`],
+    }
+  }
+  const derivedRes = projectWhatIfDerivedTable(mdText, modelRes.value)
+  const matrixRes = projectScenarioMatrixTable(derivedRes.text, whatIfScenarioOutputsById(modelRes.value))
+  return {
+    ok: true,
+    text: matrixRes.text,
+    projectedDerived: derivedRes.count,
+    projectedScenarios: matrixRes.count,
+  }
+}
+
+function renderWhatIfSummaryTable(runDir: string): string | null {
+  const modelRes = readJsonObject(runDir, WHAT_IF_FILE, { rejectSymlinks: true })
+  if (!modelRes.ok) return null
+  const byId = whatIfScenarioOutputsById(modelRes.value)
+  if (byId.size > 0) return renderOutputsSummaryTable(byId)
+  const derived = Array.isArray(modelRes.value.derived) ? modelRes.value.derived : []
+  const computedBase = derived.filter(
+    (item): item is Record<string, unknown> => isRecord(item) && typeof item.metric_id === 'string' && item.output !== undefined,
+  )
+  if (computedBase.length === 0) return null
+  const baseText = computedBase
+    .map(item => `${asText(item.metric_id)}=${asText(item.output)}${typeof item.unit === 'string' && item.unit ? ` ${item.unit}` : ''}`)
+    .join('; ')
+  return renderOutputsSummaryTable(new Map([['base', baseText]]))
+}
+
+function loadWhatIfBriefLedger(
+  runDir: string,
+): { readonly ok: true; readonly ledger: MethodBriefScenarioLedger } | { readonly ok: false; readonly error: string } {
+  const res = readJsonObject(runDir, WHAT_IF_FILE)
+  if (!res.ok) return { ok: false, error: `${WHAT_IF_FILE} is ${res.status}: ${res.error.message}` }
+  const derived = Array.isArray(res.value.derived) ? res.value.derived : []
+  const computedFormulas = new Set<string>()
+  const derivedById = new Map<string, { formula_ref: string; output: number; unit: string }>()
+  const derivedByFormula = new Map<string, string[]>()
+  for (const entry of derived) {
+    if (!isRecord(entry)) continue
+    const metricId = asText(entry.metric_id).trim()
+    const formulaRef = asText(entry.formula_ref).trim()
+    const output = parseStrictNumeric(entry.output)
+    if (metricId && formulaRef && output !== null) {
+      computedFormulas.add(formulaRef)
+      derivedById.set(metricId, { formula_ref: formulaRef, output, unit: asText(entry.unit).trim() })
+      const list = derivedByFormula.get(formulaRef) ?? []
+      list.push(metricId)
+      derivedByFormula.set(formulaRef, list)
+    }
+  }
+  const scenariosById = new Map<string, { outputs: Record<string, unknown> | null; deltas: Record<string, unknown> | null }>()
+  for (const rawScen of Array.isArray(res.value.scenarios) ? res.value.scenarios : []) {
+    if (!isRecord(rawScen)) continue
+    const id = asText(rawScen.id).trim().toLowerCase()
+    if (!id) continue
+    scenariosById.set(id, {
+      outputs: isRecord(rawScen.outputs) ? rawScen.outputs : null,
+      deltas: isRecord(rawScen.deltas) ? rawScen.deltas : null,
+    })
+  }
+  const resolveExpected: MethodBriefScenarioLedger['resolveExpected'] = (row) => {
+    if (derived.length === 0) {
+      return { ok: false, error: 'no computed derived metrics exist; mark not_computed: true with a reason' }
+    }
+    let metricId = asText(row.metric_id).trim()
+    if (!metricId) {
+      const formulaRef = asText(row.formula_ref).trim()
+      const matches = formulaRef ? (derivedByFormula.get(formulaRef) ?? []) : []
+      if (matches.length === 1 && matches[0]) metricId = matches[0]
+    }
+    if (!metricId) return { ok: false, error: 'needs metric_id (or unique formula_ref) to cross-check computed effect' }
+    const found = derivedById.get(metricId)
+    if (!found) return { ok: false, error: `metric_id "${metricId}" was not computed in ${WHAT_IF_FILE}` }
+    const declaredFormula = asText(row.formula_ref).trim()
+    if (declaredFormula && declaredFormula !== found.formula_ref) {
+      return { ok: false, error: `formula_ref "${declaredFormula}" does not match ${metricId} (${found.formula_ref})` }
+    }
+    const kind = asText(row.effect_kind).trim()
+    const scenarioId = asText(row.scenario_id).trim().toLowerCase()
+    if (kind === 'delta') {
+      if (!scenarioId) return { ok: false, error: 'delta row needs scenario_id pointing to a computed scenario' }
+      const scen = scenariosById.get(scenarioId)
+      if (!scen || !scen.deltas) return { ok: false, error: `scenario "${scenarioId}" has no computed deltas` }
+      const expected = parseStrictNumeric(scen.deltas[metricId])
+      if (expected === null) return { ok: false, error: `scenario "${scenarioId}" delta for ${metricId} is not finite` }
+      return { ok: true, value: expected, unit: found.unit }
+    }
+    if (scenarioId && scenarioId !== 'base') {
+      const scen = scenariosById.get(scenarioId)
+      if (!scen || !scen.outputs) return { ok: false, error: `scenario "${scenarioId}" has no computed outputs` }
+      const expected = parseStrictNumeric(scen.outputs[metricId])
+      if (expected === null) return { ok: false, error: `scenario "${scenarioId}" output for ${metricId} is not finite` }
+      return { ok: true, value: expected, unit: found.unit }
+    }
+    return { ok: true, value: found.output, unit: found.unit }
+  }
+  return { ok: true, ledger: { computedFormulas, resolveExpected } }
+}
+
+function summarizeWhatIfForPanel(runDir: string): { text: string; errors: string[] } | null {
+  const modelRes = readJsonObject(runDir, WHAT_IF_FILE, { rejectSymlinks: true })
+  if (!modelRes.ok) return null
+  const scenarios = Array.isArray(modelRes.value.scenarios) ? modelRes.value.scenarios : []
+  const parts: string[] = []
+  for (const s of scenarios) {
+    if (!isRecord(s) || typeof s.id !== 'string' || s.id.trim() === '') continue
+    if (isRecord(s.outputs)) {
+      const kv = Object.entries(s.outputs).map(([k, v]) => `${k}=${v === null ? 'unrecoverable' : asText(v)}`).join(', ')
+      parts.push(kv ? `${s.id.trim()} (${kv})` : s.id.trim())
+    } else {
+      parts.push(s.id.trim())
+    }
+  }
+  if (parts.length > 0) return { text: parts.join('; '), errors: [] }
+  if (Array.isArray(modelRes.value.derived) && modelRes.value.derived.length > 0) {
+    const baseKv = modelRes.value.derived
+      .filter((d): d is Record<string, unknown> => isRecord(d) && typeof d.metric_id === 'string')
+      .map(d => `${d.metric_id as string}=${asText(d.output)} ${singleLineText(d.unit)}`.trim())
+    if (baseKv.length > 0) return { text: `base (${baseKv.join(', ')})`, errors: [] }
+  }
+  return null
+}
+
+function extractWhatIfIterationMetrics(runDir: string, iterPrefix: string | null): ReadonlyMap<string, MethodIterationMetricSnap> {
+  const rel = iterPrefix ? `${iterPrefix}/${WHAT_IF_FILE}` : WHAT_IF_FILE
+  const map = new Map<string, MethodIterationMetricSnap>()
+  const modelRes = readJsonObject(runDir, rel)
+  if (!modelRes.ok || !Array.isArray(modelRes.value.derived)) return map
+  for (const row of modelRes.value.derived) {
+    if (!isRecord(row)) continue
+    const id = typeof row.metric_id === 'string' ? row.metric_id : null
+    const val = typeof row.output === 'number' && Number.isFinite(row.output) ? row.output : null
+    if (id && val !== null) {
+      map.set(id, {
+        source: 'model',
+        unit: typeof row.unit === 'string' ? row.unit : null,
+        value: val,
+      })
+    }
+  }
+  return map
+}
+
+function hasWhatIfComputedOutputs(runDir: string, options: { readonly propagateEscaped?: boolean } = {}): boolean {
+  const modelRes = readJsonObject(runDir, WHAT_IF_FILE)
+  if (options.propagateEscaped !== false && modelRes.status === 'escaped') throw modelRes.error
+  if (!modelRes.ok) return false
+  const model = modelRes.value
+  if (typeof model.derived_not_applicable_reason === 'string' && model.derived_not_applicable_reason.trim() !== '') {
+    return false
+  }
+  const hasDerived = Array.isArray(model.derived) && model.derived.some(
+    row => isRecord(row) && typeof row.output === 'number' && Number.isFinite(row.output),
+  )
+  const hasScenario = Array.isArray(model.scenarios) && model.scenarios.some(
+    row => isRecord(row) && isRecord(row.outputs) && Object.values(row.outputs).some(v => typeof v === 'number' && Number.isFinite(v)),
+  )
+  return hasDerived || hasScenario
+}
+
+function referencedWhatIfBasisIds(runDir: string): ReadonlySet<string> {
+  const refs = new Set<string>()
+  const modelRes = readJsonObject(runDir, WHAT_IF_FILE)
+  if (!modelRes.ok) return refs
+  if (Array.isArray(modelRes.value.derived)) {
+    for (const entry of modelRes.value.derived) {
+      if (!isRecord(entry) || !isRecord(entry.inputs)) continue
+      for (const val of Object.values(entry.inputs)) {
+        if (typeof val === 'string' && val.trim()) refs.add(val.trim())
+      }
+    }
+  }
+  if (Array.isArray(modelRes.value.scenarios)) {
+    for (const scen of modelRes.value.scenarios) {
+      if (!isRecord(scen) || !isRecord(scen.overrides)) continue
+      for (const key of Object.keys(scen.overrides)) {
+        if (key.trim()) refs.add(key.trim())
+      }
+    }
+  }
+  return refs
+}
+
+function whatIfGateHints(_errors: readonly string[]): readonly MethodGateRepairHint[] {
+  return [{
+    file: WHAT_IF_FILE,
+    section_or_key: 'derived[] / scenarios[] / drivers[]',
+    allowed_values: Object.keys(SHARED_FORMULAS).sort(),
+    command: './bin/bsim calc <run> --project',
+  }]
+}
+
+function whatIfMinimalExample(): Readonly<Record<string, unknown>> {
+  return {
+    derived: [
+      {
+        metric_id: 'breakeven_daily_cups',
+        formula_ref: 'calc.breakeven_daily_units.v1',
+        inputs: {
+          monthly_fixed_cost: 'B-01',
+          unit_price: 'B-02',
+          operating_days: 'B-03',
+          gross_margin: 'B-04',
+        },
+        unit: 'units/day',
+        time_scope: 'steady-state monthly',
+      },
+    ],
+    scenarios: [
+      { id: 'base' },
+      { id: 'downside', overrides: { 'B-02': 22 } },
+    ],
+  }
+}
+
 /** Registered Node-side implementation for the `what-if` simulation method. */
 export const WHAT_IF_NODE_METHOD: NodeSimulationMethod = {
   id: DEFAULT_SIMULATION_METHOD,
   version: DEFAULT_SIMULATION_METHOD_VERSION,
-  requiredScenarioFiles: ['scenarios/SCENARIOS.md', 'scenarios/model.json'],
+  artifactFile: WHAT_IF_FILE,
+  schemaTag: 'what-if/1',
+  requiredScenarioFiles: ['scenarios/SCENARIOS.md', WHAT_IF_FILE],
   runCalc: runWhatIfCalc,
   checkScenario: checkWhatIfScenario,
   buildStudioModel: buildWhatIfStudioModel,
   explain: explainWhatIfRef,
+  preflightMarkdownProjection: preflightWhatIfMarkdown,
+  projectScenarioMarkdown: projectWhatIfMarkdown,
+  renderSummaryTable: renderWhatIfSummaryTable,
+  loadBriefScenarioLedger: loadWhatIfBriefLedger,
+  summarizeForPanel: summarizeWhatIfForPanel,
+  extractIterationMetrics: extractWhatIfIterationMetrics,
+  hasComputedOutputs: hasWhatIfComputedOutputs,
+  referencedBasisIds: referencedWhatIfBasisIds,
+  gateHints: whatIfGateHints,
+  minimalExampleJson: whatIfMinimalExample,
 }

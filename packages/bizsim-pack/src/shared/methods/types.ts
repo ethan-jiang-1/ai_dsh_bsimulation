@@ -37,3 +37,22 @@ export interface SharedSimulationMethod {
   /** Repo-relative path to the Node host/CLI engine module. */
   readonly hostEnginePath: string
 }
+
+/** Lightweight isomorphic discovery manifest parsed from `<id>/ENGINE.md` frontmatter. */
+export interface SimulationMethodManifest {
+  readonly id: string
+  readonly version: number
+  readonly skill_name: string
+  readonly status: 'core' | 'experimental'
+  readonly title_zh: string
+  readonly title_en: string
+  readonly boss_question_zh: string
+  readonly boss_question_en: string
+  readonly artifact_file: string
+  readonly schema_tag: string
+  readonly specimen_id: string | null
+  readonly use_when: readonly string[]
+  readonly avoid_when: readonly string[]
+  readonly required_anchors: readonly string[]
+  readonly key_formulas: readonly string[]
+}

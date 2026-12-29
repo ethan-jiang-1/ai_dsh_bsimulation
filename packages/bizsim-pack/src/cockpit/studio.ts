@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { panelVerdictClass } from '../lib/gates/panel.ts'
 import { computeIterationDiff } from '../lib/iteration-diff.ts'
-import { getNodeSimulationMethod } from '../lib/methods/registry.ts'
+import { getNodeSimulationMethod, listNodeSimulationMethods } from '../lib/methods/registry.ts'
 import { clipStudioText as clip, readSectionTableSafe } from '../lib/methods/studio-helpers.ts'
 import { POSTURE_FIELDS, POSTURE_VALUES, readPosture } from '../lib/posture.ts'
 import { type ChildSubagentSummary } from '../lib/session-log.ts'
@@ -217,23 +217,8 @@ function basisTableMeta(runDir: string, errors: string[]): Map<string, BasisMdMe
 
 function referencedBasisIdsOf(runDir: string): Set<string> {
   const refs = new Set<string>()
-  const modelRes = readJsonObject(runDir, 'scenarios/model.json')
-  if (!modelRes.ok) return refs
-  if (Array.isArray(modelRes.value.derived)) {
-    for (const entry of modelRes.value.derived) {
-      if (!isRecord(entry) || !isRecord(entry.inputs)) continue
-      for (const val of Object.values(entry.inputs)) {
-        if (typeof val === 'string' && val.trim()) refs.add(val.trim())
-      }
-    }
-  }
-  if (Array.isArray(modelRes.value.scenarios)) {
-    for (const scen of modelRes.value.scenarios) {
-      if (!isRecord(scen) || !isRecord(scen.overrides)) continue
-      for (const key of Object.keys(scen.overrides)) {
-        if (key.trim()) refs.add(key.trim())
-      }
-    }
+  for (const method of listNodeSimulationMethods()) {
+    for (const id of method.referencedBasisIds(runDir)) refs.add(id)
   }
   return refs
 }

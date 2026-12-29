@@ -905,6 +905,38 @@ export const MUTANTS: MutantSpec[] = [
     to: "        blocks.set(id, { reason: '' })",
     suite: 'tests/contracts/dsh-whole-client-decision.vitest.ts',
   },
+  {
+    id: 'M90',
+    name: 'method-set skips post-basis_authorize approval lock',
+    file: 'packages/bizsim-pack/src/lib/method-set.ts',
+    from: '  const auth = checkAuthorize(runDir)\n  if (auth.ok) {',
+    to: '  const auth = checkAuthorize(runDir)\n  if (false && auth.ok) {',
+    suite: 'tests/lib/method/primitives-and-method-set.spec.ts',
+  },
+  {
+    id: 'M91',
+    name: 'funnel-cohort ignores return_rate when computing net new orders',
+    file: 'packages/bizsim-pack/src/shared/methods/funnel-cohort.ts',
+    from: '      const netOrders = grossOrders * (1 - ch.returnRate)',
+    to: '      const netOrders = grossOrders',
+    suite: 'tests/lib/method/funnel-cohort.spec.ts',
+  },
+  {
+    id: 'M92',
+    name: 'inventory-working-capital skips MOQ order multiple guard',
+    file: 'packages/bizsim-pack/src/shared/methods/inventory-working-capital.ts',
+    from: '  if (\n    orderUnits < params.moqUnits\n    || (orderUnits - params.moqUnits) % params.orderMultipleUnits !== 0\n  ) {',
+    to: '  if (false && (orderUnits < params.moqUnits || (orderUnits - params.moqUnits) % params.orderMultipleUnits !== 0)) {',
+    suite: 'tests/lib/method/inventory-working-capital.spec.ts',
+  },
+  {
+    id: 'M93',
+    name: 'pricing-channel-mix allows over-migration below zero units',
+    file: 'packages/bizsim-pack/src/shared/methods/pricing-channel-mix.ts',
+    from: '    if (outUnits > available + EPS) {',
+    to: '    if (false && outUnits > available + EPS) {',
+    suite: 'tests/lib/method/pricing-channel-mix.spec.ts',
+  },
 ]
 
 function git(args: readonly string[], cwd: string = ROOT): SpawnSyncReturns<string> {

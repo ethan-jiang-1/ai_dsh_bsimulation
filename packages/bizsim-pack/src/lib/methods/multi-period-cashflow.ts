@@ -26,8 +26,18 @@ import { eligibleBasisForCalc } from '../calc.ts'
 import type { GateCheckResult } from '../gates/read-state.ts'
 import { caseFiles, describeArtifactProblem, readJsonObject } from '../read.ts'
 import { effectiveStateSchemaVersion, type RunState } from '../state-core.ts'
-import { errorMessageOf, isRecord } from '../value.ts'
+import { asText, errorMessageOf, isRecord } from '../value.ts'
 import { writeAtomic } from '../write.ts'
+import {
+  buildStrategyBriefLedger,
+  extractStrategyIterationMetrics,
+  hasComputedStrategyArtifact,
+  preflightStrategyMatrix,
+  projectStrategyArtifactMarkdown,
+  readReferencedBasisIds,
+  renderOutputsSummaryTable,
+  singleLineText,
+} from './method-kit.ts'
 import {
   checkScenarioMatrix,
   clipStudioText,
@@ -36,6 +46,7 @@ import {
 import type {
   MethodCalcMetricOutput,
   MethodCalcResult,
+  MethodGateRepairHint,
   NodeSimulationMethod,
 } from './types.ts'
 
@@ -631,13 +642,151 @@ export function explainCashflowRef(ref: string): string | null {
   return label ? `${label}: ${ref} — ${detail}` : `${ref}: ${detail}`
 }
 
+const REQUIRED_CASHFLOW_SUMMARY_NUMBERS = [
+  'min_cash',
+  'cash_trough_period',
+  'peak_funding_need',
+  'ending_cash',
+  'tco_total',
+] as const
+
+const CF_FORMULA_TO_SUMMARY_KEY: Readonly<Record<string, string>> = {
+  'cf.min_cash.v1': 'min_cash',
+  'cf.cash_trough_period.v1': 'cash_trough_period',
+  'cf.peak_funding_need.v1': 'peak_funding_need',
+  'cf.payback_period.v1': 'payback_period',
+  'cf.cumulative_net_cash.v1': 'cumulative_net_cash',
+  'cf.ending_cash.v1': 'ending_cash',
+  'cf.tco_total.v1': 'tco_total',
+}
+
+function assertFiniteCfNumber(strategyId: string, summary: Record<string, unknown>, key: string): number {
+  const value = summary[key]
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error(`strategy ${strategyId} computed.summary.${key} must be a finite number`)
+  }
+  return value
+}
+
+function cashflowOutputsById(ts: Record<string, unknown>): Map<string, string> {
+  const out = new Map<string, string>()
+  const currency = typeof ts.currency === 'string' ? ts.currency.trim() : ''
+  const periodUnit = typeof ts.period_unit === 'string' ? ts.period_unit.trim() : ''
+  const strategies = Array.isArray(ts.strategies) ? ts.strategies : []
+  for (const strategy of strategies) {
+    if (!isRecord(strategy) || typeof strategy.id !== 'string' || strategy.id.trim() === '') continue
+    const id = strategy.id.trim()
+    const summary = isRecord(strategy.computed) && isRecord(strategy.computed.summary) ? strategy.computed.summary : null
+    if (!summary) continue
+    for (const key of REQUIRED_CASHFLOW_SUMMARY_NUMBERS) assertFiniteCfNumber(id, summary, key)
+    const parts = [
+      `min_cash=${asText(summary.min_cash)} ${currency}`,
+      `trough_period=${asText(summary.cash_trough_period)} ${periodUnit}`,
+      `peak_funding=${asText(summary.peak_funding_need)} ${currency}`,
+      `ending_cash=${asText(summary.ending_cash)} ${currency}`,
+      `tco=${asText(summary.tco_total)} ${currency}`,
+    ]
+    if (summary.cumulative_net_cash !== undefined) {
+      parts.push(`cumulative_net_cash=${assertFiniteCfNumber(id, summary, 'cumulative_net_cash')} ${currency}`)
+    }
+    if (summary.payback_period !== null && summary.payback_period !== undefined) {
+      parts.push(`payback_period=${assertFiniteCfNumber(id, summary, 'payback_period')} ${periodUnit}`)
+    } else if (typeof summary.payback_kind === 'string' && summary.payback_kind.trim() !== '') {
+      parts.push(`payback=${summary.payback_kind.trim()}`)
+    } else {
+      parts.push('payback=unrecovered')
+    }
+    out.set(id, parts.join('; '))
+  }
+  return out
+}
+
+function summarizeCashflowForPanel(runDir: string): { text: string; errors: string[] } | null {
+  const tsRes = readJsonObject(runDir, CASHFLOW_FILE, { rejectSymlinks: true })
+  if (!tsRes.ok || !Array.isArray(tsRes.value.strategies) || tsRes.value.strategies.length === 0) return null
+  const currency = singleLineText(tsRes.value.currency)
+  const parts: string[] = []
+  for (const s of tsRes.value.strategies) {
+    if (!isRecord(s) || typeof s.id !== 'string' || s.id.trim() === '') continue
+    const summary = isRecord(s.computed) && isRecord(s.computed.summary) ? s.computed.summary : null
+    if (summary) {
+      parts.push(`${s.id.trim()} (min_cash=${asText(summary.min_cash)} ${currency}, ending_cash=${asText(summary.ending_cash)} ${currency})`)
+    } else {
+      parts.push(s.id.trim())
+    }
+  }
+  return parts.length > 0 ? { text: parts.join('; '), errors: [] } : null
+}
+
+function cashflowGateHints(_errors: readonly string[]): readonly MethodGateRepairHint[] {
+  return [{
+    file: CASHFLOW_FILE,
+    section_or_key: 'schema ("bizsim-timeseries/1") / currency / period_unit / opening_cash_basis_ref / strategies[]',
+    allowed_values: Object.keys(CF_FORMULA_TO_SUMMARY_KEY),
+    command: './bin/bsim calc <run> --project',
+  }]
+}
+
+function cashflowMinimalExample(): Readonly<Record<string, unknown>> {
+  return {
+    schema: CASHFLOW_SCHEMA,
+    currency: 'CNY',
+    period_unit: 'month',
+    horizon_periods: 3,
+    opening_cash_basis_ref: 'B-01',
+    strategies: [
+      {
+        id: 'base',
+        label: 'Baseline rollout',
+        periods: [
+          { t: 1, revenue: 120000, gross_margin: 0.6, fixed_opex: 80000, capex: 50000 },
+          { t: 2, revenue: 150000, gross_margin: 0.6, fixed_opex: 80000 },
+          { t: 3, revenue: 180000, gross_margin: 0.6, fixed_opex: 80000 },
+        ],
+      },
+    ],
+  }
+}
+
 /** Registered Node-side implementation for `multi-period-cashflow` v1. */
 export const MULTI_PERIOD_CASHFLOW_NODE_METHOD: NodeSimulationMethod = {
   id: MULTI_PERIOD_CASHFLOW_METHOD_ID,
   version: MULTI_PERIOD_CASHFLOW_METHOD_VERSION,
+  artifactFile: CASHFLOW_FILE,
+  schemaTag: CASHFLOW_SCHEMA,
   requiredScenarioFiles: ['scenarios/SCENARIOS.md', CASHFLOW_FILE],
+  compassHint: ` (model in \`${CASHFLOW_FILE}\` via \`${MULTI_PERIOD_CASHFLOW_METHOD_ID}\`)`,
   runCalc: runCashflowCalc,
   checkScenario: checkCashflowScenario,
   buildStudioModel: buildCashflowStudioModel,
   explain: explainCashflowRef,
+  preflightMarkdownProjection: preflightStrategyMatrix,
+  projectScenarioMarkdown: (runDir, mdText) =>
+    projectStrategyArtifactMarkdown(runDir, CASHFLOW_FILE, mdText, cashflowOutputsById),
+  renderSummaryTable: (runDir) => {
+    const res = readJsonObject(runDir, CASHFLOW_FILE, { rejectSymlinks: true })
+    return res.ok ? renderOutputsSummaryTable(cashflowOutputsById(res.value)) : null
+  },
+  loadBriefScenarioLedger: runDir => buildStrategyBriefLedger({
+    runDir,
+    artifactFile: CASHFLOW_FILE,
+    formulaToSummaryKey: CF_FORMULA_TO_SUMMARY_KEY,
+    unitForKey: (doc, key) =>
+      key === 'cash_trough_period' || key === 'payback_period'
+        ? asText(doc.period_unit).trim()
+        : asText(doc.currency).trim(),
+    defaultFormulaForKind: kind => (kind === 'ending_cash' ? 'cf.ending_cash.v1' : ''),
+  }),
+  summarizeForPanel: summarizeCashflowForPanel,
+  extractIterationMetrics: (runDir, iterPrefix) => extractStrategyIterationMetrics({
+    runDir,
+    iterPrefix,
+    artifactFile: CASHFLOW_FILE,
+    sourceTag: 'timeseries',
+    unitForKey: doc => (typeof doc.currency === 'string' ? doc.currency : null),
+  }),
+  hasComputedOutputs: (runDir, options) => hasComputedStrategyArtifact(runDir, CASHFLOW_FILE, options),
+  referencedBasisIds: runDir => readReferencedBasisIds(runDir, CASHFLOW_FILE),
+  gateHints: cashflowGateHints,
+  minimalExampleJson: cashflowMinimalExample,
 }

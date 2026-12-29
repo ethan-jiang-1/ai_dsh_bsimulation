@@ -3,6 +3,14 @@
  * Shared across `src/lib/calc` (host/CLI) and `src/client/` (What-If lab). Zero `node:*` imports.
  */
 
+import {
+  EXTENDED_COUNT_DENOMINATOR_RE,
+  UNIT_CURRENCY_PATTERNS,
+  UNIT_SCALE_PATTERNS,
+} from './methods/primitives.ts'
+
+export { UNIT_CURRENCY_PATTERNS, UNIT_SCALE_PATTERNS }
+
 export interface FormulaDefinition {
   readonly params: readonly string[]
   readonly unit: string
@@ -264,41 +272,6 @@ export const DRIVER_DOMAIN_RULES: Readonly<Record<string, DriverDomainRule>> = {
   'calc.target_payback_daily_units.v1:gross_margin': { min: 0, max: 1, strictPositive: true },
 }
 
-const COMPACT_CURRENCY_PREFIX = '(?:(?<![A-Za-z])|(?<=(?:^|[\\s0-9$€£¥])[kKmMB]))'
-const COMPACT_CURRENCY_SUFFIX = '(?![A-Za-z])'
-
-export const UNIT_CURRENCY_PATTERNS: readonly (readonly [string, RegExp])[] = [
-  ['EUR', new RegExp(`${COMPACT_CURRENCY_PREFIX}EUR${COMPACT_CURRENCY_SUFFIX}|€|欧元`, 'i')],
-  ['JPY', new RegExp(`${COMPACT_CURRENCY_PREFIX}JPY${COMPACT_CURRENCY_SUFFIX}|日元`, 'i')],
-  ['USD', new RegExp(`${COMPACT_CURRENCY_PREFIX}USD${COMPACT_CURRENCY_SUFFIX}|\\$|美元`, 'i')],
-  ['GBP', new RegExp(`${COMPACT_CURRENCY_PREFIX}GBP${COMPACT_CURRENCY_SUFFIX}|£|英镑`, 'i')],
-  ['HKD', new RegExp(`${COMPACT_CURRENCY_PREFIX}HKD${COMPACT_CURRENCY_SUFFIX}|港币|港元`, 'i')],
-  ['SGD', new RegExp(`${COMPACT_CURRENCY_PREFIX}SGD${COMPACT_CURRENCY_SUFFIX}|新元`, 'i')],
-  ['CHF', new RegExp(`${COMPACT_CURRENCY_PREFIX}CHF${COMPACT_CURRENCY_SUFFIX}`, 'i')],
-  ['CNY', new RegExp(`${COMPACT_CURRENCY_PREFIX}(?:CNY|RMB)${COMPACT_CURRENCY_SUFFIX}|人民币|(?<![美欧日港英加澳新韩台亚大坡兰国湾])元`, 'i')],
-]
-
-const MILLION_UNIT_RE = new RegExp(
-  '(?:^|[\\s0-9$€£¥])(?:M|m(?=\\s*(?:EUR|USD|CNY|RMB|JPY|GBP|HKD|SGD|CHF|\\$|€|¥)))'
-  + '(?=$|[\\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD|SGD|CHF)|\\b(?:[mM][nN]|[mM]illion)\\b|百万',
-)
-const BILLION_UNIT_RE =
-  /(?:^|[\s0-9$€£¥])B(?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD|SGD|CHF)|\b(?:[bB][nN]|[bB]illion)\b|十亿/
-const THOUSAND_UNIT_RE =
-  /(?:^|[\s0-9$€£¥])[kK](?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD|SGD|CHF)|\b(?:[tT]housand)\b|千/
-
-export const UNIT_SCALE_PATTERNS: readonly (readonly [string, RegExp])[] = [
-  ['qianyi', /千亿/],
-  ['baiyi', /百亿/],
-  ['B', BILLION_UNIT_RE],
-  ['yi', /亿/],
-  ['qianwan', /千万/],
-  ['M', MILLION_UNIT_RE],
-  ['shiwan', /十万/],
-  ['wan', /万/],
-  ['K', THOUSAND_UNIT_RE],
-]
-
 export const UNIT_MONEY_PIN: Readonly<Record<string, readonly [string, string]>> = {
   'calc.human_efficiency.v1': ['revenue', 'CNY'],
   'calc.revenue.v1': ['arpu', 'EUR'],
@@ -374,8 +347,7 @@ export function unitVocabularyError(raw: unknown): string | null {
     const denomLower = denom.toLowerCase()
     const validPeriod = /^(?:years?|yr|yrs|yearly|annual|annually|quarters?|qtr|qtrs|quarterly|weeks?|wk|wks|weekly)$/i.test(denomLower)
       || /^(?:days?|d|daily|months?|mo|mos|monthly|年|季|周|日|天|月)$/i.test(denomLower)
-    const validCount = /^(?:person|persons|people|head|heads|fte|customer|customers|user|users|seat|seats)$/i.test(denomLower)
-      || /^(?:account|accounts|unit|units|cup|cups|order|orders|tx|txn|transactions?|人|户|单|件|个|杯|名|位)$/i.test(denomLower)
+    const validCount = EXTENDED_COUNT_DENOMINATOR_RE.test(denomLower)
     if (!validPeriod && !validCount) {
       return `unit "${text}" has invalid denominator "${denom}"`
     }

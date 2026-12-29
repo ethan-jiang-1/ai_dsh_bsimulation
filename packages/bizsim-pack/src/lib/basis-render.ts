@@ -53,7 +53,8 @@ export type BasisProjectionPreviewResult =
   | { readonly ok: true; readonly count: number; readonly table: string }
   | { readonly ok: false; readonly errors: readonly string[] }
 
-function escapeMarkdownCell(raw: unknown): string {
+/** Escape one Markdown table cell value onto a single safe line. */
+export function escapeMarkdownCell(raw: unknown): string {
   const text = raw === null || raw === undefined ? '' : asText(raw)
   return text
     .replace(/\r\n|\r|\n/g, ' ')

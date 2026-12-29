@@ -3,9 +3,9 @@ import { requireDir, validateFlags, type CliCommand } from '../args.ts'
 import { GATES, runGate } from '../../../src/lib/check.ts'
 import { deriveGateHints, formatGateHint } from '../../../src/lib/gate-hints.ts'
 import { appendCheckLog } from '../../../src/lib/ledger.ts'
-import { caseFiles } from '../../../src/lib/read.ts'
+import { caseFiles, readJsonObject } from '../../../src/lib/read.ts'
 import { withGuardedCaseLock, withLock } from '../../../src/lib/state.ts'
-import { errorMessageOf } from '../../../src/lib/value.ts'
+import { errorMessageOf, isRecord } from '../../../src/lib/value.ts'
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts'
 import { BIZSIM_ERROR_CODES } from '../../../src/shared/contracts.ts'
 
@@ -72,6 +72,9 @@ export const check = {
       }
       return 0
     }
+    const stateRes = readJsonObject(runDir, 'state.json')
+    const rawSim = stateRes.ok && isRecord(stateRes.value.simulation) ? stateRes.value.simulation : null
+    const methodId = rawSim && typeof rawSim.method === 'string' && rawSim.method.trim() ? rawSim.method.trim() : undefined
     if (asJson) {
       process.stdout.write(`${JSON.stringify({
         gate: result.gate,
@@ -81,12 +84,12 @@ export const check = {
         note: result.note ?? null,
         digest: result.digest ?? null,
         parts,
-        hints: deriveGateHints(result.gate, result.errors, result.parts ?? []),
+        hints: deriveGateHints(result.gate, result.errors, result.parts ?? [], { methodId }),
       }, null, 2)}\n`)
     } else {
       process.stdout.write(`FAIL ${gate}\n`)
       for (const error of result.errors) process.stdout.write(`  - ${error}\n`)
-      const hints = deriveGateHints(result.gate, result.errors, result.parts ?? [])
+      const hints = deriveGateHints(result.gate, result.errors, result.parts ?? [], { methodId })
       if (hints.length > 0) {
         process.stdout.write('  hints:\n')
         for (const hint of hints) process.stdout.write(`  - ${formatGateHint(hint)}\n`)

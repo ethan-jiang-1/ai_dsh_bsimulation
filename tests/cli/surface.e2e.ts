@@ -69,7 +69,7 @@ function simulatedStressRun() {
 test('help lists every command', () => {
   const { status, stdout } = bsim(['--help'])
   assert.equal(status, 0)
-  for (const name of ['init', 'status', 'check', 'brief', 'diff', 'advance', 'decide', 'session', 'feedback', 'journal', 'trace', 'publish']) {
+  for (const name of ['init', 'status', 'check', 'brief', 'diff', 'method', 'methods', 'advance', 'decide', 'session', 'feedback', 'journal', 'trace', 'publish']) {
     assert.match(stdout, new RegExp(`bsim ${name} `))
   }
   assert.match(stdout, /bsim setup \[--home <dir>\]/)
