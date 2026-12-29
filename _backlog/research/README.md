@@ -91,7 +91,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-29-what-and-eval-round4-bug-engine-remediation/](2026-12-29-what-and-eval-round4-bug-engine-remediation/README.md) | 在前三轮之后，1,195 个历史 Bug 暴露出的硬功夫、流程、下笔改码思路与智能体质量思路的深层结构性生成器是什么？如何中肯取舍既有二轮评估交接建议，并制定可证伪、不重复前三轮的根本改观蓝图？ | 用户委托（2026-12-29，第四轮剥洋葱与根本改观规划） | [活文档](2026-12-29-what-and-eval-round4-bug-engine-remediation/what-and-eval-round4-bug-engine-remediation.md)、[证据](2026-12-29-what-and-eval-round4-bug-engine-remediation/2026-12-29-bug-engine-forensics.md) |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 

@@ -73,6 +73,7 @@
 | [2026-12-29-openspec-gate-ceremony-trim](2026-12-29-openspec-gate-ceremony-trim/proposal.md) | 2026-12-29 | — | 0 | 0 | 0 | `checks/gates/openspec.ts` (2,057 LOC) and `tests/checks/gates/openspec-flow.test.ts` (1,834 LOC) total 3,891 LOC—nearly 1.5x the entire `openspec/sp… | — |
 | [2026-12-29-public-seam-cli](2026-12-29-public-seam-cli/proposal.md) | 2026-12-29 | artifacts/basis, run/gates | 1 | 2 | 0 | 第一张卡 `round3-unanswered-ask` 之后，W2 残余失败里还剩一组「Lead 的公开 seam 不回答 WHAT」的真实根因：`bsim check` 默认文本输出只打 `FAIL` + errors，不调 `deriveGateHints()`（`scripts/bsim/… | — |
 | [2026-12-29-public-seam-skills](2026-12-29-public-seam-skills/proposal.md) | 2026-12-29 | — | 0 | 0 | 0 | `public-seam-cli` 修了 CLI/gate 回执与 `## Sources` 投影；case 可见的 skill 载体仍有四处不回答 WHAT：`intake/SKILL.md:51` 字面点名 `human/ANSWERS.json`（h0 T1 被引去读答案 → oracle-… | — |
+| [2026-12-29-test-debt-real-subtraction](2026-12-29-test-debt-real-subtraction/proposal.md) | 2026-12-29 | — | 0 | 0 | 0 | After Round 4 Track 1–2 retired 3 of the 31 allowlisted `roundN-*` wave tests, 28 legacy `roundN-*` files remain frozen in `checks/gates/hygiene.ts`,… | — |
 | [2026-12-29-zero-dep-boundary-decode-codec](2026-12-29-zero-dep-boundary-decode-codec/proposal.md) | 2026-12-29 | — | 0 | 0 | 0 | Git fix-churn forensics falsified the hypothesis that file length drives bug rate (`600–999 LOC` had the lowest rate at `11.61 fix/KLOC`). The real n… | — |
 
 ## Sealed epochs

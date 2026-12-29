@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
 type: Task
+review: agent
+reviewed: 2026-12-29
+reviewer: subagent:c125de20-e1ea-432d-b02c-c005316f77e3+9ed63bf6-0156-4cc0-9338-bc1bc5ab7fc5
+review_note: AC1: openspec/changes/archive/2026-12-29-openspec-gate-ceremony-trim/design.md + checks/gates/openspec.ts (-537 LOC); AC2: checks/gates/hygiene.ts (ROUND_TEST_ALLOWLIST 31->11, -64.5%) + 17 retired roundN suites; AC3: 6 padding suites deleted after public-seam migration (tests/ net -4,768 LOC, baseline-guard PASS); AC4: docs/engineering/dev-loop.md (T-028 periodic subtraction cadence); AC5: pnpm verify:closeout (32/32 + 377/377, 3,728/3,728) + pnpm test:mutants (89/89 killed, 0 survived, zero baseline loosening) + dual-axis subagent reviews APPROVED
 ---
 
 # Issue: Round 4 Track 4：openspec.ts 纯表演校验减法与 roundN/凑数测试实质退役
@@ -62,5 +66,5 @@ type: Task
 
 ## 落地关联
 
-- change: `openspec-gate-ceremony-trim` (proposed)
-- change: `test-debt-real-subtraction` (proposed)
+- change: `openspec-gate-ceremony-trim` (archived 2026-12-29)
+- change: `test-debt-real-subtraction` (archived 2026-12-29)
