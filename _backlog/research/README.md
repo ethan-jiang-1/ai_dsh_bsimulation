@@ -91,7 +91,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-29-what-and-eval-round4-shadow-parser/](2026-12-29-what-and-eval-round4-shadow-parser/README.md) | 前三轮修好评测与公开 seam 之后，为什么 handwritten-yaml-rewrite 在第三轮以 input-space-matrix 升格后仍在 2026-12-25 同一天复发 6 张 bug？第 4 层根因是不是：升格只增大输入矩阵、却保留了一个影子 YAML 规范；把 checks/gates/pack.ts 的手写 YAML 扫描器换成宿主同款 yaml 解析器（single owner），能否让这类缺陷不再可能？ | 用户委托（2026-12-29，第四轮剥洋葱） | [活文档](2026-12-29-what-and-eval-round4-shadow-parser/what-and-eval-round4-shadow-parser.md)、[证据](2026-12-29-what-and-eval-round4-shadow-parser/2026-12-29-shadow-parser-evidence.md) |
 | [2026-12-29-what-and-eval-round4-bug-engine-remediation/](2026-12-29-what-and-eval-round4-bug-engine-remediation/README.md) | 在前三轮之后，1,195 个历史 Bug 暴露出的硬功夫、流程、下笔改码思路与智能体质量思路的深层结构性生成器是什么？如何中肯取舍既有二轮评估交接建议，并制定可证伪、不重复前三轮的根本改观蓝图？ | 用户委托（2026-12-29，第四轮剥洋葱与根本改观规划） | [活文档](2026-12-29-what-and-eval-round4-bug-engine-remediation/what-and-eval-round4-bug-engine-remediation.md)、[证据](2026-12-29-what-and-eval-round4-bug-engine-remediation/2026-12-29-bug-engine-forensics.md) |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。

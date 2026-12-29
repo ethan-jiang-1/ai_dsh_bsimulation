@@ -2,7 +2,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { parseDocument } from 'yaml'
 import { collectVendorExperimentalPackages, errorMessage, errorStderrOrMessage, exists, rangeIncludesVersion, spawnCommandAsync, toRootPackageName } from './lib.ts'
 import { readPlatformModules } from '../../tools/build/client.ts'
 import { verifyPackFreshness } from '../../tools/build/pack.ts'
@@ -59,87 +58,68 @@ function readJsonObject(
 
 const DEP_SECTIONS = ['dependencies', 'optionalDependencies', 'devDependencies', 'peerDependencies'] as const
 const RETIRED_AGENT_TEAM_RE = /^@deepseek-ai\/dsh-experimental-.*agent-team/
+const BLOCK_SCALAR_HEADER_RE = /:\s*[|>](?:[+-]\d*|\d+[+-]?)?\s*(?:#.*)?$/
+const PATCH_NAME_RE = /(?:^|[\s,{])['"]?name['"]?\s*:\s*['"]?(@deepseek-ai\/[a-z0-9._-]+(?:\/[a-z0-9._-]+)*)['"]?/g
 /** The vendor bundles a `--from-default-profile web` profile composes. */
 const VENDOR_WEB_BUNDLES = ['base', 'web-app'] as const
+/** Any `- id:` row line, nested under `insert:` (declares a row) or at indent 0 (replaces one). */
+const ROW_ID_RE = /^\s*-\s+id:\s*['"]?([A-Za-z0-9_.@/-]+)['"]?\s*(?:#.*)?$/
+/** A replacement row: indent 0 only. A nested `- id:` under `insert:` declares a new row instead. */
+const TOP_LEVEL_ROW_ID_RE = /^-\s+id:\s*['"]?([A-Za-z0-9_.@/-]+)['"]?\s*(?:#.*)?$/
 
-/**
- * Parse one loader patch with the host's own YAML dialect: YAML 1.2 core plus
- * `!!js` scalars (see `vendor/dsh/vendor/include/src/index.ts` `parseEntryYaml`).
- * The gate reads the same structure the host reads; it does not re-implement YAML.
- */
-function parsePatchValue(patchText: string): unknown {
-  const document = parseDocument(patchText, {
-    schema: 'core',
-    customTags: [{ tag: 'tag:yaml.org,2002:js', resolve: (source: string) => ({ __jsExpr: source }) }],
-  })
-  const [problem] = [...document.errors, ...document.warnings]
-  if (problem) throw new Error(problem.message)
-  if (document.contents === null) throw new Error('patch must be a top-level YAML array (got an empty document)')
-  const value: unknown = document.toJS()
-  if (!Array.isArray(value)) throw new Error('patch must be a top-level YAML array')
-  return value
-}
-
-interface PatchRow {
-  /** The row's string `id`, when it declares one. */
-  id: string
-  /** Root-array rows replace an existing entry; `insert:` rows declare new entries. */
-  topLevel: boolean
-  /** `null` means the row carries no `config` field (so it cannot replace one). */
-  configKeys: readonly string[] | null
-}
-
-/**
- * Every loader row a patch declares or replaces. A row is an object with a
- * string `id` in the top-level array or in an `insert:` list. Entries with an
- * `id` under `config` (for example a preset's `config.plugins`) are data, not rows.
- */
-function collectPatchRows(value: readonly unknown[]): PatchRow[] {
-  const rows: PatchRow[] = []
-  const visit = (items: readonly unknown[], topLevel: boolean): void => {
-    for (const item of items) {
-      if (!isPlainObject(item)) continue
-      if (typeof item.id === 'string' && item.id !== '') {
-        rows.push({
-          id: item.id,
-          topLevel,
-          configKeys: Object.hasOwn(item, 'config')
-            ? (isPlainObject(item.config) ? Object.keys(item.config) : [])
-            : null,
-        })
-      }
-      if (Array.isArray(item.insert)) visit(item.insert, false)
+function stripUnquotedComment(line: string): string {
+  let quote: '"' | "'" | null = null
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]
+    if (quote) {
+      if (ch === quote && line[i - 1] !== '\\') quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch
+    } else if (ch === '#' && (i === 0 || /\s/.test(line[i - 1] ?? ''))) {
+      return line.slice(0, i)
     }
   }
-  visit(value, true)
-  return rows
+  return line
 }
 
-/** Host packages a patch mounts by a `name:` string (structural walk, not a line regex). */
-function collectPatchHostPackages(patchValue: readonly unknown[]): string[] {
+function collectPatchHostPackages(patchText: string): string[] {
   const found: string[] = []
-  const visit = (value: unknown): void => {
-    if (Array.isArray(value)) {
-      for (const item of value) visit(item)
-      return
+  let blockScalarIndent: number | null = null
+  for (const rawLine of patchText.split('\n')) {
+    const trimmed = rawLine.trim()
+    const indent = rawLine.length - rawLine.trimStart().length
+    if (blockScalarIndent !== null) {
+      if (trimmed === '' || indent > blockScalarIndent) continue
+      blockScalarIndent = null
     }
-    if (!isPlainObject(value)) return
-    if (typeof value.name === 'string' && /^@deepseek-ai\/[a-z0-9._-]+(?:\/[a-z0-9._-]+)*$/.test(value.name)) {
-      found.push(toRootPackageName(value.name))
+    if (trimmed === '' || trimmed.startsWith('#')) continue
+    if (BLOCK_SCALAR_HEADER_RE.test(rawLine)) {
+      blockScalarIndent = indent
+      continue
     }
-    for (const child of Object.values(value)) visit(child)
+    const clean = stripUnquotedComment(rawLine)
+    for (const match of clean.matchAll(PATCH_NAME_RE)) {
+      if (match[1]) found.push(toRootPackageName(match[1]))
+    }
   }
-  visit(patchValue)
   return found
 }
 
 /**
  * Row ids a patch declares or replaces.
- * @param patchValue - one parsed bundle patch
- * @param topLevelOnly - `true` keeps only root-array rows, which replace an existing row
+ * @param patchText - one bundle patch as text
+ * @param topLevelOnly - `true` keeps only indent-0 rows, which replace an existing row
  */
-function collectRowIds(patchValue: readonly unknown[], topLevelOnly: boolean): string[] {
-  return collectPatchRows(patchValue).filter(row => !topLevelOnly || row.topLevel).map(row => row.id)
+function collectRowIds(patchText: string, topLevelOnly: boolean): string[] {
+  const pattern = topLevelOnly ? TOP_LEVEL_ROW_ID_RE : ROW_ID_RE
+  const ids: string[] = []
+  for (const rawLine of patchText.split('\n')) {
+    const match = pattern.exec(rawLine)
+    if (match?.[1]) ids.push(match[1])
+  }
+  return ids
 }
 
 /**

@@ -1,11 +1,11 @@
 ---
 topic: what-and-eval-round4-bug-engine-remediation
-intent: 记录 HEAD f6c06737a 下第四轮剥洋葱的全部一手量化证据：1,195 历史 Bug 与 65 卡伪升格分布、全仓体量比、git fix churn 与 LOC 相关性、W1/W2 bash 调用与越界通道、shell/egress/role-guard 精确可回收行数、三处 dev 侧影子 YAML 解析器、openspec.ts 逐函数护产品映射、32 门禁清单与 141K 测试盘点
+intent: 记录 HEAD f6c06737a 下第四轮剥洋葱的全部一手量化证据：1,195 历史 Bug 与 65 卡伪升格分布、全仓体量比、git fix churn 与 LOC 相关性、W1/W2 bash 调用与越界通道、shell/egress/role-guard 精确可回收行数、两处 dev 侧真 YAML 影子解析器（与排除的 frontmatter 扁平方言）、openspec.ts 逐函数护产品映射、32 门禁清单与 141K 测试盘点
 ---
 
 # 第四轮剥洋葱一手证据台账（HEAD `f6c06737a`）
 
-> 时点：2026-12-29，`HEAD` `f6c06737a`（共 3,275 commits；同日 11:07 存在未提交脏树：`checks/gates/pack.ts`、`_backlog/research/README.md`、`_backlog/research/2026-12-29-what-and-eval-round4-shadow-parser/`、`_backlog/issues/2026-12-29-round4-pack-gate-yaml-single-owner.md`、`openspec/changes/pack-gate-yaml-single-owner/`）。
+> 时点：2026-12-29，`HEAD` `f6c06737a`（共 3,275 commits；同日 11:07 曾残留损坏的 `checks/gates/pack.ts` 与 `pack-gate-yaml-single-owner` 未提交草稿，已在 Owner 定案晋升阶段清理回退并吸收进 Track 1）。
 > 配套活文档：[what-and-eval-round4-bug-engine-remediation.md](what-and-eval-round4-bug-engine-remediation.md)。
 > 注：下文 `runtime/...` 仅作本地证据路径记述，按仓库 hygiene 规则不写 Markdown 链接。
 
@@ -99,7 +99,7 @@ Top 16 现存产品文件（按全部历史 fix commit 排序）：
 | `src/lib/gates/pev.ts` | 604 | 0 | 0 | 2 | 0 | 28 |
 | `src/lib/gates/sources.ts` | 430 | 1 | 5 | 0 | 0 | 21 |
 
-`src/lib/value.ts` 仅 115 LOC，只提供 `isRecord`、`errorCodeOf`、`codedError`、`errorMessageOf`、`fsFailureCategoryOf`、`fsFailureClauseOf`、`asText`，无 `strictString` / `finiteNumber` / `enumOf` / `ownProp` / 判别联合 `DecodeResult`。
+`src/lib/value.ts` 仅 115 LOC，只提供 `isRecord`、`errorCodeOf`、`codedError`、`errorMessageOf`、`fsFailureCategoryOf`、`fsFailureClauseOf`、`asText`，无 `strictString` / `nonEmptyString` / `finiteNumber` / `integerInRange` / `enumOf` / `ownProp` / `booleanField` / `stringArray` / `DecodeResult<T>`。另核实 `packages/bizsim-pack/src/lib/read.ts`（379 LOC）**已拥有** `ReadTextResult` / `ReadJsonResult`（`ok | absent | escaped | corrupt | unreadable`）、`parseJsonObject` 与 `readJsonObject`，故 Track 2 只补内存/线协议/JSON 对象字段解码原语，不造第二份 `ReadResult`。
 
 ## 4. `shell.ts` / `egress.ts` / `role-guard.ts` 精确回收量与 W1/W2 Transcript 实测
 
@@ -136,13 +136,13 @@ Top 16 现存产品文件（按全部历史 fix commit 排序）：
   - 非 `bsim` 调用：**73/119（61.3%）**——`file_read` 44、`dir_or_meta` 23、`inline_script` 4、`file_mutate` 1、`grep` 1；**0/119** 为合法非 `bsim` shell 需求。
   - `outside-case` / `ANSWERS.json` / `/tmp` 越界触达：**`bash=15` vs `non-bash=7`（68.2% 走 `bash`）**。
 
-## 5. 三处 Dev 侧影子 YAML 解析器（均不受 `R-003` 约束）
+## 5. 两处 Dev 侧真 YAML 影子解析器（均不受 `R-003` 约束）与明确排除项
 
-| 文件 | 范围 / LOC | 现状 |
-|---|---:|---|
-| `checks/gates/pack.ts` | HEAD `:70-386`（317L） | 手写扫描器（`stripUnquotedComment` / `flowMapKeys` / `isRowLevelEntry` 等）；11:07 脏树已改一半但 `package.json` 未加 `yaml` |
-| `checks/gates/openspec.ts` | `:765-930`（166L） | 手写 `stripYamlComment` / `splitYamlFlowArray` / `decodeYamlScalar` / `parseConformsTo` |
-| `tools/backlog/frontmatter.ts` | 全文件（118L） | 手写 `splitFrontmatter` / `parseFrontmatter` / `setFrontmatter` |
+| 文件 | 范围 / LOC | 处置 | 现状 |
+|---|---:|---|---|
+| `checks/gates/pack.ts` | HEAD `:70-386`（317L） | **纳入 Track 1a** | 手写扫描器（`stripUnquotedComment` / `flowMapKeys` / `isRowLevelEntry` 等），读取 `.patch.yml` |
+| `checks/gates/openspec.ts` | `:765-930`（166L） | **纳入 Track 1a** | 手写 `stripYamlComment` / `splitYamlFlowArray` / `decodeYamlScalar` / `parseConformsTo`，读取 `.openspec.yaml` |
+| `tools/backlog/frontmatter.ts` | 全文件（118L） | **明确排除** | 有意设计的扁平单行 `key: value` 卡片头方言（保留键序、允许 `review_note` 等值内含未加引号冒号），非严格 YAML 1.2；改用 `yaml.parseDocument` 会损坏在役与归档卡片 |
 
 宿主真解析器：`vendor/dsh/vendor/include/src/index.ts:34-53`（`yamlOptions = { schema: 'core', customTags: [JsExpr] }` + `parseEntryYaml`）。`pnpm-lock.yaml` 已包含 `yaml@2.9.0` 与 `yaml@2.9.1`，加为根 `devDependency` 不引入新包家族，也不触碰 `packages/bizsim-pack` 零运行时依赖（`R-003`）。
 
@@ -200,5 +200,5 @@ wc -l packages/bizsim-pack/src/lib/shell.ts \
 **未执行项（诚实声明）**：
 
 - 未运行真模型 `pnpm probe:eval`（本机无 `DEEPSEEK_API_KEY` / `DSH_API_KEY` → `BLOCKED`）。本文件不宣称任何模型提分或行为改善。
-- 未修改任何产品代码、`package.json`、`openspec/changes/` 或同日 11:07 未提交脏文件。
-- 未运行全量 `pnpm test`、`pnpm test:mutants` 或 `pnpm verify`（研究阶段仅运行针对新增研究目录的 `checkResearchShape` / `checkDocsLinks` / `checkTerms` / `checkHygiene` 与 `pnpm backlog:status`）。
+- 研究取证阶段未修改任何产品代码、`package.json` 或 `openspec/changes/`（随后按 Owner 决策清理了 11:07 损坏的未提交草稿，并将四轨道晋升为 `待落地` Issue 供 `/goal` 串行执行）。
+- 未运行全量 `pnpm test`、`pnpm test:mutants`（晋升收口时实跑 `pnpm openspec:check`、`pnpm verify:fast` 与 `pnpm backlog:status`）。
