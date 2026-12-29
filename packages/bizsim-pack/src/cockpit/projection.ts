@@ -33,6 +33,7 @@ import {
 import { checkBrief } from '../lib/gates/brief.ts'
 import { findSection, parseDocument, registerRows, tableOf, tableRows } from '../lib/document.ts'
 import { validationVerdict } from '../lib/md.ts'
+import { finiteNumber, nonEmptyString, ownProp, strictString, stringArray } from '../lib/decode.ts'
 import { canonicalPath } from '../lib/paths.ts'
 import { fsFailureClauseOf, isRecord } from '../lib/value.ts'
 import { collectProjectionEnrichment } from './projection-enrichment.ts'
@@ -318,9 +319,9 @@ function sourceIds(runDir: string, errors: ArtifactSink): string[] | null {
   const list = Array.isArray(res.value.sources) ? res.value.sources : []
   const ids: string[] = []
   for (const source of list) {
-    if (isRecord(source) && typeof source.source_id === 'string' && source.source_id !== '') {
-      ids.push(source.source_id)
-    }
+    if (!isRecord(source)) continue
+    const idRes = nonEmptyString(ownProp(source, 'source_id'))
+    if (idRes.ok) ids.push(idRes.value)
   }
   return ids
 }
@@ -710,7 +711,8 @@ export function pendingHitl(runDir: string, state: ProjectionRunState, errors: A
   const due = (type: string): boolean => {
     let latest
     try {
-      latest = latestDecision(runDir, type, DECISION_PHASES[type] ?? null)
+      const phaseRule = stringArray(ownProp(DECISION_PHASES, type))
+      latest = latestDecision(runDir, type, phaseRule.ok ? phaseRule.value : null)
     } catch (error) {
       noteArtifactError(error)
       return false
@@ -746,7 +748,11 @@ export function pendingHitl(runDir: string, state: ProjectionRunState, errors: A
   // The writer is the only authority on "may this be recorded": a type is offered
   // only when some option of it would be accepted in this state. Re-deriving the
   // rule here is what produced BUG-337 (superseded) and BUG-353 (candidates H2).
-  const acceptable = (type: string): boolean => (DECISION_OPTIONS[type] ?? []).some((option) => {
+  const optionsFor = (type: string): readonly string[] => {
+    const raw = ownProp(DECISION_OPTIONS, type)
+    return Array.isArray(raw) ? raw.filter((item): item is string => typeof item === 'string') : []
+  }
+  const acceptable = (type: string): boolean => optionsFor(type).some((option) => {
     try {
       return decisionRejection(runDir, state, type, option) === null
     } catch (error) {
@@ -755,7 +761,7 @@ export function pendingHitl(runDir: string, state: ProjectionRunState, errors: A
     }
   })
   const offer = (type: string): PendingHitlPrompt | null => {
-    const opts = DECISION_OPTIONS[type] ?? []
+    const opts = optionsFor(type)
     return due(type) && acceptable(type) ? { type, phase, options: opts.join('|') } : null
   }
   if (phase === 'intake') {
@@ -841,18 +847,27 @@ function buildUnsupportedSchemaProjection(
   const sink: ArtifactSink = { readErrors: [], gateErrors: [] }
   const finalInfo = finalProjection(runDir, sink)
   const cmp = compareAgentPack(state.agent_pack, undefined, state.pack_accept)
-  const recordedVersion = typeof state.agent_pack?.version === 'string' ? state.agent_pack.version : null
-  const acceptedVersion = typeof state.pack_accept?.version === 'string' ? state.pack_accept.version : null
+  const recordedVersionRes = strictString(state.agent_pack?.version)
+  const recordedVersion = recordedVersionRes.ok ? recordedVersionRes.value : null
+  const acceptedVersionRes = strictString(state.pack_accept?.version)
+  const acceptedVersion = acceptedVersionRes.ok ? acceptedVersionRes.value : null
   const rawQuestion = readQuestionSafe(runDir)
   const question = rawQuestion && rawQuestion !== '(H0 pending)' ? rawQuestion : null
-  const timestamp = typeof state.updated_at === 'string' ? state.updated_at : ''
+  const timestampRes = strictString(state.updated_at)
+  const timestamp = timestampRes.ok ? timestampRes.value : ''
   const unsupportedMsg = unsupportedSchemaError(effectiveVersion)
   const readErrors = sink.readErrors.map(line => portableProjectionText(runDir, line))
   const errors = [unsupportedMsg, ...sink.gateErrors, ...sink.readErrors]
     .map(line => portableProjectionText(runDir, line))
-  const runType = typeof state.run_type === 'string' ? state.run_type : 'quick_review'
-  const phase = typeof state.phase === 'string' ? state.phase : 'intake'
-  const status = typeof state.status === 'string' ? state.status : 'draft_by_agent'
+  const runTypeRes = strictString(state.run_type)
+  const runType = runTypeRes.ok ? runTypeRes.value : 'quick_review'
+  const phaseRes = strictString(state.phase)
+  const phase = phaseRes.ok ? phaseRes.value : 'intake'
+  const statusRes = strictString(state.status)
+  const status = statusRes.ok ? statusRes.value : 'draft_by_agent'
+  const revisionRes = finiteNumber(state.revision)
+  const iterationRes = finiteNumber(state.iteration)
+  const iteration = iterationRes.ok ? iterationRes.value : 0
   return {
     run: {
       id: state.run_id,
@@ -860,9 +875,9 @@ function buildUnsupportedSchemaProjection(
       type: runType,
       phase,
       status,
-      revision: typeof state.revision === 'number' ? state.revision : 0,
+      revision: revisionRes.ok ? revisionRes.value : 0,
       question,
-      iteration: typeof state.iteration === 'number' ? state.iteration : 0,
+      iteration,
       schema: effectiveVersion,
       updated_at: timestamp,
       as_of: timestamp,
@@ -895,7 +910,7 @@ function buildUnsupportedSchemaProjection(
     },
     audit: { dids: 0, sources: 0, decisions: 0, checks: 0 },
     final: finalInfo,
-    session: typeof state.session_id === 'string' && state.session_id ? 'linked' : 'unlinked',
+    session: nonEmptyString(state.session_id).ok ? 'linked' : 'unlinked',
     legacy: true,
     pack_compat: {
       status: 'incompatible',
@@ -915,7 +930,7 @@ function buildUnsupportedSchemaProjection(
       finalExists: finalInfo.exists,
       receiptCount: 0,
     },
-    lineage: { parentRun: null, iteration: typeof state.iteration === 'number' ? state.iteration : 0, rerunCount: 0 },
+    lineage: { parentRun: null, iteration, rerunCount: 0 },
     decisions: [],
     feedback_notes: { count: 0, pendingBlock: null, entries: [] },
     materials: null,

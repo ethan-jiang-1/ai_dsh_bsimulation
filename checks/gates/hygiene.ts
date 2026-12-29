@@ -54,7 +54,6 @@ const ROUND_TEST_ALLOWLIST = new Set([
   'tests/hitl/round9-harness-audit.spec.ts',
   'tests/lib/cockpit/round2-projection-truth.spec.ts',
   'tests/lib/cockpit/round7-cockpit-and-client.spec.ts',
-  'tests/lib/cockpit/round8-cockpit-truth.spec.ts',
   'tests/lib/gates/round1-artifact-grammar-gates.spec.ts',
   'tests/lib/gates/round2-brief-roundtrip.spec.ts',
   'tests/lib/gates/round2-gate-totality.spec.ts',

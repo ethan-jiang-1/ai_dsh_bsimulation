@@ -4,12 +4,14 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {
+  activeLeadCaseDirOf,
   enterSession,
   isHostResetSession,
   isHostViewSession,
   isRunDir,
   markHostResetSession,
   markHostViewSession,
+  resolveCaseEntryRun,
   resolveRunForSession,
   resolveSessionRun,
   resolveStartupWorkspace,
@@ -289,6 +291,23 @@ test('enterSession binds a contained run and reports every refusal', async () =>
   }
   const linked = await enterSession(linkedCtx, { sessionId: 's2', run: a })
   assert.equal(linked.run, a, 'a workspace reached through a symlink must still contain its runs')
+})
+
+test('activeLeadCaseDirOf and resolveCaseEntryRun honor prototype-getter Session.id', () => {
+  const ws = tmp()
+  const caseDir = run(ws, 'case-proto')
+  fs.writeFileSync(path.join(caseDir, 'state.json'), JSON.stringify({ run_id: 'case-proto', session_id: 's-proto' }))
+  class ProtoSession {
+    readonly header: { readonly cwd: string }
+    constructor(cwd: string) { this.header = { cwd } }
+    get id(): string { return 's-proto' }
+  }
+  const agent = { session: new ProtoSession(ws) }
+  const ctx: HostWorkspaceContext = {
+    get: (name: string) => (name === 'workingDirectory' ? { get: () => caseDir } : null),
+  }
+  assert.equal(activeLeadCaseDirOf(ctx, agent), caseDir)
+  assert.deepEqual(resolveCaseEntryRun(ctx, agent, caseDir), { run: path.resolve(caseDir) })
 })
 
 test('an escaping state symlink is not read as the case owner', () => {

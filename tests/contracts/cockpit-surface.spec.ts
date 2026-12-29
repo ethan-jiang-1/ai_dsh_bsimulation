@@ -552,16 +552,20 @@ test('client diagnostics ring buffer records structured warnings, bounds size, a
     cyclic.self = cyclic
     reportClientWarn('cyclic scope', cyclic)
     reportClientWarn('obj scope', { code: 42 })
+    reportClientWarn('fn scope', () => undefined)
+    reportClientWarn('sym scope', Symbol('x'))
 
     const records = readClientWarnings()
-    assert.equal(records.length, 5)
+    assert.equal(records.length, 7)
     assert.equal(records[0]?.scope, 'unit scope')
     assert.equal(records[0]?.message, 'boom')
     assert.equal(records[1]?.message, 'plain error')
     assert.equal(records[2]?.message, 'null')
     assert.match(records[3]?.message ?? '', /\[object Object\]/)
     assert.equal(records[4]?.message, '{"code":42}')
-    assert.equal(seen.length, 5)
+    assert.equal(typeof records[5]?.message, 'string')
+    assert.equal(typeof records[6]?.message, 'string')
+    assert.equal(seen.length, 7)
 
     for (let i = 0; i < 60; i += 1) reportClientWarn(`burst-${i}`, i)
     assert.equal(readClientWarnings().length, 50)

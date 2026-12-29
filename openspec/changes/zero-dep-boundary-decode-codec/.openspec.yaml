@@ -1,0 +1,8 @@
+schema: bizsim
+created: 2026-12-29
+skip_specs: true
+x-conforms-to:
+  - "cockpit/projection::Read-route failures are coded, portable refusals"
+  - "cockpit/projection::Projection separates unreadable artifacts from content-gate errors"
+  - "platform/host-runtime::The host half enforces egress, role isolation, and ParseGap fences monotonically via ctx.tools.guard()"
+x-schema-rev: 4

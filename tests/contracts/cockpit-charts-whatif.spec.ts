@@ -392,6 +392,23 @@ test('extractWhatIfDrivers excludes out-of-domain inputs and handles 1e-13 stric
   assert.ok(tinyBurn && tinyBurn.min > 0 && tinyBurn.max > tinyBurn.min && tinyBurn.base >= tinyBurn.min && tinyBurn.base <= tinyBurn.max)
 })
 
+test('driverBounds keeps a tiny valid basis value inside its [min, max]', () => {
+  const studio = {
+    basis: { items: [{ id: 'B-1', unit: '', label: 'customers' }, { id: 'B-2', unit: '', label: 'arpu' }] },
+    model: {
+      derived: [{ metric_id: 'M', formula_ref: 'calc.revenue.v1', inputs: { customers: 'B-1', arpu: 'B-2' } }],
+      numericBasis: { 'B-1': 1e-21, 'B-2': 100 },
+    },
+  } as never
+  for (const base of [1e-21, 1e-101, 1e-200]) {
+    ;(studio as { model: { numericBasis: Record<string, number> } }).model.numericBasis['B-1'] = base
+    const driver = extractWhatIfDrivers(studio)[0]
+    assert.ok(driver)
+    assert.ok(driver.base >= driver.min && driver.base <= driver.max, JSON.stringify(driver))
+    assert.ok(driver.step > 0)
+  }
+})
+
 test('parseEffect supports Chinese currency and slash rate suffixes while preserving uncomputed non-scalars', () => {
   assert.equal(parseEffect('+10万元/月'), 100000)
   assert.equal(parseEffect('+50万人民币'), 500000)

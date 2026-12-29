@@ -7,7 +7,9 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import { MAX_CASE_PATHS, readCases } from '../../../packages/bizsim-pack/src/cockpit/cases.ts'
 import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.ts'
+import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.ts'
 import { readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { freshRun, workspaceOf } from '../../helpers/run.ts'
 import { registerCockpitRoutes, type CockpitRouteRequest, type CockpitRouteResponse } from '../../../packages/bizsim-pack/src/cockpit/routes.ts'
 
 type RouteHandler = (req: CockpitRouteRequest, res: CockpitRouteResponse) => void | Promise<void>
@@ -653,5 +655,32 @@ test('readCases surfaces corrupt DECISION.json and process distinguishes corrupt
   const detail = buildProcessDetail(runDir, readState(runDir))
   const rev = detail.phases.find(p => p.id === 'reviewed')
   assert.equal(rev?.summary?.key, 'reviewedUnreadable')
+})
+
+test('readCases error keeps symlink containment paths portable', () => {
+  const runDir = freshRun({ type: 'decision_review' })
+  const outside = path.join(os.tmpdir(), `bsim-r8-outside-${process.pid}.json`)
+  fs.writeFileSync(outside, '{"items":[]}')
+  try {
+    const target = path.join(runDir, 'basis/basis.json')
+    fs.mkdirSync(path.dirname(target), { recursive: true })
+    fs.rmSync(target, { force: true })
+    fs.symlinkSync(outside, target)
+    const row = readCases([workspaceOf(runDir)])[0]?.runs[0]
+    assert.ok(row?.error, 'the symlink containment error must be reported')
+    assert.equal(row.error.includes(os.tmpdir()), false, `error leaks host path: ${row.error}`)
+  } finally {
+    fs.rmSync(outside, { force: true })
+  }
+})
+
+test('readCases reports a corrupt research plan alongside the projection readErrors', () => {
+  const runDir = freshRun({ type: 'decision_review' })
+  fs.mkdirSync(path.join(runDir, 'research'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'research/plan.json'), '{bad')
+  const row = readCases([workspaceOf(runDir)])[0]?.runs[0]
+  assert.ok(row?.error, 'a corrupt research plan must surface in the case row error')
+  assert.match(row.error, /research\/plan\.json/)
+  assert.ok(buildProjection(runDir).readErrors.some(error => error.includes('research/plan.json')))
 })
 

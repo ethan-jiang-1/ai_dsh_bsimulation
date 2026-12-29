@@ -34,8 +34,9 @@ import {
   resolveBundledSpecimen,
   type ResolvedSpecimen,
 } from './specimen.ts'
+import { booleanField, enumOf, finiteNumber, nonEmptyString, ownProp, plainObject, strictString } from '../lib/decode.ts'
 import { canonicalPath, packRoot } from '../lib/paths.ts'
-import { caseFiles, finalFile, isArtifactReadError } from '../lib/read.ts'
+import { caseFiles, finalFile, isArtifactReadError, parseJsonObject } from '../lib/read.ts'
 import { GrammarError, RULE } from '../lib/document.ts'
 import {
   assertWorkspace,
@@ -227,30 +228,35 @@ function traceSessionServiceOf(
 }
 
 function collectTracedSubagents(trace: unknown): ChildSubagentSummary[] {
-  if (!isRecord(trace) || !Array.isArray(trace.descendants)) return []
+  if (!isRecord(trace)) return []
+  const descendants = ownProp(trace, 'descendants')
+  if (!Array.isArray(descendants)) return []
   const queue: unknown[] = []
   const pushNodes = (nodes: readonly unknown[]): void => {
     for (const item of nodes) queue.push(item)
   }
-  pushNodes(trace.descendants)
+  pushNodes(descendants)
   const seen = new Set<string>()
   const out: ChildSubagentSummary[] = []
   while (queue.length > 0 && out.length < MAX_TRACED_SUBAGENTS) {
     const node = queue.shift()
     if (!isRecord(node)) continue
-    const session = isRecord(node.session) ? node.session : null
-    const header = session && isRecord(session.header) ? session.header : null
-    const id = typeof header?.id === 'string' && header.id.trim() !== '' ? header.id.trim() : null
+    const rawSession = ownProp(node, 'session')
+    const session = isRecord(rawSession) ? rawSession : null
+    const rawHeader = session ? ownProp(session, 'header') : undefined
+    const header = isRecord(rawHeader) ? rawHeader : null
+    const idRes = header ? nonEmptyString(ownProp(header, 'id')) : null
+    const id = idRes?.ok ? idRes.value : null
     if (id && !seen.has(id)) {
       seen.add(id)
-      if (header?.origin === 'subagent') {
-        const preset = typeof header.agentPreset === 'string' && header.agentPreset.trim() !== ''
-          ? header.agentPreset.trim()
-          : null
+      if (header && ownProp(header, 'origin') === 'subagent') {
+        const presetRes = nonEmptyString(ownProp(header, 'agentPreset'))
+        const preset = presetRes.ok ? presetRes.value : null
         out.push({ sessionId: id, mode: 'unknown', role: preset ?? id })
       }
     }
-    if (Array.isArray(node.descendants)) pushNodes(node.descendants)
+    const childNodes = ownProp(node, 'descendants')
+    if (Array.isArray(childNodes)) pushNodes(childNodes)
   }
   return out
 }
@@ -311,7 +317,7 @@ function projectionRoute(
   }
   const url = new URL(req.url ?? '/', 'http://localhost')
   const detail = url.searchParams.get('detail')
-  if (detail !== null && detail !== 'process' && detail !== 'studio') {
+  if (detail !== null && !enumOf(detail, ['process', 'studio'] as const, 'detail').ok) {
     send(res, 400, { error: 'unsupported detail; expected process or studio', code: 'invalid-detail' })
     return
   }
@@ -384,9 +390,7 @@ function projectionRoute(
     if (detail === 'process' || detail === 'studio') {
       const state = readState(run)
       const buildDetail = detail === 'process' ? buildProcessDetail : buildStudioDetail
-      const sessionId = typeof state.session_id === 'string' && state.session_id.trim() !== ''
-        ? state.session_id
-        : null
+      const sessionId = nonEmptyString(state.session_id).ok ? state.session_id : null
       const traceSession = sessionId ? traceSessionServiceOf(ctx) : null
       if (!sessionId || !traceSession) {
         send(res, 200, buildDetail(run, state))
@@ -437,7 +441,7 @@ function finalRoute(
     return
   }
   const format = formatValues[0] ?? 'raw'
-  if (format !== 'raw' && format !== 'clean') {
+  if (!enumOf(format, ['raw', 'clean'] as const, 'format').ok) {
     send(res, 400, { error: 'unsupported format; expected raw or clean', code: 'invalid-format' })
     return
   }
@@ -595,12 +599,14 @@ async function casesRoute(
     send(res, 400, { error: errorMessageOf(error) })
     return
   }
-  if (!isRecord(payload) || !Array.isArray(payload.paths)) {
+  const bodyRes = plainObject(payload)
+  const rawPaths = bodyRes.ok ? ownProp(bodyRes.value, 'paths') : undefined
+  if (!bodyRes.ok || !Array.isArray(rawPaths)) {
     send(res, 400, { error: 'paths must be an array' })
     return
   }
-  const body = payload
-  const paths: unknown[] = payload.paths
+  const body = bodyRes.value
+  const paths: unknown[] = rawPaths
   if (paths.length > MAX_CASE_PATHS) {
     send(res, 400, { error: `at most ${MAX_CASE_PATHS} paths` })
     return
@@ -631,8 +637,9 @@ async function casesRoute(
   // the effective working directory (a viewer's header cwd is the project). No
   // session, a dead one, or an unresolvable one simply answers no current run.
   let currentRun: string | null = null
-  const sessionId = body.session
-  if (typeof sessionId === 'string' && sessionId !== '') {
+  const sessionIdRes = nonEmptyString(ownProp(body, 'session'))
+  const sessionId = sessionIdRes.ok ? sessionIdRes.value : ''
+  if (sessionId !== '') {
     try {
       const agents = getHostService(ctx, 'agents')
       const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
@@ -675,11 +682,12 @@ async function readPostJsonObject(
     send(res, 400, { error: errorMessageOf(error) })
     return null
   }
-  if (!isRecord(payload)) {
+  const decoded = plainObject(payload)
+  if (!decoded.ok) {
     send(res, 400, { error: 'expected a JSON object' })
     return null
   }
-  return payload
+  return decoded.value
 }
 
 /**
@@ -734,7 +742,10 @@ const ACCEPT_PACK_ERROR_MESSAGES: Readonly<Record<string, string>> = {
 }
 
 function mappedMessage(table: Readonly<Record<string, string>>, code: string | undefined): string | undefined {
-  return code !== undefined && Object.prototype.hasOwnProperty.call(table, code) ? table[code] : undefined
+  if (code === undefined) return undefined
+  const value = ownProp(table, code)
+  const decoded = strictString(value)
+  return decoded.ok ? decoded.value : undefined
 }
 
 function newCaseRoute(
@@ -814,9 +825,10 @@ function workspaceOfRequest(
   payload: Record<string, unknown> | null,
   defaultWorkspaceConfig?: CockpitDefaultWorkspaceConfig,
 ): string {
-  const raw = payload?.workspace ?? url.searchParams.get('workspace')
-  if (typeof raw !== 'string' || raw.trim() === '') throw codedError('workspace-required', 'workspace is required')
-  const trimmed = raw.trim()
+  const raw = (payload ? ownProp(payload, 'workspace') : undefined) ?? url.searchParams.get('workspace')
+  const trimmedRes = nonEmptyString(raw, 'workspace')
+  if (!trimmedRes.ok) throw codedError('workspace-required', 'workspace is required')
+  const trimmed = trimmedRes.value
   if (!path.isAbsolute(trimmed)) throw codedError('workspace-not-absolute', 'workspace must be an absolute path')
   const { home } = resolveHostHomeAndProfile(ctx, {
     home: defaultWorkspaceConfig?.home,
@@ -886,12 +898,16 @@ function runSettingsRoute(
       send(res, 400, { error: errorMessageOf(error) })
       return
     }
-    if (!isRecord(payload) || !isRecord(payload.settings)) {
+    const payloadRes = plainObject(payload)
+    const settingsRes = payloadRes.ok ? plainObject(ownProp(payloadRes.value, 'settings')) : null
+    if (!payloadRes.ok || !settingsRes?.ok) {
       send(res, 400, { error: 'settings must be an object', code: 'invalid-settings-payload' })
       return
     }
+    const bodyObj = payloadRes.value
+    const settingsObj = settingsRes.value
     try {
-      const rawWorkspace = payload.workspace ?? url.searchParams.get('workspace')
+      const rawWorkspace = ownProp(bodyObj, 'workspace') ?? url.searchParams.get('workspace')
       if (isDshDefaultWorkspace(rawWorkspace, home)) {
         send(res, 400, {
           error: 'DSH default workspace does not store BizSim run settings; switch to a BizSim workspace first',
@@ -899,20 +915,22 @@ function runSettingsRoute(
         })
         return
       }
-      if ('locale' in payload.settings) {
-        const loc = payload.settings.locale
-        if (loc !== null && loc !== undefined && loc !== ''
-          && (typeof loc !== 'string' || !LOCALE_VALUES.includes(loc.trim()))) {
-          send(res, 400, {
-            error: `unknown locale: ${asText(loc)}`,
-            code: 'invalid-settings-value',
-            field: 'locale',
-          })
-          return
+      if (Object.hasOwn(settingsObj, 'locale')) {
+        const loc = ownProp(settingsObj, 'locale')
+        if (loc !== null && loc !== undefined && loc !== '') {
+          const locText = typeof loc === 'string' ? loc.trim() : loc
+          if (!enumOf(locText, LOCALE_VALUES, 'locale').ok) {
+            send(res, 400, {
+              error: `unknown locale: ${asText(loc)}`,
+              code: 'invalid-settings-value',
+              field: 'locale',
+            })
+            return
+          }
         }
       }
-      const workspace = workspaceOfRequest(ctx, url, payload, defaultWorkspaceConfig)
-      send(res, 200, { settings: writeRunSettings(workspace, payload.settings) })
+      const workspace = workspaceOfRequest(ctx, url, bodyObj, defaultWorkspaceConfig)
+      send(res, 200, { settings: writeRunSettings(workspace, settingsObj) })
     } catch (error) {
       // A refused settings write keeps its machine code and field so the client
       // can point at the group instead of showing a generic failure.
@@ -964,8 +982,10 @@ function defaultWorkspaceRoute(
       const result = await ensureDefaultBsimWorkspace(ctx, defaultWorkspaceConfig ?? {})
       send(res, 200, result)
     } catch (error) {
-      const status = isRecord(error) && typeof error.status === 'number' ? error.status : 400
-      const msg = isRecord(error) && typeof error.message === 'string' ? error.message : errorMessageOf(error)
+      const statusRes = isRecord(error) ? finiteNumber(error.status, 'status') : null
+      const status = statusRes?.ok ? statusRes.value : 400
+      const msgRes = isRecord(error) ? strictString(error.message, 'message') : null
+      const msg = msgRes?.ok ? msgRes.value : errorMessageOf(error)
       const body: { error: string; code?: string } = { error: msg }
       const code = errorCodeOf(error)
       if (code !== undefined) body.code = code
@@ -976,15 +996,15 @@ function defaultWorkspaceRoute(
 
 function parseRouteErrorPayload(payload: unknown): { readonly code: string | null; readonly error: string | null } {
   if (typeof payload !== 'string' || !payload.startsWith('{')) return { code: null, error: null }
-  try {
-    const parsed: unknown = JSON.parse(payload)
-    if (!isRecord(parsed)) return { code: null, error: null }
-    return {
-      code: typeof parsed.code === 'string' ? parsed.code : null,
-      error: typeof parsed.error === 'string' ? parsed.error : null,
-    }
-  } catch {
-    return { code: null, error: null }
+  const parsed = parseJsonObject(payload)
+  if (!parsed.ok) return { code: null, error: null }
+  const obj = plainObject(parsed.value)
+  if (!obj.ok) return { code: null, error: null }
+  const codeRes = strictString(ownProp(obj.value, 'code'))
+  const errRes = strictString(ownProp(obj.value, 'error'))
+  return {
+    code: codeRes.ok ? codeRes.value : null,
+    error: errRes.ok ? errRes.value : null,
   }
 }
 
@@ -1033,9 +1053,9 @@ function callerRefusal(
     }
   }
   if (!isRecord(admission)) return 401
-  if ('peer' in admission) return undefined
-  const rejection = admission.rejection
-  return typeof rejection === 'number' ? rejection : 401
+  if (Object.hasOwn(admission, 'peer')) return undefined
+  const rejection = finiteNumber(ownProp(admission, 'rejection'))
+  return rejection.ok ? rejection.value : 401
 }
 
 /**
@@ -1184,12 +1204,14 @@ function intakeImportRoute(
       send(res, 400, { error: errorMessageOf(error), code: 'invalid-json' })
       return
     }
-    if (!isRecord(payload)) {
+    const payloadRes = plainObject(payload)
+    if (!payloadRes.ok) {
       send(res, 400, { error: 'expected a JSON object', code: 'invalid-payload' })
       return
     }
+    const bodyObj = payloadRes.value
     const url = new URL(req.url ?? '/', 'http://localhost')
-    const rawWorkspace = payload.workspace ?? url.searchParams.get('workspace')
+    const rawWorkspace = ownProp(bodyObj, 'workspace') ?? url.searchParams.get('workspace')
     const { home } = resolveHostHomeAndProfile(ctx, {
       home: defaultWorkspaceConfig?.home,
       env: defaultWorkspaceConfig?.env ?? process.env,
@@ -1203,7 +1225,7 @@ function intakeImportRoute(
     }
     let workspace: string
     try {
-      workspace = workspaceOfRequest(ctx, url, payload, defaultWorkspaceConfig)
+      workspace = workspaceOfRequest(ctx, url, bodyObj, defaultWorkspaceConfig)
     } catch (error) {
       const code = errorCodeOf(error)
       const rawMessage = errorMessageOf(error)
@@ -1215,14 +1237,15 @@ function intakeImportRoute(
       })
       return
     }
-    if (typeof payload.sourcePath !== 'string' || payload.sourcePath.trim() === '' || !path.isAbsolute(payload.sourcePath.trim())) {
+    const sourcePathRes = nonEmptyString(ownProp(bodyObj, 'sourcePath'), 'sourcePath')
+    if (!sourcePathRes.ok || !path.isAbsolute(sourcePathRes.value)) {
       send(res, 400, { error: 'sourcePath must be an absolute path', code: 'invalid_source_path' })
       return
     }
     try {
       const result = ingestToInbox({
         workspace,
-        sourcePath: payload.sourcePath.trim(),
+        sourcePath: sourcePathRes.value,
         home,
       })
       send(res, 201, result)
@@ -1251,7 +1274,8 @@ function acceptPackRoute(
   return async function acceptPackHandler(req, res) {
     const body = await readPostJsonObject(req, res, 16 * 1024)
     if (!body) return
-    const rawRun = typeof body.run === 'string' ? body.run.trim() : ''
+    const rawRunRes = nonEmptyString(ownProp(body, 'run'), 'run')
+    const rawRun = rawRunRes.ok ? rawRunRes.value : ''
     if (!rawRun || !path.isAbsolute(rawRun)) {
       send(res, 400, { error: 'run must be an absolute run directory path', code: 'invalid-run' })
       return
@@ -1320,14 +1344,21 @@ function sessionEnterRoute(ctx: CockpitRouteContext): RouteHandler {
   return async function sessionEnter(req, res) {
     const body = await readPostJsonObject(req, res, 64 * 1024)
     if (!body) return
+    const sessionIdRes = strictString(ownProp(body, 'sessionId'))
+    const runRes = strictString(ownProp(body, 'run'))
+    const modeRes = strictString(ownProp(body, 'mode'))
+    const takeoverRes = booleanField(ownProp(body, 'takeover'))
+    const rawCandidates = ownProp(body, 'candidates')
+    const rawActiveSessions = ownProp(body, 'activeSessions')
+    const wsRes = strictString(ownProp(body, 'workspace'))
     const result = await enterSession(ctx, {
-      sessionId: typeof body.sessionId === 'string' ? body.sessionId : undefined,
-      run: typeof body.run === 'string' ? body.run : undefined,
-      mode: typeof body.mode === 'string' ? body.mode : undefined,
-      takeover: body.takeover === true,
-      candidates: Array.isArray(body.candidates) ? body.candidates : undefined,
-      activeSessions: Array.isArray(body.activeSessions) ? body.activeSessions : undefined,
-      workspace: typeof body.workspace === 'string' ? body.workspace : undefined,
+      sessionId: sessionIdRes.ok ? sessionIdRes.value : undefined,
+      run: runRes.ok ? runRes.value : undefined,
+      mode: modeRes.ok ? modeRes.value : undefined,
+      takeover: takeoverRes.ok ? takeoverRes.value : false,
+      candidates: Array.isArray(rawCandidates) ? rawCandidates : undefined,
+      activeSessions: Array.isArray(rawActiveSessions) ? rawActiveSessions : undefined,
+      workspace: wsRes.ok ? wsRes.value : undefined,
     })
     send(res, result.error ? 400 : 200, result)
   }

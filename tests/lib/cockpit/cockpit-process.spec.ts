@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { readCases } from '../../../packages/bizsim-pack/src/cockpit/cases.ts'
 import type { RunState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { deriveCaseSituation } from '../../../packages/bizsim-pack/src/client/contract/situation.ts'
 import { groupCases } from '../../../packages/bizsim-pack/src/client/contract/cases.ts'
 import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.ts'
 import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.ts'
@@ -1109,4 +1110,35 @@ test('historical closed runs clear check:trace, ignore post-publish FAIL noise a
   const v14Closed = buildProcessDetail(v14Dir, stateOf(v14Dir)).phases.find(phase => phase.id === 'closed')
   assert.equal(v14Closed!.stage, 'done')
   assert.equal(v14Closed!.exception, null)
+})
+
+test('corrupt basis/sources.json is a readError that derives a corrupt situation', () => {
+  const runDir = freshRun({ type: 'decision_review' })
+  fs.mkdirSync(path.join(runDir, 'basis'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'basis/sources.json'), '{bad')
+  const projection = buildProjection(runDir)
+  assert.ok(projection.readErrors.some(error => error.includes('basis/sources.json')))
+  assert.equal(deriveCaseSituation({ projection: projection }).fault, 'corrupt')
+})
+
+test('process reviewedStats use all verdicts and agree with the projection panel', () => {
+  const runDir = freshRun({ type: 'decision_review' })
+  const dir = path.join(runDir, 'panel/verdicts')
+  fs.mkdirSync(dir, { recursive: true })
+  for (let index = 0; index < 13; index += 1) {
+    fs.writeFileSync(
+      path.join(dir, `lens-${String(index).padStart(2, '0')}.json`),
+      JSON.stringify({ verdict: index < 10 ? 'support' : 'oppose', confidence: 3, top_risks: [] }),
+    )
+  }
+  const detail = buildProcessDetail(runDir, readState(runDir))
+  const projection = buildProjection(runDir)
+  const summary = detail.phases.find(phase => phase.id === 'reviewed')?.summary
+  assert.ok(summary && summary.key === 'reviewedStats')
+  const params = summary.params as { seats?: number; support?: number; oppose?: number }
+  const panel = projection.reliability.panel
+  assert.ok(panel && 'seats' in panel)
+  assert.equal(params.seats, panel.seats)
+  assert.equal(params.oppose, panel.distribution.oppose)
+  assert.equal(detail.verdicts.length, 12)
 })

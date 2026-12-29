@@ -10,7 +10,8 @@ import { buildProjection, isRunDir } from '../../../packages/bizsim-pack/src/coc
 import { basisCounts } from '../../../packages/bizsim-pack/src/cockpit/basis-counts.ts'
 import { buildProcessDetail, type ProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.ts'
 import { registerCockpitRoutes, type CockpitRouteRequest, type CockpitRouteResponse } from '../../../packages/bizsim-pack/src/cockpit/routes.ts'
-import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { deriveCaseSituation } from '../../../packages/bizsim-pack/src/client/contract/situation.ts'
+import { mutateState, readState, simulationMethodOf } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { DECISION_OPTIONS, DECISION_PHASES } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { pendingHitl } from '../../../packages/bizsim-pack/src/cockpit/projection.ts'
 import { ROOT, freshRun, initViaCli, reviewedViaCli, workspaceOf, writeFinal } from '../../helpers/run.ts'
@@ -897,6 +898,58 @@ test('UX v8 (3/3): buildProjection exposes read-only run.question and run.phase 
   const withoutQuestion = buildProjection(runDir)
   assert.equal(withoutQuestion.run.question, null)
   assert.equal(withoutQuestion.run.phase, 'reviewed')
+})
+
+test('legacy run without run_schema_version keeps a compatible pack projection and can act', () => {
+  const runDir = freshRun({ type: 'decision_review' })
+  const stateFile = path.join(runDir, 'state.json')
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as Record<string, unknown>
+  delete state.run_schema_version
+  fs.writeFileSync(stateFile, JSON.stringify(state, null, 2))
+  const recordFile = path.join(runDir, 'RUN_RECORD.md')
+  fs.writeFileSync(
+    recordFile,
+    fs.readFileSync(recordFile, 'utf8').replace(/^\| run_schema_version \|.*\|\n/m, ''),
+    'utf8',
+  )
+  const projection = buildProjection(runDir)
+  assert.equal(projection.legacy, true)
+  assert.notEqual(projection.pack_compat.status, 'incompatible')
+  assert.equal(projection.blockers.some(blocker => blocker.kind === 'pack_compat'), false)
+  const situation = deriveCaseSituation({ projection: projection })
+  assert.notEqual(situation.fault, 'pack_drift')
+})
+
+test('buildProjection surfaces malformed non-array basis, sources and research fields', () => {
+  for (const [rel, body] of [
+    ['basis/basis.json', JSON.stringify({ items: 'CORRUPT_STRING' })],
+    ['basis/sources.json', JSON.stringify({ sources: 'CORRUPT_STRING' })],
+    ['research/plan.json', JSON.stringify({ urls: 'CORRUPT_STRING', status: 'approved' })],
+  ] as const) {
+    const runDir = freshRun({ type: 'decision_review' })
+    fs.mkdirSync(path.dirname(path.join(runDir, rel)), { recursive: true })
+    fs.writeFileSync(path.join(runDir, rel), body)
+    const projection = buildProjection(runDir)
+    assert.ok(
+      projection.errors.some(error => error.includes(rel)),
+      `${rel} malformed shape must be an error, got ${JSON.stringify(projection.errors)}`,
+    )
+  }
+})
+
+test('buildProjection reports the legacy what-if simulation method', () => {
+  const runDir = freshRun({ type: 'decision_review' })
+  const file = path.join(runDir, 'state.json')
+  const state = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>
+  state.run_schema_version = 11
+  delete state.simulation
+  fs.writeFileSync(file, JSON.stringify(state, null, 2))
+  const parsed = readState(runDir)
+  const method = simulationMethodOf(parsed)
+  const projection = buildProjection(runDir)
+  assert.equal(projection.simulation.method, method.method)
+  assert.equal(projection.simulation.method_version, method.method_version)
+  assert.equal(projection.simulation.method, 'what-if')
 })
 
 

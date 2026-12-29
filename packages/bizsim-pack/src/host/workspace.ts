@@ -1,7 +1,8 @@
 import path from 'node:path'
 import { lstatOrNull, removePathForce, writeKernelFileAtomic } from '../lib/case-ops.ts'
+import { enumOf, nonEmptyString, ownProp, plainObject } from '../lib/decode.ts'
 import { canonicalPath } from '../lib/paths.ts'
-import { caseFiles, isRenderableRun, readJsonObject } from '../lib/read.ts'
+import { caseFiles, isRenderableRun, parseJsonObject, readJsonObject } from '../lib/read.ts'
 import { describeSessionLookup, isWorkingDirectoryChangeType, summarizeSessionLog } from '../lib/session-log.ts'
 import { canRelinkStaleOwner, releaseOwnerForTakeover } from '../lib/trace.ts'
 import { refreshCaseCliShims } from '../lib/pack-accept.ts'
@@ -80,7 +81,7 @@ export type EnterSessionResult =
 
 export type HostWorkspaceContext = HostLoggerContext
 
-const ENTER_MODES: readonly string[] = ['bind', 'view', 'retire', 'reset']
+const ENTER_MODES = ['bind', 'view', 'retire', 'reset'] as const
 
 interface RunsInResult {
   readonly cases: string[]
@@ -90,9 +91,10 @@ interface RunsInResult {
 
 /** Every run directly under `<workspace>/runs/`, dot and `_*` entries excluded. */
 function runsIn(workspace: unknown): RunsInResult {
-  if (typeof workspace !== 'string' || workspace.trim() === '') return { cases: [], unreadable: false }
+  if (!nonEmptyString(workspace).ok) return { cases: [], unreadable: false }
+  const ws = workspace as string
   try {
-    const root = runSetDir(workspace)
+    const root = runSetDir(ws)
     const entries = readRunSetEntries(root)
     const nonMeta = entries.filter(entry => !entry.name.startsWith('.') && !entry.name.startsWith('_'))
     const hasSymlinkCase = nonMeta.some(entry => entry.isSymbolicLink()
@@ -136,9 +138,11 @@ export function resolveStartupWorkspace({
   if (typeof env === 'string' && env.trim() !== '') {
     return { workspace: path.resolve(env), source: 'env' }
   }
-  const ws = isRecord(record) && isRecord(record.workspace) ? record.workspace.path : null
-  if (typeof ws === 'string' && ws.trim() !== '') {
-    return { workspace: path.resolve(ws), source: 'setup' }
+  const rec = plainObject(record)
+  const wsObj = rec.ok ? plainObject(ownProp(rec.value, 'workspace')) : null
+  const wsPath = wsObj?.ok ? nonEmptyString(ownProp(wsObj.value, 'path')) : null
+  if (wsPath?.ok) {
+    return { workspace: path.resolve(wsPath.value), source: 'setup' }
   }
   return { workspace: null, source: null }
 }
@@ -165,9 +169,11 @@ export function resolveRunForSession(
   } = {},
 ): ResolveRunResult {
   const sessionRec = isRecord(session) ? session : null
-  const header = sessionRec && isRecord(sessionRec.header) ? sessionRec.header : null
-  const workspace = header?.cwd
-  if (typeof workspace !== 'string' || workspace.trim() === '') {
+  const rawHeader = sessionRec ? ownProp(sessionRec, 'header') : undefined
+  const header = isRecord(rawHeader) ? rawHeader : null
+  const wsRaw = header ? ownProp(header, 'cwd') : undefined
+  const workspace = nonEmptyString(wsRaw).ok ? (wsRaw as string) : ''
+  if (workspace === '') {
     return { error: 'session has no project workspace', runs: [] }
   }
   if (isRunDir(workspace)) {
@@ -269,16 +275,23 @@ export function runInsideWorkspace(run: string, workspace: string): boolean {
  */
 export function sessionOwnerOf(run: string): string | null {
   const file = path.join(run, 'state.json')
-  let state: unknown
+  let raw: string
   try {
-    state = JSON.parse(caseFiles(run).read('state.json'))
+    raw = caseFiles(run).read('state.json')
   } catch (error) {
     throw new Error(`cannot read ${file}: ${errorMessageOf(error)}`)
   }
-  if (!isRecord(state)) {
+  const parsed = parseJsonObject(raw)
+  if (!parsed.ok) {
+    const detail = errorMessageOf(parsed.error)
+    throw new Error(`cannot read ${file}: ${detail === 'JSON must be a JSON object' ? 'expected a state object' : detail}`)
+  }
+  const decoded = plainObject(parsed.value)
+  if (!decoded.ok) {
     throw new Error(`cannot read ${file}: expected a state object`)
   }
-  return typeof state.session_id === 'string' && state.session_id !== '' ? state.session_id : null
+  const owner = nonEmptyString(ownProp(decoded.value, 'session_id'))
+  return owner.ok ? owner.value : null
 }
 
 /** Bound the read-only retirement work one enter request can request. */
@@ -509,8 +522,17 @@ export function isHostResetSession(ctx: unknown, sessionId: unknown): boolean {
 
 function presetField(obj: unknown, key: string): string | null {
   if (!isRecord(obj)) return null
-  const val = obj[key]
-  return typeof val === 'string' && val.trim() !== '' ? val.trim() : null
+  const decoded = nonEmptyString(ownProp(obj, key))
+  return decoded.ok ? decoded.value : null
+}
+
+/** Read session id from header own property, falling back to DSH `Session.prototype.id` getter. */
+function sessionIdOf(session: Record<string, unknown> | null, header: Record<string, unknown> | null): string | null {
+  const fromHeader = presetField(header, 'id')
+  if (fromHeader !== null) return fromHeader
+  if (!session) return null
+  const res = nonEmptyString(session.id)
+  return res.ok ? res.value : null
 }
 
 function livePresetFromService(
@@ -555,7 +577,7 @@ export function ownershipRefusalReason(
   const obsRec = isRecord(observed) ? observed : null
   const header = (session && isRecord(session.header) ? session.header : null)
     ?? (obsRec && isRecord(obsRec.header) ? obsRec.header : null)
-  const sessionId = presetField(header, 'id') ?? presetField(session, 'id')
+  const sessionId = sessionIdOf(session, header)
   const origin = presetField(header, 'origin') ?? presetField(obsRec, 'origin')
   if (origin === 'subagent') {
     return `refusing subagent session ${sessionId ?? ''} as case owner`.trim()
@@ -909,7 +931,7 @@ export async function rehydrateLegacySessionDirectory(
   const session = rec && isRecord(rec.session) ? rec.session : rec
   if (!session) return { rehydrated: false }
   const header = isRecord(session.header) ? session.header : null
-  const sessionId = presetField(header, 'id') ?? presetField(session, 'id')
+  const sessionId = sessionIdOf(session, header)
   const workspace = presetField(header, 'cwd')
   if (!sessionId || !workspace || isRunDir(workspace)) return { rehydrated: false }
   if (isHostViewSession(ctx, sessionId) || isHostResetSession(ctx, sessionId)) return { rehydrated: false }
@@ -954,24 +976,28 @@ export async function enterSession(
   ctx: HostWorkspaceContext | null | undefined,
   { sessionId, run, mode = 'bind', takeover = false, candidates = [], activeSessions = [], workspace: requestedWorkspace }: EnterSessionOptions = {},
 ): Promise<EnterSessionResult> {
-  if (!ENTER_MODES.includes(mode)) return { error: `mode must be bind|view|retire|reset (got ${mode})` }
-  if (mode === 'retire') return retireWorkspaceMode(ctx, requestedWorkspace, candidates, activeSessions)
+  const modeRes = enumOf(mode, ENTER_MODES, 'mode')
+  if (!modeRes.ok) return { error: `mode must be bind|view|retire|reset (got ${mode})` }
+  const checkedMode = modeRes.value
+  if (checkedMode === 'retire') return retireWorkspaceMode(ctx, requestedWorkspace, candidates, activeSessions)
   if (typeof sessionId !== 'string' || sessionId === '') return { error: 'sessionId is required' }
-  if (mode === 'reset') return resetSessionWorkspace(ctx, sessionId, requestedWorkspace)
+  if (checkedMode === 'reset') return resetSessionWorkspace(ctx, sessionId, requestedWorkspace)
   if (typeof run !== 'string' || run === '') return { error: 'run is required' }
   const agents = getHostService(ctx, 'agents')
   const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
   if (!isRecord(agent)) {
-    return enterDormantSession(ctx, sessionId, run, mode, takeover, candidates, activeSessions)
+    return enterDormantSession(ctx, sessionId, run, checkedMode, takeover, candidates, activeSessions)
   }
-  if (mode === 'bind') {
+  if (checkedMode === 'bind') {
     const ineligible = ownershipRefusalReason(ctx, agent)
     if (ineligible) return { error: ineligible }
   }
-  const sessionRec = isRecord(agent.session) ? agent.session : null
-  const headerRec = sessionRec && isRecord(sessionRec.header) ? sessionRec.header : null
-  const workspace = headerRec?.cwd ?? null
-  const check = validateEnterTarget(ctx, workspace, run, mode, sessionId, takeover)
+  const rawSession = ownProp(agent, 'session')
+  const sessionRec = isRecord(rawSession) ? rawSession : null
+  const rawHeader = sessionRec ? ownProp(sessionRec, 'header') : undefined
+  const headerRec = isRecord(rawHeader) ? rawHeader : null
+  const workspace = headerRec ? ownProp(headerRec, 'cwd') ?? null : null
+  const check = validateEnterTarget(ctx, workspace, run, checkedMode, sessionId, takeover)
   if (check.error !== undefined) return { error: check.error }
   const service = getHostService(ctx, 'workingDirectory')
   if (!service || typeof service.set !== 'function') return { error: 'working-directory service is unavailable' }
@@ -1094,7 +1120,7 @@ export function sessionDirectoryOf(ctx: HostWorkspaceContext | null | undefined,
         : runInsideWorkspace(resolvedFrom, headerCwd)
     if (!lstatOrNull(resolvedFrom)?.isSymbolicLink() && inWorkspace) return fromService
   }
-  const sessionId = presetField(header, 'id') ?? presetField(session, 'id')
+  const sessionId = sessionIdOf(session, header)
   if (sessionId && isHostResetSession(ctx, sessionId)) return null
   try {
     const resolved = resolveRunForSession(session, { ctx, workingDirectory: service })
@@ -1148,14 +1174,15 @@ export function fenceScopeOf(ctx: HostWorkspaceContext | null | undefined, agent
  */
 export function activeLeadCaseDirOf(ctx: HostWorkspaceContext | null | undefined, agent: unknown): string | null {
   const agentRec = isRecord(agent) ? agent : null
-  const session = agentRec && isRecord(agentRec.session) ? agentRec.session : null
+  const rawSession = agentRec ? ownProp(agentRec, 'session') : undefined
+  const session = isRecord(rawSession) ? rawSession : null
   if (!session) return null
-  const header = isRecord(session.header) ? session.header : null
-  const sessionId = typeof header?.id === 'string' && header.id !== ''
-    ? header.id
-    : (typeof session.id === 'string' && session.id !== '' ? session.id : null)
+  const rawHeader = ownProp(session, 'header')
+  const header = isRecord(rawHeader) ? rawHeader : null
+  const sessionId = sessionIdOf(session, header)
   if (sessionId === null || isHostViewSession(ctx, sessionId)) return null
-  if (typeof header?.cwd !== 'string' || header.cwd.trim() === '' || isRunDir(header.cwd)) return null
+  const rawCwd = header ? ownProp(header, 'cwd') : undefined
+  if (typeof rawCwd !== 'string' || !nonEmptyString(rawCwd).ok || isRunDir(rawCwd)) return null
   const service = getHostService(ctx, 'workingDirectory')
   if (isHostResetSession(ctx, sessionId)) {
     let rawEffective: unknown = null
@@ -1169,12 +1196,11 @@ export function activeLeadCaseDirOf(ctx: HostWorkspaceContext | null | undefined
   const resolved = resolveRunForSession(session, { ctx, workingDirectory: service, allowSingle: false })
   if (typeof resolved.run !== 'string' || resolved.run === '') return null
   const resolvedRun = path.resolve(resolved.run)
-  if (lstatOrNull(resolvedRun)?.isSymbolicLink() || !runInsideWorkspace(resolvedRun, header.cwd)) return null
+  if (lstatOrNull(resolvedRun)?.isSymbolicLink() || !runInsideWorkspace(resolvedRun, rawCwd)) return null
   const stateRes = readJsonObject(resolved.run, 'state.json')
   if (!stateRes.ok) return null
-  const owner = typeof stateRes.value.session_id === 'string' && stateRes.value.session_id !== ''
-    ? stateRes.value.session_id
-    : null
+  const ownerRes = nonEmptyString(ownProp(stateRes.value, 'session_id'))
+  const owner = ownerRes.ok ? ownerRes.value : null
   if (owner !== null && owner !== sessionId) return null
   return resolved.run
 }
@@ -1194,19 +1220,20 @@ export function resolveCaseEntryRun(
   requested: unknown,
 ): { readonly run: string } | { readonly error: string } {
   const agentRec = isRecord(agent) ? agent : null
-  const session = agentRec && isRecord(agentRec.session) ? agentRec.session : null
+  const rawSession = agentRec ? ownProp(agentRec, 'session') : undefined
+  const session = isRecord(rawSession) ? rawSession : null
   if (!session) return { error: 'bizsim_enter_case requires a live Lead agent' }
-  const header = isRecord(session.header) ? session.header : null
-  const sessionId = typeof header?.id === 'string' && header.id !== ''
-    ? header.id
-    : (typeof session.id === 'string' && session.id !== '' ? session.id : null)
+  const rawHeader = ownProp(session, 'header')
+  const header = isRecord(rawHeader) ? rawHeader : null
+  const sessionId = sessionIdOf(session, header)
   if (sessionId === null) return { error: 'bizsim_enter_case requires a session id' }
   if (isHostViewSession(ctx, sessionId)) return { error: 'a read-only view session cannot change its case' }
-  const workspace = typeof header?.cwd === 'string' && header.cwd.trim() !== '' ? header.cwd : null
+  const rawCwd = header ? ownProp(header, 'cwd') : undefined
+  const workspace = nonEmptyString(rawCwd).ok ? (rawCwd as string) : null
   if (workspace === null || isRunDir(workspace)) {
     return { error: 'bizsim_enter_case requires a session opened on a project workspace' }
   }
-  if (typeof requested !== 'string' || requested.trim() === '') return { error: 'run is required' }
+  if (typeof requested !== 'string' || !nonEmptyString(requested).ok) return { error: 'run is required' }
   const target = path.resolve(workspace, requested)
   if (lstatOrNull(target)?.isSymbolicLink() || !isRunDir(target)) {
     return { error: `${requested} is not a case directory in this workspace` }
