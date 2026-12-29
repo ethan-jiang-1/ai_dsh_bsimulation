@@ -83,3 +83,7 @@ type: Feature
 - AC4: 引擎 #3 `funnel-cohort`（`bizsim-funnel-cohort/1`）通过单格 `(m,c)` + 组合和之比双层守恒（无辛普森悖论）、复购退货损耗（`return_cogs_recovery_rate`）、双轴分离（单位队列 `m=1` 统一 `payback_kind` 且非 `recovered` 时 `cac_payback_month === null`；日历现金轴守恒）、`mode: 'reverse_breakeven'` + `solved_for_basis_ref`（绝不把 `missing` 传入 `eligibleBasisForCalc`）及突变测试。
 - AC5: 引擎 #4 `inventory-working-capital`（`bizsim-inventory-wc/1`）通过 `opening_lots[]` FIFO 价值守恒、逐期供应商资产负债递推、多期滞后 AR（周/月不爆且 `ar_days <= D` 与 `multi-period-cashflow` 逐比特一致）、非年化 Horizon GMROI（零分母返 `null`）、带符号 `net_working_capital_tied(t)`、精确 MOQ 守卫及突变测试。
 - AC6: 引擎 #5 `pricing-channel-mix`（`bizsim-pricing-mix/1`）通过统一精确闭式保本增量解 `Shortfall / (m_inc * Σ Q_base)` + 三态 `breakeven_status`（不随输入猜测增幅漂移）、有向 `migrations[]` + 防负销量守卫、`min_commission_per_order` 保底抽佣、`commission_base` 口径、`*_ratio` 约束、`pm.negative_margin_cell_count.v1`、`mode: 'reverse_breakeven'` 及突变测试；全量通过 `pnpm test:mutants` 与 `pnpm verify:closeout`。
+
+## 落地关联
+
+- change: `engine-spine-and-five-engines-core` (proposed)
