@@ -46,7 +46,7 @@ type: Feature
 
 ## 验收标准
 
-- [ ] AC1: 修复 `probes/eval/cases-organic/organic-neg-control-plain-summary/` 夹具 prompt 与 `input/BP.md` 错位（不再诱导扫 workspace 找不存在的 draft deck），保持 `legacy` 29 条与 `PINNED_LEGACY_SHA` 字节不变；`pnpm probe:eval -- --self-check`（legacy 与 organic）全绿。
+- [x] AC1: 修复 `probes/eval/cases-organic/organic-neg-control-plain-summary/` 夹具 prompt 与 `input/BP.md` 错位（不再诱导扫 workspace 找不存在的 draft deck），保持 `legacy` 29 条与 `PINNED_LEGACY_SHA` 字节不变；`pnpm probe:eval -- --self-check`（legacy 与 organic）全绿。
 - [ ] AC2: `packages/bizsim-pack/src/host/typed-tools.ts` 新增 3 个领域聚合深 typed host tools：`bizsim_case`（init/list/ingest/session/scaffold/digest）、`bizsim_project`（basis_seed_sources/basis_write/panel_brief/panel_tally/brief_write/brief_sync_final/research）、`bizsim_transition`（decide/advance/block/publish），全部校验结构化参数后以 `shell: false` 的 `execFile` 委派给包内 `bsim` CLI（严格守住 `R-019` / `CHARTER.md` §2 单写者契约，零运行时依赖 `R-003`）。
 - [ ] AC3: 严格按角色与会话状态控制可见性与单调 `ctx.tools.guard()`：工作区级动作（init/list/ingest）仅对非 viewer 的 Lead 会话开放，案件级动作仅对活跃绑定 Lead 案件开放；4 个 worker preset、subagent、read-only viewer 均不可见且直调返回 `BIZSIM_TOOL_ROLE_DENIED`。
 - [ ] AC4: `packages/bizsim-pack/src/host/retry-breaker.ts`、`packages/bizsim-pack/src/lib/trajectory-diagnose.ts`、`packages/bizsim-pack/src/lib/tool-trace-rules.ts` 与 `probes/eval/oracle.ts` 识别新 `bizsim_*` typed tools（含 ECG、gateStreak 与越界审计等价覆盖），现有全部 hitl/host/eval 测试不回归。
@@ -60,3 +60,7 @@ type: Feature
 - why_this_many: Change 1 为纯评测夹具 Disease-A 修复（skip_specs），Change 2 为承载双 capability spec delta 的宿主 typed tools 架构演进，拆分为 2 个边界清晰、可独立验收的变更
 - not_split_because: 3 个深 typed tools、其角色守卫、观测/oracle 识别与离线零 bash 全生命周期证明构成同一完整闭环，拆开无法独立证明零 bash 跑通
 - landing_order: Track 2 归档后落地；1) eval-plain-summary-fixture-truth → 2) lead-deep-typed-tools-zero-bash-loop
+
+## 落地关联
+
+- change: `eval-plain-summary-fixture-truth` (proposed)

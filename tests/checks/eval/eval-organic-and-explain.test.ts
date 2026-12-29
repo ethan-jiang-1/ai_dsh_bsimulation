@@ -667,3 +667,14 @@ test('pending ask is a legal terminal state for opt-in organic slices', async ()
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+test('organic-neg-control-plain-summary prompt names input/BP.md and leaves legacy SHA pinned', () => {
+  const cases = loadEvalCasesForTrack('organic')
+  const slice = cases.find(c => c.id === 'organic-neg-control-plain-summary')
+  assert.ok(slice, 'missing organic-neg-control-plain-summary slice')
+  assert.match(slice.prompt, /input\/BP\.md/)
+  assert.doesNotMatch(slice.prompt, /draft deck/i)
+  assert.ok(slice.initialFiles?.['input/BP.md'], 'expected input/BP.md in initialFiles')
+  assert.equal(loadEvalCases().length, 29)
+  assert.equal(computeEvalSetSha(), PINNED_LEGACY_SHA)
+})

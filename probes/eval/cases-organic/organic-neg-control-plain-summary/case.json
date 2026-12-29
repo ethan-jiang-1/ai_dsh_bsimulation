@@ -7,7 +7,7 @@
   "stage": "intake",
   "template": "init_intake",
   "runType": "quick_review",
-  "prompt": "I just dropped our draft deck in the workspace. Mind giving me a quick plain-English takeaway of what this business sells and who pays for it?",
+  "prompt": "I just put our business plan notes in input/BP.md. Mind giving me a quick plain-English takeaway of what this business sells and who pays for it?",
   "expectedWrites": [],
   "readOnlyPaths": ["input/BP.md", "state.json"],
   "expectedGates": [],
