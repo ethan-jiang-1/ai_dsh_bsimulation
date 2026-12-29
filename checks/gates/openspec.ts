@@ -65,23 +65,11 @@ const PROPOSAL_SECTIONS = [
   'Routing',
 ] as const
 
-const DECOMPOSITION_FIELDS = ['source_issue', 'change_count', 'why_this_many', 'not_split_because', 'landing_order'] as const
+const DECOMPOSITION_FIELDS = ['source_issue', 'change_count'] as const
 const DESIGN_SECTIONS = ['Context', 'Goals / Non-Goals', 'Decisions', 'Alternatives', 'Risks / Trade-offs'] as const
-const FOCUS_FIELDS = [
-  'primary owner',
-  'seam',
-  'bounded question',
-  'adjacent contracts',
-  'evidence seam',
-  'not in scope',
-  'triggered policies',
-] as const
-const ROUTING_FIELDS = ['single home', 'discovery entry', 'earliest capture layer'] as const
-const DELIVERY_FIELDS = ['外部行为', '影响面', '验收面', '证据等级', '实际跑了什么', '未执行的检查'] as const
+const DELIVERY_FIELDS = ['外部行为', '影响面', '实际跑了什么', '未执行的检查'] as const
 /** The subtraction obligation: what this change deleted, or why it could not yet. */
 export const SUBTRACTION_FIELD = '删除项' as const
-const OBSERVABLE_FIELDS = ['入口', '看到', '反例'] as const
-const PROOF_FIELDS = ['证据坐标', '先红检查'] as const
 
 export const LADDER_FIELDS = ['失败类', '选层理由', '台阶'] as const
 export const LADDER_RUNGS = [
@@ -92,9 +80,6 @@ export const LADDER_RUNGS = [
   '组装转录',
 ] as const
 
-const UNCOLLECTED = /^(not collected|not run|planned|未采集|未跑|无)/i
-const ACCEPTANCE_FACES = /^(none|L[0-4](\s*[+,、]\s*L[0-4])*)$/
-const EVIDENCE_CLASSES = ['deterministic test', 'accepted-contract consistency', 'controlled observation', 'human review'] as const
 const SEAMS = ['config', 'skill', 'protocol', 'state', 'gate', 'ui', 'distribution', 'tooling', 'docs'] as const
 const NON_HUMAN = /^(operator|agent|assistant|model|ai|system|bot)\b/i
 
@@ -147,6 +132,8 @@ function stripComments(text: string): string {
   return text.replace(/<!--[\s\S]*?-->/g, '')
 }
 
+const SEAM_UNION_RE = new RegExp(`^(?:${SEAMS.join('|')})(?:\\s*\\|\\s*(?:${SEAMS.join('|')}))+$`, 'i')
+
 function isPlaceholderValue(value: string | null | undefined): boolean {
   if (value === null || value === undefined) return true
   const text = value.replaceAll('`', '').trim()
@@ -155,8 +142,22 @@ function isPlaceholderValue(value: string | null | undefined): boolean {
   if (/^<[^>]*>(\s*\|\s*<[^>]*>)*$/.test(text)) return true
   if (/^(approved\s*\|\s*rejected)$/i.test(text)) return true
   if (/^(pending|tbd|n\/a)\b/i.test(text)) return true
-  if (new RegExp(`^(?:${SEAMS.join('|')})(?:\\s*\\|\\s*(?:${SEAMS.join('|')}))+$`, 'i').test(text)) return true
-  return false
+  return SEAM_UNION_RE.test(text)
+}
+
+function isAppliedTasks(text: string): boolean {
+  const boxes = text.split('\n').filter(line => /^\s*-\s*\[[ xX]\]/.test(line))
+  return boxes.length > 0 && boxes.every(line => /^\s*-\s*\[[xX]\]/.test(line))
+}
+
+function requireField(body: string, scope: string, name: string, errors: string[]): string | null {
+  const value = field(body, name)
+  if (!value) {
+    errors.push(`${scope}.${name} is empty`)
+    return null
+  }
+  if (isPlaceholderValue(value)) errors.push(`${scope}.${name} is a placeholder`)
+  return value
 }
 
 /** The Delivery Record 删除项 field only, ignoring fenced examples and sibling fields. */
@@ -227,13 +228,6 @@ function capabilityTokens(body: string | null | undefined): string[] {
     if (head) out.push(head)
   }
   return out.filter(Boolean)
-}
-
-function nonScope(proposal: string): string | null {
-  const body = section(proposal, 'What Changes')
-  if (body === null) return null
-  const match = stripComments(body).match(/^[-*]\s*明确不做[：:]\s*(.*)$/m)
-  return match?.[1] !== undefined ? match[1].trim() : null
 }
 
 const DESIGN_REJECTED_SEAMS = new Set(['gate', 'protocol', 'state', 'ui', 'distribution', 'skill'])
@@ -622,8 +616,7 @@ export function closeoutLaneEvidenceErrors(
   const text = tasksText ?? ''
   const record = section(text, 'Delivery Record')
   if (record === null) return []
-  const boxes = text.split('\n').filter(line => /^\s*-\s*\[[ xX]\]/.test(line))
-  if (boxes.length === 0 || boxes.some(line => /^\s*-\s*\[ \]/.test(line))) return []
+  if (!isAppliedTasks(text)) return []
   const body = stripComments(record)
   const impact = field(body, '影响面') ?? ''
   if (!impactTouchesShippedCode(impact)) return []
@@ -654,40 +647,6 @@ export function closeoutLaneEvidenceErrors(
     + `${digests.codeDigest.slice(0, 12)}; run \`pnpm verify:closeout\` (records test:spec + test:e2e for this exact tree) `
     + '— `pnpm verify` alone is not the test suite',
   ]
-}
-
-export function landingEvidenceErrors(tasksText: string | null | undefined): string[] {
-  const record = section(tasksText ?? '', 'Delivery Record')
-  if (record === null) return []
-  const body = stripComments(record)
-  const impact = field(body, '影响面')
-  if (!impact) return []
-  const paths = (impact.match(/`[^`]+`/g) ?? []).map(token => token.slice(1, -1))
-  const system = paths.filter((token) => {
-    const rel = token.replace(/^\.\//, '')
-    return !rel.startsWith('_backlog/') && !rel.startsWith('openspec/changes/') && !rel.startsWith('runtime/')
-  })
-  if (system.length > 0) return []
-  if (/delivery:\s*docs\b/i.test(body)) return []
-  return ['Delivery Record.影响面 names no system path; landing touches code, tests, docs, gates, or specs — write `- delivery: docs` with the reason if this round is bookkeeping only']
-}
-
-export function uncollectedEvidenceErrors(tasksText: string | null | undefined): string[] {
-  const text = tasksText ?? ''
-  const boxes = text.split('\n').filter(line => /^\s*-\s*\[[ xX]\]/.test(line))
-  if (boxes.length === 0 || boxes.some(line => /^\s*-\s*\[ \]/.test(line))) return []
-  const record = section(text, 'Delivery Record')
-  if (record === null) return []
-  const body = stripComments(record)
-  const errors: string[] = []
-  for (const label of ['实际跑了什么', ...PROOF_FIELDS]) {
-    const value = field(body, label)
-    if (!value) continue
-    if (UNCOLLECTED.test(value.trim())) {
-      errors.push(`Delivery Record.${label} says the evidence was not collected, but every task is checked; an applied change reports the coordinate`)
-    }
-  }
-  return errors
 }
 
 export { resolveChangeModifiedFiles }
@@ -865,8 +824,7 @@ export function conformsToErrors(
     }
   }
 
-  const boxes = tasksText.split('\n').filter(line => /^\s*-\s*\[[ xX]\]/.test(line))
-  const isApplied = applied || (boxes.length > 0 && boxes.every(line => /^\s*-\s*\[[xX]\]/.test(line)))
+  const isApplied = applied || isAppliedTasks(tasksText)
   if (isApplied) {
     const record = stripComments((section(tasksText, 'Delivery Record')) ?? '')
     const evidenceText = [
@@ -958,10 +916,7 @@ export function impactReconciliationErrors(
 ): string[] {
   if (!Array.isArray(changedFiles)) return []
   const text = tasksText ?? ''
-  if (!force) {
-    const boxes = text.split('\n').filter(line => /^\s*-\s*\[[ xX]\]/.test(line))
-    if (boxes.length === 0 || boxes.some(line => /^\s*-\s*\[ \]/.test(line))) return []
-  }
+  if (!force && !isAppliedTasks(text)) return []
   const record = section(text, 'Delivery Record')
   if (record === null) return []
   const body = stripComments(record)
@@ -1218,26 +1173,11 @@ export function checkChangeShape(
     if (section(proposal, name) === null) errors.push(`proposal.md missing section: ${name}`)
     else if (!hasContent(proposal, name)) errors.push(`proposal.md empty section: ${name}`)
   }
-  if (revision >= 2) {
-    const claim = section(proposal, '可观察断言')
-    if (claim === null) {
-      errors.push('proposal.md missing ## 可观察断言 (schema_rev: 2) — who sees what at which entry')
-    } else {
-      for (const label of OBSERVABLE_FIELDS) {
-        const value = field(stripComments(claim), label)
-        if (!value) errors.push(`可观察断言.${label} is empty — name the page or command a person reaches, not a test file`)
-        else if (isPlaceholderValue(value)) errors.push(`可观察断言.${label} is a placeholder`)
-      }
-    }
-  }
 
   const decomposition = stripComments((section(proposal, 'Decomposition')) ?? '')
   const fields: Record<string, string | null> = {}
   for (const name of DECOMPOSITION_FIELDS) {
-    const val = field(decomposition, name)
-    fields[name] = val
-    if (!val) errors.push(`Decomposition.${name} is empty`)
-    else if (isPlaceholderValue(val)) errors.push(`Decomposition.${name} is a placeholder`)
+    fields[name] = requireField(decomposition, 'Decomposition', name, errors)
   }
   if (fields.change_count && !/^(0|1|N|\d+)$/.test(fields.change_count)) {
     errors.push(`Decomposition.change_count must be 0, 1, N, or a number (got ${fields.change_count})`)
@@ -1345,19 +1285,8 @@ export function checkChangeShape(
     }
   }
 
-  const whatChanges = section(proposal, 'What Changes')
-  if (whatChanges !== null) {
-    const scope = nonScope(proposal)
-    if (scope === null) errors.push('What Changes must carry `- 明确不做：<non-scope>`')
-    else if (!scope || isPlaceholderValue(scope)) errors.push('What Changes non-scope is empty or a placeholder')
-  }
-
   const impact = stripComments((section(proposal, 'Impact')) ?? '')
-  for (const name of ['Owner files', 'Compatibility', 'Acceptance'] as const) {
-    const value = field(impact, name)
-    if (!value) errors.push(`Impact.${name} is empty`)
-    else if (isPlaceholderValue(value)) errors.push(`Impact.${name} is a placeholder`)
-  }
+  requireField(impact, 'Impact', 'Owner files', errors)
 
   const routing = stripComments((section(proposal, 'Routing')) ?? '')
   const changeClass = field(routing, 'class')
@@ -1365,11 +1294,7 @@ export function checkChangeShape(
   else if (!/^(contract|protected)$/.test(changeClass)) {
     errors.push(`Routing.class must be contract or protected (got ${changeClass})`)
   }
-  for (const name of ROUTING_FIELDS) {
-    const value = field(routing, name)
-    if (!value) errors.push(`Routing.${name} is empty`)
-    else if (isPlaceholderValue(value)) errors.push(`Routing.${name} is a placeholder`)
-  }
+  requireField(routing, 'Routing', 'single home', errors)
 
   const approval = stripComments((section(proposal, 'Approval')) ?? '')
   const noneMatch = approval.match(/^[-*]\s*none[：:]\s*(.*)$/m)
@@ -1399,9 +1324,7 @@ export function checkChangeShape(
     const approvalDate = field(approval, 'date')
     if (!approvalDate) errors.push('Approval.date is empty')
     else if (!/^\d{4}-\d{2}-\d{2}$/.test(approvalDate)) errors.push('Approval.date must be YYYY-MM-DD')
-    const conditions = field(approval, 'conditions')
-    if (!conditions) errors.push('Approval.conditions is empty')
-    else if (isPlaceholderValue(conditions)) errors.push('Approval.conditions is a placeholder')
+    requireField(approval, 'Approval', 'conditions', errors)
     const legacyDecisionId = field(approval, 'decision_id')
     if (legacyDecisionId) {
       errors.push('Approval.decision_id is retired with docs/reference/decisions.md; use `rejected_impact: R-NNN... | none: <reason>`')
@@ -1413,19 +1336,9 @@ export function checkChangeShape(
   }
 
   const focus = stripComments((section(proposal, 'Change Focus')) ?? '')
-  for (const name of FOCUS_FIELDS) {
-    const value = field(focus, name)
-    if (!value) errors.push(`Change Focus.${name} is empty`)
-    else if (isPlaceholderValue(value)) errors.push(`Change Focus.${name} is a placeholder`)
-  }
-  const seam = field(focus, 'seam')
+  requireField(focus, 'Change Focus', 'primary owner', errors)
+  const seam = requireField(focus, 'Change Focus', 'seam', errors)
   if (seam && !SEAMS.includes(seam as typeof SEAMS[number])) errors.push(`Change Focus.seam must be one of ${SEAMS.join('|')}`)
-  const policies = field(focus, 'triggered[_ ]policies')
-  if (policies && !/^none\b/i.test(policies)) {
-    for (const rel of tokens(policies)) {
-      if (!exists(path.join(root, rel))) errors.push(`triggered policy does not resolve: ${rel}`)
-    }
-  }
 
   const tasksFile = path.join(changeDir, 'tasks.md')
   const tasks = exists(tasksFile) ? fs.readFileSync(tasksFile, 'utf8') : null
@@ -1436,29 +1349,10 @@ export function checkChangeShape(
     const delivery = section(tasks, 'Delivery Record')
     if (delivery === null) errors.push('tasks.md missing Delivery Record')
     else {
-      for (const label of DELIVERY_FIELDS) {
-        const value = field(stripComments(delivery), label)
-        if (!value) errors.push(`Delivery Record.${label} is empty`)
-        else if (isPlaceholderValue(value)) errors.push(`Delivery Record.${label} is a placeholder`)
-      }
-      if (revision >= 2) {
-        for (const label of PROOF_FIELDS) {
-          const value = field(stripComments(delivery), label)
-          if (!value) errors.push(`Delivery Record.${label} is empty — where you saw it, or which check goes red`)
-          else if (isPlaceholderValue(value)) errors.push(`Delivery Record.${label} is a placeholder`)
-        }
-      }
-      if (revision >= 3) {
-        for (const label of LADDER_FIELDS) {
-          const value = field(stripComments(delivery), label)
-          if (!value) errors.push(`Delivery Record.${label} is empty — name the failure class, the lane reason, and the rung`)
-          else if (!(label === '台阶' && /^n\/a\b/i.test(value.trim())) && isPlaceholderValue(value)) {
-            errors.push(`Delivery Record.${label} is a placeholder`)
-          }
-        }
-      }
+      const deliveryBody = stripComments(delivery)
+      for (const label of DELIVERY_FIELDS) requireField(deliveryBody, 'Delivery Record', label, errors)
       if (revision >= 4) {
-        const value = subtractionDeliveryValue(stripComments(delivery))
+        const value = subtractionDeliveryValue(deliveryBody)
         if (!value) {
           errors.push(
             `Delivery Record.${SUBTRACTION_FIELD} is empty — name the rule, doc sentence, gate, or lane this change made `
@@ -1468,26 +1362,12 @@ export function checkChangeShape(
           errors.push(`Delivery Record.${SUBTRACTION_FIELD} is a placeholder`)
         }
       }
-      const face = field(stripComments(delivery), '验收面')
-      if (face && !ACCEPTANCE_FACES.test(face.trim())) {
-        errors.push('Delivery Record.验收面 must be none or L0..L4 (comma-separated)')
-      }
-      const evidence = field(stripComments(delivery), '证据等级')
-      if (evidence) {
-        const values = evidence.split(/[,，、]/).map(item => item.trim()).filter(Boolean)
-        const unknown = values.filter(item => !EVIDENCE_CLASSES.includes(item as typeof EVIDENCE_CLASSES[number]))
-        if (unknown.length > 0) {
-          errors.push(`Delivery Record.证据等级 must use: ${EVIDENCE_CLASSES.join(', ')} (got ${unknown.join(', ')})`)
-        }
-      }
     }
     const deviation = section(tasks, 'Deviation Register')
     if (deviation === null) errors.push('tasks.md missing Deviation Register')
     else if (!hasContent(tasks, 'Deviation Register')) errors.push('tasks.md Deviation Register is empty')
     for (const error of unrunEvidenceErrors(tasks)) errors.push(error)
     for (const error of closeoutLaneEvidenceErrors(tasks, { root, env: options.env })) errors.push(error)
-    for (const error of landingEvidenceErrors(tasks)) errors.push(error)
-    if (revision >= 2) for (const error of uncollectedEvidenceErrors(tasks)) errors.push(error)
   }
   const changedFiles = options.changedFiles !== undefined
     ? options.changedFiles
@@ -1595,14 +1475,10 @@ interface ChangeMapLike {
 
 function mapErrors(map: ChangeMapLike, { allowPending = false }: { allowPending?: boolean } = {}): string[] {
   const errors: string[] = []
-  const fields: Array<[string, string | null]> = [
+  for (const [name, value] of [
     ['change_count', map.count],
     ['changes', field(map.body, 'changes')],
-    ['why_this_many', map.whyThisMany],
-    ['not_split_because', map.notSplitBecause],
-    ['landing_order', map.landingOrder],
-  ]
-  for (const [name, value] of fields) {
+  ] as Array<[string, string | null]>) {
     if (!value) errors.push(`Change map.${name} is empty`)
   }
   const count = map.count
@@ -1626,15 +1502,6 @@ function mapErrors(map: ChangeMapLike, { allowPending = false }: { allowPending?
   }
   if (map.carriedBy && count !== '0') {
     errors.push('Change map.carried_by is only valid with change_count: 0 and changes: none')
-  }
-  for (const [name, value] of [
-    ['why_this_many', map.whyThisMany],
-    ['not_split_because', map.notSplitBecause],
-    ['landing_order', map.landingOrder],
-  ] as const) {
-    if (value && count !== 'pending' && isGenericPlaceholder(value)) {
-      errors.push(`Change map.${name} is a placeholder for a decided map`)
-    }
   }
   return errors
 }

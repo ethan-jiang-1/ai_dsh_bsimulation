@@ -10,7 +10,6 @@ import {
   deltaPollutionErrors,
   impactReconciliationErrors,
   isShippedPackPath,
-  LADDER_FIELDS,
   mainSpecHealthErrors,
   parseConformsTo,
   removedRequirementErrors,
@@ -31,61 +30,38 @@ interface ProposalOptions {
 }
 
 function proposal({ sourceIssue = '`card-1`', changeCount = '1', sections = null }: ProposalOptions = {}): string {
-  const body = sections ?? `# Proposal: x
+  return sections ?? `# Proposal: x
 
 ## Why
-
 A problem.
 
 ## What Changes
-
 - One behavior.
-- 明确不做：no product behavior.
 
 ## Capabilities
-
 ### New Capabilities
-
 ### Modified Capabilities
 
 - \`run-protocol\`: one requirement.
 
 ## Impact
-
 - Owner files: check.mjs
-- Compatibility: none
-- Acceptance: shape test
 
 ## Decomposition
-
 - source_issue: ${sourceIssue}
 - change_count: ${changeCount}
-- why_this_many: one seam
-- not_split_because: one landing
-- landing_order: 1/1
 
 ## Change Focus
-
 - primary owner: check.mjs
 - seam: gate
-- bounded question: can the gate prove it?
-- adjacent contracts: config.yaml
-- evidence seam: tests/checks/gates/openspec-flow.test.mjs
-- not in scope: product gates
-- triggered policies: none: test fixture
 
 ## Approval
-
 - none: not a protected surface
 
 ## Routing
-
 - class: contract
 - single home: check.mjs
-- discovery entry: test fixture
-- earliest capture layer: test fixture
 `
-  return body
 }
 
 interface ProtectedProposalOptions {
@@ -222,11 +198,17 @@ function makeChange(
 
 interface MakeCardOptions {
   status?: string
+  opened?: string
   changeCount?: string
   changes?: string
+  carriedBy?: string | null
+  why?: string
+  acceptance?: string
   body?: string
   type?: string
   review?: string | null
+  reviewer?: string
+  reviewNote?: string
   archived?: boolean
 }
 
@@ -235,40 +217,42 @@ function makeCard(
   name: string,
   {
     status = '待落地',
+    opened = '2026-10-22',
     changeCount = '1',
     changes = '`change-1`',
+    carriedBy = null,
+    why = 'one',
+    acceptance = '- Something observable.',
     body = '',
     type = 'Task',
     review = null,
+    reviewer = 'agent',
+    reviewNote = 'reviewed',
     archived = false,
   }: MakeCardOptions = {},
 ): string {
   const reviewFields = review
-    ? `review: ${review}\nreviewed: 2026-10-22\nreviewer: agent\nreview_note: reviewed\n`
+    ? `review: ${review}\nreviewed: ${opened}\n${reviewer ? `reviewer: ${reviewer}\n` : ''}review_note: ${reviewNote}\n`
     : ''
   const dir = archived ? '_backlog/_archive/issues' : '_backlog/issues'
   return write(root, `${dir}/${name}.md`, `---
 status: ${status}
-opened: 2026-10-22
+opened: ${opened}
 type: ${type}
 ${reviewFields}---
 
 # Issue: ${name}
 
 ## 问题与期望结果
-
 Something.
 
 ## 方案与取舍
-
 One option lost: complexity.
 
 ## 验收标准
-
-- Something observable.
+${acceptance}
 
 ## OpenSpec 落点
-
 - capability: \`openspec/specs/run/protocol\`
 - 入口: \`pnpm test\`
 - 看到: the guard passes
@@ -277,14 +261,43 @@ One option lost: complexity.
 - 明确不做: unrelated behavior
 
 ## Change map
-
 - change_count: ${changeCount}
 - changes: ${changes}
-- why_this_many: one
-- not_split_because: one
-- landing_order: 1/1
-
+${carriedBy ? `- carried_by: ${carriedBy}\n` : ''}- why_this_many: ${why}
 ${body}`)
+}
+
+function makeBugCard(
+  root: string,
+  rel: string,
+  {
+    status = '调查中',
+    opened = '2026-10-22',
+    severity = 'P1',
+    source = '',
+    fix = 'none',
+    family = '',
+    extra = '',
+  } = {},
+): string {
+  const lines = [
+    '---',
+    `status: ${status}`,
+    `opened: ${opened}`,
+    `severity: ${severity}`,
+    ...(source ? [`source: ${source}`] : []),
+    `fix: ${fix}`,
+    ...(family ? [`family: ${family}`] : []),
+    '---',
+    '',
+    '# BUG: x',
+    '',
+    '## 症状', 'S.', '',
+    '## 根因', 'R.', '',
+    '## 复现', 'R.', '',
+    extra,
+  ]
+  return write(root, rel, lines.join('\n'))
 }
 
 test('a well-formed change passes the shape check', () => {
@@ -305,8 +318,8 @@ test('a missing proposal section is reported', () => {
 test('an empty Decomposition field is reported', () => {
   const root = tempRoot()
   makeCard(root, 'card-1')
-  const dir = makeChange(root, 'change-1', { proposalText: proposal().replace('- why_this_many: one seam', '- why_this_many:') })
-  assert.match(checkChangeShape(root, dir).join('; '), /Decomposition\.why_this_many is empty/)
+  const dir = makeChange(root, 'change-1', { proposalText: proposal().replace('- change_count: 1', '- change_count:') })
+  assert.match(checkChangeShape(root, dir).join('; '), /Decomposition\.change_count is empty/)
 })
 
 test('a dangling source_issue is reported', () => {
@@ -383,6 +396,9 @@ test('a closed card must be archived, name an archived change, and carry a landi
   assert.match(checkCardShape(root, archived).join('; '), /named change not found: change-1/)
 
   fs.mkdirSync(path.join(root, 'openspec/changes/archive/2026-10-22-change-1'), { recursive: true })
+  const noLanding = makeCard(root, 'closed-card', { status: '已结', review: 'agent', archived: true })
+  assert.match(checkCardShape(root, noLanding).join('; '), /落地关联/)
+
   const withLanding = makeCard(root, 'closed-card', {
     status: '已结',
     review: 'agent',
@@ -428,20 +444,10 @@ Nothing.
 
 test('a bug card source outside the source vocabulary is reported', () => {
   const root = tempRoot()
-  const file = write(root, '_backlog/bugs/bad-source.md', `---
-status: 调查中
-opened: 2026-10-22
-severity: P1
-source: séance
-fix: none
----
-
-# BUG: x
-
-## 症状
-
-Nothing.
-`)
+  const file = makeBugCard(root, '_backlog/bugs/bad-source.md', {
+    source: 'séance',
+    extra: '## 修好判据\nF.\n\n## 修复关联\nE.\n',
+  })
   assert.match(checkCardShape(root, file).join('; '), /source "séance" is not one of runtime\|e2e\|contract\|audit\|toolchain\|gate/)
 })
 
@@ -592,47 +598,29 @@ test('class picks the approval rule', () => {
 test('a comment-only design is rejected', () => {
   const root = tempRoot()
   makeCard(root, 'card-1')
-  const design = `# Design
-
-## Context
-
-<!-- todo -->
-
-## Goals / Non-Goals
-
-<!-- todo -->
-
-## Decisions
-
-<!-- todo -->
-
-## Alternatives
-
-<!-- todo -->
-
-## Risks / Trade-offs
-
-<!-- todo -->
-`
+  const design = `# Design\n\n${['Context', 'Goals / Non-Goals', 'Decisions', 'Alternatives', 'Risks / Trade-offs'].map(s => `## ${s}\n\n<!-- todo -->`).join('\n\n')}\n`
   const dir = makeChange(root, 'change-empty-design', { design })
   const errors = checkChangeShape(root, dir).join('; ')
   assert.match(errors, /design\.md empty section: Context/)
   assert.match(errors, /design\.md empty section: Alternatives/)
 })
 
-test('a placeholder non-scope, impact, and capability declaration are reported', () => {
+test('a placeholder impact owner and capability declaration are reported', () => {
   const root = tempRoot()
   makeCard(root, 'card-1')
   const dir = makeChange(root, 'change-placeholders', {
     proposalText: proposal()
-      .replace('- 明确不做：no product behavior.', '- 明确不做：<non-scope>')
-      .replace('- Compatibility: none', '- Compatibility: <compatibility>')
+      .replace('- Owner files: check.mjs', '- Owner files: <owner-files>')
       .replace('- `run-protocol`: one requirement.', '- `<capability>`: a placeholder'),
   })
   const errors = checkChangeShape(root, dir).join('; ')
-  assert.match(errors, /What Changes non-scope is empty or a placeholder/)
-  assert.match(errors, /Impact\.Compatibility is a placeholder/)
+  assert.match(errors, /Impact\.Owner files is a placeholder/)
   assert.match(errors, /Capabilities contains a placeholder/)
+
+  const nonPlaceholder = makeChange(root, 'change-angle-prose', {
+    proposalText: proposal().replace('- One behavior.', '- <button> submits form'),
+  })
+  assert.deepEqual(checkChangeShape(root, nonPlaceholder), [])
 })
 
 test('a declared capability without a delta, and a delta without a declaration, are reported', () => {
@@ -675,193 +663,74 @@ test('a change above the envelope is rejected', () => {
   assert.match(checkChangeShape(root, threeCaps).join('; '), /3 capabilities .*at most 2/)
 })
 
-test('a triggered policy path must resolve', () => {
-  const root = tempRoot()
-  makeCard(root, 'card-1')
-  const dir = makeChange(root, 'change-1', {
-    proposalText: proposal().replace('none: test fixture', 'openspec/policies/does-not-exist.md'),
-  })
-  assert.match(checkChangeShape(root, dir).join('; '), /triggered policy does not resolve/)
-})
-
-interface CardWithMapOptions {
-  status?: string
-  count?: string
-  changes?: string
-  carriedBy?: string | null
-  why?: string
-  notSplit?: string
-  order?: string
-  acceptance?: string
-  landing?: string
-  review?: string | null
-  archived?: boolean
-}
-
-function cardWithMap(root: string, id: string, {
-  status = '待落地',
-  count = '1',
-  changes = '`change-1`',
-  carriedBy = null,
-  why = 'one seam',
-  notSplit = 'one landing',
-  order = '1/1',
-  acceptance = '- Something observable.',
-  landing = '',
-  review = null,
-  archived = false,
-}: CardWithMapOptions = {}): string {
-  const reviewFields = review
-    ? `review: ${review}\nreviewed: 2026-10-22\nreviewer: agent\nreview_note: reviewed\n`
-    : ''
-  const dir = archived ? '_backlog/_archive/issues' : '_backlog/issues'
-  return write(root, `${dir}/${id}.md`, `---
-status: ${status}
-opened: 2026-10-22
-type: Task
-${reviewFields}---
-
-# Issue: ${id}
-
-## 问题与期望结果
-
-Something.
-
-## 方案与取舍
-
-One option lost.
-
-## 验收标准
-
-${acceptance}
-
-## OpenSpec 落点
-
-- capability: \`openspec/specs/run/protocol\`
-- 入口: \`pnpm test\`
-- 看到: the guard passes
-- 反例: the named test goes red
-- 证据面: \`tests/fixture.spec.ts\`
-- 明确不做: unrelated behavior
-
-## Change map
-
-- change_count: ${count}
-- changes: ${changes}
-${carriedBy ? `- carried_by: ${carriedBy}\n` : ''}- why_this_many: ${why}
-- not_split_because: ${notSplit}
-- landing_order: ${order}
-
-${landing}`)
-}
-
 test('a pending map is legal while the capability boundary is open', () => {
   const root = tempRoot()
-  const card = cardWithMap(root, 'pending-card', {
+  const card = makeCard(root, 'pending-card', {
     status: '推敲中',
-    count: 'pending',
+    changeCount: 'pending',
     changes: 'none',
     why: 'capability boundary inventory is not decided',
-    notSplit: 'not applicable until the boundary is settled',
-    order: 'not applicable yet',
   })
   assert.deepEqual(checkCardShape(root, card), [])
 })
 
 test('a pending map cannot close a card', () => {
   const root = tempRoot()
-  const card = cardWithMap(root, 'pending-card', {
+  const card = makeCard(root, 'pending-card', {
     status: '已结',
     archived: true,
     review: 'agent',
-    count: 'pending',
+    changeCount: 'pending',
     changes: 'none',
     why: 'capability boundary inventory is not decided',
-    notSplit: 'not applicable until the boundary is settled',
-    order: 'not applicable yet',
-    landing: '\n## 落地关联\n\n- change: none (not applicable)\n',
+    body: '\n## 落地关联\n\n- change: none (not applicable)\n',
   })
   assert.match(checkCardShape(root, card).join('; '), /Change map is pending/)
 })
 
 test('a carried card is legal before its carrier exists, but not at close', () => {
   const root = tempRoot()
-  const open = cardWithMap(root, 'carried-card', {
-    count: '0',
+  const open = makeCard(root, 'carried-card', {
+    changeCount: '0',
     changes: 'none',
     carriedBy: 'carrier',
     why: 'delivered by the carrier card',
-    notSplit: 'one component',
-    order: 'carried by carrier',
   })
   assert.deepEqual(checkCardShape(root, open), [])
 
-  const close = cardWithMap(root, 'carried-card', {
+  const close = makeCard(root, 'carried-card', {
     status: '已结',
     archived: true,
     review: 'agent',
-    count: '0',
+    changeCount: '0',
     changes: 'none',
     carriedBy: 'carrier',
     why: 'delivered by the carrier card',
-    notSplit: 'one component',
-    order: 'carried by carrier',
-    landing: '\n## 落地关联\n\n- change: `carrier` (archived 2026-10-22)\n',
+    body: '\n## 落地关联\n\n- change: `carrier` (archived 2026-10-22)\n',
   })
   assert.match(checkCardShape(root, close).join('; '), /named change not found: carrier/)
 })
 
-test('a closed card needs a landing line and every named change', () => {
+test('a comment-only acceptance and a TBD 0-change rationale are rejected', () => {
   const root = tempRoot()
-  fs.mkdirSync(path.join(root, 'openspec/changes/archive/2026-10-22-change-1'), { recursive: true })
-  const noLanding = cardWithMap(root, 'closed-card', { status: '已结', archived: true, review: 'agent', landing: '' })
-  assert.match(checkCardShape(root, noLanding).join('; '), /落地关联/)
-
-  const withLanding = cardWithMap(root, 'closed-card', {
-    status: '已结',
-    archived: true,
-    review: 'agent',
-    landing: '\n## 落地关联\n\n- change: `change-1` (archived 2026-10-22)\n',
-  })
-  assert.deepEqual(checkCardShape(root, withLanding), [])
-})
-
-test('a map without its rationale is not a map', () => {
-  const root = tempRoot()
-  const card = cardWithMap(root, 'thin-map', {
-    count: '0',
+  const card = makeCard(root, 'bad-content', {
+    changeCount: '0',
     changes: 'none',
-    why: 'direct: no behavior delta',
-    notSplit: '',
-    order: '',
-  })
-  const errors = checkCardShape(root, card).join('; ')
-  assert.match(errors, /Change map\.not_split_because is empty/)
-  assert.match(errors, /Change map\.landing_order is empty/)
-})
-
-test('a comment-only acceptance and a TBD rationale are rejected', () => {
-  const root = tempRoot()
-  const card = cardWithMap(root, 'bad-content', {
-    count: '1',
-    changes: '`change-1`',
     why: '待定',
     acceptance: '<!-- todo -->',
   })
   const errors = checkCardShape(root, card).join('; ')
   assert.match(errors, /验收标准/)
-  assert.match(errors, /why_this_many is a placeholder/)
+  assert.match(errors, /change_count: 0 needs a direct\/decision reason/)
 })
 
 test('a pending source card cannot open a change', () => {
   const root = tempRoot()
-  cardWithMap(root, 'pending-source', {
+  makeCard(root, 'pending-source', {
     status: '推敲中',
-    count: 'pending',
+    changeCount: 'pending',
     changes: 'none',
     why: 'capability boundary inventory is not decided',
-    notSplit: 'not applicable',
-    order: 'not applicable',
   })
   const dir = makeChange(root, 'change-x', { proposalText: proposal({ sourceIssue: '`pending-source`' }), syncCard: false })
   const errors = checkChangeShape(root, dir).join('; ')
@@ -871,28 +740,26 @@ test('a pending source card cannot open a change', () => {
 
 test('a source card must name the change and a multi-change proposal needs this_change', () => {
   const root = tempRoot()
-  cardWithMap(root, 'card-a', { count: '1', changes: '`other-change`' })
+  makeCard(root, 'card-a', { changeCount: '1', changes: '`other-change`' })
   const missing = makeChange(root, 'change-1', { proposalText: proposal({ sourceIssue: '`card-a`' }), syncCard: false })
   assert.match(checkChangeShape(root, missing).join('; '), /does not name this change/)
 
-  cardWithMap(root, 'card-a', { count: '2', changes: '`other-change`, `change-1`' })
+  makeCard(root, 'card-a', { changeCount: '2', changes: '`other-change`, `change-1`' })
   const multi = makeChange(root, 'change-1', { proposalText: proposal({ sourceIssue: '`card-a`', changeCount: '2' }), syncCard: false })
   assert.match(checkChangeShape(root, multi).join('; '), /this_change is empty/)
 })
 
 test('a carried_issues proposal and a matching carried_by card pass', () => {
   const root = tempRoot()
-  cardWithMap(root, 'carrier-source', { count: '1', changes: '`carrier`' })
-  cardWithMap(root, 'carried-a', {
-    count: '0',
+  makeCard(root, 'carrier-source', { changeCount: '1', changes: '`carrier`' })
+  makeCard(root, 'carried-a', {
+    changeCount: '0',
     changes: 'none',
     carriedBy: 'carrier',
     why: 'delivered by the carrier',
-    notSplit: 'one component',
-    order: 'carried',
   })
   const dir = makeChange(root, 'carrier', {
-    proposalText: proposal({ sourceIssue: '`carrier-source`' }).replace('- landing_order: 1/1', '- landing_order: 1/1\n- carried_issues: `carried-a`'),
+    proposalText: proposal({ sourceIssue: '`carrier-source`' }).replace('- change_count: 1', '- change_count: 1\n- carried_issues: `carried-a`'),
     syncCard: false,
   })
   assert.deepEqual(checkChangeShape(root, dir), [])
@@ -928,85 +795,8 @@ test('a removed requirement left in the main spec is reported', () => {
   assert.deepEqual(removedRequirementErrors(root), [])
 })
 
-test('Delivery Record rejects a bad acceptance face or evidence class', () => {
-  const root = tempRoot()
-  const dir = path.join(root, 'openspec/changes/check')
-  write(root, 'openspec/changes/check/proposal.md', proposal())
-  write(root, 'openspec/changes/check/design.md', DESIGN)
-  write(root, 'openspec/changes/check/tasks.md', TASKS.replace('- 验收面: L0', '- 验收面: L9').replace('- 证据等级: deterministic test', '- 证据等级: vibes'))
-  write(root, 'openspec/changes/check/.openspec.yaml', 'schema: bizsim\nskip_specs: true\n')
-  write(root, 'openspec/changes/check/specs/.gitkeep', '')
-  const errors = checkChangeShape(root, dir).join('; ')
-  assert.match(errors, /验收面 must be none or L0\.\.L4/)
-  assert.match(errors, /证据等级 must use/)
-})
-
-/**
- * x-schema-rev 3 asks the author two questions the earlier record could not:
- * which failure class the change can break, and why the chosen lane is the
- * lowest one that sees it. The fields are gated by revision so an archived or
- * older live change is not retroactively red.
- */
-test('a revision-3 change must name its failure class, lane reason, and rung', () => {
-  const root = tempRoot()
-  const errors = checkChangeShape(root, v2Change(root, { revision: 3 })).join('; ')
-  for (const label of LADDER_FIELDS) {
-    assert.match(errors, new RegExp(`Delivery Record\\.${label} is empty`), `rev 3 must require ${label}`)
-  }
-})
-
-test('a revision-2 change keeps passing without the ladder fields', () => {
-  const root = tempRoot()
-  assert.deepEqual(checkChangeShape(root, v2Change(root, { revision: 2 })), [])
-})
-
-test('a revision-3 change may answer `n/a` for the rung, but not a placeholder', () => {
-  const nA = LADDER_RECORD.replace(/^- 台阶: .*$/m, '- 台阶: n/a (documentation-only)')
-  const root = tempRoot()
-  assert.deepEqual(checkChangeShape(root, v2Change(root, { revision: 3, ladder: nA })), [])
-
-  const root2 = tempRoot()
-  const rewritten = LADDER_RECORD.replace(/^- 台阶: .*$/m, '- 台阶: TBD')
-  assert.notEqual(rewritten, LADDER_RECORD, 'the rung label must still be the one the record writes')
-  const placeholder = checkChangeShape(root2, v2Change(root2, {
-    revision: 3,
-    ladder: rewritten,
-  })).join('; ')
-  assert.match(placeholder, /Delivery Record\.台阶 is a placeholder/)
-})
-
-test('a revision-3 change with the ladder fields passes, and a placeholder fails', () => {
-  const root = tempRoot()
-  assert.deepEqual(checkChangeShape(root, v2Change(root, { revision: 3, ladder: LADDER_RECORD })), [])
-
-  const root2 = tempRoot()
-  const placeholder = checkChangeShape(root2, v2Change(root2, {
-    revision: 3,
-    ladder: LADDER_RECORD.replace(/^- 失败类: .*$/m, '- 失败类: TBD'),
-  })).join('; ')
-  assert.match(placeholder, /Delivery Record\.失败类 is a placeholder/)
-})
-
-function tasksWith({ boxes = '- [ ] 1.1 a test', unrun = 'none', impact = '`checks/gates/openspec.mjs`', delivery = '' } = {}) {
-  return `# Tasks
-
-## 1. Work
-
-${boxes}
-
-## Delivery Record
-
-- 外部行为: a test
-- 影响面: ${impact}
-- 验收面: L0
-- 证据等级: deterministic test
-- 实际跑了什么: node --test
-${delivery}- 未执行的检查: ${unrun}
-
-## Deviation Register
-
-- none: no deviation
-`
+function tasksWith({ boxes = '- [ ] 1.1 a test', unrun = 'none', impact = '`checks/gates/openspec.mjs`' } = {}) {
+  return `# Tasks\n\n## 1. Work\n\n${boxes}\n\n## Delivery Record\n\n- 外部行为: a test\n- 影响面: ${impact}\n- 实际跑了什么: node --test\n- 未执行的检查: ${unrun}\n\n## Deviation Register\n\n- none: no deviation\n`
 }
 
 function skipSpecsChange(root: string, tasksText: string): string {
@@ -1025,8 +815,7 @@ test('the record may not name its own checked task as unrun', () => {
     boxes: '- [x] 1.1 a test\n- [x] 2.4 live page',
     unrun: 'the value-persist + H0-use step of 2.4',
   }))
-  const errors = checkChangeShape(root, dir).join('; ')
-  assert.match(errors, /未执行的检查 names task 2\.4, which is checked/)
+  assert.match(checkChangeShape(root, dir).join('; '), /未执行的检查 names task 2\.4, which is checked/)
 })
 
 test('the same record without the id passes', () => {
@@ -1056,59 +845,6 @@ test('a checked task that only quotes the phrase is a reference, not a claim', (
   assert.deepEqual(checkChangeShape(root, dir), [])
 })
 
-
-test('a change that names only backlog paths must declare delivery: docs', () => {
-  const root = tempRoot()
-  const dir = skipSpecsChange(root, tasksWith({ impact: '`_backlog/issues/card.md`' }))
-  assert.match(checkChangeShape(root, dir).join('; '), /names no system path/)
-})
-
-test('the same record passes with an explicit delivery: docs line', () => {
-  const root = tempRoot()
-  const dir = skipSpecsChange(root, tasksWith({
-    impact: '`_backlog/issues/card.md`',
-    delivery: '- delivery: docs (wording only)\n',
-  }))
-  assert.deepEqual(checkChangeShape(root, dir), [])
-})
-
-
-const LADDER_RECORD = [
-  '- 失败类: 规则漂移（SSOT 与投影不一致）',
-  '- 选层理由: in-process text predicate; a child process adds only cost',
-  '- 台阶: 2 (行为 spec)',
-].join('\n') + '\n'
-
-function v2Change(
-  root: string,
-  { claim = true, boxes = '- [ ] 1.1 a test', coordinate = 'runtime/e2e/cases.png', ladder = '', revision = 2 } = {},
-): string {
-  makeCard(root, 'card-1')
-  const base = proposal().replace('- \u0060run-protocol\u0060: one requirement.', '- none: tooling change')
-  const observable = '\n## 可观察断言\n\n- 入口: the Cases chip in the right sidebar\n- 看到: 案件 · 1\n- 反例: drop the closed filter; the count test goes red\n'
-  const proposalText = claim ? base.replace('## What Changes', observable + '\n## What Changes') : base
-  const tasks = '# Tasks\n\n## 1. Work\n\n' + boxes + '\n\n## Delivery Record\n\n- 外部行为: a test\n- 影响面: \u0060checks/gates/openspec.mjs\u0060\n- 验收面: L0\n- 证据等级: deterministic test\n- 实际跑了什么: node --test\n- 证据坐标: ' + coordinate + '\n- 先红检查: drop the filter; the count test goes red\n' + ladder + '- 未执行的检查: none\n\n## Deviation Register\n\n- none: x\n'
-  return makeChange(root, 'check', { proposalText, tasks, delta: null, metadata: `schema: bizsim\nskip_specs: true\nx-schema-rev: ${revision}\n` })
-}
-
-test('a v2 change without the observable claim is reported', () => {
-  const root = tempRoot()
-  const dir = v2Change(root, { claim: false })
-  assert.match(checkChangeShape(root, dir).join('; '), /missing ## 可观察断言/)
-})
-
-test('a v2 change with the claim, a coordinate, and a falsifier passes', () => {
-  const root = tempRoot()
-  const dir = v2Change(root)
-  assert.deepEqual(checkChangeShape(root, dir), [])
-})
-
-test('an applied v2 change may not say the evidence was not collected', () => {
-  const root = tempRoot()
-  const dir = v2Change(root, { boxes: '- [x] 1.1 a test', coordinate: 'Not collected: planned' })
-  assert.match(checkChangeShape(root, dir).join('; '), /not collected, but every task is checked/)
-})
-
 test('a renamed requirement left under its old name is reported', () => {
   const root = tempRoot()
   write(root, 'openspec/changes/archive/2026-01-01-rename/specs/deployment/spec.md',
@@ -1121,32 +857,13 @@ test('a renamed requirement left under its old name is reported', () => {
   assert.deepEqual(removedRequirementErrors(root), [])
 })
 
-const BUG_HEAD = `---
-status: 修就绪
-opened: 2026-11-13
-severity: P1
-fix: none
----
-
-# BUG: x
-
-## 症状
-
-S.
-
-## 根因
-
-R.
-
-## 复现
-
-R.
-
-`
-
 test('a new P0/P1 bug card must answer which check should have been red', () => {
   const root = tempRoot()
-  const file = write(root, '_backlog/bugs/new-p1.md', `${BUG_HEAD}## 修好判据\n\nF.\n\n## 修复关联\n\nE.\n`)
+  const file = makeBugCard(root, '_backlog/bugs/new-p1.md', {
+    status: '修就绪',
+    opened: '2026-11-13',
+    extra: '## 修好判据\nF.\n\n## 修复关联\nE.\n',
+  })
   const errors = checkCardShape(root, file).join('; ')
   assert.match(errors, /missing 本该红的检查/)
   assert.match(errors, /needs ## 本该红的检查/)
@@ -1168,106 +885,34 @@ test('a fixed P1 card names a permanent regression that exists', () => {
     },
     bugs: {},
   }))
-  // the class row's asset must exist before the card is judged
-  write(root, 'tests/demo.spec.mjs', "import test from 'node:test';\ntest('a demo regression', () => {});\n")
-  const card = (line: string, fix = 'fix-x'): string => `---
-status: 已落修
-opened: 2026-11-13
-severity: P1
-fix: ${fix}
-family: placeholder-predicate-gap
----
-
-# BUG: x
-
-## 症状
-
-S.
-
-## 根因
-
-R.
-
-## 复现
-
-R.
-
-## 修复编组
-
-- 编组: solo
-- 类别: placeholder-predicate-gap
-- 第几轮: 1
-- 升格: none
-
-## 本该红的检查
-
-- 断言面：the old test asserted the accepting path only.
-
-## 修好判据
-
-- 永久回归: ${line}
-
-## 红绿证据
-
-- 先红: \`node --test\` -> not ok
-- 后绿: \`node --test\` -> pass
-- 变异: \`pnpm backlog:prove-red ok\`
-
-\`\`\`diff
---- a/tests/demo.spec.mjs
-+++ b/tests/demo.spec.mjs
-@@ -1 +1 @@
--test('a demo regression', () => {});
-+test('a demo regression', () => { throw new Error('mutated'); });
-\`\`\`
-
-## 修复关联
-
-\`tests/demo.spec.mjs\`
-`
-  const ok = write(root, '_backlog/bugs/ok.md', card('tests/demo.spec.mjs :: a demo regression'))
-  assert.deepEqual(checkCardShape(root, ok), [])
-  const missing = write(root, '_backlog/bugs/missing.md', card('tests/gone.spec.mjs :: a demo regression'))
-  assert.match(checkCardShape(root, missing).join('; '), /does not exist: tests\/gone\.spec\.mjs/)
-  const wrong = write(root, '_backlog/bugs/wrong.md', card('tests/demo.spec.mjs :: no such test'))
-  assert.match(checkCardShape(root, wrong).join('; '), /title not found in tests\/demo\.spec\.mjs/)
-  const direct = write(root, '_backlog/bugs/direct.md', card('tests/demo.spec.mjs :: a demo regression', 'direct'))
-  assert.match(checkCardShape(root, direct).join('; '), /fix: direct is retired/)
-  const directRegression = write(root, '_backlog/bugs/direct-regression.md', card('direct: the old suite is the regression'))
-  assert.match(checkCardShape(root, directRegression).join('; '), /must name a test/)
+  const card = (slug: string, line: string, fix = 'fix-x'): string => makeBugCard(root, `_backlog/bugs/${slug}.md`, {
+    status: '已落修',
+    opened: '2026-11-13',
+    fix,
+    family: 'placeholder-predicate-gap',
+    extra: [
+      '## 修复编组\n- 编组: solo\n- 类别: placeholder-predicate-gap\n- 第几轮: 1\n- 升格: none',
+      '## 本该红的检查\n- 断言面：the old test asserted the accepting path only.',
+      `## 修好判据\n- 永久回归: ${line}`,
+      '## 红绿证据\n- 先红: `node --test` -> not ok\n- 后绿: `node --test` -> pass\n- 变异: `pnpm backlog:prove-red ok`\n\n```diff\n--- a/tests/demo.spec.mjs\n+++ b/tests/demo.spec.mjs\n@@ -1 +1 @@\n-test(\'a demo regression\', () => {});\n+test(\'a demo regression\', () => { throw new Error(\'mutated\'); });\n```',
+      '## 修复关联\n`tests/demo.spec.mjs`',
+    ].join('\n\n'),
+  })
+  assert.deepEqual(checkCardShape(root, card('ok', 'tests/demo.spec.mjs :: a demo regression')), [])
+  assert.match(checkCardShape(root, card('missing', 'tests/gone.spec.mjs :: a demo regression')).join('; '), /does not exist: tests\/gone\.spec\.mjs/)
+  assert.match(checkCardShape(root, card('wrong', 'tests/demo.spec.mjs :: no such test')).join('; '), /title not found in tests\/demo\.spec\.mjs/)
+  assert.match(checkCardShape(root, card('direct', 'tests/demo.spec.mjs :: a demo regression', 'direct')).join('; '), /fix: direct is retired/)
+  assert.match(checkCardShape(root, card('direct-reg', 'direct: the old suite is the regression')).join('; '), /must name a test/)
 })
 
 test('cards opened before the guard date are not re-graded', () => {
   const root = tempRoot()
-  const file = write(root, '_backlog/bugs/old.md', `---
-status: 已落修
-opened: 2026-10-22
-severity: P1
-fix: direct
----
-
-# BUG: old
-
-## 症状
-
-S.
-
-## 根因
-
-R.
-
-## 复现
-
-R.
-
-## 修好判据
-
-F.
-
-## 修复关联
-
-E.
-`)
+  const file = makeBugCard(root, '_backlog/bugs/old.md', {
+    status: '已落修',
+    opened: '2026-10-22',
+    fix: 'direct',
+    extra: '## 修好判据\nF.\n\n## 修复关联\nE.\n',
+  })
   assert.doesNotMatch(checkCardShape(root, file).join('; '), /本该红的检查|永久回归/)
 })
 
@@ -1452,42 +1097,16 @@ test('guarded issue close requires itemized AC coordinates and subagent/user rev
   write(root, 'openspec/changes/archive/2026-11-14-change-1/.openspec.yaml', 'schema: bizsim\nskip_specs: true\n')
   write(root, 'openspec/changes/archive/2026-11-14-change-1/proposal.md', proposal().replace('- `run-protocol`: one requirement.', '- none: governance').replace('- seam: gate', '- seam: config').replace('- Owner files: check.mjs', '- Owner files: `checks/gates`'))
 
-  const closedCard = ({ review = 'agent', reviewer = 'agent', note = '' }): string => write(root, '_backlog/_archive/issues/guarded.md', `---
-status: 已结
-opened: 2026-11-14
-type: Task
-review: ${review}
-reviewed: 2026-11-14
-${reviewer ? `reviewer: ${reviewer}\n` : ''}review_note: ${note}
----
-
-# Issue: guarded
-
-## 问题与期望结果
-
-x
-
-## 方案与取舍
-
-y
-
-## 验收标准
-
-- **AC1（守卫一）**：门禁拦截 A。
-- **AC2（守卫二）**：门禁拦截 B。
-
-## Change map
-
-- change_count: 1
-- changes: \`change-1\`
-- why_this_many: one
-- not_split_because: one
-- landing_order: 1/1
-
-## 落地关联
-
-- change: \`change-1\` (archived 2026-11-14)
-`)
+  const closedCard = ({ review = 'agent', reviewer = 'agent', note = '' }): string => makeCard(root, 'guarded', {
+    status: '已结',
+    opened: '2026-11-14',
+    archived: true,
+    review,
+    reviewer,
+    reviewNote: note,
+    acceptance: '- **AC1（守卫一）**：门禁拦截 A。\n- **AC2（守卫二）**：门禁拦截 B。',
+    body: '\n## 落地关联\n\n- change: `change-1` (archived 2026-11-14)\n',
+  })
 
   // Self-stamped `reviewer: agent` (even via `checks/gates` without trailing `/`) and range shorthand `AC1-AC2` both fail.
   const bad = checkCardShape(root, closedCard({ reviewer: 'agent', note: 'AC1-AC2 all good' })).join('; ')
@@ -1515,45 +1134,20 @@ y
   }
 
   // m2: 2026-11-14+ issue at 待落地 with owned changes must declare numbered AC1..ACn.
-  const readyWithoutAc = write(root, '_backlog/issues/no-ac.md', `---
-status: 待落地
-opened: 2026-11-14
-type: Task
----
-
-# Issue: no-ac
-
-## 问题与期望结果
-
-x
-
-## 方案与取舍
-
-y
-
-## 验收标准
-
-- unnumbered bullet only
-
-## Change map
-
-- change_count: 1
-- changes: \`change-1\`
-- why_this_many: one
-- not_split_because: one
-- landing_order: 1/1
-`)
+  const readyWithoutAc = makeCard(root, 'no-ac', {
+    opened: '2026-11-14',
+    acceptance: '- unnumbered bullet only',
+  })
   assert.match(checkCardShape(root, readyWithoutAc).join('; '), /AC1/)
 
   // Independent subagent + itemized AC1/AC2 coordinates pass.
-  const good = checkCardShape(
-    root,
-    closedCard({
+  assert.deepEqual(
+    checkCardShape(root, closedCard({
       reviewer: 'subagent:adversarial-verifier',
       note: 'AC1: checks/gates/openspec.mjs PASS; AC2: tests/contracts/spec-trace.spec.mjs PASS',
-    }),
+    })),
+    [],
   )
-  assert.deepEqual(good, [])
 })
 
 /**
@@ -1725,6 +1319,8 @@ test('x-conforms-to validates targets (flat and nested), permits shipped pack bu
   })
 
   assert.match(parseConformsTo('skip_specs: true\nx-conforms-to: "run-protocol::Unclosed\n').parseErrors.join('; '), /invalid YAML|Missing closing|quote/i)
+  assert.match(conformsToErrors(root, 'skip_specs: true\nx-conforms-to: "`run-protocol::Session binding ownership"\n').join('; '), /invalid x-conforms-to target/)
+  assert.match(conformsToErrors(root, 'skip_specs: true\nx-conforms-to: "run-protocol::Session `binding` ownership"\n').join('; '), /requirement not found/)
   assert.match(parseConformsTo('skip_specs: true\nx-conforms-to: ["run-protocol::Unclosed]\n').parseErrors.join('; '), /invalid YAML|Missing closing|quote|flow/i)
   assert.match(parseConformsTo('skip_specs: true\n"x-conforms-to": [unclosed\n').parseErrors.join('; '), /invalid YAML/i)
   assert.match(parseConformsTo("skip_specs: true\n'x-conforms-to': [unclosed\n").parseErrors.join('; '), /invalid YAML/i)

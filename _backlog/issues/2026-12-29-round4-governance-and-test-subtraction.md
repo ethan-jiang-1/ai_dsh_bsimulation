@@ -46,7 +46,7 @@ type: Task
 
 ## 验收标准
 
-- [ ] AC1: 在 `openspec-gate-ceremony-trim` 的 `design.md` 给出 `checks/gates/openspec.ts` 逐项「保留（护产品/宪章）vs 裁剪（零产品保护仪式）」清单；裁剪后 `checks/gates/openspec.ts` 与 `tests/checks/gates/openspec-flow.test.ts` 净 LOC 实质下降（目标合计净减 >= 500 LOC），且 9 类核心护产品/宪章检查（`skipSpecsRuntimeErrors`、`conformsToErrors`、`seamProofErrors`、`impactReconciliationErrors`、`mainSpecHealthErrors`、`deltaPollutionErrors`、`removedRequirementErrors`、`designRejectedErrors`、`closeoutLaneEvidenceErrors` 及 `protected` 人工审批）100% 保持咬合。
+- [x] AC1: 在 `openspec-gate-ceremony-trim` 的 `design.md` 给出 `checks/gates/openspec.ts` 逐项「保留（护产品/宪章）vs 裁剪（零产品保护仪式）」清单；裁剪后 `checks/gates/openspec.ts` 与 `tests/checks/gates/openspec-flow.test.ts` 净 LOC 实质下降（目标合计净减 >= 500 LOC），且 9 类核心护产品/宪章检查（`skipSpecsRuntimeErrors`、`conformsToErrors`、`seamProofErrors`、`impactReconciliationErrors`、`mainSpecHealthErrors`、`deltaPollutionErrors`、`removedRequirementErrors`、`designRejectedErrors`、`closeoutLaneEvidenceErrors` 及 `protected` 人工审批）100% 保持咬合。
 - [ ] AC2: 对 `ROUND_TEST_ALLOWLIST` 剩余的 `roundN-*` 文件逐个完成独有断言审计，将有效公开 Seam 断言迁回对应领域主套件后整文件删除并同步缩减 `checks/gates/hygiene.ts` 的 `ROUND_TEST_ALLOWLIST`，使全仓 `roundN-*` 存量从 31 文件降至 <= 12 文件（净减 >= 60%）。
 - [ ] AC3: 对非 `checks/` 的 6 份覆盖率/内部实现凑数套件（如 `tests/contracts/defensive-coverage.spec.ts`、`tests/contracts/defensive-coverage-client.spec.ts`、`tests/lib/run/lock-internals.spec.ts` 等共 4,066L）完成行为价值审计，将有效公开 Seam 断言迁回领域主套件后删除纯覆盖率凑数文件（净减 >= 2,000 LOC），且不松动任何基线（`baseline-guard` 绿）。
 - [ ] AC4: 在 `docs/engineering/dev-loop.md` 补入 `T-028` 定期减法对账节奏（每轮大里程碑扫描并退役过时 spec / 门禁 / 脆测），让减法成为常态机制。
@@ -59,3 +59,7 @@ type: Task
 - why_this_many: 门禁仪式瘦身与测试资产 Expand-Migrate-Contract 退役分属两个独立验证面，分开落地可将单变更 diff 与回归半径控制在可审区间
 - not_split_because: openspec.ts 的裁剪与它的 flow 测试裁剪必须原子同步；roundN-* 与凑数测试退役同属 Replace-Don't-Layer 减法收口且共享一次全量 mutant/spec 核验
 - landing_order: Track 1–3 归档后落地；1) openspec-gate-ceremony-trim → 2) test-debt-real-subtraction
+
+## 落地关联
+
+- change: `openspec-gate-ceremony-trim` (proposed)
