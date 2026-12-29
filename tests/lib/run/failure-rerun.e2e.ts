@@ -7,6 +7,8 @@ import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/st
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts'
 import { bsim, initViaCli, reviewedViaCli, runCliInProcess, writeCandidate } from '../../helpers/run.ts'
 import { comparisonSet } from '../../../packages/bizsim-pack/src/lib/decisions.ts'
+import { templateDir } from '../../../packages/bizsim-pack/src/lib/paths.ts'
+import { rotateRunIterationDirs } from '../../../packages/bizsim-pack/src/lib/write.ts'
 
 function atSimulated() {
   return reviewedViaCli('quick_review', ['framed', 'basis', 'simulated'])
@@ -162,6 +164,13 @@ test('rerun refuses a symlinked history directory even without basis snapshot fi
   const result = await runCliInProcess(['rerun', runDir, '--reason', 'in-case symlink without snapshots'])
   assert.equal(result.status, 2)
   assert.match(result.stderr, /G18|symlink/i)
+  assert.deepEqual(fs.readdirSync(aliasTarget), [])
+
+  // Also prove rotateRunIterationDirs itself enforces the history symlink guard even with zero snapshotFiles.
+  assert.throws(
+    () => rotateRunIterationDirs(runDir, 0, ['assessment'], templateDir()),
+    /G18|symlink/i,
+  )
   assert.deepEqual(fs.readdirSync(aliasTarget), [])
 })
 
