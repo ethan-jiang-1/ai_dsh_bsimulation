@@ -77,9 +77,16 @@ interface PatchRow {
  */
 function collectPatchRows(value: readonly unknown[]): PatchRow[] {
   const rows: PatchRow[] = []
+  const seenLists = new WeakSet<object>()
+  const seenTopItems = new WeakSet<object>()
+  const seenNestedItems = new WeakSet<object>()
   const visitList = (items: readonly unknown[], topLevel: boolean): void => {
+    if (seenLists.has(items)) return
+    seenLists.add(items)
+    const seenItems = topLevel ? seenTopItems : seenNestedItems
     for (const item of items) {
-      if (!isPlainObject(item)) continue
+      if (!isPlainObject(item) || seenItems.has(item)) continue
+      seenItems.add(item)
       if (typeof item.id === 'string' && item.id !== '') {
         let configKeys: readonly string[] | null = null
         if (Object.hasOwn(item, 'config')) {
@@ -99,12 +106,16 @@ function collectPatchRows(value: readonly unknown[]): PatchRow[] {
 /** Host packages mounted via string `name` properties anywhere in a parsed patch. */
 function collectPatchHostPackages(patchValue: readonly unknown[]): string[] {
   const found: string[] = []
+  const seen = new WeakSet<object>()
   const visitValue = (value: unknown): void => {
     if (Array.isArray(value)) {
+      if (seen.has(value)) return
+      seen.add(value)
       for (const item of value) visitValue(item)
       return
     }
-    if (!isPlainObject(value)) return
+    if (!isPlainObject(value) || seen.has(value)) return
+    seen.add(value)
     if (typeof value.name === 'string' && HOST_PKG_NAME_RE.test(value.name)) {
       found.push(toRootPackageName(value.name))
     }

@@ -50,7 +50,11 @@ function parseWithOptions(content: string, options: SchemaOptions): YamlParseRes
   const document = parseDocument(content, options)
   const errors = documentProblems(document)
   if (errors.length > 0) return { ok: false, errors }
-  return { ok: true, value: document.contents === null ? undefined : document.toJS() }
+  try {
+    return { ok: true, value: document.contents === null ? undefined : document.toJS() }
+  } catch (error) {
+    return { ok: false, errors: [error instanceof Error ? error.message : String(error)] }
+  }
 }
 
 /**

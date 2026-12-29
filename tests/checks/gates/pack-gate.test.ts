@@ -163,7 +163,24 @@ test('treats config.plugins entries as data rather than loader rows and keeps in
 test('reports malformed YAML and non-array patch roots as gate errors instead of throwing', () => {
   const malformed = withPatch('- id: [unclosed')
   assert.equal(malformed.ok, false)
-  assert.match(malformed.errors.join('; '), /invalid YAML|cordis\.patch\.yml/i)
+  assert.match(malformed.errors.join('; '), /bundle patch \.\/cordis\.patch\.yml: invalid YAML/i)
+
+  const aliasBomb = withPatch(
+    '- &a [x, x]\n- &b [*a, *a]\n- &c [*b, *b]\n- &d [*c, *c]\n- &e [*d, *d]\n- &f [*e, *e]\n- &g [*f, *f]\n- &h [*g, *g]\n',
+  )
+  assert.equal(aliasBomb.ok, false)
+  assert.match(aliasBomb.errors.join('; '), /excessive alias count/i)
+
+  const cyclicRow = withPatch("- &r\n  id: session-query-sqlite\n  config: { path: ':memory:' }\n  insert: [*r]\n")
+  assert.equal(cyclicRow.ok, false)
+  assert.match(cyclicRow.errors.join('; '), /session-query-sqlite.*openAt/)
+
+  const cyclicConfig = withPatch("- &loop\n  id: session-query-sqlite\n  config:\n    path: ':memory:'\n    self: *loop\n")
+  assert.equal(cyclicConfig.ok, false)
+  assert.match(cyclicConfig.errors.join('; '), /session-query-sqlite.*openAt/)
+
+  const cyclicRowNoConfig = withPatch('- &r\n  id: session-query-sqlite\n  insert: [*r]\n')
+  assert.equal(cyclicRowNoConfig.ok, true, cyclicRowNoConfig.errors.join('; '))
 
   const tmp = makeFixture()
   try {

@@ -779,13 +779,10 @@ export function parseConformsTo(metadataText: string | null | undefined): {
   const text = metadataText ?? ''
   const parsed = parseYamlObject(text)
   if (!parsed.ok) {
-    if (!/^x-conforms-to\s*:/m.test(text)) {
-      return { declared: false, targets: [], parseErrors: [] }
-    }
     return {
       declared: true,
       targets: [],
-      parseErrors: parsed.errors.map(error => `invalid YAML in x-conforms-to: ${error}`),
+      parseErrors: parsed.errors.map(error => `invalid YAML in .openspec.yaml: ${error}`),
     }
   }
   if (!Object.hasOwn(parsed.value, 'x-conforms-to')) {

@@ -1726,6 +1726,8 @@ test('x-conforms-to validates targets (flat and nested), permits shipped pack bu
 
   assert.match(parseConformsTo('skip_specs: true\nx-conforms-to: "run-protocol::Unclosed\n').parseErrors.join('; '), /invalid YAML|Missing closing|quote/i)
   assert.match(parseConformsTo('skip_specs: true\nx-conforms-to: ["run-protocol::Unclosed]\n').parseErrors.join('; '), /invalid YAML|Missing closing|quote|flow/i)
+  assert.match(parseConformsTo('skip_specs: true\n"x-conforms-to": [unclosed\n').parseErrors.join('; '), /invalid YAML/i)
+  assert.match(parseConformsTo("skip_specs: true\n'x-conforms-to': [unclosed\n").parseErrors.join('; '), /invalid YAML/i)
 
   // Applied x-conforms-to change without deterministic test evidence fails.
   const noTestTasks = appliedTasks
