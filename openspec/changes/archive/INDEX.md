@@ -77,6 +77,7 @@
 | [2026-12-29-public-seam-skills](2026-12-29-public-seam-skills/proposal.md) | 2026-12-29 | — | 0 | 0 | 0 | `public-seam-cli` 修了 CLI/gate 回执与 `## Sources` 投影；case 可见的 skill 载体仍有四处不回答 WHAT：`intake/SKILL.md:51` 字面点名 `human/ANSWERS.json`（h0 T1 被引去读答案 → oracle-… | — |
 | [2026-12-29-test-debt-real-subtraction](2026-12-29-test-debt-real-subtraction/proposal.md) | 2026-12-29 | — | 0 | 0 | 0 | After Round 4 Track 1–2 retired 3 of the 31 allowlisted `roundN-*` wave tests, 28 legacy `roundN-*` files remain frozen in `checks/gates/hygiene.ts`,… | — |
 | [2026-12-29-zero-dep-boundary-decode-codec](2026-12-29-zero-dep-boundary-decode-codec/proposal.md) | 2026-12-29 | — | 0 | 0 | 0 | Git fix-churn forensics falsified the hypothesis that file length drives bug rate (`600–999 LOC` had the lowest rate at `11.61 fix/KLOC`). The real n… | — |
+| [2026-12-30-engine-spine-and-five-engines-core](2026-12-30-engine-spine-and-five-engines-core/proposal.md) | 2026-12-30 | artifacts/scenarios, run/protocol | 2 | 2 | 0 | BizSim currently ships only two simulation methods (`what-if` and `multi-period-cashflow`), yet two-method hardcoding leaks across core Node/CLI/proj… | — |
 
 ## Sealed epochs
 

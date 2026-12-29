@@ -91,7 +91,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-29-simulation-engine-architecture/](2026-12-29-simulation-engine-architecture/README.md) | 如何在严守 vendor/dsh 只读、bsim 单写与零依赖等既有护栏下，构建「显性 ID + SKILL-frontmatter 自说明 + 动态选择 + 易扩展定制」的 5 引擎商业推演架构（现有 2 个 + 强烈建议 3 个），并突破性地以亲民交互沙盘呈现给国内中小老板？ | [01 内核](../issues/2026-12-29-01-engine-spine-and-five-engines-core.md) → [02 发现问数](../issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → [03 投影体验台](../issues/2026-12-29-03-ux-v10-projection-and-showcase.md) → [04 五沙盘回执](../issues/2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md) | 6 份 + ux/ UX v10 5页原型 |
+| [2026-12-29-simulation-engine-architecture/](2026-12-29-simulation-engine-architecture/README.md) | 如何在严守 vendor/dsh 只读、bsim 单写与零依赖等既有护栏下，构建「显性 ID + SKILL-frontmatter 自说明 + 动态选择 + 易扩展定制」的 5 引擎商业推演架构（现有 2 个 + 强烈建议 3 个），并突破性地以亲民交互沙盘呈现给国内中小老板？ | [01 内核](../_archive/issues/2026-12-29-01-engine-spine-and-five-engines-core.md) → [02 发现问数](../issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → [03 投影体验台](../issues/2026-12-29-03-ux-v10-projection-and-showcase.md) → [04 五沙盘回执](../issues/2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md) | 6 份 + ux/ UX v10 5页原型 |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 

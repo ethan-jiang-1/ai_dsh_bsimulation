@@ -1,13 +1,17 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
 type: Feature
+review: user
+reviewed: 2026-12-30
+reviewer: human:user
+review_note: AC1: primitives.ts + NodeSimulationMethod v2 + 8 pipeline refactors; AC2: method-set.ts + bsim method set + P0-2 fail-closed tests; AC3: ENGINE.md x5 + method-manifests.ts + pack gate + bsim methods; AC4: funnel-cohort/inventory-working-capital/pricing-channel-mix + 30 ARTIFACT_SCHEMA_REGISTRY + M90-M93 93/93 killed; AC5: rerun state.json + iteration-diff cross-engine; AC6: T-038 + verify --strict-warnings 32 gates + full test suite + client:whole 59/59 + dual-axis review APPROVE
 ---
 
 # Issue: 01 — 推演引擎开闭骨架、五引擎确定性内核与审批硬锁改选（Change 1/4）
 
-> **全局推进顺序（4 Issue ↔ 4 Change 严格 1:1，减负 56%）**：**`[01 本卡]`** → [02 Lead 发现与口袋账单问数](2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → [03 UX v10 投影、5 样例与体验台](2026-12-29-03-ux-v10-projection-and-showcase.md) → [04 UX v10 五套互动沙盘与验算回执](2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)
-> 来源研究：[2026-12-29-simulation-engine-architecture](../research/2026-12-29-simulation-engine-architecture/README.md)（[引擎规范与五引擎设计](../research/2026-12-29-simulation-engine-architecture/engine-manifest-and-five-engines.md) · [三路独立对抗审计台账](../research/2026-12-29-simulation-engine-architecture/adversarial-audit-and-hardening.md)）
+> **全局推进顺序（4 Issue ↔ 4 Change 严格 1:1，减负 56%）**：**`[01 本卡]`** → [02 Lead 发现与口袋账单问数](../../issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → [03 UX v10 投影、5 样例与体验台](../../issues/2026-12-29-03-ux-v10-projection-and-showcase.md) → [04 UX v10 五套互动沙盘与验算回执](../../issues/2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)
+> 来源研究：[2026-12-29-simulation-engine-architecture](../../research/2026-12-29-simulation-engine-architecture/README.md)（[引擎规范与五引擎设计](../../research/2026-12-29-simulation-engine-architecture/engine-manifest-and-five-engines.md) · [三路独立对抗审计台账](../../research/2026-12-29-simulation-engine-architecture/adversarial-audit-and-hardening.md)）
 
 ## 问题与期望结果
 
@@ -24,7 +28,7 @@ type: Feature
 
 ## 当前情况
 
-- 研究题 [2026-12-29-simulation-engine-architecture](../research/2026-12-29-simulation-engine-architecture/README.md) 已定性（commit `dd0b44e49`）；全部 24 项三路审计加固点与 5 引擎数值断言均已完成验证。
+- 研究题 [2026-12-29-simulation-engine-architecture](../../research/2026-12-29-simulation-engine-architecture/README.md) 已定性（commit `dd0b44e49`）；全部 24 项三路审计加固点与 5 引擎数值断言均已完成验证。
 - 实测源码确认 `tests/lib/method/simulation-methods.spec.ts` 仅校验 `Shared === Node`、`tests/contracts/cockpit-studio.spec.ts` 对未注册前端 Lab 优雅降级返回 `null`，因此 5 套引擎的后端内核完全可以独立于前端 React Lab 在 Change 1/4 一次交付并全绿验证（前端 5 套 Lab 与 3-way 5:5 校验在 Change 4/4 收口）。
 
 ## 未决问题
@@ -48,7 +52,7 @@ type: Feature
   3. Milestone C：5 份 `ENGINE.md` + `method-manifests.ts --check` + `bsim methods` + `pnpm catalog:gen` + `T-038`。
 - **收口命令（原子归档 Change + 关闭本卡）**：
   跑 `pnpm test:mutants` + `pnpm verify:closeout` → `pnpm closeout -- --review-packet engine-spine-and-five-engines-core` + 独立子代理双轴审查 → `pnpm closeout -- --apply engine-spine-and-five-engines-core --issue 2026-12-29-01-engine-spine-and-five-engines-core --review user --reviewer human:user --note "AC1: ...; ...; AC6: ..."`。
-- **下一棒**：[Issue 02（Change 2/4）](2026-12-29-02-lead-discovery-and-pocket-elicitation.md)。
+- **下一棒**：[Issue 02（Change 2/4）](../../issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md)。
 
 ## 方案与取舍
 
@@ -73,7 +77,7 @@ type: Feature
 - changes: engine-spine-and-five-engines-core
 - why_this_many: 本卡严格独占 `artifacts/scenarios` + `run/protocol` 两个 capability（4 requirements / 4 blocks，正好满足 `MAX_DELTA_CAPABILITIES = 2` 与 `MAX_DELTA_REQUIREMENTS = 4`），将后端开闭骨架、生成器、`bsim method set` 与 3 套新引擎纯数学/门禁内核合入 1 个 Change，避免重复修改 `artifacts/scenarios` 规格与多付 `verify:closeout` 成本。
 - not_split_because: 5 套引擎的后端契约同属 `artifacts/scenarios`，拆分只会多出 2–3 轮无额外安全收益的 OpenSpec 归档周期；内部以 3 个红→绿里程碑控制质量与评审颗粒度。
-- landing_order: 1/4（首棒执行；归档后解锁 [Issue 02](2026-12-29-02-lead-discovery-and-pocket-elicitation.md)）
+- landing_order: 1/4（首棒执行；归档后解锁 [Issue 02](../../issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md)）
 
 ## 验收标准
 
@@ -86,4 +90,4 @@ type: Feature
 
 ## 落地关联
 
-- change: `engine-spine-and-five-engines-core` (proposed)
+- change: `engine-spine-and-five-engines-core` (archived 2026-12-30)
