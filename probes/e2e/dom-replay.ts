@@ -43,27 +43,6 @@ import {
 /** One parsed JSON object, read field by field. */
 type JsonRecord = Record<string, unknown>
 
-/**
- * Locate one pnpm-installed package directory (repo store first, then vendored),
- * optionally requiring a file inside it. The requirement makes the UMD probe
- * deterministic when several major versions share the same store: React 19
- * deliberately ships no UMD build, while the browser harness still needs one.
- */
-function findPnpmPackage(prefix: string, requiredFile?: string): string | null {
-  const store = path.join(ROOT, 'node_modules/.pnpm')
-  const vendor = path.join(ROOT, 'vendor/dsh/node_modules/.pnpm')
-  const locate = (dir: string): string | null => {
-    if (!fs.existsSync(dir)) return null
-    const names = fs.readdirSync(dir).filter(entry => entry.startsWith(prefix)).sort()
-    for (const name of names) {
-      const packageDir = path.join(dir, name, 'node_modules', prefix.replace(/@.*$/, ''))
-      if (!requiredFile || fs.existsSync(path.join(packageDir, requiredFile))) return packageDir
-    }
-    return null
-  }
-  return locate(store) ?? locate(vendor)
-}
-
 /** A React module namespace, reduced to the element factory this probe calls. */
 interface ReactModule {
   createElement: (type: unknown, props?: Record<string, unknown> | null, ...children: unknown[]) => unknown
@@ -423,12 +402,47 @@ body { margin: 0; background: #fff; color: #111; font-family: system-ui, -apple-
 }
 const THEME = themeCss(dark)
 
-/** The UMD build of a React package, so the page mounts real React in Chrome. */
-function umdSource(prefix: string, file: string): string {
-  const dir = findPnpmPackage(prefix, path.join('umd', file))
-  if (!dir) throw new Error(`no ${prefix} UMD build found under node_modules/.pnpm or vendor/dsh; run pnpm install`)
-  const target = path.join(dir, 'umd', file)
-  return fs.readFileSync(target, 'utf8')
+let cachedReactBrowserScript: string | null = null
+
+/** Inline workspace React 19 CJS production builds as window.React / window.ReactDOM. */
+function reactBrowserRuntimeScript(): string {
+  if (cachedReactBrowserScript !== null) return cachedReactBrowserScript
+  const rootReq = createRequire(path.join(ROOT, 'package.json'))
+  const reactDir = path.dirname(rootReq.resolve('react/package.json'))
+  const reactDomDir = path.dirname(rootReq.resolve('react-dom/package.json'))
+  const reactDomReq = createRequire(path.join(reactDomDir, 'package.json'))
+  const schedulerDir = path.dirname(reactDomReq.resolve('scheduler/package.json'))
+  const readCjs = (dir: string, file: string): string =>
+    fs.readFileSync(path.join(dir, 'cjs', file), 'utf8').replace(/<\/script/gi, '<\\/script')
+  const reactSrc = readCjs(reactDir, 'react.production.js')
+  const schedulerSrc = readCjs(schedulerDir, 'scheduler.production.js')
+  const reactDomSrc = readCjs(reactDomDir, 'react-dom.production.js')
+  const reactDomClientSrc = readCjs(reactDomDir, 'react-dom-client.production.js')
+  cachedReactBrowserScript = [
+    '(function (globalObj) {',
+    '  var process = { env: { NODE_ENV: "production" } };',
+    '  function loadCjs(fn, deps) {',
+    '    var module = { exports: {} };',
+    '    function req(id) {',
+    '      if (Object.prototype.hasOwnProperty.call(deps, id)) return deps[id];',
+    '      throw new Error("unexpected react runtime require: " + id);',
+    '    }',
+    '    fn(module, module.exports, req);',
+    '    return module.exports;',
+    '  }',
+    `  var react = loadCjs(function (module, exports, require) {\n${reactSrc}\n  }, {});`,
+    `  var scheduler = loadCjs(function (module, exports, require) {\n${schedulerSrc}\n  }, {});`,
+    '  var reactDom = loadCjs(function (module, exports, require) {',
+    reactDomSrc,
+    '  }, { react: react });',
+    '  var reactDomClient = loadCjs(function (module, exports, require) {',
+    reactDomClientSrc,
+    '  }, { scheduler: scheduler, react: react, "react-dom": reactDom });',
+    '  globalObj.React = react;',
+    '  globalObj.ReactDOM = Object.assign({}, reactDom, reactDomClient);',
+    '})(window);',
+  ].join('\n')
+  return cachedReactBrowserScript
 }
 
 /** One CDP send/evaluate pair exposed to `afterNavigate` hooks. */
@@ -682,8 +696,7 @@ async function settingsReplay({ css, expected, renderView }: ReplayOptions & { e
   const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script')
   const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}</style></head>
 <body><div id="root"></div>
-<script>${umdSource('react@', 'react.production.min.js')}</script>
-<script>${umdSource('react-dom@', 'react-dom.production.min.js')}</script>
+<script>${reactBrowserRuntimeScript()}</script>
 <script>window.__ModuleLoader__ = { load: function (m) { window.__MODULE__ = m; } };</script>
 <script>${source}</script>
 <script>
@@ -1158,8 +1171,7 @@ async function composerNarrow390Replay({ css, renderView }: ReplayOptions): Prom
     <button type="button" class="dsh-native-btn">⋯</button>
   </div>
 </div>
-<script>${umdSource('react@', 'react.production.min.js')}</script>
-<script>${umdSource('react-dom@', 'react-dom.production.min.js')}</script>
+<script>${reactBrowserRuntimeScript()}</script>
 <script>window.__ModuleLoader__ = { load: function (m) { window.__MODULE__ = m; } };</script>
 <script>${source}</script>
 <script>
@@ -1477,8 +1489,7 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
   <section class="bsim-matrix-card" id="matrix-process"></section>
   <section class="bsim-matrix-card" id="matrix-cases"></section>
 </div>
-<script>${umdSource('react@', 'react.production.min.js')}</script>
-<script>${umdSource('react-dom@', 'react-dom.production.min.js')}</script>
+<script>${reactBrowserRuntimeScript()}</script>
 <script>window.__ModuleLoader__ = { load: function (m) { window.__MODULE__ = m; } };</script>
 <script>${source}</script>
 <script>
@@ -1782,8 +1793,7 @@ async function casesMobileErrorReplay({ css, renderView }: ReplayOptions): Promi
   const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}
 html, body, #root { margin: 0; padding: 0; height: 100%; width: 100%; }
 </style></head><body><div id="root"></div>
-<script>${umdSource('react@', 'react.production.min.js')}</script>
-<script>${umdSource('react-dom@', 'react-dom.production.min.js')}</script>
+<script>${reactBrowserRuntimeScript()}</script>
 <script>window.__ModuleLoader__ = { load: function (m) { window.__MODULE__ = m; } };</script>
 <script>${source}</script>
 <script>
@@ -1981,8 +1991,7 @@ async function casesLongTokenReplay({ css, renderView }: ReplayOptions): Promise
   const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}
 html, body, #root { margin: 0; padding: 0; width: 1280px; height: 900px; }
 </style></head><body><div id="root"></div>
-<script>${umdSource('react@', 'react.production.min.js')}</script>
-<script>${umdSource('react-dom@', 'react-dom.production.min.js')}</script>
+<script>${reactBrowserRuntimeScript()}</script>
 <script>window.__ModuleLoader__ = { load: function (m) { window.__MODULE__ = m; } };</script>
 <script>${source}</script>
 <script>
@@ -2162,8 +2171,7 @@ html, body { margin: 0; padding: 0; width: 390px; }
   <button type="button" style="flex-shrink:0;">⋯</button>
 </div>
 </div>
-<script>${umdSource('react@', 'react.production.min.js')}</script>
-<script>${umdSource('react-dom@', 'react-dom.production.min.js')}</script>
+<script>${reactBrowserRuntimeScript()}</script>
 <script>window.__ModuleLoader__ = { load: function (m) { window.__MODULE__ = m; } };</script>
 <script>${source}</script>
 <script>
@@ -2316,8 +2324,7 @@ async function anchoredPanelsStressReplay({ surfaceCss, renderView }: { surfaceC
 </div>
 <div data-slot="conversation.input.left" id="ap-left" style="display:flex;justify-content:flex-end;padding:8px;"></div>
 <div data-slot="main" id="ap-cases"></div>
-<script>${umdSource('react@', 'react.production.min.js')}</script>
-<script>${umdSource('react-dom@', 'react-dom.production.min.js')}</script>
+<script>${reactBrowserRuntimeScript()}</script>
 <script>window.__ModuleLoader__ = { load: function (m) { window.__MODULE__ = m; } };</script>
 <script>${source}</script>
 <script>
