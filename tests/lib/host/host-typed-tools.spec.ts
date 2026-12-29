@@ -23,6 +23,7 @@ import {
   markHostViewSession,
 } from '../../../packages/bizsim-pack/src/host/workspace.ts'
 import {
+  BIZSIM_HOST_TOOL_READONLY,
   BIZSIM_TYPED_TOOL_NAMES,
   installBizSimTypedTools,
   resolveCallerPreset,
@@ -30,10 +31,20 @@ import {
 } from '../../../packages/bizsim-pack/src/host/typed-tools.ts'
 import { calc } from '../../../packages/bizsim-pack/scripts/bsim/commands/calc.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
+import { appendPresentReceipt, makePresentReceipt } from '../../../packages/bizsim-pack/src/lib/present-receipt.ts'
 import { packIdentity } from '../../../packages/bizsim-pack/src/lib/pack-id.ts'
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { BP } from '../../helpers/paths.ts'
-import { confirmFrame, writeAssessment, writeBasis, writeScenarios } from '../../helpers/run.ts'
+import {
+  confirmFrame,
+  syncEvidenceHeaders,
+  writeAssessment,
+  writeBasis,
+  writeFinal,
+  writeFrame,
+  writePevLane,
+  writeScenarios,
+} from '../../helpers/run.ts'
 
 interface TurnStep {
   readonly toolCall?: { readonly id: string; readonly name: string; readonly args: Record<string, unknown> }
@@ -365,8 +376,8 @@ test('bizsim_enter_case refuses outside, symlinked, and foreign-owned runs and s
     if (foreign.isError) assert.match(foreign.error.message, /already bound to another session/)
     assert.equal(readState(runDir).session_id, 'session-case-owner-other', 'refusal must not rewrite the owner')
     assert.deepEqual(
-      ctx.tools.getAll(leadAgent).map(s => s.name).filter(name => name.startsWith('bizsim_')),
-      ['bizsim_enter_case'],
+      ctx.tools.getAll(leadAgent).map(s => s.name).filter(name => name.startsWith('bizsim_')).sort(),
+      ['bizsim_case', 'bizsim_enter_case'],
       'a refused Lead stays unbound and does not gain case tools',
     )
 
@@ -1278,6 +1289,517 @@ test('a refused reset never demotes a read-only viewer and an unreadable mark fa
     if (prevHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = prevHome
     clearHostViewSession(ctx, viewerSid)
+    await ctx.fiber.dispose()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('deep typed tools enforce empty-workspace, role, viewer, BUG-771, path containment, and readonly contracts', async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-deep-guards-')))
+  const home = path.join(tmp, 'home')
+  const ws = path.join(tmp, 'workspace')
+  const logDir = path.join(tmp, 'logs')
+  const outsideFile = path.join(tmp, 'outside-secret.md')
+  const bpFile = path.join(ws, 'BP.md')
+  fs.mkdirSync(home, { recursive: true })
+  fs.mkdirSync(ws, { recursive: true })
+  fs.writeFileSync(bpFile, '# BP\n\nProduct: B2B SaaS\n', 'utf8')
+  fs.writeFileSync(outsideFile, 'secret', 'utf8')
+  fs.symlinkSync(outsideFile, path.join(ws, 'escape-link.md'))
+
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  const ctx = new Context()
+  const presetBySession = new Map<string, string>()
+
+  try {
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    ctx.provide('agentPresets', {
+      composedPreset: () => undefined,
+      presetForSession: (session: { header?: { id?: string } }) => presetBySession.get(session.header?.id ?? '') ?? null,
+    })
+    ctx.plugin(bizsimHost, { hostLog: { logDir } })
+    const harness = await testkit.mountAgentLoopTestHarness(ctx)
+    const signal = AbortSignal.timeout(15_000)
+
+    const readonlyTable = BIZSIM_HOST_TOOL_READONLY as Record<string, (args: unknown) => boolean>
+    assert.equal(typeof readonlyTable.bizsim_case, 'function', 'BIZSIM_HOST_TOOL_READONLY must classify bizsim_case')
+    assert.equal(typeof readonlyTable.bizsim_project, 'function', 'BIZSIM_HOST_TOOL_READONLY must classify bizsim_project')
+    assert.equal(typeof readonlyTable.bizsim_transition, 'function', 'BIZSIM_HOST_TOOL_READONLY must classify bizsim_transition')
+    assert.equal(readonlyTable.bizsim_case?.({ action: 'list' }), true)
+    assert.equal(readonlyTable.bizsim_case?.({ action: 'digest' }), true)
+    assert.equal(readonlyTable.bizsim_case?.({ action: 'scaffold', kind: 'final', write: false }), true)
+    assert.equal(readonlyTable.bizsim_case?.({ action: 'scaffold', kind: 'final', write: true }), false)
+    assert.equal(readonlyTable.bizsim_case?.({ action: 'init' }), false)
+    assert.equal(readonlyTable.bizsim_project?.({ action: 'basis_seed_sources', write: false }), true)
+    assert.equal(readonlyTable.bizsim_project?.({ action: 'basis_seed_sources', write: true }), false)
+    assert.equal(readonlyTable.bizsim_project?.({ action: 'panel_brief' }), true)
+    assert.equal(readonlyTable.bizsim_project?.({ action: 'panel_tally', write: true }), false)
+    assert.equal(readonlyTable.bizsim_project?.({ action: 'research', subcommand: 'plan' }), false)
+    assert.equal(readonlyTable.bizsim_transition?.({ action: 'publish' }), false)
+
+    presetBySession.set('session-empty-lead', 'lead')
+    const leadAgent = await harness.create(
+      sessionMod.SessionId('session-empty-lead'),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: ws },
+    )
+    const emptyVisible = ctx.tools.getAll(leadAgent).map(d => d.name).filter(n => n.startsWith('bizsim_')).sort()
+    assert.deepEqual(emptyVisible, ['bizsim_case'])
+
+    const listed = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-empty-list'),
+      name: 'bizsim_case',
+      arguments: { action: 'list' },
+      signal,
+      agent: leadAgent,
+    })
+    assert.equal(listed.isError, false)
+
+    for (const [toolName, args] of [
+      ['bizsim_case', { action: 'digest' }],
+      ['bizsim_project', { action: 'basis_write' }],
+      ['bizsim_transition', { action: 'publish' }],
+    ] as const) {
+      const def = toolDefinition(ctx, toolName)
+      const denied = await toolTestkit.executeDefinitionFixture(ctx, def, {
+        callId: llmMod.ToolCallId(`tc-unbound-${toolName}`),
+        name: toolName,
+        arguments: args,
+        signal,
+        agent: leadAgent,
+      })
+      assert.equal(denied.isError, true)
+      if (denied.isError) assert.equal(denied.error.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
+    }
+
+    for (const badBp of ['../outside-secret.md', outsideFile, 'escape-link.md', '-bad.md']) {
+      const badInit = await toolTestkit.executeModelToolFixture(ctx, {
+        callId: llmMod.ToolCallId(`tc-bad-bp-${badBp}`),
+        name: 'bizsim_case',
+        arguments: { action: 'init', slug: 'bad', bp: badBp },
+        signal,
+        agent: leadAgent,
+      })
+      assert.equal(badInit.isError, true, `escaping bp ${badBp} must fail closed`)
+    }
+
+    const created = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-guard-init'),
+      name: 'bizsim_case',
+      arguments: { action: 'init', slug: 'guarded', bp: 'BP.md', type: 'quick_review' },
+      signal,
+      agent: leadAgent,
+    })
+    assert.equal(created.isError, false)
+    const runDir = path.join(ws, 'runs', 'case-guarded')
+
+    const beforeEnter = ctx.tools.getAll(leadAgent).map(d => d.name).filter(n => n.startsWith('bizsim_')).sort()
+    assert.deepEqual(beforeEnter, ['bizsim_case', 'bizsim_enter_case'])
+
+    const entered = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-guard-enter'),
+      name: 'bizsim_enter_case',
+      arguments: { run: runDir },
+      signal,
+      agent: leadAgent,
+    })
+    assert.equal(entered.isError, false)
+
+    const afterEnter = ctx.tools.getAll(leadAgent).map(d => d.name).filter(n => n.startsWith('bizsim_')).sort()
+    assert.deepEqual(afterEnter, [
+      'bizsim_calc',
+      'bizsim_case',
+      'bizsim_check',
+      'bizsim_project',
+      'bizsim_state',
+      'bizsim_transition',
+    ])
+
+    const stateBefore = fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')
+    const researchApprove = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-refuse-research-approve'),
+      name: 'bizsim_project',
+      arguments: { action: 'research', subcommand: 'approve' },
+      signal,
+      agent: leadAgent,
+    })
+    assert.equal(researchApprove.isError, true)
+    if (researchApprove.isError) {
+      assert.doesNotMatch(researchApprove.error.message, /bsim research approve/i)
+    }
+
+    const decideApprove = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-refuse-decide-approve'),
+      name: 'bizsim_transition',
+      arguments: { action: 'decide', type: 'research_approve', option: 'approve' },
+      signal,
+      agent: leadAgent,
+    })
+    assert.equal(decideApprove.isError, true)
+    assert.equal(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), stateBefore)
+
+    const activeList = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-active-list'),
+      name: 'bizsim_case',
+      arguments: { action: 'list' },
+      signal,
+      agent: leadAgent,
+    })
+    assert.equal(activeList.isError, false)
+
+    for (const [id, args] of [
+      ['tc-bad-ingest-dash', { action: 'ingest', source: '-bad.md' }],
+      ['tc-bad-case-action', { action: 'unknown' }],
+    ] as const) {
+      const bad = await toolTestkit.executeModelToolFixture(ctx, {
+        callId: llmMod.ToolCallId(id),
+        name: 'bizsim_case',
+        arguments: args,
+        signal,
+        agent: leadAgent,
+      })
+      assert.equal(bad.isError, true)
+    }
+
+    for (const workerPreset of ['analyst', 'critic', 'panelist', 'validator'] as const) {
+      const sid = `sess-deep-${workerPreset}`
+      presetBySession.set(sid, workerPreset)
+      const worker = await harness.create(
+        sessionMod.SessionId(sid),
+        { provider: 'mock', model: 'test-model' },
+        { cwd: ws },
+      )
+      await setAgentWorkingDir(ctx, worker, runDir)
+      assert.deepEqual(ctx.tools.getAll(worker).filter(d => d.name.startsWith('bizsim_')), [])
+      for (const toolName of ['bizsim_case', 'bizsim_project', 'bizsim_transition'] as const) {
+        const denied = await toolTestkit.executeDefinitionFixture(ctx, toolDefinition(ctx, toolName), {
+          callId: llmMod.ToolCallId(`tc-worker-${workerPreset}-${toolName}`),
+          name: toolName,
+          arguments: { action: toolName === 'bizsim_case' ? 'list' : toolName === 'bizsim_project' ? 'basis_write' : 'publish' },
+          signal,
+          agent: worker,
+        })
+        assert.equal(denied.isError, true)
+        if (denied.isError) assert.equal(denied.error.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
+      }
+    }
+
+    const viewerSid = 'sess-deep-viewer'
+    markHostViewSession(ctx, viewerSid)
+    presetBySession.set(viewerSid, 'lead')
+    const viewer = await harness.create(
+      sessionMod.SessionId(viewerSid),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: ws },
+    )
+    await setAgentWorkingDir(ctx, viewer, runDir)
+    assert.deepEqual(ctx.tools.getAll(viewer).filter(d => d.name.startsWith('bizsim_')), [])
+    for (const toolName of ['bizsim_case', 'bizsim_project', 'bizsim_transition'] as const) {
+      const denied = await toolTestkit.executeDefinitionFixture(ctx, toolDefinition(ctx, toolName), {
+        callId: llmMod.ToolCallId(`tc-viewer-${toolName}`),
+        name: toolName,
+        arguments: { action: toolName === 'bizsim_case' ? 'list' : toolName === 'bizsim_project' ? 'basis_write' : 'publish' },
+        signal,
+        agent: viewer,
+      })
+      assert.equal(denied.isError, true)
+      if (denied.isError) assert.equal(denied.error.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
+    }
+    clearHostViewSession(ctx, viewerSid)
+
+    // Spoofed subagent claiming preset `lead` must be denied across all 3 deep tools.
+    for (const toolName of ['bizsim_case', 'bizsim_project', 'bizsim_transition'] as const) {
+      const spoofDenial = ctx.tools.checkGuards({
+        callId: llmMod.ToolCallId(`tc-spoof-deep-${toolName}`),
+        rootCallId: llmMod.ToolCallId(`tc-spoof-deep-${toolName}`),
+        token: `tok-spoof-deep-${toolName}` as never,
+        name: toolName,
+        arguments: { action: toolName === 'bizsim_case' ? 'list' : toolName === 'bizsim_project' ? 'basis_write' : 'publish' },
+        signal,
+        agent: {
+          session: {
+            header: { ...leadAgent.session.header, origin: 'subagent', agentPreset: 'lead' },
+          },
+        } as never,
+      })
+      assert.equal(spoofDenial?.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
+    }
+
+    // Retry-breaker: 4 failing mutating deep calls trip the breaker while read-only `bizsim_case(list)` stays exempt.
+    const breakerExec = {
+      name: 'bizsim_case',
+      arguments: { action: 'init', slug: 'bad', bp: 'missing.md' },
+      agent: leadAgent,
+    }
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      ctx.emit('tools/result', breakerExec as never, { isError: true, error: { message: 'BP not found' } } as never)
+    }
+    const blockedMut = ctx.tools.checkGuards({
+      callId: llmMod.ToolCallId('tc-breaker-mut'),
+      rootCallId: llmMod.ToolCallId('tc-breaker-mut'),
+      token: 'tok-breaker-mut' as never,
+      name: 'bizsim_case',
+      arguments: { action: 'init', slug: 'blocked', bp: 'BP.md' },
+      signal,
+      agent: leadAgent,
+    })
+    assert.equal(blockedMut?.info?.code, BIZSIM_ERROR_CODES.RETRY_CIRCUIT_BREAKER)
+    const allowedRead = ctx.tools.checkGuards({
+      callId: llmMod.ToolCallId('tc-breaker-read'),
+      rootCallId: llmMod.ToolCallId('tc-breaker-read'),
+      token: 'tok-breaker-read' as never,
+      name: 'bizsim_case',
+      arguments: { action: 'list' },
+      signal,
+      agent: leadAgent,
+    })
+    assert.equal(allowedRead, undefined)
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
+    clearHostViewSession(ctx, 'sess-deep-viewer')
+    await ctx.fiber.dispose()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('Lead completes full BizSim lifecycle via the 7 typed tools with zero bash calls', async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-zero-bash-')))
+  const home = path.join(tmp, 'home')
+  const ws = path.join(tmp, 'workspace')
+  const logDir = path.join(tmp, 'logs')
+  const bpFile = path.join(ws, 'BP.md')
+  fs.mkdirSync(home, { recursive: true })
+  fs.mkdirSync(ws, { recursive: true })
+  fs.copyFileSync(BP, bpFile)
+
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  const ctx = new Context()
+  let bashCalls = 0
+  const calledTools = new Set<string>()
+
+  try {
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    ctx.provide('agentPresets', { composedPreset: () => 'lead', presetForSession: () => 'lead' })
+    ctx.plugin(bizsimHost, { hostLog: { logDir } })
+    const harness = await testkit.mountAgentLoopTestHarness(ctx)
+    const sessionId = 'session-zero-bash-lead'
+    const leadAgent = await harness.create(
+      sessionMod.SessionId(sessionId),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: ws },
+    )
+    const runTool = async (id: string, name: string, args: Record<string, unknown>) => {
+      if (name === 'bash' || name === 'pwsh') bashCalls += 1
+      calledTools.add(name)
+      const res = await toolTestkit.executeModelToolFixture(ctx, {
+        callId: llmMod.ToolCallId(id),
+        name,
+        arguments: args,
+        signal: AbortSignal.timeout(15_000),
+        agent: leadAgent,
+      })
+      assert.equal(res.isError, false, `${name}(${JSON.stringify(args)}) failed: ${res.isError ? res.error.message : ''}`)
+      return res.value
+    }
+
+    await runTool('zb-init', 'bizsim_case', {
+      action: 'init',
+      slug: 'zero-bash',
+      bp: 'BP.md',
+      type: 'decision_review',
+      question: 'Should the plan hold?',
+    })
+    const runDir = path.join(ws, 'runs', 'case-zero-bash')
+    await runTool('zb-enter', 'bizsim_enter_case', { run: runDir })
+    const sessDir = path.join(home, 'sessions', '--zero-bash--', sessionId)
+    fs.mkdirSync(sessDir, { recursive: true })
+    const nowMs = Date.now()
+    const childSpecs = [
+      { role: 'analyst', id: 'session-zb-analyst-1', lens: null },
+      { role: 'critic', id: 'session-zb-critic-1', lens: null },
+      { role: 'panelist', id: 'session-zb-panelist-cfo', lens: 'cfo' },
+      { role: 'panelist', id: 'session-zb-panelist-cmo', lens: 'cmo' },
+      { role: 'panelist', id: 'session-zb-panelist-ops', lens: 'ops' },
+      { role: 'validator', id: 'session-zb-validator-1', lens: null },
+    ] as const
+    for (const child of childSpecs) {
+      const cDir = path.join(home, 'sessions', '--zero-bash--', child.id)
+      fs.mkdirSync(cDir, { recursive: true })
+      const verdictEvents = child.lens
+        ? [
+          { type: 'tool/call', seq: 3, time: nowMs + 13, data: { callId: `vc-${child.lens}`, name: 'write', arguments: { file_path: `panel/verdicts/${child.lens}.json`, content: '{}' } } },
+          { type: 'tool/result', seq: 4, time: nowMs + 14, data: { callId: `vc-${child.lens}`, isError: false, content: 'ok' } },
+        ]
+        : []
+      fs.writeFileSync(
+        path.join(cDir, 'session.v4.jsonl'),
+        `${[
+          { type: 'session', id: child.id, formatVersion: 4, createdAt: nowMs + 10, cwd: ws, agentPreset: child.role, parentSession: sessionId, origin: 'subagent', delegationDepth: 1 },
+          { type: 'working-directory/change', seq: 1, time: nowMs + 11, data: { cwd: runDir } },
+          { type: 'system/message', seq: 2, time: nowMs + 12, data: { message: { role: 'system', content: [{ type: 'text', text: `BizSim ${child.role}` }] } } },
+          ...verdictEvents,
+          { type: 'assistant/message', seq: 5, time: nowMs + 15, data: { message: { role: 'assistant', content: [{ type: 'text', text: 'done' }] } } },
+          { type: 'turn/end', seq: 6, time: nowMs + 16, data: { turn: 1 } },
+        ].map(e => JSON.stringify(e)).join('\n')}\n`,
+        'utf8',
+      )
+    }
+    fs.writeFileSync(
+      path.join(sessDir, 'session.v4.jsonl'),
+      `${[
+        { type: 'session', id: sessionId, formatVersion: 4, createdAt: nowMs, cwd: ws, agentPreset: 'lead', origin: 'user', delegationDepth: 0 },
+        ...childSpecs.map(child => ({ type: 'subagent/catalog', data: { version: 0, childId: child.id, childCreatedAt: nowMs + 10, mode: 'one-shot' } })),
+        { type: 'working-directory/change', seq: 1, time: nowMs + 1, data: { cwd: runDir } },
+        { type: 'goal/change', seq: 2, time: nowMs + 2, data: { operation: 'create', goal: { id: 'goal-zb', revision: 1, objective: 'Complete zero-bash lifecycle', phase: 'complete', maxGoalRounds: 16 }, roundsStarted: 1 } },
+        { type: 'system/message', seq: 3, time: nowMs + 3, data: { message: { role: 'system', content: [{ type: 'text', text: '你是 BizSim 推演主编（Lead）。' }] } } },
+        {
+          type: 'request/header',
+          seq: 4,
+          time: nowMs + 4,
+          data: {
+            header: {
+              tools: [
+                'ask_user_question', 'present', 'analyst', 'critic', 'panelist', 'validator',
+                'bizsim_case', 'bizsim_project', 'bizsim_transition', 'bizsim_calc', 'bizsim_state', 'bizsim_check', 'bizsim_enter_case',
+              ].map(name => ({ name })),
+            },
+          },
+        },
+        { type: 'assistant/message', seq: 5, time: nowMs + 5, data: { message: { role: 'assistant', content: [{ type: 'text', text: 'OK' }] } } },
+        { type: 'turn/end', seq: 6, time: nowMs + 6, data: { turn: 1 } },
+      ].map(e => JSON.stringify(e)).join('\n')}\n`,
+      'utf8',
+    )
+    await runTool('zb-session', 'bizsim_case', { action: 'session', id: sessionId })
+    await runTool('zb-state', 'bizsim_state', {})
+
+    writeFrame(runDir)
+    await runTool('zb-h0', 'bizsim_transition', {
+      action: 'decide',
+      type: 'frame_run',
+      option: 'confirm',
+      owner: 'operator',
+    })
+    await runTool('zb-adv-framed', 'bizsim_transition', { action: 'advance', to: 'framed' })
+    await runTool('zb-adv-basis', 'bizsim_transition', { action: 'advance', to: 'basis' })
+
+    writeBasis(runDir, [
+      ['B-001', 'bp_number', 'SRC-1', 'number', '600', 'EUR', 'opening', 'decision_critical', 'base', 'usable', 'high', 'none', ''],
+      ['B-002', 'assumption', 'SRC-1', 'number', '100', 'EUR/month', 'burn', 'decision_critical', 'base', 'usable', 'medium', 'none', ''],
+    ])
+    await runTool('zb-seed', 'bizsim_project', { action: 'basis_seed_sources', write: true })
+    await runTool('zb-basis-write', 'bizsim_project', { action: 'basis_write' })
+    const digestVal = await runTool('zb-digest', 'bizsim_case', { action: 'digest' }) as { text?: string }
+    const digest = typeof digestVal.text === 'string' ? digestVal.text.trim() : ''
+    assert.match(digest, /^[a-f0-9]{64}$/)
+    await runTool('zb-auth', 'bizsim_transition', {
+      action: 'decide',
+      type: 'basis_authorize',
+      option: 'approve',
+      owner: 'operator',
+      digest,
+    })
+
+    writeScenarios(runDir)
+    await runTool('zb-calc', 'bizsim_calc', { write: true })
+    await runTool('zb-adv-sim', 'bizsim_transition', { action: 'advance', to: 'simulated' })
+
+    fs.writeFileSync(
+      path.join(runDir, 'work/red-team.md'),
+      '# Red team\n\n## Failure modes\n\n- Churn spike under tight cash (B-001).\n\n## Attacked assumptions\n\n- B-002 burn rate assumed flat.\n',
+      'utf8',
+    )
+    await runTool('zb-panel-brief', 'bizsim_project', { action: 'panel_brief', write: true })
+    fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true })
+    for (const lens of ['cfo', 'cmo', 'ops']) {
+      fs.writeFileSync(
+        path.join(runDir, `panel/verdicts/${lens}.json`),
+        JSON.stringify({
+          lens,
+          verdict: 'conditional',
+          confidence: 3,
+          top_strengths: [`${lens} strength`],
+          top_risks: [`${lens} risk`],
+          must_answer: [`${lens} question`],
+          kill_criteria: [`${lens} kill`],
+          basis_refs: ['B-001'],
+        }),
+        'utf8',
+      )
+    }
+    fs.writeFileSync(
+      path.join(runDir, 'panel/RUBRIC.md'),
+      '# Panel rubric\n\n| criterion | weight | what good looks like |\n|---|---|---|\n| evidence | 0.4 | cites B-* |\n',
+      'utf8',
+    )
+    await runTool('zb-panel-tally', 'bizsim_project', { action: 'panel_tally', write: true })
+    writeAssessment(runDir)
+    writePevLane(runDir, 'pev/a', 1, 'pass')
+    syncEvidenceHeaders(runDir)
+    await runTool('zb-adv-rev', 'bizsim_transition', { action: 'advance', to: 'reviewed' })
+
+    await runTool('zb-h1', 'bizsim_transition', {
+      action: 'decide',
+      type: 'review_route',
+      option: 'finalize',
+      owner: 'operator',
+    })
+    await runTool('zb-h2', 'bizsim_transition', {
+      action: 'decide',
+      type: 'candidate_disposition',
+      option: 'adopt',
+      owner: 'operator',
+    })
+    await runTool('zb-brief-write', 'bizsim_project', { action: 'brief_write', write: true })
+    writeFinal(runDir)
+    await runTool('zb-brief-sync', 'bizsim_project', { action: 'brief_sync_final' })
+    for (const gate of ['brief', 'final', 'trace'] as const) {
+      const checked = await runTool(`zb-check-${gate}`, 'bizsim_check', { gate }) as { ok: boolean; errors: string[] }
+      assert.equal(checked.ok, true, `expected bizsim_check(${gate}) pass, got: ${checked.errors.join('; ')}`)
+    }
+
+    await runTool('zb-adv-closed', 'bizsim_transition', { action: 'advance', to: 'closed' })
+    fs.appendFileSync(
+      path.join(sessDir, 'session.v4.jsonl'),
+      `${JSON.stringify({
+        seq: 7,
+        type: 'deliverables/presented',
+        data: { callId: 'zb-present', turn: 1, files: [{ path: path.join(runDir, 'deliverables/FINAL.md'), description: 'brief' }] },
+      })}\n`,
+      'utf8',
+    )
+    appendPresentReceipt(
+      runDir,
+      makePresentReceipt({
+        sessionId,
+        seq: 7,
+        callId: 'zb-present',
+        turn: 1,
+        caseDir: runDir,
+        file: path.join(runDir, 'deliverables/FINAL.md'),
+      }),
+    )
+    await runTool('zb-publish', 'bizsim_transition', { action: 'publish' })
+
+    const finalState = readState(runDir)
+    assert.equal(finalState.phase, 'closed')
+    assert.equal(finalState.status, 'accepted_working_view')
+    assert.equal(bashCalls, 0)
+    assert.deepEqual([...calledTools].sort(), [
+      'bizsim_calc',
+      'bizsim_case',
+      'bizsim_check',
+      'bizsim_enter_case',
+      'bizsim_project',
+      'bizsim_state',
+      'bizsim_transition',
+    ])
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
     await ctx.fiber.dispose()
     fs.rmSync(tmp, { recursive: true, force: true })
   }

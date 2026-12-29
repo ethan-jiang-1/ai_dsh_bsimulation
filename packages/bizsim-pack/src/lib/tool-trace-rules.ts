@@ -116,7 +116,19 @@ const PATCH_MOVE_HEADER_RE = /^\*{3}\p{White_Space}*Move\p{White_Space}+to:\p{Wh
  * other write tool names one path field. One reader, so a new schema cannot
  * bypass a fence that only knew the older field names (BUG-732).
  */
+export const DEEP_HOST_TOOLS = new Set(['bizsim_case', 'bizsim_project', 'bizsim_transition', 'bizsim_enter_case'])
+const DEEP_PATH_KEYS = ['bp', 'inbox', 'source', 'file', 'run', 'file_path', 'path'] as const
+
 export function argPathsOf(toolName: string, args: unknown): string[] {
+  if (DEEP_HOST_TOOLS.has(toolName)) {
+    if (!isRecord(args)) return []
+    const out: string[] = []
+    for (const key of DEEP_PATH_KEYS) {
+      const val = args[key]
+      if (typeof val === 'string' && val.trim() !== '') out.push(val.trim())
+    }
+    return out
+  }
   if (toolName === 'apply_patch') {
     const patch = isRecord(args) && typeof args.input === 'string' ? args.input : ''
     const paths: string[] = []

@@ -4,6 +4,7 @@ import path from 'node:path'
 import * as zlib from 'node:zlib'
 import {
   BSIM_CLI_INVOCATION_RE,
+  DEEP_HOST_TOOLS,
   HOST_LOG_BACKUP_FILE,
   HOST_LOG_FILE,
   isHomeFishingBash,
@@ -906,7 +907,7 @@ function findOutsideCaseReadTarget(
   fishing: FishingConfig,
 ): string | null {
   if (typeof fishing.caseDir !== 'string' || fishing.caseDir === '') return null
-  if (READ_TOOLS.has(call.name)) {
+  if (READ_TOOLS.has(call.name) || DEEP_HOST_TOOLS.has(call.name)) {
     for (const candidate of targetPaths) {
       if (!isAllowedCaseReadPath(candidate, fishing, fishing.caseDir)) return candidate
     }
@@ -958,6 +959,21 @@ function detectToolDescLanguageDrift(session: AnalyzedSession, language: string 
   })
 }
 
+function recordTmpSmell(
+  session: AnalyzedSession,
+  call: DiagnosedToolCall,
+  targetPaths: readonly string[],
+  targetPath: string,
+  command: string,
+  smells: DiagnosticSmell[],
+): void {
+  const tmpTarget = targetPaths.find(candidate => touchesTmp(candidate, ''))
+  if ((tmpTarget !== undefined || touchesTmp('', command))
+    && (WRITE_TOOLS.has(call.name) || DEEP_HOST_TOOLS.has(call.name) || call.name === 'bash')) {
+    smells.push({ kind: 'tmp-out-of-workspace', sessionId: session.sessionId, role: session.role, detail: tmpTarget || targetPath || command })
+  }
+}
+
 function detectSessionSmells(session: AnalyzedSession, smells: DiagnosticSmell[], fishing: FishingConfig = {}): void {
   const isLead = session.role === 'lead' || session.delegationDepth === 0
   let sleepCount = 0
@@ -983,10 +999,10 @@ function detectSessionSmells(session: AnalyzedSession, smells: DiagnosticSmell[]
       }
     }
     const isBsimCli = (call.name === 'bash' || call.name === 'pwsh') && BSIM_CLI_INVOCATION_RE.test(command)
-    const flaggedSourceFishing = !isBsimCli
-      && (targetPaths.some(candidate => isSourceTreeFishing(candidate)) || isSourceTreeFishing(command))
+    const fishingTarget = targetPaths.find(candidate => isSourceTreeFishing(candidate))
+    const flaggedSourceFishing = !isBsimCli && (fishingTarget !== undefined || isSourceTreeFishing(command))
     if (flaggedSourceFishing) {
-      smells.push({ kind: 'source-tree-fishing', sessionId: session.sessionId, role: session.role, detail: (targetPath || command).slice(0, 220) })
+      smells.push({ kind: 'source-tree-fishing', sessionId: session.sessionId, role: session.role, detail: (fishingTarget || targetPath || command).slice(0, 220) })
     }
     const flaggedHomeFishing = (call.name === 'bash' || call.name === 'pwsh') && isHomeFishingBash(command, homeOptions)
     if (flaggedHomeFishing) {
@@ -1004,10 +1020,7 @@ function detectSessionSmells(session: AnalyzedSession, smells: DiagnosticSmell[]
         })
       }
     }
-    if ((targetPaths.some(candidate => touchesTmp(candidate, '')) || touchesTmp('', command))
-      && (WRITE_TOOLS.has(call.name) || call.name === 'bash')) {
-      smells.push({ kind: 'tmp-out-of-workspace', sessionId: session.sessionId, role: session.role, detail: targetPath || command })
-    }
+    recordTmpSmell(session, call, targetPaths, targetPath, command, smells)
     recordErrorCodeSmells(session, call, targetPath, fsNotObservedPaths, smells)
   }
   if (sleepCount > 0) {

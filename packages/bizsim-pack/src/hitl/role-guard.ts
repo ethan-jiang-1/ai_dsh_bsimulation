@@ -15,8 +15,7 @@ import {
   type HostLoggerContext,
 } from '../host/trace-log.ts'
 import {
-  BIZSIM_CASE_ENTRY_TOOL_NAME,
-  BIZSIM_TYPED_TOOL_NAMES,
+  BIZSIM_ALL_HOST_TOOL_NAMES,
   resolveCallerPreset,
   type BizSimToolsHostContext,
   type HostToolGuardDenialLike,
@@ -45,7 +44,7 @@ const SEARCH_TOOLS = new Set(['glob', 'grep', 'list_dir', 'fs_grep', 'fs_glob'])
 const WORKER_PRESETS = new Set(['analyst', 'critic', 'panelist', 'validator'])
 const H2_UNLOCKED_PHASES = new Set(['reviewed', 'validated', 'closed'])
 const ANONYMOUS_PANELIST_KEY = '__anonymous_panelist__'
-const HOST_TYPED_TOOL_NAMES = new Set<string>([...BIZSIM_TYPED_TOOL_NAMES, BIZSIM_CASE_ENTRY_TOOL_NAME])
+const HOST_TYPED_TOOL_NAMES = new Set<string>(BIZSIM_ALL_HOST_TOOL_NAMES)
 
 const ANALYST_WORK_FILE_RE = /^work\/[^/]+\.md$/i
 const CRITIC_WORK_FILE_RE = /^work\/red-team\.md$/i

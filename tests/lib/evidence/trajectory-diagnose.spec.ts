@@ -974,3 +974,33 @@ test('outside-case-read ignores output and fd-duplication redirects while keepin
   const badOcr = badReport.smells.filter(item => item.kind === 'outside-case-read')
   assert.equal(badOcr.length, 10, `expected 10 genuine outside-case-read smells, got ${JSON.stringify(badOcr)}`)
 })
+
+test('diagnoseRun inspects deep typed tool path arguments for outside-case-read, source fishing, and tmp writes', () => {
+  const tmp = makeTempDir('bizsim-traj-deep-')
+  onTestFinished(() => { fs.rmSync(tmp, { recursive: true, force: true }) })
+  const home = path.join(tmp, 'home')
+  const ws = path.join(tmp, 'ws')
+  const runDir = path.join(ws, 'runs', 'case-deep-diag')
+  const leadId = 'session-deep-diag'
+  fs.mkdirSync(runDir, { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify({
+    ...newState({ runId: 'case-deep-diag', runType: 'quick_review', bpSha256: 'e'.repeat(64) }),
+    phase: 'basis',
+    session_id: leadId,
+  }))
+  const t = (sec: number) => 1_700_000_000_000 + sec * 1000
+  writeJsonl(path.join(home, 'sessions', '--deep-diag--', leadId, 'session.v4.jsonl'), [
+    { type: 'session', id: leadId, formatVersion: 4, createdAt: t(0), cwd: runDir, agentPreset: 'lead', origin: 'user', delegationDepth: 0 },
+    { type: 'tool/call', seq: 1, time: t(1), data: { callId: 'd1', name: 'bizsim_case', arguments: { action: 'init', bp: '/etc/passwd' } } },
+    { type: 'tool/result', seq: 2, time: t(2), data: { callId: 'd1', isError: true, content: 'denied' } },
+    { type: 'tool/call', seq: 3, time: t(3), data: { callId: 'd2', name: 'bizsim_case', arguments: { action: 'ingest', source: 'node_modules/dsh-bizsim-pack/src/index.ts' } } },
+    { type: 'tool/result', seq: 4, time: t(4), data: { callId: 'd2', isError: true, content: 'denied' } },
+    { type: 'tool/call', seq: 5, time: t(5), data: { callId: 'd3', name: 'bizsim_project', arguments: { action: 'research', subcommand: 'plan', file: '/tmp/evil-plan.json' } } },
+    { type: 'tool/result', seq: 6, time: t(6), data: { callId: 'd3', isError: true, content: 'denied' } },
+    { type: 'turn/end', seq: 7, time: t(7), data: { turn: 1, reason: { kind: 'completed' } } },
+  ])
+  const report = diagnoseRun(runDir, { home })
+  assert.ok(report.smells.some(item => item.kind === 'outside-case-read' && item.tool === 'bizsim_case'))
+  assert.ok(report.smells.some(item => item.kind === 'source-tree-fishing'))
+  assert.ok(report.smells.some(item => item.kind === 'tmp-out-of-workspace'))
+})

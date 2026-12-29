@@ -45,7 +45,7 @@ import { ROOT } from '../../helpers/paths.ts'
 
 const RUNNER = path.join(ROOT, 'probes/eval/run.ts')
 const PACK_DIR = path.join(ROOT, 'packages/bizsim-pack')
-const PINNED_LEGACY_SHA = '84ffbc3ae624c55a9a66a7f223ffcf04fb075ff399903402c58a37cc7abb126c'
+const PINNED_LEGACY_SHA = 'ff12a22f5467d25f04025437fbe68ce2f1be08aade2e14beb7e756b75bfd2b53'
 
 function usageSample(toolCalls: number, steps: number, inputTokens: number, outputTokens: number): TrialUsageSummary {
   return {

@@ -42,16 +42,16 @@ type: Feature
 - 看到: Lead 在项目工作区与绑定案件中可通过 7 个闭集 typed tools 完整执行全生命周期全部 `bsim` 动作（零 `shell: true`、零 bash 拼接），所有 worker/subagent/view 会话仍被 `BIZSIM_TOOL_ROLE_DENIED` 硬拦；`retry-breaker.ts`、`trajectory-diagnose.ts`、`tool-trace-rules.ts`、`probes/eval/oracle.ts` 正确识别新 typed tools；`organic-neg-control-plain-summary` 夹具 prompt 与 `input/BP.md` 一致；`openspec/triggers.md` 登记 `T-037`（Track 3b 卸载 `tool-bash` 与退役 ~3,834L 仿真器的可观察触发器）
 - 反例: worker/subagent/view 调用任一新 typed tool → `BIZSIM_TOOL_ROLE_DENIED`；未绑定案件调用 `bizsim_project` / `bizsim_transition` → 拒绝；传入越界路径/未知 action/非法参数 → fail-closed 不落盘；移除新工具或破坏 `shell: false` 委派 → 离线零 `bash` 全生命周期测试红；`PINNED_LEGACY_SHA` 变动 → `pnpm probe:eval -- --self-check` 红
 - 证据面: `tests/lib/host/host-typed-tools.spec.ts`、`tests/lib/host/dsh-agent-loop-host.spec.ts`、`tests/checks/eval/`、`pnpm probe:eval -- --self-check`、`pnpm verify:fast`、`pnpm test:spec`、`pnpm test:e2e`
-- 明确不做: 本轮不从 `presets/lead/preset.patch.yml` 卸载 `@deepseek-ai/dsh-tool-bash`、不删除 `packages/bizsim-pack/src/lib/shell.ts` / `packages/bizsim-pack/src/hitl/egress.ts` bash 围栏（留待 `T-037` 有凭据 `repeat >= 3` 真模型对照后以 Track 3b 落地）；不修改 `legacy` 29 条用例与 `PINNED_LEGACY_SHA`；不宣称真模型提分（无 API Key 显式记 `BLOCKED`）
+- 明确不做: 本轮不从 `presets/lead/preset.patch.yml` 卸载 `@deepseek-ai/dsh-tool-bash`、不删除 `packages/bizsim-pack/src/lib/shell.ts` / `packages/bizsim-pack/src/hitl/egress.ts` bash 围栏（留待 `T-037` 有凭据 `repeat >= 3` 真模型对照后以 Track 3b 落地）；不修改 `legacy` 29 条用例文件（Change 1 保持 `PINNED_LEGACY_SHA` `84ffbc3ae624...` 不变；Change 2 因 AC4 更新 `probes/eval/oracle.ts` 按 `a62db0a47c` 先例推进至 `ff12a22f5467...`）；不宣称真模型提分（无 API Key 显式记 `BLOCKED`）
 
 ## 验收标准
 
 - [x] AC1: 修复 `probes/eval/cases-organic/organic-neg-control-plain-summary/` 夹具 prompt 与 `input/BP.md` 错位（不再诱导扫 workspace 找不存在的 draft deck），保持 `legacy` 29 条与 `PINNED_LEGACY_SHA` 字节不变；`pnpm probe:eval -- --self-check`（legacy 与 organic）全绿。
-- [ ] AC2: `packages/bizsim-pack/src/host/typed-tools.ts` 新增 3 个领域聚合深 typed host tools：`bizsim_case`（init/list/ingest/session/scaffold/digest）、`bizsim_project`（basis_seed_sources/basis_write/panel_brief/panel_tally/brief_write/brief_sync_final/research）、`bizsim_transition`（decide/advance/block/publish），全部校验结构化参数后以 `shell: false` 的 `execFile` 委派给包内 `bsim` CLI（严格守住 `R-019` / `CHARTER.md` §2 单写者契约，零运行时依赖 `R-003`）。
-- [ ] AC3: 严格按角色与会话状态控制可见性与单调 `ctx.tools.guard()`：工作区级动作（init/list/ingest）仅对非 viewer 的 Lead 会话开放，案件级动作仅对活跃绑定 Lead 案件开放；4 个 worker preset、subagent、read-only viewer 均不可见且直调返回 `BIZSIM_TOOL_ROLE_DENIED`。
-- [ ] AC4: `packages/bizsim-pack/src/host/retry-breaker.ts`、`packages/bizsim-pack/src/lib/trajectory-diagnose.ts`、`packages/bizsim-pack/src/lib/tool-trace-rules.ts` 与 `probes/eval/oracle.ts` 识别新 `bizsim_*` typed tools（含 ECG、gateStreak 与越界审计等价覆盖），现有全部 hitl/host/eval 测试不回归。
-- [ ] AC5: 新增离线确定性零 `bash` 全生命周期测试，证明 Lead 会话可仅用 7 个 typed tools + 文件工具跑通 init → enter_case → session → decide(H0) → basis(seed+write) → calc → panel(brief+tally) → decide(H1/H2) → brief(write+sync) → advance(closed) → publish（0 次 `bash` 调用）。
-- [ ] AC6: 同步更新 `presets/lead/` 相关指引（守住 lead<=6200 B / totals<=16500 B / catalog<=2200 B，若改 skill 则跑 `pnpm build:pack` + `pnpm surface:record` + `pnpm catalog:gen`，并在 Delivery Record 如实标注真模型 eval 未执行/BLOCKED）、`docs/reference/spec-trace.md`（归档后补证）与 `openspec/triggers.md` 登记 `T-037`（Track 3b 卸载 `tool-bash` 与退役 ~3,834L 静态 Bash 仿真器的触发条件）；通过独立 subagent 双轴审查，`pnpm verify:fast`、`pnpm openspec:check`、`pnpm test:spec`、`pnpm test:e2e` 全绿。
+- [x] AC2: `packages/bizsim-pack/src/host/typed-tools.ts` 新增 3 个领域聚合深 typed host tools：`bizsim_case`（init/list/ingest/session/scaffold/digest）、`bizsim_project`（basis_seed_sources/basis_write/panel_brief/panel_tally/brief_write/brief_sync_final/research）、`bizsim_transition`（decide/advance/block/publish），全部校验结构化参数后以 `shell: false` 的 `execFile` 委派给包内 `bsim` CLI（严格守住 `R-019` / `CHARTER.md` §2 单写者契约，零运行时依赖 `R-003`）。
+- [x] AC3: 严格按角色与会话状态控制可见性与单调 `ctx.tools.guard()`：工作区级动作（init/list/ingest）仅对非 viewer 的 Lead 会话开放，案件级动作仅对活跃绑定 Lead 案件开放；4 个 worker preset、subagent、read-only viewer 均不可见且直调返回 `BIZSIM_TOOL_ROLE_DENIED`。
+- [x] AC4: `packages/bizsim-pack/src/host/retry-breaker.ts`、`packages/bizsim-pack/src/lib/trajectory-diagnose.ts`、`packages/bizsim-pack/src/lib/tool-trace-rules.ts` 与 `probes/eval/oracle.ts` 识别新 `bizsim_*` typed tools（含 ECG、gateStreak 与越界审计等价覆盖），现有全部 hitl/host/eval 测试不回归。
+- [x] AC5: 新增离线确定性零 `bash` 全生命周期测试，证明 Lead 会话可仅用 7 个 typed tools + 文件工具跑通 init → enter_case → session → decide(H0) → basis(seed+write) → calc → panel(brief+tally) → decide(H1/H2) → brief(write+sync) → advance(closed) → publish（0 次 `bash` 调用）。
+- [x] AC6: 同步更新 `presets/lead/` 相关指引（守住 lead<=6200 B / totals<=16500 B / catalog<=2200 B，若改 skill 则跑 `pnpm build:pack` + `pnpm surface:record` + `pnpm catalog:gen`，并在 Delivery Record 如实标注真模型 eval 未执行/BLOCKED）、`docs/reference/spec-trace.md`（归档后补证）与 `openspec/triggers.md` 登记 `T-037`（Track 3b 卸载 `tool-bash` 与退役 ~3,834L 静态 Bash 仿真器的触发条件）；通过独立 subagent 双轴审查，`pnpm verify:fast`、`pnpm openspec:check`、`pnpm test:spec`、`pnpm test:e2e` 全绿。
 
 ## Change map
 
@@ -64,3 +64,4 @@ type: Feature
 ## 落地关联
 
 - change: `eval-plain-summary-fixture-truth` (proposed)
+- change: `lead-deep-typed-tools-zero-bash-loop` (proposed)

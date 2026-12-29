@@ -17,7 +17,7 @@ import { PANEL_REPORTS } from '../../packages/bizsim-pack/src/lib/gates/panel.ts
 import { REQUIRED_COLUMNS, BASIS_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/basis.ts'
 import { GATES } from '../../packages/bizsim-pack/src/lib/check.ts'
 import { COMMANDS } from '../../packages/bizsim-pack/scripts/bsim/cli.mjs'
-import { BIZSIM_CASE_ENTRY_TOOL_NAME, BIZSIM_TYPED_TOOL_NAMES } from '../../packages/bizsim-pack/src/host/typed-tools.ts'
+import { BIZSIM_ALL_HOST_TOOL_NAMES } from '../../packages/bizsim-pack/src/host/typed-tools.ts'
 import { PROTECTED_WRITE_FILES, caseCliVerdict } from '../../packages/bizsim-pack/src/hitl/egress.ts'
 import { parseDocument, findSection } from '../../packages/bizsim-pack/src/lib/document.ts'
 
@@ -593,7 +593,7 @@ function assertCarrierTypedToolAlignment(
 }
 
 test('shipped Lead carriers guide typed tool usage cleanly within byte ceilings', () => {
-  const registered = new Set<string>([...BIZSIM_TYPED_TOOL_NAMES, BIZSIM_CASE_ENTRY_TOOL_NAME])
+  const registered = new Set<string>(BIZSIM_ALL_HOST_TOOL_NAMES)
   const patchesAndSkills = [
     ...walkMarkdown(PRESETS_DIR),
     ...fs.readdirSync(PRESETS_DIR)
@@ -609,7 +609,7 @@ test('shipped Lead carriers guide typed tool usage cleanly within byte ceilings'
       foundInLead.add(tok)
     }
   }
-  for (const expected of [...BIZSIM_TYPED_TOOL_NAMES, BIZSIM_CASE_ENTRY_TOOL_NAME]) {
+  for (const expected of BIZSIM_ALL_HOST_TOOL_NAMES) {
     assert.ok(foundInLead.has(expected), `Lead carriers must guide registered typed tool "${expected}"`)
   }
   // Negative falsifiers: synthetic worker mention and unregistered token both throw.

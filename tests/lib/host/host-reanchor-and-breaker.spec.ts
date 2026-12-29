@@ -17,9 +17,8 @@ import {
   installRetryCircuitBreakerObserver,
 } from '../../../packages/bizsim-pack/src/host/retry-breaker.ts'
 import {
-  BIZSIM_CASE_ENTRY_TOOL_NAME,
+  BIZSIM_ALL_HOST_TOOL_NAMES,
   BIZSIM_HOST_TOOL_READONLY,
-  BIZSIM_TYPED_TOOL_NAMES,
   isReadOnlyBizSimHostTool,
 } from '../../../packages/bizsim-pack/src/host/typed-tools.ts'
 import { enterSession } from '../../../packages/bizsim-pack/src/host/workspace.ts'
@@ -596,7 +595,7 @@ test('read-only bizsim_check and bizsim_calc preview stay exempt while the break
 })
 
 test('BIZSIM_HOST_TOOL_READONLY exhaustively covers every registered host tool name and ignores prototype keys', () => {
-  const expectedNames = [...BIZSIM_TYPED_TOOL_NAMES, BIZSIM_CASE_ENTRY_TOOL_NAME].sort()
+  const expectedNames = [...BIZSIM_ALL_HOST_TOOL_NAMES].sort()
   assert.deepEqual(Object.keys(BIZSIM_HOST_TOOL_READONLY).sort(), expectedNames)
   assert.equal(isReadOnlyBizSimHostTool('bizsim_state', {}), true)
   assert.equal(isReadOnlyBizSimHostTool('bizsim_check', { gate: 'structure' }), true)

@@ -138,6 +138,104 @@
       }
     },
     {
+      "name": "bizsim_case",
+      "description": "Manage BizSim cases through the canonical bsim CLI (shell disabled). Workspace actions: init, list, ingest. Active-case actions: session, scaffold, digest.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "init",
+              "list",
+              "ingest",
+              "session",
+              "scaffold",
+              "digest"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "bp": {
+            "type": "string"
+          },
+          "inbox": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "quick_review",
+              "stress_test",
+              "decision_review"
+            ]
+          },
+          "method": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "zh",
+              "en"
+            ]
+          },
+          "question": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "takeover": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "assessment",
+              "pev",
+              "candidate",
+              "final"
+            ]
+          },
+          "lane": {
+            "type": "string",
+            "enum": [
+              "a",
+              "c"
+            ]
+          },
+          "candidate": {
+            "type": "string"
+          },
+          "iter": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "sketch",
+              "draft",
+              "candidate"
+            ]
+          },
+          "write": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
       "name": "create_goal",
       "description": "Create a persisted goal that keeps this session working across automatic continuation rounds. Use it when the direct human request is a long-running objective, even if the user did not say \"goal\"; not for single-turn work.",
       "parameters": {
