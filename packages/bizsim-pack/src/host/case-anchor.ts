@@ -98,11 +98,13 @@ export function renderCaseAnchor(runDir: string): string {
   const candidate = nonEmptyField(state.active_candidate)
 
   const tail = 'read CURRENT.md'
-  const core = [`run=${runId}`, `phase=${phase}`, `status=${status}`, `iter=${iter}`, `lang=${lang}`]
-  const flags: string[] = []
-  if (method) flags.push(`method=${method}`)
-  if (blocked) flags.push('blocked=1')
-  if (pending) flags.push(`pending=${pending}`)
+  const restCore = [`phase=${phase}`, `status=${status}`, `iter=${iter}`, `lang=${lang}`]
+  const core = [`run=${runId}`, ...restCore]
+  const methodFlag = method ? [`method=${method}`] : []
+  const otherFlags: string[] = []
+  if (blocked) otherFlags.push('blocked=1')
+  if (pending) otherFlags.push(`pending=${pending}`)
+  const flags = [...methodFlag, ...otherFlags]
   const optional: string[] = []
   if (decision) optional.push(`decision=${decision}`)
   if (candidate) optional.push(`candidate=${candidate}`)
@@ -110,12 +112,28 @@ export function renderCaseAnchor(runDir: string): string {
   for (const parts of [
     [...core, ...flags, ...optional, tail],
     [...core, ...flags, tail],
-    [...core, tail],
   ]) {
     const line = `${CASE_ANCHOR_PREFIX}${parts.join(' | ')}`
     if (Buffer.byteLength(line, 'utf8') <= MAX_CASE_ANCHOR_BYTES) return line
   }
-  return trimToUtf8Bytes(`${CASE_ANCHOR_PREFIX}${[...core, tail].join(' | ')}`, MAX_CASE_ANCHOR_BYTES)
+
+  // Prioritize retaining `method=<id>` (and status flags) by trimming extreme-length `run_id` first.
+  for (const keptFlags of [flags, methodFlag]) {
+    if (keptFlags.length === 0) continue
+    const fixedSuffix = ` | ${[...restCore, ...keptFlags, tail].join(' | ')}`
+    const fixedPrefix = `${CASE_ANCHOR_PREFIX}run=`
+    const runBudget = MAX_CASE_ANCHOR_BYTES - Buffer.byteLength(fixedPrefix + fixedSuffix, 'utf8')
+    if (runBudget >= 4) {
+      const trimmedRun = trimToUtf8Bytes(runId, runBudget)
+      if (trimmedRun.length > 0) {
+        return `${fixedPrefix}${trimmedRun}${fixedSuffix}`
+      }
+    }
+  }
+
+  const fallback = `${CASE_ANCHOR_PREFIX}${[...core, tail].join(' | ')}`
+  if (Buffer.byteLength(fallback, 'utf8') <= MAX_CASE_ANCHOR_BYTES) return fallback
+  return trimToUtf8Bytes(fallback, MAX_CASE_ANCHOR_BYTES)
 }
 
 function readSystemPromptService(ctx: CaseAnchorHostContext | null | undefined): HostSystemPromptServiceLike | null {

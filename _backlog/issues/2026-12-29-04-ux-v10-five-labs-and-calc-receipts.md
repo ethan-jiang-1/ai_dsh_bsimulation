@@ -6,7 +6,7 @@ type: Feature
 
 # Issue: 04 — UX v10 零依赖图表原语、五套互动沙盘与对话验算回执卡（Change 4/4 收官）
 
-> **全局推进顺序（4 Issue ↔ 4 Change 严格 1:1，减负 56%）**：[01 引擎骨架与五引擎内核](../_archive/issues/2026-12-29-01-engine-spine-and-five-engines-core.md) → [02 Lead 发现与口袋账单问数](2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → [03 UX v10 投影、5 样例与体验台](2026-12-29-03-ux-v10-projection-and-showcase.md) → **`[04 本卡 · 收官]`**
+> **全局推进顺序（4 Issue ↔ 4 Change 严格 1:1，减负 56%）**：[01 引擎骨架与五引擎内核](../_archive/issues/2026-12-29-01-engine-spine-and-five-engines-core.md) → [02 Lead 发现与口袋账单问数](../_archive/issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → [03 UX v10 投影、5 样例与体验台](2026-12-29-03-ux-v10-projection-and-showcase.md) → **`[04 本卡 · 收官]`**
 > 来源研究：[2026-12-29-simulation-engine-architecture](../research/2026-12-29-simulation-engine-architecture/README.md)（[UX v10 亲民沙盘与路线图](../research/2026-12-29-simulation-engine-architecture/smb-sandbox-ux-and-roadmap.md) · [三路独立对抗审计台账](../research/2026-12-29-simulation-engine-architecture/adversarial-audit-and-hardening.md) · [离线五页 UX v10 原型](../research/2026-12-29-simulation-engine-architecture/ux/index.html)）
 
 ## 问题与期望结果

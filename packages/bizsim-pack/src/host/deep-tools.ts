@@ -28,7 +28,7 @@ export type BizSimDeepToolName = (typeof BIZSIM_DEEP_TOOL_NAMES)[number]
 /** `bizsim_case` actions allowed on an unbound Lead project workspace (even with zero cases). */
 export const WORKSPACE_CASE_ACTIONS: ReadonlySet<string> = new Set(['init', 'list', 'ingest'])
 
-const CASE_ACTIONS = ['init', 'list', 'ingest', 'session', 'scaffold', 'digest'] as const
+const CASE_ACTIONS = ['init', 'list', 'ingest', 'session', 'scaffold', 'digest', 'method_set'] as const
 const PROJECT_ACTIONS = [
   'basis_seed_sources',
   'basis_write',
@@ -275,6 +275,12 @@ function buildCaseArgv(
   }
   const runDir = resolvers.requireActiveRunDir(agent)
   if (action === 'digest') return { argv: ['digest', runDir], cwd: runDir, expectJson: false }
+  if (action === 'method_set') {
+    const argv = ['method', 'set', runDir, '--method', reqString(args, 'method', tool)]
+    pushOptFlag(argv, '--reason', optString(args, 'reason', tool))
+    argv.push('--json')
+    return { argv, cwd: runDir, expectJson: true }
+  }
   if (action === 'session') {
     const id = optString(args, 'id', tool) ?? resolvers.sessionIdOf(agent)
     if (!id) throw new Error('bizsim_case.session requires a session id')
@@ -425,12 +431,12 @@ function buildTransitionArgv(
   return { argv, cwd: runDir, expectJson: false }
 }
 
-/** Build the Lead `bizsim_case` tool covering workspace init/list/ingest and active-case session/scaffold/digest. */
+/** Build the Lead `bizsim_case` tool covering workspace init/list/ingest and active-case session/scaffold/digest/method_set. */
 export function buildCaseTool(resolvers: DeepToolResolvers): DeepToolDefinition {
   return {
     name: 'bizsim_case',
     description:
-      'Manage BizSim cases through the canonical bsim CLI (shell disabled). Workspace actions: init, list, ingest. Active-case actions: session, scaffold, digest.',
+      'Manage BizSim cases through the canonical bsim CLI (shell disabled). Workspace actions: init, list, ingest. Active-case actions: session, scaffold, digest, method_set.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -443,6 +449,7 @@ export function buildCaseTool(resolvers: DeepToolResolvers): DeepToolDefinition 
         source: { type: 'string' },
         type: { type: 'string', enum: [...RUN_TYPES] },
         method: { type: 'string' },
+        reason: { type: 'string' },
         language: { type: 'string', enum: [...LANGUAGES] },
         question: { type: 'string' },
         id: { type: 'string' },

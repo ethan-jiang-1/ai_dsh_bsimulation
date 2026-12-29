@@ -50,6 +50,7 @@ export const OBSERVED_GATE_TOOLS: ReadonlySet<string> = new Set(['bizsim_check']
 const GATE_TRIP_ALLOWED_TOOLS: ReadonlySet<string> = new Set([
   ...BREAKER_EXEMPT_TOOLS,
   'bizsim_state',
+  'bizsim_methods',
   'ask_user_question',
 ])
 
@@ -501,8 +502,9 @@ export function installRetryCircuitBreakerObserver(
 
 /**
  * Register the synchronous `ctx.tools.guard()` blocker enforcing both the
- * `gateStreak` pause (allowing only `read`-family, `bizsim_state`, and
- * `ask_user_question`) and the `toolStreak` pause (keeping read-only tools exempt).
+ * `gateStreak` pause (allowing only `read`-family, `bizsim_state`,
+ * `bizsim_methods`, and `ask_user_question`) and the `toolStreak` pause
+ * (keeping read-only tools exempt).
  */
 export function installRetryCircuitBreakerGuard(
   ctx: RetryBreakerHostContext | null | undefined,
@@ -535,7 +537,7 @@ export function installRetryCircuitBreakerGuard(
         code: BIZSIM_ERROR_CODES.RETRY_CIRCUIT_BREAKER,
       })
       return {
-        reason: `retry circuit breaker active on gate "${trippedGate.gate}" after ${count} consecutive failures (${signature}); inspect files, call bizsim_state, or ask_user_question — start a new turn or advance state to reset`,
+        reason: `retry circuit breaker active on gate "${trippedGate.gate}" after ${count} consecutive failures (${signature}); inspect files, call bizsim_state/bizsim_methods, or ask_user_question — start a new turn or advance state to reset`,
         info: {
           name: 'BizSimPolicyError',
           code: BIZSIM_ERROR_CODES.RETRY_CIRCUIT_BREAKER,

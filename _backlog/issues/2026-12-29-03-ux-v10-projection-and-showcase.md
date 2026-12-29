@@ -6,7 +6,7 @@ type: Feature
 
 # Issue: 03 — UX v10 宿主投影、五大真样例、沙盘体验台与推演设置显性化（Change 3/4）
 
-> **全局推进顺序（4 Issue ↔ 4 Change 严格 1:1，减负 56%）**：[01 引擎骨架与五引擎内核](../_archive/issues/2026-12-29-01-engine-spine-and-five-engines-core.md) → [02 Lead 发现与口袋账单问数](2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → **`[03 本卡]`** → [04 UX v10 五套互动沙盘与验算回执](2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)
+> **全局推进顺序（4 Issue ↔ 4 Change 严格 1:1，减负 56%）**：[01 引擎骨架与五引擎内核](../_archive/issues/2026-12-29-01-engine-spine-and-five-engines-core.md) → [02 Lead 发现与口袋账单问数](../_archive/issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → **`[03 本卡]`** → [04 UX v10 五套互动沙盘与验算回执](2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)
 > 来源研究：[2026-12-29-simulation-engine-architecture](../research/2026-12-29-simulation-engine-architecture/README.md)（[UX v10 亲民沙盘与路线图](../research/2026-12-29-simulation-engine-architecture/smb-sandbox-ux-and-roadmap.md) · [三路独立对抗审计台账](../research/2026-12-29-simulation-engine-architecture/adversarial-audit-and-hardening.md) · [离线五页 UX v10 原型](../research/2026-12-29-simulation-engine-architecture/ux/index.html)）
 
 ## 问题与期望结果
@@ -26,7 +26,7 @@ type: Feature
 
 ## 当前情况
 
-- 本卡为全局 4-Change 1:1 路线图的 **第 3 棒（Change 3/4）**，依赖 [Issue 01](../_archive/issues/2026-12-29-01-engine-spine-and-five-engines-core.md)（5 引擎内核与 `manifests.generated.ts`）与 [Issue 02](2026-12-29-02-lead-discovery-and-pocket-elicitation.md)（`ctx.bizsim` 引擎清单接口）归档完成。
+- 本卡为全局 4-Change 1:1 路线图的 **第 3 棒（Change 3/4）**，依赖 [Issue 01](../_archive/issues/2026-12-29-01-engine-spine-and-five-engines-core.md)（5 引擎内核与 `manifests.generated.ts`）与 [Issue 02](../_archive/issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md)（`ctx.bizsim` 引擎清单接口）归档完成。
 - 因为 5 套引擎的 Node 计算与门禁在 Change 1/4 已全部落地，本卡可一次性签发全部 5 份 14 门禁真样例并通过 `SPECIMEN_GATES`，避免分 3 个 Change 反复折腾 `specimen.spec.ts` 与 `pack` 门禁。
 
 ## 未决问题
@@ -37,7 +37,7 @@ type: Feature
 
 ### OpenSpec Change 推进指南（Change 3/4）
 
-- **前置依赖**：[Issue 02](2026-12-29-02-lead-discovery-and-pocket-elicitation.md)（`lead-engine-discovery-and-pocket-elicitation`）已归档。
+- **前置依赖**：[Issue 02](../_archive/issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md)（`lead-engine-discovery-and-pocket-elicitation`）已归档。
 - **建单命令**：
   `pnpm openspec:new ux-v10-engine-projection-and-showcase --issue 2026-12-29-03-ux-v10-projection-and-showcase --domain cockpit --count 1`
 - **规格预算（严格过门禁）**：
@@ -70,7 +70,7 @@ type: Feature
 - changes: ux-v10-engine-projection-and-showcase
 - why_this_many: 本卡严格独占 `cockpit/projection` + `cockpit/workspace-ui` 两个 capability（4 `MODIFIED` requirements，严守 `MAX_DELTA_CAPABILITIES = 2` 与 `MAX_DELTA_REQUIREMENTS = 4`），一次闭环 5 引擎投影路由、5 份真样例、设置持久化与 UX v10 首屏壳层。
 - not_split_because: 宿主投影路由、真样例与消费它们的 Guide/Settings 壳层强耦合，合为 1 个 Change 零孤立 API、零重复回归。
-- landing_order: 3/4（承接 [Issue 02](2026-12-29-02-lead-discovery-and-pocket-elicitation.md)；归档后解锁收官棒 [Issue 04](2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)）
+- landing_order: 3/4（承接 [Issue 02](../_archive/issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md)；归档后解锁收官棒 [Issue 04](2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)）
 
 ## 验收标准
 

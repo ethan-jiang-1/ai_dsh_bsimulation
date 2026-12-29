@@ -19,7 +19,7 @@ Otherwise it is a **skill or lens**, not a preset.
 
 | Preset | Owns | Does not | Tools |
 |---|---|---|---|
-| `lead` | entry/exit, H0/H1/H2, team assembly, synthesis, `present` | self-validate, decide business | fs, search, web, skill, todo, ask-user, goal, present, subagent, subagent-control (`send_message`, `list_agents`, `wait_agent`; `interrupt: false`), bash, `bizsim_enter_case`, `bizsim_state`, `bizsim_calc`, `bizsim_check`, `bizsim_case`, `bizsim_project`, `bizsim_transition` |
+| `lead` | entry/exit, H0/H1/H2, team assembly, synthesis, `present` | self-validate, decide business | fs, search, web, skill, todo, ask-user, goal, present, subagent, subagent-control (`send_message`, `list_agents`, `wait_agent`; `interrupt: false`), bash, `bizsim_enter_case`, `bizsim_methods`, `bizsim_state`, `bizsim_calc`, `bizsim_check`, `bizsim_case`, `bizsim_project`, `bizsim_transition` |
 | `analyst` | one domain lens per task (market/finance/ops), evidence | human decisions, final | fs, search, skill, todo |
 | `critic` | red team, evidence quality, kill criteria | ask user, present, delegate | fs, search, skill, todo |
 | `panelist` | one independent verdict per lens | ask user, present, delegate | fs, skill |

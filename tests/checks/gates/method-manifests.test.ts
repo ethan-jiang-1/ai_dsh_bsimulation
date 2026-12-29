@@ -9,6 +9,7 @@ import {
   GENERATED_GUIDES_REL,
   GENERATED_MANIFESTS_REL,
   METHOD_SPECS_REL,
+  SIM_ENGINES_SKILL_REL,
   parseEngineMarkdown,
 } from '../../../tools/build/method-manifests.ts'
 import { checkPack } from '../../../checks/gates/pack.ts'
@@ -65,6 +66,61 @@ test('method-manifests validates all 5 ENGINE.md specs and detects drift, missin
     const missingRes = checkMethodManifests(tmp)
     assert.equal(missingRes.ok, false)
     assert.match(missingRes.errors.join('; '), /missing.*funnel-cohort|ENGINE\.md/i)
+
+    // 6. sim-engines/SKILL.md drift, missing artifact_file/bizsim_methods, missing file, symlinked dir/file, and unreadable fail closed.
+    fs.writeFileSync(fcSpec, origFc, 'utf8')
+    const skillPath = path.join(tmp, SIM_ENGINES_SKILL_REL)
+    const skillDir = path.dirname(skillPath)
+    const origSkill = fs.readFileSync(skillPath, 'utf8')
+
+    fs.writeFileSync(skillPath, origSkill.replaceAll('pricing-channel-mix', 'removed-engine'), 'utf8')
+    const skillDrift = checkMethodManifests(tmp)
+    assert.equal(skillDrift.ok, false)
+    assert.match(skillDrift.errors.join('; '), /sim-engines.*pricing-channel-mix/i)
+
+    fs.writeFileSync(skillPath, origSkill.replaceAll('scenarios/inventory-wc.json', 'scenarios/wrong.json'), 'utf8')
+    const artifactDrift = checkMethodManifests(tmp)
+    assert.equal(artifactDrift.ok, false)
+    assert.match(artifactDrift.errors.join('; '), /artifact_file.*inventory-wc\.json/i)
+
+    fs.writeFileSync(skillPath, origSkill.replaceAll('bizsim_methods', 'read_only_tool'), 'utf8')
+    const toolDrift = checkMethodManifests(tmp)
+    assert.equal(toolDrift.ok, false)
+    assert.match(toolDrift.errors.join('; '), /bizsim_methods/i)
+
+    if (process.platform !== 'win32' && typeof process.getuid === 'function' && process.getuid() !== 0) {
+      fs.writeFileSync(skillPath, origSkill, 'utf8')
+      fs.chmodSync(skillPath, 0o000)
+      try {
+        const unreadableRes = checkMethodManifests(tmp)
+        assert.equal(unreadableRes.ok, false)
+        assert.match(unreadableRes.errors.join('; '), /unreadable.*sim-engines/i)
+      } finally {
+        fs.chmodSync(skillPath, 0o644)
+      }
+    }
+
+    const symSkillTarget = path.join(tmp, 'outside-skill.md')
+    fs.writeFileSync(symSkillTarget, origSkill, 'utf8')
+    fs.unlinkSync(skillPath)
+    fs.symlinkSync(symSkillTarget, skillPath)
+    const skillSymlink = checkMethodManifests(tmp)
+    assert.equal(skillSymlink.ok, false)
+    assert.match(skillSymlink.errors.join('; '), /symlink.*sim-engines|sim-engines.*symlink/i)
+
+    fs.unlinkSync(skillPath)
+    const missingSkill = checkMethodManifests(tmp)
+    assert.equal(missingSkill.ok, false)
+    assert.match(missingSkill.errors.join('; '), /missing.*sim-engines/i)
+
+    const outsideSkillDir = path.join(tmp, 'outside-sim-engines-dir')
+    fs.mkdirSync(outsideSkillDir, { recursive: true })
+    fs.writeFileSync(path.join(outsideSkillDir, 'SKILL.md'), origSkill, 'utf8')
+    fs.rmSync(skillDir, { recursive: true, force: true })
+    fs.symlinkSync(outsideSkillDir, skillDir, 'dir')
+    const symlinkDirRes = checkMethodManifests(tmp)
+    assert.equal(symlinkDirRes.ok, false)
+    assert.match(symlinkDirRes.errors.join('; '), /symlink.*sim-engines/i)
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }

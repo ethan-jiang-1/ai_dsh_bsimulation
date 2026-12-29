@@ -604,6 +604,9 @@ test('BIZSIM_HOST_TOOL_READONLY exhaustively covers every registered host tool n
   assert.equal(isReadOnlyBizSimHostTool('bizsim_calc', { write: false }), true)
   assert.equal(isReadOnlyBizSimHostTool('bizsim_calc', { write: true }), false)
   assert.equal(isReadOnlyBizSimHostTool('bizsim_enter_case', { run: '/ws/runs/case-a' }), false)
+  assert.equal(isReadOnlyBizSimHostTool('bizsim_methods', { action: 'list' }), true)
+  assert.equal(isReadOnlyBizSimHostTool('bizsim_methods', { action: 'describe', method: 'funnel-cohort' }), true)
+  assert.equal(isReadOnlyBizSimHostTool('bizsim_case', { action: 'method_set', method: 'funnel-cohort' }), false)
   assert.equal(isReadOnlyBizSimHostTool('toString', {}), false)
   assert.equal(isReadOnlyBizSimHostTool('__proto__', {}), false)
   assert.equal(isReadOnlyBizSimHostTool('write', {}), false)
@@ -662,7 +665,12 @@ test('dual-track gateStreak resists interleaved edits, trips on 3 identical or 5
     ]) {
       assert.equal(guard(blocked)?.info?.code, BIZSIM_ERROR_CODES.RETRY_CIRCUIT_BREAKER, `${blocked.name} must be blocked on gate trip`)
     }
-    for (const allowed of [exec('read', { file_path: 'basis/BASIS.md' }), exec('bizsim_state', {}), exec('ask_user_question', {})]) {
+    for (const allowed of [
+      exec('read', { file_path: 'basis/BASIS.md' }),
+      exec('bizsim_state', {}),
+      exec('bizsim_methods', { action: 'list' }),
+      exec('ask_user_question', {}),
+    ]) {
       assert.equal(guard(allowed), undefined, `${allowed.name} must remain allowed on gate trip`)
     }
 
@@ -730,6 +738,28 @@ test('case-anchor includes lang plus conditional method, blocked, and pending ma
     const pendingAnchor = renderCaseAnchor(runDir)
     assert.match(pendingAnchor, /\bpending=review_route\b/)
     assert.ok(Buffer.byteLength(pendingAnchor, 'utf8') <= 250)
+
+    // Extreme-length slug must trim run_id before dropping method=<id>.
+    mutateState(runDir, (draft) => {
+      draft.run_id = 'case-' + 'inventory-long-slug-'.repeat(10)
+      draft.simulation = { method: 'inventory-working-capital', method_version: 1 }
+      draft.status = 'draft_by_agent'
+      draft.phase = 'basis'
+    })
+    const longSlugAnchor = renderCaseAnchor(runDir)
+    assert.ok(Buffer.byteLength(longSlugAnchor, 'utf8') <= 250)
+    assert.match(longSlugAnchor, /\bmethod=inventory-working-capital\b/)
+    assert.match(longSlugAnchor, /read CURRENT\.md$/)
+
+    // Multi-byte UTF-8 extreme slug must also preserve method=<id> cleanly within 250 B.
+    mutateState(runDir, (draft) => {
+      draft.run_id = '超'.repeat(120)
+      draft.simulation = { method: 'inventory-working-capital', method_version: 1 }
+    })
+    const utf8LongAnchor = renderCaseAnchor(runDir)
+    assert.ok(Buffer.byteLength(utf8LongAnchor, 'utf8') <= 250)
+    assert.match(utf8LongAnchor, /\bmethod=inventory-working-capital\b/)
+    assert.match(utf8LongAnchor, /read CURRENT\.md$/)
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }

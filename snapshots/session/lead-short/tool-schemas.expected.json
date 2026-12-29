@@ -139,7 +139,7 @@
     },
     {
       "name": "bizsim_case",
-      "description": "Manage BizSim cases through the canonical bsim CLI (shell disabled). Workspace actions: init, list, ingest. Active-case actions: session, scaffold, digest.",
+      "description": "Manage BizSim cases through the canonical bsim CLI (shell disabled). Workspace actions: init, list, ingest. Active-case actions: session, scaffold, digest, method_set.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -155,7 +155,8 @@
               "ingest",
               "session",
               "scaffold",
-              "digest"
+              "digest",
+              "method_set"
             ]
           },
           "slug": {
@@ -179,6 +180,9 @@
             ]
           },
           "method": {
+            "type": "string"
+          },
+          "reason": {
             "type": "string"
           },
           "language": {
@@ -233,6 +237,31 @@
             "type": "boolean"
           }
         }
+      }
+    },
+    {
+      "name": "bizsim_methods",
+      "description": "Discover registered BizSim deterministic simulation engines (action: \"list\") or fetch one engine's full modeling SOP guide and minimal valid scenario JSON skeleton (action: \"describe\", method). Read-only; available to Lead pre-case and in-case.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "list",
+              "describe"
+            ],
+            "description": "Use \"list\" to inspect all registered simulation engines, or \"describe\" with `method` for full SOP and minimal valid JSON example."
+          },
+          "method": {
+            "type": "string",
+            "description": "Registered simulation method ID (required when action is \"describe\")."
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false
       }
     },
     {

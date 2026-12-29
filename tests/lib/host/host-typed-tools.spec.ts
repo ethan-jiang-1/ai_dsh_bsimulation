@@ -377,7 +377,7 @@ test('bizsim_enter_case refuses outside, symlinked, and foreign-owned runs and s
     assert.equal(readState(runDir).session_id, 'session-case-owner-other', 'refusal must not rewrite the owner')
     assert.deepEqual(
       ctx.tools.getAll(leadAgent).map(s => s.name).filter(name => name.startsWith('bizsim_')).sort(),
-      ['bizsim_case', 'bizsim_enter_case'],
+      ['bizsim_case', 'bizsim_enter_case', 'bizsim_methods'],
       'a refused Lead stays unbound and does not gain case tools',
     )
 
@@ -1345,7 +1345,7 @@ test('deep typed tools enforce empty-workspace, role, viewer, BUG-771, path cont
       { cwd: ws },
     )
     const emptyVisible = ctx.tools.getAll(leadAgent).map(d => d.name).filter(n => n.startsWith('bizsim_')).sort()
-    assert.deepEqual(emptyVisible, ['bizsim_case'])
+    assert.deepEqual(emptyVisible, ['bizsim_case', 'bizsim_methods'])
 
     const listed = await toolTestkit.executeModelToolFixture(ctx, {
       callId: llmMod.ToolCallId('tc-empty-list'),
@@ -1395,7 +1395,7 @@ test('deep typed tools enforce empty-workspace, role, viewer, BUG-771, path cont
     const runDir = path.join(ws, 'runs', 'case-guarded')
 
     const beforeEnter = ctx.tools.getAll(leadAgent).map(d => d.name).filter(n => n.startsWith('bizsim_')).sort()
-    assert.deepEqual(beforeEnter, ['bizsim_case', 'bizsim_enter_case'])
+    assert.deepEqual(beforeEnter, ['bizsim_case', 'bizsim_enter_case', 'bizsim_methods'])
 
     const entered = await toolTestkit.executeModelToolFixture(ctx, {
       callId: llmMod.ToolCallId('tc-guard-enter'),
@@ -1411,6 +1411,7 @@ test('deep typed tools enforce empty-workspace, role, viewer, BUG-771, path cont
       'bizsim_calc',
       'bizsim_case',
       'bizsim_check',
+      'bizsim_methods',
       'bizsim_project',
       'bizsim_state',
       'bizsim_transition',
@@ -1800,6 +1801,273 @@ test('Lead completes full BizSim lifecycle via the 7 typed tools with zero bash 
   } finally {
     if (prevHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = prevHome
+    await ctx.fiber.dispose()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('bizsim_methods exposes 5-engine manifests/guides pre-case and in-case to Lead only and bizsim_case method_set switches safely', async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-methods-tool-')))
+  const ws = path.join(tmp, 'workspace')
+  const logDir = path.join(tmp, 'logs')
+  fs.mkdirSync(ws, { recursive: true })
+  fs.writeFileSync(path.join(ws, 'BP.md'), '# BP\nSeasonal wholesale stock plan.\n', 'utf8')
+  const ctx = new Context()
+  const viewerSid = 'sess-methods-viewer'
+  try {
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    const presetBySession = new Map<string, string>()
+    ctx.provide('agentPresets', {
+      presetForSession: (session: { header?: { id?: string } }) => presetBySession.get(session?.header?.id ?? ''),
+    })
+    const { adapter } = makeTurnAdapter([])
+    ctx.llm.registerAdapter(['mock'], adapter)
+    const fiber = ctx.plugin(bizsimHost, {
+      hostLog: { logDir },
+      credentials: { enabled: false },
+      defaultWorkspace: { enabled: false },
+    })
+    await fiber.await()
+
+    // 1. ctx.bizsim exposes manifest/guide/describe queries cleanly.
+    const svc = createBizSimHostService()
+    assert.equal(svc.listMethodManifests().length, 5)
+    assert.equal(svc.getMethodManifest('funnel-cohort').artifact_file, 'scenarios/funnel-cohort.json')
+    assert.match(svc.getMethodGuide('pricing-channel-mix'), /pricing-channel-mix/)
+    assert.equal(svc.describeMethod('inventory-working-capital').minimal_example.schema, 'bizsim-inventory-wc/1')
+
+    const harness = await testkit.mountAgentLoopTestHarness(ctx)
+    const signal = new AbortController().signal
+
+    // 2. Unbound non-viewer Lead on an empty workspace sees bizsim_methods and queries all 5 engines.
+    const leadSid = 'sess-methods-lead'
+    presetBySession.set(leadSid, 'lead')
+    const leadAgent = await harness.create(
+      sessionMod.SessionId(leadSid),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: ws },
+    )
+    await setAgentWorkingDir(ctx, leadAgent, ws)
+    const emptyWsTools = ctx.tools.getAll(leadAgent).map(d => d.name).filter(n => n.startsWith('bizsim_')).sort()
+    assert.deepEqual(emptyWsTools, ['bizsim_case', 'bizsim_methods'])
+
+    const listed = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-methods-list'),
+      name: 'bizsim_methods',
+      arguments: { action: 'list' },
+      signal,
+      agent: leadAgent,
+    })
+    assert.equal(listed.isError, false)
+    const listText = !listed.isError ? listed.content.map(c => ('text' in c ? c.text : '')).join('') : ''
+    const listJson = JSON.parse(listText) as { action: string; methods: Array<{ id: string }>; detail: null }
+    assert.equal(listJson.action, 'list')
+    assert.equal(listJson.methods.length, 5)
+    assert.equal(listJson.detail, null)
+
+    const described = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-methods-desc'),
+      name: 'bizsim_methods',
+      arguments: { action: 'describe', method: 'funnel-cohort' },
+      signal,
+      agent: leadAgent,
+    })
+    assert.equal(described.isError, false)
+    const descText = !described.isError ? described.content.map(c => ('text' in c ? c.text : '')).join('') : ''
+    const descJson = JSON.parse(descText) as {
+      action: string
+      detail: { id: string; guide_markdown: string; minimal_example: { schema: string } } | null
+    }
+    assert.equal(descJson.action, 'describe')
+    assert.equal(descJson.detail?.id, 'funnel-cohort')
+    assert.equal(descJson.detail?.minimal_example.schema, 'bizsim-funnel-cohort/1')
+    assert.match(descJson.detail?.guide_markdown ?? '', /funnel-cohort/)
+
+    // Unknown method / missing method fail closed.
+    const badDesc = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-methods-bad'),
+      name: 'bizsim_methods',
+      arguments: { action: 'describe', method: 'monte-carlo' },
+      signal,
+      agent: leadAgent,
+    })
+    assert.equal(badDesc.isError, true)
+
+    // 3. Workers, subagents spoofing lead, and read-only viewers are hidden and denied with BIZSIM_TOOL_ROLE_DENIED.
+    const methodsDef = toolDefinition(ctx, 'bizsim_methods')
+    const workerSid = 'sess-methods-worker'
+    presetBySession.set(workerSid, 'analyst')
+    const worker = await harness.create(
+      sessionMod.SessionId(workerSid),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: ws },
+    )
+    assert.equal(ctx.tools.getAll(worker).some(d => d.name === 'bizsim_methods'), false)
+    const workerDenied = await toolTestkit.executeDefinitionFixture(ctx, methodsDef, {
+      callId: llmMod.ToolCallId('tc-methods-worker-deny'),
+      name: 'bizsim_methods',
+      arguments: { action: 'list' },
+      signal,
+      agent: worker,
+    })
+    assert.equal(workerDenied.isError, true)
+    if (workerDenied.isError) assert.equal(workerDenied.error.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
+
+    const spoofSubagent = {
+      session: { header: { id: 'sess-methods-spoof', origin: 'subagent', agentPreset: 'lead', cwd: ws } },
+    }
+    const spoofDenied = await toolTestkit.executeDefinitionFixture(ctx, methodsDef, {
+      callId: llmMod.ToolCallId('tc-methods-spoof-deny'),
+      name: 'bizsim_methods',
+      arguments: { action: 'list' },
+      signal,
+      agent: spoofSubagent as never,
+    })
+    assert.equal(spoofDenied.isError, true)
+    if (spoofDenied.isError) assert.equal(spoofDenied.error.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
+
+    markHostViewSession(ctx, viewerSid)
+    presetBySession.set(viewerSid, 'lead')
+    const viewer = await harness.create(
+      sessionMod.SessionId(viewerSid),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: ws },
+    )
+    assert.equal(ctx.tools.getAll(viewer).some(d => d.name === 'bizsim_methods'), false)
+    const viewerDenied = await toolTestkit.executeDefinitionFixture(ctx, methodsDef, {
+      callId: llmMod.ToolCallId('tc-methods-viewer-deny'),
+      name: 'bizsim_methods',
+      arguments: { action: 'list' },
+      signal,
+      agent: viewer,
+    })
+    assert.equal(viewerDenied.isError, true)
+    if (viewerDenied.isError) assert.equal(viewerDenied.error.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
+    clearHostViewSession(ctx, viewerSid)
+
+    // 4. Case-level bizsim_case(method_set) refuses when unbound, succeeds in active pre-auth case, and refuses unknown methods.
+    const unboundSet = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-case-method-set-unbound'),
+      name: 'bizsim_case',
+      arguments: { action: 'method_set', method: 'inventory-working-capital' },
+      signal,
+      agent: leadAgent,
+    })
+    assert.equal(unboundSet.isError, true)
+    if (unboundSet.isError) assert.equal(unboundSet.error.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
+
+    const initRes = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-methods-init'),
+      name: 'bizsim_case',
+      arguments: { action: 'init', slug: 'methods-switch', bp: 'BP.md', type: 'quick_review' },
+      signal,
+      agent: leadAgent,
+    })
+    assert.equal(initRes.isError, false)
+    const runDir = path.join(ws, 'runs', 'case-methods-switch')
+    const enterRes = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-methods-enter'),
+      name: 'bizsim_enter_case',
+      arguments: { run: runDir },
+      signal,
+      agent: leadAgent,
+    })
+    assert.equal(enterRes.isError, false)
+    const switched = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-methods-set'),
+      name: 'bizsim_case',
+      arguments: { action: 'method_set', method: 'inventory-working-capital', reason: 'MOQ stocking cycle' },
+      signal,
+      agent: leadAgent,
+    })
+    assert.equal(switched.isError, false)
+    assert.equal(readState(runDir).simulation?.method, 'inventory-working-capital')
+
+    // In-case Lead still invokes bizsim_methods cleanly.
+    const inCaseDesc = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-methods-incase-desc'),
+      name: 'bizsim_methods',
+      arguments: { action: 'describe', method: 'pricing-channel-mix' },
+      signal,
+      agent: leadAgent,
+    })
+    assert.equal(inCaseDesc.isError, false)
+
+    // Unbound non-workspace (empty cwd) and unbound runDir-cwd sessions are denied bizsim_methods.
+    const noCwdLead = { session: { header: { id: 'sess-no-cwd-lead', agentPreset: 'lead', cwd: '' } } }
+    const noCwdDenied = await toolTestkit.executeDefinitionFixture(ctx, methodsDef, {
+      callId: llmMod.ToolCallId('tc-methods-nocwd-deny'),
+      name: 'bizsim_methods',
+      arguments: { action: 'list' },
+      signal,
+      agent: noCwdLead as never,
+    })
+    assert.equal(noCwdDenied.isError, true)
+    if (noCwdDenied.isError) assert.equal(noCwdDenied.error.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
+
+    const legacyRunCwdLead = { session: { header: { id: 'sess-legacy-runcwd', agentPreset: 'lead', cwd: runDir } } }
+    const legacyDenied = await toolTestkit.executeDefinitionFixture(ctx, methodsDef, {
+      callId: llmMod.ToolCallId('tc-methods-legacy-deny'),
+      name: 'bizsim_methods',
+      arguments: { action: 'list' },
+      signal,
+      agent: legacyRunCwdLead as never,
+    })
+    assert.equal(legacyDenied.isError, true)
+    if (legacyDenied.isError) assert.equal(legacyDenied.error.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
+
+    // bizsim_case(method_set) refuses missing/unknown methods, worker/subagent/viewer callers, and post-basis_authorize runs.
+    const missingMethodSet = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-methods-set-missing'),
+      name: 'bizsim_case',
+      arguments: { action: 'method_set' },
+      signal,
+      agent: leadAgent,
+    })
+    assert.equal(missingMethodSet.isError, true)
+
+    const unknownMethodSet = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-methods-set-unknown'),
+      name: 'bizsim_case',
+      arguments: { action: 'method_set', method: 'monte-carlo' },
+      signal,
+      agent: leadAgent,
+    })
+    assert.equal(unknownMethodSet.isError, true)
+    assert.equal(readState(runDir).simulation?.method, 'inventory-working-capital')
+
+    const caseDef = toolDefinition(ctx, 'bizsim_case')
+    for (const [label, caller] of [
+      ['worker', worker],
+      ['subagent', spoofSubagent as never],
+    ] as const) {
+      const deniedSet = await toolTestkit.executeDefinitionFixture(ctx, caseDef, {
+        callId: llmMod.ToolCallId(`tc-methods-set-${label}-deny`),
+        name: 'bizsim_case',
+        arguments: { action: 'method_set', method: 'funnel-cohort' },
+        signal,
+        agent: caller,
+      })
+      assert.equal(deniedSet.isError, true)
+      if (deniedSet.isError) assert.equal(deniedSet.error.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
+    }
+
+    // Post-basis_authorize lock: setting basis_digest blocks further bizsim_case(method_set) mutations.
+    mutateState(runDir, (draft) => {
+      draft.phase = 'basis'
+      draft.basis_digest = 'a'.repeat(64)
+    })
+    const postAuthSet = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: llmMod.ToolCallId('tc-methods-set-post-auth'),
+      name: 'bizsim_case',
+      arguments: { action: 'method_set', method: 'funnel-cohort' },
+      signal,
+      agent: leadAgent,
+    })
+    assert.equal(postAuthSet.isError, true)
+    assert.equal(readState(runDir).simulation?.method, 'inventory-working-capital')
+  } finally {
+    clearHostViewSession(ctx, viewerSid)
     await ctx.fiber.dispose()
     fs.rmSync(tmp, { recursive: true, force: true })
   }

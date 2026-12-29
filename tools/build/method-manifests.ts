@@ -24,6 +24,9 @@ export const GENERATED_MANIFESTS_REL = 'packages/bizsim-pack/src/shared/methods/
 /** Repo-relative tracked output for Node-only modeling SOP guides. */
 export const GENERATED_GUIDES_REL = 'packages/bizsim-pack/src/lib/methods/guides.generated.ts'
 
+/** Repo-relative Lead static discovery skill checked against `ENGINE.md` specs for drift. */
+export const SIM_ENGINES_SKILL_REL = 'packages/bizsim-pack/presets/lead/skills/sim-engines/SKILL.md'
+
 const METHOD_ID_RE = /^[a-z][a-z0-9-]*$/
 const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/
 
@@ -388,13 +391,55 @@ function checkGeneratedFile(root: string, rel: string, expected: string, errors:
   }
 }
 
-/** Validate `ENGINE.md` specs and verify byte-exact freshness of generated `.ts` modules. */
+function checkSimEnginesSkill(root: string, specs: readonly ParsedEngineSpec[], errors: string[]): void {
+  const abs = path.join(root, SIM_ENGINES_SKILL_REL)
+  const dirStat = lstatOrNull(path.dirname(abs))
+  if (!dirStat) {
+    errors.push(`method-manifests: missing ${SIM_ENGINES_SKILL_REL}`)
+    return
+  }
+  if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
+    errors.push(`method-manifests: symlinked or non-directory Lead skill root refused (${path.posix.dirname(SIM_ENGINES_SKILL_REL)})`)
+    return
+  }
+  const stat = lstatOrNull(abs)
+  if (!stat) {
+    errors.push(`method-manifests: missing ${SIM_ENGINES_SKILL_REL}`)
+    return
+  }
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    errors.push(`method-manifests: symlinked or non-file Lead skill refused (${SIM_ENGINES_SKILL_REL})`)
+    return
+  }
+  let text: string
+  try {
+    text = fs.readFileSync(abs, 'utf8')
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error)
+    errors.push(`method-manifests: unreadable ${SIM_ENGINES_SKILL_REL} (${msg})`)
+    return
+  }
+  if (!text.includes('bizsim_methods')) {
+    errors.push(`method-manifests: ${SIM_ENGINES_SKILL_REL} must guide bizsim_methods discovery`)
+  }
+  for (const { manifest } of specs) {
+    if (!text.includes(manifest.id)) {
+      errors.push(`method-manifests: ${SIM_ENGINES_SKILL_REL} omits registered method "${manifest.id}"`)
+    }
+    if (!text.includes(manifest.artifact_file)) {
+      errors.push(`method-manifests: ${SIM_ENGINES_SKILL_REL} omits artifact_file "${manifest.artifact_file}" for "${manifest.id}"`)
+    }
+  }
+}
+
+/** Validate `ENGINE.md` specs and verify byte-exact freshness of generated `.ts` modules and Lead `sim-engines` skill. */
 export function checkMethodManifests(root: string = DEFAULT_ROOT): MethodManifestCheckResult {
   const { specs, errors: specErrors } = collectEngineSpecs(root)
   const errors = [...specErrors]
   if (errors.length === 0) {
     checkGeneratedFile(root, GENERATED_MANIFESTS_REL, renderManifestsModule(specs), errors)
     checkGeneratedFile(root, GENERATED_GUIDES_REL, renderGuidesModule(specs), errors)
+    checkSimEnginesSkill(root, specs, errors)
   }
   return { ok: errors.length === 0, errors }
 }

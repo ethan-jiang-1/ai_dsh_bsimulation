@@ -103,7 +103,7 @@ test('deriveGateHints names the top-level schema key for a sources.json schema e
 test('shipped skills, method-library, simulate/PEV order, critic inputs, and journal ownership stay mutually consistent', () => {
   const library = read('packages/bizsim-pack/scaffold/templates/run/reference/method-library.md')
   assert.match(library, /^\| `domain-analysis` \|/m, 'method-library must list domain-analysis')
-  assert.match(library, /^\| `multi-period-cashflow` \|/m, 'method-library must list multi-period-cashflow')
+  assert.match(library, /^\| `sim-engines` \|/m, 'method-library must list sim-engines')
 
   const simulate = read('packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md')
   const synthesize = read('packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md')
@@ -130,4 +130,37 @@ test('shipped skills, method-library, simulate/PEV order, critic inputs, and jou
   assert.ok(start.includes('--authorize-candidates'), 'start skill must mention --authorize-candidates')
   assert.match(intake, /kickoff briefing|开场交底/i, 'intake skill must align with kickoff briefing')
   assert.match(intake, /确认问题.*"Frame"|"Frame".*确认问题/, 'intake skill must align plain-language H0 header')
+})
+
+test('Lead sim-engines replaces multi-period-cashflow and Lead skills encode 5-engine discovery, pocket-ledger triage, and degradation', () => {
+  assert.equal(
+    fs.existsSync(path.join(root, 'packages/bizsim-pack/presets/lead/skills/multi-period-cashflow/SKILL.md')),
+    false,
+    'single-engine multi-period-cashflow skill must be retired',
+  )
+  const simEngines = read('packages/bizsim-pack/presets/lead/skills/sim-engines/SKILL.md')
+  assert.ok(Buffer.byteLength(simEngines, 'utf8') <= 4096, 'sim-engines/SKILL.md must stay <= 4096 B')
+  assert.match(simEngines, /bizsim_methods/)
+  for (const id of ['what-if', 'multi-period-cashflow', 'funnel-cohort', 'inventory-working-capital', 'pricing-channel-mix']) {
+    assert.ok(simEngines.includes(id), `sim-engines/SKILL.md missing engine ${id}`)
+  }
+
+  const start = read('packages/bizsim-pack/presets/lead/skills/start/SKILL.md')
+  assert.ok(Buffer.byteLength(start, 'utf8') <= 6270, `start/SKILL.md exceeds 6270 B (${Buffer.byteLength(start, 'utf8')})`)
+  assert.match(start, /bizsim_methods/)
+  assert.match(start, /pocket[- ]ledger|口袋账单/i)
+  assert.match(start, /non-input|非输入/i)
+  assert.match(start, /reverse[-_ ]breakeven|倒推保本/i)
+
+  const basis = read('packages/bizsim-pack/presets/lead/skills/basis/SKILL.md')
+  assert.ok(Buffer.byteLength(basis, 'utf8') <= 4096, `basis/SKILL.md exceeds 4096 B (${Buffer.byteLength(basis, 'utf8')})`)
+  assert.match(basis, /method_set|method set/)
+  assert.match(basis, /human_now:\s*verify against reverse_breakeven threshold/)
+  assert.match(basis, /reference_only/)
+  assert.match(basis, /green\/yellow\/red|绿\/黄\/红/i)
+
+  const simulate = read('packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md')
+  assert.ok(Buffer.byteLength(simulate, 'utf8') <= 4096, `simulate/SKILL.md exceeds 4096 B (${Buffer.byteLength(simulate, 'utf8')})`)
+  assert.match(simulate, /sim-engines/)
+  assert.match(simulate, /bizsim_methods/)
 })

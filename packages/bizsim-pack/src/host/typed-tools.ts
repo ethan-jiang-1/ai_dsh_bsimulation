@@ -37,12 +37,16 @@ export type BizSimTypedToolName = (typeof BIZSIM_TYPED_TOOL_NAMES)[number]
 /** Host-side case-entry tool available to a Lead session before it is bound to a case. */
 export const BIZSIM_CASE_ENTRY_TOOL_NAME = 'bizsim_enter_case'
 
+/** Host-side read-only simulation-method discovery tool available to Lead pre-case and in-case. */
+export const BIZSIM_METHODS_TOOL_NAME = 'bizsim_methods'
+
 export { BIZSIM_DEEP_TOOL_NAMES, type BizSimDeepToolName }
 
-/** Closed set of all seven host-registered BizSim Lead tool names. */
+/** Closed set of all eight host-registered BizSim Lead tool names. */
 export const BIZSIM_ALL_HOST_TOOL_NAMES = [
   ...BIZSIM_TYPED_TOOL_NAMES,
   BIZSIM_CASE_ENTRY_TOOL_NAME,
+  BIZSIM_METHODS_TOOL_NAME,
   ...BIZSIM_DEEP_TOOL_NAMES,
 ] as const
 
@@ -57,6 +61,7 @@ export const BIZSIM_HOST_TOOL_READONLY: Readonly<Record<BizSimHostToolName, (arg
   bizsim_check: () => true,
   bizsim_calc: args => !isRecord(args) || args.write !== true,
   bizsim_enter_case: () => false,
+  bizsim_methods: () => true,
   bizsim_case: args => isRecord(args) && (
     args.action === 'list'
     || args.action === 'digest'
@@ -313,7 +318,7 @@ function visibleToolNamesFor(ctx: BizSimToolsHostContext, agent: unknown): Reado
     // Fail closed: a malformed Agent handle hides the tools rather than throwing in a lifecycle hook.
     active = false
   }
-  if (active) return new Set([...BIZSIM_TYPED_TOOL_NAMES, ...BIZSIM_DEEP_TOOL_NAMES])
+  if (active) return new Set([...BIZSIM_TYPED_TOOL_NAMES, BIZSIM_METHODS_TOOL_NAME, ...BIZSIM_DEEP_TOOL_NAMES])
   let entryReady = false
   try {
     entryReady = isLeadCaseEntryReady(ctx, agent)
@@ -329,7 +334,10 @@ function visibleToolNamesFor(ctx: BizSimToolsHostContext, agent: unknown): Reado
   }
   const names: string[] = []
   if (entryReady) names.push(BIZSIM_CASE_ENTRY_TOOL_NAME)
-  if (workspaceReady) names.push('bizsim_case')
+  if (workspaceReady) {
+    names.push('bizsim_case')
+    names.push(BIZSIM_METHODS_TOOL_NAME)
+  }
   return new Set(names)
 }
 
@@ -814,6 +822,153 @@ function buildEnterCaseTool(ctx: BizSimToolsHostContext): HostToolDefinitionLike
   }
 }
 
+const METHODS_TOOL_PARAMETERS: Record<string, unknown> = {
+  type: 'object',
+  properties: {
+    action: {
+      type: 'string',
+      enum: ['list', 'describe'],
+      description: 'Use "list" to inspect all registered simulation engines, or "describe" with `method` for full SOP and minimal valid JSON example.',
+    },
+    method: {
+      type: 'string',
+      description: 'Registered simulation method ID (required when action is "describe").',
+    },
+  },
+  required: ['action'],
+  additionalProperties: false,
+}
+
+const METHOD_MANIFEST_PROPERTIES: Record<string, unknown> = {
+  id: { type: 'string' },
+  version: { type: 'integer' },
+  skill_name: { type: 'string' },
+  status: { type: 'string' },
+  title_zh: { type: 'string' },
+  title_en: { type: 'string' },
+  boss_question_zh: { type: 'string' },
+  boss_question_en: { type: 'string' },
+  artifact_file: { type: 'string' },
+  schema_tag: { type: 'string' },
+  specimen_id: nullableSchema('string'),
+  use_when: { type: 'array', items: { type: 'string' } },
+  avoid_when: { type: 'array', items: { type: 'string' } },
+  required_anchors: { type: 'array', items: { type: 'string' } },
+  key_formulas: { type: 'array', items: { type: 'string' } },
+}
+
+const METHOD_MANIFEST_REQUIRED = [
+  'id',
+  'version',
+  'skill_name',
+  'status',
+  'title_zh',
+  'title_en',
+  'boss_question_zh',
+  'boss_question_en',
+  'artifact_file',
+  'schema_tag',
+  'specimen_id',
+  'use_when',
+  'avoid_when',
+  'required_anchors',
+  'key_formulas',
+]
+
+const METHODS_TOOL_OUTPUT_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['action', 'methods', 'detail'],
+  properties: {
+    action: { type: 'string', enum: ['list', 'describe'] },
+    methods: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: METHOD_MANIFEST_REQUIRED,
+        properties: METHOD_MANIFEST_PROPERTIES,
+      },
+    },
+    detail: {
+      oneOf: [
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: [...METHOD_MANIFEST_REQUIRED, 'guide_markdown', 'minimal_example'],
+          properties: {
+            ...METHOD_MANIFEST_PROPERTIES,
+            guide_markdown: { type: 'string' },
+            minimal_example: { type: 'object', additionalProperties: true },
+          },
+        },
+        { type: 'null' },
+      ],
+    },
+  },
+}
+
+function buildMethodsTool(
+  ctx: BizSimToolsHostContext,
+  fallback: BizSimHostService,
+): HostToolDefinitionLike {
+  return {
+    name: BIZSIM_METHODS_TOOL_NAME,
+    description:
+      'Discover registered BizSim deterministic simulation engines (action: "list") or fetch one engine\'s full modeling SOP guide and minimal valid scenario JSON skeleton (action: "describe", method). Read-only; available to Lead pre-case and in-case.',
+    parameters: METHODS_TOOL_PARAMETERS,
+    output: { schema: METHODS_TOOL_OUTPUT_SCHEMA, render: renderJsonOutput },
+    isConcurrencySafe: () => true,
+    execute: (rawArgs: unknown, exec: HostToolExecLike) => Promise.resolve().then(() => {
+      if (!isLeadActiveCase(ctx, exec.agent) && !isLeadWorkspaceReady(ctx, exec.agent)) {
+        throw new Error('bizsim_methods requires a non-viewer Lead session on a workspace or active case')
+      }
+      const args = isRecord(rawArgs) ? rawArgs : {}
+      const action = args.action
+      if (action !== 'list' && action !== 'describe') {
+        throw new Error(`bizsim_methods: action must be "list" or "describe" (got ${String(action)})`)
+      }
+      const service = resolveService(ctx, fallback)
+      if (action === 'list') {
+        const manifests = typeof service.listMethodManifests === 'function'
+          ? service.listMethodManifests()
+          : fallback.listMethodManifests()
+        return {
+          action: 'list',
+          methods: manifests.map(entry => ({
+            ...entry,
+            use_when: [...entry.use_when],
+            avoid_when: [...entry.avoid_when],
+            required_anchors: [...entry.required_anchors],
+            key_formulas: [...entry.key_formulas],
+          })),
+          detail: null,
+        }
+      }
+      const methodId = nonEmptyString(args.method)
+      if (!methodId) {
+        throw new Error('bizsim_methods: action "describe" requires a non-empty method ID')
+      }
+      const described = typeof service.describeMethod === 'function'
+        ? service.describeMethod(methodId)
+        : fallback.describeMethod(methodId)
+      return {
+        action: 'describe',
+        methods: [],
+        detail: {
+          ...described.manifest,
+          use_when: [...described.manifest.use_when],
+          avoid_when: [...described.manifest.avoid_when],
+          required_anchors: [...described.manifest.required_anchors],
+          key_formulas: [...described.manifest.key_formulas],
+          guide_markdown: described.guide_markdown,
+          minimal_example: described.minimal_example,
+        },
+      }
+    }),
+  }
+}
+
 function isHostToolsService(value: unknown): value is HostToolsServiceLike {
   if (!isRecord(value)) return false
   const tools = value as Partial<HostToolsServiceLike>
@@ -876,12 +1031,12 @@ function isVisibilityEvent(event: unknown): boolean {
 }
 
 /**
- * Register the seven Lead BizSim host tools (`bizsim_calc`, `bizsim_state`,
- * `bizsim_check`, `bizsim_enter_case`, `bizsim_case`, `bizsim_project`, and
- * `bizsim_transition`) through a structural per-Agent tool registry
- * (`ctx.tools.include` + `set(agent, names)`), keeping the monotonic `R-014`
- * role/case guard as the fail-closed fence. Returns an idempotent disposer for
- * clean fiber unload.
+ * Register the eight Lead BizSim host tools (`bizsim_calc`, `bizsim_state`,
+ * `bizsim_check`, `bizsim_enter_case`, `bizsim_methods`, `bizsim_case`,
+ * `bizsim_project`, and `bizsim_transition`) through a structural per-Agent
+ * tool registry (`ctx.tools.include` + `set(agent, names)`), keeping the
+ * monotonic `R-014` role/case guard as the fail-closed fence. Returns an
+ * idempotent disposer for clean fiber unload.
  */
 export function installBizSimTypedTools(
   ctx: BizSimToolsHostContext,
@@ -914,6 +1069,7 @@ export function installBizSimTypedTools(
     buildStateTool(ctx, fallbackService),
     buildCheckTool(ctx, fallbackService, breakerTracker),
     buildEnterCaseTool(ctx),
+    buildMethodsTool(ctx, fallbackService),
     buildCaseTool(deepResolvers),
     buildProjectTool(deepResolvers),
     buildTransitionTool(deepResolvers),
@@ -969,6 +1125,16 @@ export function installBizSimTypedTools(
         if (isLeadCaseEntryAllowed(ctx, execution.agent)) return undefined
         return {
           reason: 'tool execution denied: BizSim case-entry requires a Lead session',
+          info: {
+            name: 'BizSimPolicyError',
+            code: BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED,
+          },
+        }
+      }
+      if (execution.name === BIZSIM_METHODS_TOOL_NAME) {
+        if (isLeadActiveCase(ctx, execution.agent) || isLeadWorkspaceReady(ctx, execution.agent)) return undefined
+        return {
+          reason: 'tool execution denied: bizsim_methods requires a non-viewer Lead session on a workspace or active case',
           info: {
             name: 'BizSimPolicyError',
             code: BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED,

@@ -96,7 +96,7 @@ key_formulas:
 
 | 对比项 | **强化版 S1（推荐定案）：1 份 Lead 静态路由 Skill + 第 8 工具 `bizsim_methods`** | **S2（备选）：5 份 Lead 静态引擎 Skill** |
 |---|---|---|
-| **DSH 暴露形态** | 退役旧 `presets/lead/skills/multi-period-cashflow/SKILL.md`（-179 B），在 `presets/lead/skills/` 放 1 份由 `method-manifests.ts` 同步校验的 Lead 专属静态 `sim-engines` Skill（~200 B，`description` 以 `"Use "` 开头且无未引号冒号）；配 **第 8 个只读进程内工具 `bizsim_methods({ action: 'list' \| 'describe', method })`**（预建案与案中均仅对 Lead 可见，+17 B 远在 64 B 余量内）+ `bsim methods` CLI | 在 `presets/lead/skills/` 下由生成器同步生成 5 份 `sim-<id>/SKILL.md`（每份 ~140 B），Lead 直接在 `<available_skills>` 见 5 卡并调 `skill(name="sim-funnel-cohort")` |
+| **DSH 暴露形态** | 退役旧 `multi-period-cashflow` 单引擎技能（-179 B），在 `presets/lead/skills/` 放 1 份由 `method-manifests.ts` 同步校验的 Lead 专属静态 `sim-engines` Skill（~200 B，`description` 以 `"Use "` 开头且无未引号冒号）；配 **第 8 个只读进程内工具 `bizsim_methods({ action: 'list' \| 'describe', method })`**（预建案与案中均仅对 Lead 可见，+17 B 远在 64 B 余量内）+ `bsim methods` CLI | 在 `presets/lead/skills/` 下由生成器同步生成 5 份 `sim-<id>/SKILL.md`（每份 ~140 B），Lead 直接在 `<available_skills>` 见 5 卡并调 `skill(name="sim-funnel-cohort")` |
 | **对 `R-014` / `R-015` 诚实计量** | **100% 隔离给 Lead，100% 纳入 `surface.ts` 计量**；`skillCatalogBytes` 净增仅 **+21 B**（1,874 / 2,200 B），未来扩到 10+ 引擎也不膨胀 | **100% 隔离与计量**，但净增 ~520 B（总计 ~2,373 / 2,200 B），需同步压缩现有 7 份 Skill 描述 ~200 B 或正式评审放宽上限 |
 | **对 `T-034`（零读源码）效果** | 极佳：`bizsim_methods(describe)` 零子进程 1 步拿到完整流程、守恒律与最小过检 JSON 骨架，且稳定不破 KV-cache | 极佳；仍需保留 `bsim methods` 供 CLI/UI 共享 |
 

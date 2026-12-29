@@ -10,7 +10,7 @@ review_note: AC1: primitives.ts + NodeSimulationMethod v2 + 8 pipeline refactors
 
 # Issue: 01 — 推演引擎开闭骨架、五引擎确定性内核与审批硬锁改选（Change 1/4）
 
-> **全局推进顺序（4 Issue ↔ 4 Change 严格 1:1，减负 56%）**：**`[01 本卡]`** → [02 Lead 发现与口袋账单问数](../../issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → [03 UX v10 投影、5 样例与体验台](../../issues/2026-12-29-03-ux-v10-projection-and-showcase.md) → [04 UX v10 五套互动沙盘与验算回执](../../issues/2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)
+> **全局推进顺序（4 Issue ↔ 4 Change 严格 1:1，减负 56%）**：**`[01 本卡]`** → [02 Lead 发现与口袋账单问数](2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → [03 UX v10 投影、5 样例与体验台](../../issues/2026-12-29-03-ux-v10-projection-and-showcase.md) → [04 UX v10 五套互动沙盘与验算回执](../../issues/2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)
 > 来源研究：[2026-12-29-simulation-engine-architecture](../../research/2026-12-29-simulation-engine-architecture/README.md)（[引擎规范与五引擎设计](../../research/2026-12-29-simulation-engine-architecture/engine-manifest-and-five-engines.md) · [三路独立对抗审计台账](../../research/2026-12-29-simulation-engine-architecture/adversarial-audit-and-hardening.md)）
 
 ## 问题与期望结果
@@ -52,7 +52,7 @@ review_note: AC1: primitives.ts + NodeSimulationMethod v2 + 8 pipeline refactors
   3. Milestone C：5 份 `ENGINE.md` + `method-manifests.ts --check` + `bsim methods` + `pnpm catalog:gen` + `T-038`。
 - **收口命令（原子归档 Change + 关闭本卡）**：
   跑 `pnpm test:mutants` + `pnpm verify:closeout` → `pnpm closeout -- --review-packet engine-spine-and-five-engines-core` + 独立子代理双轴审查 → `pnpm closeout -- --apply engine-spine-and-five-engines-core --issue 2026-12-29-01-engine-spine-and-five-engines-core --review user --reviewer human:user --note "AC1: ...; ...; AC6: ..."`。
-- **下一棒**：[Issue 02（Change 2/4）](../../issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md)。
+- **下一棒**：[Issue 02（Change 2/4）](2026-12-29-02-lead-discovery-and-pocket-elicitation.md)。
 
 ## 方案与取舍
 
@@ -77,7 +77,7 @@ review_note: AC1: primitives.ts + NodeSimulationMethod v2 + 8 pipeline refactors
 - changes: engine-spine-and-five-engines-core
 - why_this_many: 本卡严格独占 `artifacts/scenarios` + `run/protocol` 两个 capability（4 requirements / 4 blocks，正好满足 `MAX_DELTA_CAPABILITIES = 2` 与 `MAX_DELTA_REQUIREMENTS = 4`），将后端开闭骨架、生成器、`bsim method set` 与 3 套新引擎纯数学/门禁内核合入 1 个 Change，避免重复修改 `artifacts/scenarios` 规格与多付 `verify:closeout` 成本。
 - not_split_because: 5 套引擎的后端契约同属 `artifacts/scenarios`，拆分只会多出 2–3 轮无额外安全收益的 OpenSpec 归档周期；内部以 3 个红→绿里程碑控制质量与评审颗粒度。
-- landing_order: 1/4（首棒执行；归档后解锁 [Issue 02](../../issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md)）
+- landing_order: 1/4（首棒执行；归档后解锁 [Issue 02](2026-12-29-02-lead-discovery-and-pocket-elicitation.md)）
 
 ## 验收标准
 
