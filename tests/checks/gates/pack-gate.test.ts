@@ -179,6 +179,14 @@ test('reports malformed YAML and non-array patch roots as gate errors instead of
   assert.equal(cyclicConfig.ok, false)
   assert.match(cyclicConfig.errors.join('; '), /session-query-sqlite.*openAt/)
 
+  const aliasedLastWins = withPatch(
+    "- &bad\n  id: session-query-sqlite\n  config: { path: ':memory:' }\n"
+    + "- id: session-query-sqlite\n  config: { path: ':memory:', openAt: never }\n"
+    + '- *bad\n',
+  )
+  assert.equal(aliasedLastWins.ok, false)
+  assert.match(aliasedLastWins.errors.join('; '), /session-query-sqlite.*openAt/)
+
   const cyclicRowNoConfig = withPatch('- &r\n  id: session-query-sqlite\n  insert: [*r]\n')
   assert.equal(cyclicRowNoConfig.ok, true, cyclicRowNoConfig.errors.join('; '))
 

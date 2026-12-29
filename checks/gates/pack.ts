@@ -77,26 +77,32 @@ interface PatchRow {
  */
 function collectPatchRows(value: readonly unknown[]): PatchRow[] {
   const rows: PatchRow[] = []
-  const seenLists = new WeakSet<object>()
-  const seenTopItems = new WeakSet<object>()
-  const seenNestedItems = new WeakSet<object>()
+  const activeLists = new Set<object>()
+  const activeItems = new Set<object>()
   const visitList = (items: readonly unknown[], topLevel: boolean): void => {
-    if (seenLists.has(items)) return
-    seenLists.add(items)
-    const seenItems = topLevel ? seenTopItems : seenNestedItems
-    for (const item of items) {
-      if (!isPlainObject(item) || seenItems.has(item)) continue
-      seenItems.add(item)
-      if (typeof item.id === 'string' && item.id !== '') {
-        let configKeys: readonly string[] | null = null
-        if (Object.hasOwn(item, 'config')) {
-          configKeys = isPlainObject(item.config) ? Object.keys(item.config) : []
+    if (activeLists.has(items)) return
+    activeLists.add(items)
+    try {
+      for (const item of items) {
+        if (!isPlainObject(item) || activeItems.has(item)) continue
+        activeItems.add(item)
+        try {
+          if (typeof item.id === 'string' && item.id !== '') {
+            let configKeys: readonly string[] | null = null
+            if (Object.hasOwn(item, 'config')) {
+              configKeys = isPlainObject(item.config) ? Object.keys(item.config) : []
+            }
+            rows.push({ id: item.id, topLevel, configKeys })
+          }
+          if (Object.hasOwn(item, 'insert') && Array.isArray(item.insert)) {
+            visitList(item.insert, false)
+          }
+        } finally {
+          activeItems.delete(item)
         }
-        rows.push({ id: item.id, topLevel, configKeys })
       }
-      if (Object.hasOwn(item, 'insert') && Array.isArray(item.insert)) {
-        visitList(item.insert, false)
-      }
+    } finally {
+      activeLists.delete(items)
     }
   }
   visitList(value, true)
