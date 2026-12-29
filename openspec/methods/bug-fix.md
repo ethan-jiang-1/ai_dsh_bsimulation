@@ -27,6 +27,11 @@ card exists in `_backlog/bugs/`. If the contract is undecided, open an
 [issue](../../_backlog/issues/README.md) ([issues-to-openspec](issues-to-openspec.md)).
 Environment/unsupported/user errors close `不修` with a reason.
 
+**Observed-Failure Admission Bar.** Opening a bug card requires an observed
+failure on a real shipped/CI/E2E/eval entry — not speculative static bug-hunt
+waves. Structural debt found without an observed failure opens as an issue or
+refactor change instead of inflating bug churn.
+
 ## Steps 0–3 — diagnose (`调查中` → `修就绪`)
 
 0. **Name the contract** in `## 症状` (expected vs actual, quoting the violated
@@ -95,10 +100,13 @@ the same lines the gate reads (`tools/backlog/defect-class.ts`):
 - `- 局部补丁理由: <why this round cannot delete the duplicated fact>` — required
   when `升格` is `none` from round 2 on
 
-Round 2 demands an escalation or a written reason; **round 3 refuses a local
-patch outright**. `调查中` may keep `family: none`: the class is unknown before
-diagnosis. Frozen archived cards are never rewritten (R-050) — their class comes
-from the registry's `bugs` mapping.
+Round 2 demands an escalation or a written reason; **round 3 refuses both a
+local patch and `input-space-matrix` outright** (`input-space-matrix` is capped
+at round 2). `single-owner` requires `升格资产` to point at a real source owner
+file under `packages/bizsim-pack/{src,scripts}/`, `checks/`, `tools/`, or
+`probes/` (never a `tests/` or docs file). `调查中` may keep `family: none`: the
+class is unknown before diagnosis. Frozen archived cards are never rewritten
+(R-050) — their class comes from the registry's `bugs` mapping.
 
 ## Step 5 — scope the repair (`修就绪`)
 

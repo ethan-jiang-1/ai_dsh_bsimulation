@@ -45,7 +45,6 @@ const INGEST_FIXTURE_ALLOWED = /^tests\/fixtures\/ingest\/[^/]+\.(pdf|docx|pptx)
 const MAX_INGEST_FIXTURE_TOTAL_BYTES = 150 * 1024
 const ROUND_TEST_BASENAME_RE = /^round\d+-/
 const ROUND_TEST_ALLOWLIST = new Set([
-  'tests/checks/analyze/round8-defect-class-truth.test.ts',
   'tests/checks/dev/round8-closeout-proof-truth.test.ts',
   'tests/checks/eval/round8-eval-report-truth.test.ts',
   'tests/checks/gates/round8-rule-enforcement.test.ts',

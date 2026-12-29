@@ -43,7 +43,7 @@ family: none
      `family` 是**与波次无关的机制 slug**（shell-guard-parsegap，不是 round6-shell-guard-parsegap），
      且必须已登记在 `probes/analyze/defect-families.json` 的 `families` 里。
      `第几轮` 不许自己猜：`pnpm probe:defect-class --card <card-id>` 读台账给出，声明与台账不符即红。
-     第 2 轮起必须写 `升格`（或 `局部补丁理由`）；第 3 轮起局部补丁直接拒绝。 -->
+     第 2 轮起必须写 `升格`（或 `局部补丁理由`）；第 3 轮起拒绝局部补丁与 `input-space-matrix`（封顶第 2 轮），且 `single-owner` 的 `升格资产` 必须指向真实源码 owner 文件（非 `tests/`）。 -->
 - 类别: <family slug>
 - 第几轮: <n>
 - 前提证伪: <required from round 2: the observation that falsifies the previous premise>

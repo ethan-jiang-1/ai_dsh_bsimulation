@@ -499,3 +499,247 @@ test('malformed roundDates in defect-families.json is reported as a ledger error
   const loaded = loadClassLedger(root)
   assert.match((loaded.errors ?? []).join('; '), /roundDates must be an array of YYYY-MM-DD dates/)
 })
+
+const CLASS_ROW = { label: 'A class', owner: 'o', asset: 'tests/a.spec.ts', status: 'seeded' }
+
+function migratedReadyCard(grouping: string, opened = '2026-12-25'): string {
+  return `---
+status: 修就绪
+opened: ${opened}
+severity: P1
+fix: none
+family: fam-a
+---
+
+# BUG-1: sample
+
+## 根因
+
+r
+
+## 修复编组
+
+${grouping}
+
+## 修好判据
+
+- 永久回归: tests/a.spec.ts :: r
+`
+}
+
+function archivedCard(id: string, opened: string): string {
+  return `---
+status: 已修
+opened: ${opened}
+severity: P1
+fix: fix-${id}
+family: fam-a
+---
+
+# ${id}
+
+## 根因
+
+r
+`
+}
+
+test('class roundDates cover the escape-stats dates lost when archived cards were pruned', () => {
+  const loaded = loadClassLedger(ROOT)
+  const stats = JSON.parse(fs.readFileSync(path.join(ROOT, '_backlog/_archive/escape-stats.json'), 'utf8')) as {
+    recentDailyBuckets?: Record<string, { byFamily?: Record<string, { count?: number }> }>
+  }
+  const missing: string[] = []
+  for (const [date, bucket] of Object.entries(stats.recentDailyBuckets ?? {})) {
+    for (const slug of Object.keys(bucket.byFamily ?? {})) {
+      if (!loaded.families[slug]) continue
+      if (!(loaded.families[slug].roundDates ?? []).includes(date)) missing.push(`${slug}@${date}`)
+    }
+  }
+  assert.deepEqual(missing, [])
+  assert.ok((loaded.families['host-tool-guard-boundary']?.roundDates ?? []).includes('2026-12-20'))
+})
+
+test('class asset containment rejects a repo symlink whose target is outside the repo', () => {
+  const root = tempRoot()
+  const outside = `${root}-outside.json`
+  try {
+    fs.writeFileSync(outside, '{"outside":true}\n')
+    fs.mkdirSync(path.join(root, 'tests'), { recursive: true })
+    fs.symlinkSync(outside, path.join(root, 'tests', 'link.spec.ts'))
+    assert.match(classAssetProblems(root, 'tests/link.spec.ts').join('; '), /outside/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(outside, { force: true })
+  }
+})
+
+test('class asset glob containment rejects a character-class glob that matches outside the repo', () => {
+  const parent = tempRoot()
+  const root = path.join(parent, 'repo')
+  const outside = path.join(parent, 'outside.spec.ts')
+  try {
+    fs.writeFileSync(outside, '// outside\n')
+    write(root, 'tests/a.spec.ts', '// inside\n')
+    assert.ok(classAssetProblems(root, '[.][.]/outside*.ts').length > 0)
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true })
+  }
+})
+
+test('a null or non-string class ledger row becomes a ledger error instead of throwing', () => {
+  const root = tempRoot()
+  try {
+    write(root, 'tests/a.spec.ts', '// class asset\n')
+    write(root, CLASS_LEDGER_REL, JSON.stringify({
+      schema: 1,
+      families: {
+        'fam-null': null,
+        'fam-number': { ...CLASS_ROW, label: 42 },
+        'fam-array': [],
+      },
+      bugs: {},
+    }))
+    const loaded = loadClassLedger(root)
+    assert.ok((loaded.errors ?? []).length >= 2)
+    assert.equal(loaded.families['fam-null'], undefined)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('backdating opened to an existing date cannot lower a live card round', () => {
+  const root = tempRoot()
+  try {
+    ledger(root, { 'fam-a': CLASS_ROW })
+    write(root, '_backlog/_archive/bugs/BUG-900.md', archivedCard('BUG-900', '2026-12-21'))
+    write(root, '_backlog/_archive/bugs/BUG-901.md', archivedCard('BUG-901', '2026-12-22'))
+    write(root, '_backlog/bugs/BUG-902.md', migratedReadyCard('', '2026-12-23'))
+    const summary = summarizeClasses(root).get('fam-a')
+    assert.ok(summary)
+    const live = summary.cards.find(card => card.id.startsWith('BUG-902'))
+    assert.ok(live)
+    assert.equal(roundOrdinal(summary, live), 3)
+    assert.equal(roundOrdinal(summary, { ...live, opened: '2026-12-21' }), 3)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a prototype-key family slug is not reported as a registered class', () => {
+  const root = tempRoot()
+  try {
+    ledger(root, { 'fam-a': CLASS_ROW })
+    write(root, '_backlog/bugs/BUG-903.md', migratedReadyCard('', '2026-12-25').replace('family: fam-a', 'family: constructor'))
+    const summary = summarizeClasses(root).get('constructor')
+    assert.ok(summary)
+    assert.equal(summary.registered, false)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('classGateErrors rejects a 编组 value other than solo or cluster', () => {
+  const root = tempRoot()
+  try {
+    ledger(root, { 'fam-a': CLASS_ROW })
+    const text = migratedReadyCard('- 编组: banana\n- 类别: fam-a\n- 第几轮: 1')
+    const errors = classGateErrors(root, {
+      id: 'BUG-904',
+      text,
+      fm: { family: 'fam-a', opened: '2026-12-25' },
+      status: '修就绪',
+    })
+    assert.match(errors.join('; '), /编组.*(solo|cluster)/)
+    const ok = classGateErrors(root, {
+      id: 'BUG-904',
+      text: migratedReadyCard('- 编组: solo\n- 类别: fam-a\n- 第几轮: 1'),
+      fm: { family: 'fam-a', opened: '2026-12-25' },
+      status: '修就绪',
+    })
+    assert.deepEqual(ok, [])
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('input-space-matrix is capped at round 2 and single-owner requires a real source owner file', () => {
+  const root = tempRoot()
+  ledger(root, { 'fam-a': CLASS_ROW })
+  write(root, 'checks/gates/pack.ts', '// gate owner\n')
+  write(root, 'packages/bizsim-pack/src/lib/state.ts', '// pack owner\n')
+  write(root, 'tools/backlog/defect-class.ts', '// tool owner\n')
+  write(root, 'tools/backlog/fake.test.ts', '// test under tools\n')
+  write(root, 'checks/mutants/run.ts', '// mutant runner\n')
+  write(root, 'docs/readme.md', '# not owner\n')
+  fs.symlinkSync(path.join(root, 'docs/readme.md'), path.join(root, 'checks/gates/link.ts'))
+
+  const errorsAt = (grouping: string, opened = '2026-12-23', id = 'BUG-912'): string => {
+    const text = READY_CARD('fam-a', grouping, opened)
+    card(root, `_backlog/bugs/${id}.md`, text)
+    return classGateErrors(root, { id, text, fm: { family: 'fam-a', opened }, status: '修就绪' }).join('; ')
+  }
+
+  // Round 2 allows input-space-matrix targeting tests/.
+  card(root, '_backlog/_archive/bugs/BUG-910.md', archivedCard('BUG-910', '2026-12-21'))
+  assert.equal(
+    errorsAt(
+      '## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 2\n- 升格: input-space-matrix\n- 升格资产: tests/a.spec.ts\n',
+      '2026-12-22',
+      'BUG-911',
+    ),
+    '',
+  )
+
+  // Move to round 3.
+  fs.rmSync(path.join(root, '_backlog/bugs/BUG-911.md'))
+  card(root, '_backlog/_archive/bugs/BUG-911.md', archivedCard('BUG-911', '2026-12-22'))
+
+  // Round 3 refuses input-space-matrix.
+  assert.match(
+    errorsAt('## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 3\n- 升格: input-space-matrix\n- 升格资产: tests/a.spec.ts\n'),
+    /input-space-matrix.*capped at round 2/i,
+  )
+
+  // Round 3 allows single-owner pointing at real source owner files (including ./ prefix).
+  for (const owner of ['./checks/gates/pack.ts', 'checks/gates/pack.ts', 'packages/bizsim-pack/src/lib/state.ts', 'tools/backlog/defect-class.ts']) {
+    assert.equal(
+      errorsAt(`## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 3\n- 升格: single-owner\n- 升格资产: ${owner}\n`),
+      '',
+      `single-owner should accept ${owner}`,
+    )
+  }
+
+  // Round 3 refuses single-owner pointing at tests/, docs/, *.test.ts under tools/, or symlink to docs/.
+  for (const badOwner of ['tests/a.spec.ts', 'tools/backlog/fake.test.ts', 'checks/gates/link.ts', 'docs/readme.md']) {
+    assert.match(
+      errorsAt(`## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 3\n- 升格: single-owner\n- 升格资产: ${badOwner}\n`),
+      /single-owner.*source owner file/i,
+      `single-owner must reject ${badOwner}`,
+    )
+  }
+
+  // Test-level escalations still require tests/ files.
+  for (const testEsc of ['differential-oracle', 'pbt', 'fault-matrix'] as const) {
+    for (const badAsset of ['checks/gates/pack.ts', 'docs/readme.md']) {
+      assert.match(
+        errorsAt(`## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 3\n- 升格: ${testEsc}\n- 升格资产: ${badAsset}\n`),
+        /must be a test file under tests\//,
+        `${testEsc} must reject ${badAsset}`,
+      )
+    }
+  }
+
+  // Mutant accepts checks/mutants/run.ts and rejects non-mutant source or doc files.
+  assert.equal(
+    errorsAt('## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 3\n- 升格: mutant\n- 升格资产: checks/mutants/run.ts\n'),
+    '',
+  )
+  for (const badMutant of ['checks/gates/pack.ts', 'docs/readme.md']) {
+    assert.match(
+      errorsAt(`## 修复编组\n- 编组: solo\n- 类别: fam-a\n- 第几轮: 3\n- 升格: mutant\n- 升格资产: ${badMutant}\n`),
+      /mutant.*runner or test file/i,
+      `mutant must reject ${badMutant}`,
+    )
+  }
+})

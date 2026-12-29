@@ -30,7 +30,7 @@ type: Task
 ## 下一步
 
 1. 将本卡推进至 `待落地` 后，按顺序串行执行 `pnpm openspec:new dev-yaml-single-owner --issue 2026-12-29-round4-dev-yaml-and-real-escalation --no-spec`，落地 AC1–AC3 与 `pack.ts` 相关测试迁移，经独立 subagent 审查后归档（不加 `--issue`）。
-2. 再执行 `pnpm openspec:new defect-class-real-escalation --issue 2026-12-29-round4-dev-yaml-and-real-escalation --no-spec`，落地 AC4–AC5（含 `round8-defect-class-truth.test.ts` 迁移删除），经独立 subagent 审查后关闭归档本卡。
+2. 再执行 `pnpm openspec:new defect-class-real-escalation --issue 2026-12-29-round4-dev-yaml-and-real-escalation --no-spec`，落地 AC4–AC5（含 round8-defect-class-truth 迁移删除），经独立 subagent 审查后关闭归档本卡。
 
 ## 方案与取舍
 
@@ -49,12 +49,12 @@ type: Task
 
 ## 验收标准
 
-- [ ] AC1: 根 `package.json` 增 `yaml` devDependency 并同步 `pnpm-lock.yaml`（不引入新包家族，`packages/bizsim-pack` 保持零运行时依赖 `R-003`），在 `checks/gates/` 下建立唯一共享 yaml 解析封装（`schema: 'core'` + 与 `vendor/dsh/vendor/include/src/index.ts` 同形的 `!!js` custom tag）。
-- [ ] AC2: `checks/gates/pack.ts` 删除全部 317 行手写 YAML 行扫描器与缩进正则，改由共享 yaml 解析器按结构读取顶层行、`insert` 行与 config keys，并将非法 YAML / 非数组顶层报为 gate error；在 `tests/checks/gates/` 新增结构化回归测试先红后绿覆盖多行 flow、unicode 转义 config key、anchor/alias、`config.plugins` 非行语义与无效 YAML。
-- [ ] AC3: `checks/gates/openspec.ts` 删除 `stripYamlComment` / `splitYamlFlowArray` / `decodeYamlScalar` 手写扫描器，`parseConformsTo` 改由共享 yaml 解析器驱动（保留反引号剥离与既有错误语义），`tests/checks/gates/openspec-flow.test.ts` 与 `tests/checks/openspec/archive-change.test.ts` 全绿。
-- [ ] AC4: `tools/backlog/defect-class.ts` 允许结构性升格（如 `single-owner` 等）将 `升格资产` 指向真实存在的生产/门禁/工具源码文件（不再强制仅限 `tests/`），并在 `actual >= 3` 时拒绝 `input-space-matrix`（封顶第 2 轮）；`openspec/methods/bug-fix.md` 与 `_backlog/AGENTS.md` 同步写入第 3 轮封顶规则与实测失败准入门（停办无实测支撑的静态猎虫波次）。
-- [ ] AC5: 更新 `probes/analyze/defect-families.json` 的 `handwritten-yaml-rewrite` owner/asset（不改 `roundDates`）；将原 round8-pack-gate-truth.test.ts（迁入 `tests/checks/gates/pack-gate.test.ts` 与 `tests/checks/gates/zero-approval.test.ts`）与 `tests/checks/analyze/round8-defect-class-truth.test.ts` 的独有断言迁入所属主测试文件后整文件删除，并从 `checks/gates/hygiene.ts` 的 `ROUND_TEST_ALLOWLIST` 移除（净减 2 个允许项）。
-- [ ] AC6: 两个 change 均通过独立 subagent 审查（触及 `checks/gates/` 与 `tools/`），`pnpm verify:fast`、`pnpm openspec:check`、`pnpm test:checks` 全绿，且 `tools/backlog/frontmatter.ts` 未被破坏。
+- [x] AC1: 根 `package.json` 增 `yaml` devDependency 并同步 `pnpm-lock.yaml`（不引入新包家族，`packages/bizsim-pack` 保持零运行时依赖 `R-003`），在 `checks/gates/` 下建立唯一共享 yaml 解析封装（`schema: 'core'` + 与 `vendor/dsh/vendor/include/src/index.ts` 同形的 `!!js` custom tag）。
+- [x] AC2: `checks/gates/pack.ts` 删除全部 317 行手写 YAML 行扫描器与缩进正则，改由共享 yaml 解析器按结构读取顶层行、`insert` 行与 config keys，并将非法 YAML / 非数组顶层报为 gate error；在 `tests/checks/gates/` 新增结构化回归测试先红后绿覆盖多行 flow、unicode 转义 config key、anchor/alias、`config.plugins` 非行语义与无效 YAML。
+- [x] AC3: `checks/gates/openspec.ts` 删除 `stripYamlComment` / `splitYamlFlowArray` / `decodeYamlScalar` 手写扫描器，`parseConformsTo` 改由共享 yaml 解析器驱动（保留反引号剥离与既有错误语义），`tests/checks/gates/openspec-flow.test.ts` 与 `tests/checks/openspec/archive-change.test.ts` 全绿。
+- [x] AC4: `tools/backlog/defect-class.ts` 允许结构性升格（如 `single-owner` 等）将 `升格资产` 指向真实存在的生产/门禁/工具源码文件（不再强制仅限 `tests/`），并在 `actual >= 3` 时拒绝 `input-space-matrix`（封顶第 2 轮）；`openspec/methods/bug-fix.md` 与 `_backlog/AGENTS.md` 同步写入第 3 轮封顶规则与实测失败准入门（停办无实测支撑的静态猎虫波次）。
+- [x] AC5: 更新 `probes/analyze/defect-families.json` 的 `handwritten-yaml-rewrite` owner/asset（不改 `roundDates`）；将原 round8-pack-gate-truth.test.ts（迁入 `tests/checks/gates/pack-gate.test.ts` 与 `tests/checks/gates/zero-approval.test.ts`）与 round8-defect-class-truth.test.ts 的独有断言迁入所属主测试文件后整文件删除，并从 `checks/gates/hygiene.ts` 的 `ROUND_TEST_ALLOWLIST` 移除（净减 2 个允许项）。
+- [x] AC6: 两个 change 均通过独立 subagent 审查（触及 `checks/gates/` 与 `tools/`），`pnpm verify:fast`、`pnpm openspec:check`、`pnpm test:checks` 全绿，且 `tools/backlog/frontmatter.ts` 未被破坏。
 
 ## Change map
 
@@ -67,3 +67,4 @@ type: Task
 ## 落地关联
 
 - change: `dev-yaml-single-owner` (proposed)
+- change: `defect-class-real-escalation` (proposed)

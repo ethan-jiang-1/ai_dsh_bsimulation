@@ -243,6 +243,19 @@ export function assetFileProblem(root: string, raw: string | null | undefined): 
   return null
 }
 
+function canonicalAssetRel(root: string, raw: string | null | undefined): string | null {
+  const value = (raw ?? '').replaceAll('`', '').trim()
+  if (!value) return null
+  try {
+    const realRoot = fs.realpathSync(root)
+    const realRel = path.relative(realRoot, fs.realpathSync(path.resolve(root, value)))
+    if (!realRel || realRel.startsWith('..') || path.isAbsolute(realRel)) return null
+    return realRel.replaceAll('\\', '/')
+  } catch {
+    return null
+  }
+}
+
 /** One bug card reduced to what class attribution needs. */
 export interface ClassCard {
   id: string
@@ -449,6 +462,12 @@ export const ESCALATIONS = [
   'single-owner',
 ] as const
 
+const TEST_SUFFIX_RE = /\.(?:spec|e2e|entry|test|vitest)\.(?:ts|tsx|mjs|cjs|js)$/i
+const TEST_ASSET_RE = /^tests\/.+\.(?:spec|e2e|entry|test|vitest)\.(?:ts|tsx|mjs|cjs|js)$/i
+const OWNER_SOURCE_ASSET_RE = /^(?:packages\/bizsim-pack\/(?:src|scripts)|checks|tools|probes)\/.+\.(?:ts|tsx|mjs|cjs|js)$/i
+const MUTANT_RUNNER_ASSET_RE = /^checks\/mutants\/.+\.(?:ts|tsx|mjs|cjs|js)$/i
+const ROUND3_ESCALATIONS = ESCALATIONS.filter(item => item !== 'none' && item !== 'input-space-matrix')
+
 export type Escalation = typeof ESCALATIONS[number]
 
 const LOCAL_ONLY = new Set(['none', 'local', '局部', '无'])
@@ -620,38 +639,55 @@ export function classGateErrors(root: string, card: ClassGateInput): string[] {
         `class "${slug}" is in round ${actual}; ## 修复编组 needs \`- 前提证伪: <the observation that falsifies the previous premise>\``,
       )
     }
+    const escalation = claim.escalation?.replaceAll('`', '').trim() ?? ''
     if (claim.escalation === null) {
       errors.push(
         `class "${slug}" is in round ${actual}; ## 修复编组 needs \`- 升格: <${ESCALATIONS.join(' | ')}>\``,
       )
-    } else if (!(ESCALATIONS as readonly string[]).includes(claim.escalation.replaceAll('`', '').trim())) {
+    } else if (!(ESCALATIONS as readonly string[]).includes(escalation)) {
       errors.push(
         `## 修复编组 升格 "${claim.escalation}" is not one of ${ESCALATIONS.join(' | ')}`,
       )
-    } else if (isLocalEscalation(claim.escalation)) {
+    } else if (isLocalEscalation(escalation)) {
       if (actual >= 3) {
         errors.push(
-          `class "${slug}" is in round ${actual}: a third local patch is refused; escalate to a class-level asset (${ESCALATIONS.filter(item => item !== 'none').join(' | ')}) or re-cut the boundary, then name it in \`- 升格:\``,
+          `class "${slug}" is in round ${actual}: a third local patch is refused; escalate to a class-level asset (${ROUND3_ESCALATIONS.join(' | ')}) or re-cut the boundary, then name it in \`- 升格:\``,
         )
       } else if (!claim.localReason?.trim()) {
         errors.push(
           `class "${slug}" is in round ${actual} and stays a local patch; ## 修复编组 needs \`- 局部补丁理由: <why this round cannot delete the duplicated fact>\``,
         )
       }
+    } else if (actual >= 3 && escalation === 'input-space-matrix') {
+      errors.push(
+        `class "${slug}" is in round ${actual}: \`input-space-matrix\` is capped at round 2; `
+        + `round 3+ requires a structural or generative escalation (${ROUND3_ESCALATIONS.join(' | ')})`,
+      )
     } else {
       const assetProblem = assetFileProblem(root, claim.escalationAsset)
+      const asset = canonicalAssetRel(root, claim.escalationAsset) ?? ''
       if (assetProblem) {
         errors.push(
           `## 修复编组 升格资产 ${assetProblem}; an escalation must point at a repo-relative file that exists `
-          + `(for 升格 "${claim.escalation.replaceAll('`', '').trim()}")`,
+          + `(for 升格 "${escalation}")`,
         )
-      } else if (claim.escalation.replaceAll('`', '').trim() !== 'mutant'
-        && !/^tests\/.+\.(?:spec|e2e|entry|test|vitest)\.(?:ts|tsx|mjs|cjs|js)$/i.test(
-          claim.escalationAsset?.replaceAll('`', '').trim() ?? '',
-        )) {
+      } else if (escalation === 'single-owner') {
+        if (!OWNER_SOURCE_ASSET_RE.test(asset) || TEST_SUFFIX_RE.test(asset)) {
+          errors.push(
+            `## 修复编组 升格资产 "${claim.escalationAsset}" for \`升格: single-owner\` must be a source owner file `
+            + 'under packages/bizsim-pack/{src,scripts}/, checks/, tools/, or probes/ (not a test or doc file)',
+          )
+        }
+      } else if (escalation === 'mutant') {
+        if (!MUTANT_RUNNER_ASSET_RE.test(asset) && !TEST_ASSET_RE.test(asset)) {
+          errors.push(
+            `## 修复编组 升格资产 "${claim.escalationAsset}" for \`升格: mutant\` must be a mutant runner or test file`,
+          )
+        }
+      } else if (!TEST_ASSET_RE.test(asset)) {
         errors.push(
           `## 修复编组 升格资产 "${claim.escalationAsset}" must be a test file under tests/ `
-          + '(or the mutant runner for `升格: mutant`)',
+          + '(or a source owner file for `升格: single-owner`, or a mutant runner for `升格: mutant`)',
         )
       }
     }
