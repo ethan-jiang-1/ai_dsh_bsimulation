@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactElement } from 'react'
 import { DEFAULT_SIMULATION_METHOD } from '../../shared/methods/types.ts'
 import { BizSimMark } from '../contract/brand.tsx'
-import { STUDIO_LAB_HOST_FACTORY } from '../contract/constants.ts'
 import { reportClientWarn } from '../contract/diagnostics.ts'
 import { DshButton } from '../contract/dsh-primitives.tsx'
 import { localizedMethodCopy } from '../contract/settings-labels.ts'
@@ -97,7 +96,11 @@ interface GuideProps {
   locale?: LocaleGetter | undefined
   localeSubscribe?: LocaleSubscriber | undefined
   renderFactorySlot?: RenderFactorySlotFn | undefined
-  renderSpecimenDossier?: ((pair: { p: ProjectionData; studio: StudioData }) => ReactElement | null) | undefined
+  renderSpecimenDossier?: ((pair: {
+    p: ProjectionData
+    studio: StudioData
+    renderFactorySlot?: RenderFactorySlotFn | undefined
+  }) => ReactElement | null) | undefined
 }
 
 function FirstVisitDot({ workspaces }: { workspaces: WorkspacesService | undefined }): ReactElement | null {
@@ -123,86 +126,6 @@ export function GuideFooter({
     </DshButton>
     {failed && <span role="alert">{t('guide.unavailable')}</span>}
   </div>
-}
-
-interface SpecimenKpiRow {
-  readonly id: string
-  readonly label: string
-  readonly headline: string
-}
-
-function extractStrategyKpiRows(t: Translator, studio: StudioData): SpecimenKpiRow[] {
-  const model = studio.model
-  if (!model) return []
-  const na = tr(t, 'guide.kpi.na')
-  if (model.funnelCohort) {
-    const ccy = model.funnelCohort.currency
-    return model.funnelCohort.strategies.map(s => ({
-      id: s.id,
-      label: s.label,
-      headline: [
-        `${tr(t, 'guide.kpi.netCac')} ${s.summary.true_net_cac ?? na} ${ccy}`,
-        `${tr(t, 'guide.kpi.netRoas')} ${s.summary.first_order_net_roas ?? na}`,
-        `${tr(t, 'guide.kpi.firstProfit')} ${s.summary.first_order_net_profit} ${ccy}`,
-        `${tr(t, 'guide.kpi.payback')} ${s.summary.cac_payback_month ?? s.summary.payback_kind}`,
-      ].join(' · '),
-    }))
-  }
-  if (model.inventoryWorkingCapital) {
-    const ccy = model.inventoryWorkingCapital.currency
-    return model.inventoryWorkingCapital.strategies.map(s => ({
-      id: s.id,
-      label: s.label,
-      headline: [
-        `${tr(t, 'guide.kpi.peakNwc')} ${s.summary.peak_working_capital_tied} ${ccy}`,
-        `${tr(t, 'guide.kpi.slowMoving')} ${s.summary.ending_slow_moving_value} ${ccy}`,
-        `${tr(t, 'guide.kpi.gmroi')} ${s.summary.horizon_gmroi ?? na}`,
-        `${tr(t, 'guide.kpi.profit')} ${s.summary.net_merchandise_profit} ${ccy}`,
-      ].join(' · '),
-    }))
-  }
-  if (model.pricingChannelMix) {
-    const ccy = model.pricingChannelMix.currency
-    return model.pricingChannelMix.strategies.map(s => ({
-      id: s.id,
-      label: s.label,
-      headline: [
-        `${tr(t, 'guide.kpi.netContrib')} ${s.summary.total_net_contribution} ${ccy}`,
-        `${tr(t, 'guide.kpi.cannibalDrag')} ${s.summary.cannibalization_drag} ${ccy}`,
-        `${tr(t, 'guide.kpi.breakeven')} ${s.summary.breakeven_volume_lift_ratio !== null ? `${Math.round(s.summary.breakeven_volume_lift_ratio * 1000) / 10}%` : s.summary.breakeven_status}`,
-      ].join(' · '),
-    }))
-  }
-  return []
-}
-
-function SpecimenMethodKpiCard({ t, studio }: { t: Translator; studio: StudioData }): ReactElement | null {
-  const rows = extractStrategyKpiRows(t, studio)
-  if (rows.length === 0) return null
-  return (
-    <section className="bsim-card bsim-card--plain" data-specimen-kpi-summary={studio.method ?? ''}>
-      <div className="bsim-card-title">{tr(t, 'guide.engineKpiTitle')}</div>
-      <p className="bsim-note" style={{ marginTop: 4 }}>{tr(t, 'guide.engineKpiNote')}</p>
-      <div className="bsim-table-wrap" style={{ marginTop: 8 }}>
-        <table className="bsim-table">
-          <thead>
-            <tr>
-              <th>{tr(t, 'guide.engineKpiStrategy')}</th>
-              <th>{tr(t, 'guide.engineKpiHeadline')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(row => (
-              <tr key={row.id}>
-                <td><strong>{row.label}</strong></td>
-                <td>{row.headline}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  )
 }
 
 function resolveActiveMethod(
@@ -285,29 +208,11 @@ export function GuidePage({
     && specimen.projection !== null
     && specimen.studio !== null
     && typeof renderSpecimenDossier === 'function'
-    ? { p: specimen.projection, studio: specimen.studio }
+    ? { p: specimen.projection, studio: specimen.studio, renderFactorySlot }
     : null
   const showSpecimenLoading = result && specimen.status === 'loading' && typeof renderSpecimenDossier === 'function'
   const showSpecimenFallback = result && !readyPair && !showSpecimenLoading
   const activeCopy = activeMethod ? localizedMethodCopy(activeMethod, locale) : null
-  const specimenNeedsKpiSummary = Boolean(
-    readyPair
-    && readyPair.studio.method
-    && readyPair.studio.method !== DEFAULT_SIMULATION_METHOD
-    && readyPair.studio.method !== 'multi-period-cashflow',
-  )
-  const methodSummaryFallback = readyPair && specimenNeedsKpiSummary
-    ? <SpecimenMethodKpiCard t={t} studio={readyPair.studio} />
-    : null
-  const factoryLabNode = readyPair && specimenNeedsKpiSummary
-    ? (typeof renderFactorySlot === 'function'
-      ? renderFactorySlot(STUDIO_LAB_HOST_FACTORY, {
-        method: readyPair.studio.method ?? DEFAULT_SIMULATION_METHOD,
-        labProps: { t, studio: readyPair.studio, runPath: readyPair.p.run?.path ?? null },
-        fallback: methodSummaryFallback,
-      })
-      : methodSummaryFallback)
-    : null
   const staticWalkthrough = <div className="bsim-guide-anatomy">
     <div className="bsim-guide-anatomy-head">
       <span className="bsim-guide-anatomy-title">{t('guide.title')}</span>
@@ -412,7 +317,6 @@ export function GuidePage({
       {showSpecimenFallback && <div className="bsim-guide-specimen-state bsim-guide-specimen-state--fallback" role="status">
         {t('guide.specimenFallback')}
       </div>}
-      {factoryLabNode}
       {readyPair && renderSpecimenDossier
         ? renderSpecimenDossier(readyPair)
         : (!showSpecimenLoading && staticWalkthrough)}

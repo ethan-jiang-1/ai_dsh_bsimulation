@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
 type: Feature
+review: agent
+reviewed: 2026-12-30
+reviewer: subagent:73ff1f27-6b53-40cb-bf12-a5ed9c728f95
+review_note: AC1: chart-kit.tsx zero-dep --dsw-* primitives + WhatIfLab/CashflowLab on keyed bizsim.studio.lab with buffered dual inputs and conditional_refs; AC2: FunnelCohortLab, InventoryWorkingCapitalLab (NWC polyline + period AP/NWC detail), PricingChannelMixLab (safe dynamic migrationPct cap + Reset recovery) with 3-way 5:5 parity; AC3: tool-views.tsx bizsim_methods (10->11) + program-verified red/green receipt cards + openCockpitTab/openDocument CTAs + LiveBizSimToolCard; AC4: 96/96 zh/en symmetry, 0 #hex, 0 dup, 32 strict gates, 59/59 whole-client, 1949 spec, 726 e2e; AC5: isolated dev GUI live (6/6) + matrix (7/7) + light/dark 5-lab/settings visual inspection 0 issues
 ---
 
 # Issue: 04 — UX v10 零依赖图表原语、五套互动沙盘与对话验算回执卡（Change 4/4 收官）
 
-> **全局推进顺序（4 Issue ↔ 4 Change 严格 1:1，减负 56%）**：[01 引擎骨架与五引擎内核](../_archive/issues/2026-12-29-01-engine-spine-and-five-engines-core.md) → [02 Lead 发现与口袋账单问数](../_archive/issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → [03 UX v10 投影、5 样例与体验台](../_archive/issues/2026-12-29-03-ux-v10-projection-and-showcase.md) → **`[04 本卡 · 收官]`**
+> **全局推进顺序（4 Issue ↔ 4 Change 严格 1:1，减负 56%）**：[01 引擎骨架与五引擎内核](2026-12-29-01-engine-spine-and-five-engines-core.md) → [02 Lead 发现与口袋账单问数](2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → [03 UX v10 投影、5 样例与体验台](2026-12-29-03-ux-v10-projection-and-showcase.md) → **`[04 本卡 · 收官]`**
 > 来源研究：[2026-12-29-simulation-engine-architecture](../research/2026-12-29-simulation-engine-architecture/README.md)（[UX v10 亲民沙盘与路线图](../research/2026-12-29-simulation-engine-architecture/smb-sandbox-ux-and-roadmap.md) · [三路独立对抗审计台账](../research/2026-12-29-simulation-engine-architecture/adversarial-audit-and-hardening.md) · [离线五页 UX v10 原型](../research/2026-12-29-simulation-engine-architecture/ux/index.html)）
 
 ## 问题与期望结果
@@ -31,7 +35,7 @@ type: Feature
 
 ## 当前情况
 
-- 本卡为全局 4-Change 1:1 路线图的 **收官棒（Change 4/4）**，依赖 [Issue 03](../_archive/issues/2026-12-29-03-ux-v10-projection-and-showcase.md) 已交付 5 份真样例、`SlotFactory` `'bizsim.studio.lab.host'` 与 UX v10 体验台壳层。
+- 本卡为全局 4-Change 1:1 路线图的 **收官棒（Change 4/4）**，依赖 [Issue 03](2026-12-29-03-ux-v10-projection-and-showcase.md) 已交付 5 份真样例、`SlotFactory` `'bizsim.studio.lab.host'` 与 UX v10 体验台壳层。
 - 5 套沙盘的全部前端重算逻辑与视觉结构已在离线原型 `ux/app.js` / `ux/frontend.html` / `ux/controls.html` 验证就绪。
 
 ## 未决问题
@@ -42,7 +46,7 @@ type: Feature
 
 ### OpenSpec Change 推进指南（Change 4/4 收官）
 
-- **前置依赖**：[Issue 03](../_archive/issues/2026-12-29-03-ux-v10-projection-and-showcase.md)（`ux-v10-engine-projection-and-showcase`）已归档。
+- **前置依赖**：[Issue 03](2026-12-29-03-ux-v10-projection-and-showcase.md)（`ux-v10-engine-projection-and-showcase`）已归档。
 - **建单命令**：
   `pnpm openspec:new ux-v10-five-labs-and-calc-receipts --issue 2026-12-29-04-ux-v10-five-labs-and-calc-receipts --domain cockpit --count 1`
 - **规格预算（严格过门禁）**：
@@ -80,7 +84,7 @@ type: Feature
 - changes: ux-v10-five-labs-and-calc-receipts
 - why_this_many: 本卡严格独占 `cockpit/decision-ui` + `cockpit/live-ui` 两个 capability（2 `MODIFIED` requirements，严守 `MAX_DELTA_CAPABILITIES = 2` 与 `MAX_DELTA_REQUIREMENTS = 4`），一次落地共享图表原语、5 套互动沙盘全量入驻 `bizsim.studio.lab` 与对话验算回执卡，收官全盘 UX v10。
 - not_split_because: 5 套 Lab 共用同一 `chart-kit.tsx` 与 `bizsim.studio.lab` 槽位契约，合入 1 个 Change 可一次完成三层 5:5 一致性锁定与单轮 `probe:ui-sweep` 视觉验收，省去 3 轮重复视觉复验与归档开销。
-- landing_order: 4/4（全局收官棒，承接 [Issue 03](../_archive/issues/2026-12-29-03-ux-v10-projection-and-showcase.md)；关闭本卡后立即 `pnpm research:archive 2026-12-29-simulation-engine-architecture`）
+- landing_order: 4/4（全局收官棒，承接 [Issue 03](2026-12-29-03-ux-v10-projection-and-showcase.md)；关闭本卡后立即 `pnpm research:archive 2026-12-29-simulation-engine-architecture`）
 
 ## 验收标准
 
@@ -89,3 +93,7 @@ type: Feature
 - AC3: 升级 `tool-views.tsx` 新增 `bizsim_methods` 卡片（槽位计数 `10 → 11`），将 `bizsim_calc` 与 `bizsim_methods` 渲染为双语「程序已验算」红绿 KPI 回执卡，CTA 严格调 `openCockpitTab(ctx.sidebarRight, 'brief')` 与 `openDocument(sessionId, runPath, 'scenarios/SCENARIOS.md')`，同步更新 `cockpit-client.spec.ts` 与 `dsh-plugin-lifecycle.spec.ts`。
 - AC4: 中英双语字典键 100% 对齐、零非词典 CJK 字面量、零 `#hex` 色值、零 `pnpm dup` 告警；重建 `extension-catalog.generated.md` + client + pack 后全量通过 `pnpm test:client:whole` 与 `pnpm verify:closeout`。
 - AC5: 重启隔离 dev GUI 实跑 `pnpm probe:ui-sweep -- --live` 与 `--matrix` 目检亮暗双主题 5 引擎体验台、推演设置、决策沙盘与回执卡无布局/对比度回归；本卡关闭后立即归档研究目录 `2026-12-29-simulation-engine-architecture`。
+
+## 落地关联
+
+- change: `ux-v10-five-labs-and-calc-receipts` (archived 2026-12-30)

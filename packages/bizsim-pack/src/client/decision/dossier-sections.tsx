@@ -1,6 +1,8 @@
 import { useRef, useState, type ReactElement } from 'react'
+import { DEFAULT_SIMULATION_METHOD } from '../../shared/methods/types.ts'
 import { acceptCasePack } from '../contract/actions.ts'
 import { caseQuestion } from '../contract/cases.ts'
+import { STUDIO_LAB_HOST_FACTORY } from '../contract/constants.ts'
 import {
   DshButton,
   DshDisclosureRow,
@@ -38,8 +40,10 @@ import {
   type ProjectionBlocker,
   type ProjectionData,
   type RedTeamRow,
+  type RenderFactorySlotFn,
   type ResumePendingCaseFn,
   type StudioData,
+  type StudioLabProps,
   type StudioScenarioRow,
   type StudioSourceItem,
   type TagTone,
@@ -182,6 +186,7 @@ export interface DossierActionCallbacks {
   openResource?: OpenResourceFn | undefined
   inputActions?: InputActions | null | undefined
   openView?: ((view: string, arg: string) => void) | undefined
+  renderFactorySlot?: RenderFactorySlotFn | undefined
   onResumePendingCase?: ResumePendingCaseFn | undefined
   onRevealQuestion?: ((sessionId: string, callId?: string) => boolean) | undefined
 }
@@ -723,22 +728,30 @@ function DossierConclusionSection(props: DossierRenderProps & { vm: CaseViewMode
               )
               : null}
             {hasLab && LabComponent
-              ? (
-                <LabComponent
-                  key={runPath || studio?.method || 'what-if'}
-                  t={t}
-                  studio={studio ?? {}}
-                  basisMap={basisMap}
-                  sourceMap={sourceMap}
-                  sessionId={props.sessionId}
-                  runPath={runPath}
-                  openDocument={props.openDocument}
-                  openResource={props.openResource}
-                  inputActions={props.readonly || !vm.situation.canAct ? null : props.inputActions}
-                  openView={props.stayInDesk ? undefined : props.openView}
-                  draftAck={props.draftAck}
-                />
-              )
+              ? (() => {
+                const resolvedMethod = studio?.method ?? p.simulation?.method ?? DEFAULT_SIMULATION_METHOD
+                const labProps: StudioLabProps = {
+                  t,
+                  studio: studio ?? {},
+                  basisMap,
+                  sourceMap,
+                  sessionId: props.sessionId,
+                  runPath,
+                  openDocument: props.openDocument,
+                  openResource: props.openResource,
+                  inputActions: props.readonly || !vm.situation.canAct ? null : props.inputActions,
+                  openView: props.stayInDesk ? undefined : props.openView,
+                  draftAck: props.draftAck,
+                }
+                const directLab = <LabComponent key={runPath || resolvedMethod} {...labProps} />
+                return typeof props.renderFactorySlot === 'function'
+                  ? props.renderFactorySlot(STUDIO_LAB_HOST_FACTORY, {
+                    method: resolvedMethod,
+                    labProps,
+                    fallback: directLab,
+                  })
+                  : directLab
+              })()
               : null}
           </div>
         )

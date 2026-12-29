@@ -413,6 +413,8 @@ export interface BriefPreviewRenderProps {
   userQuestions?: UserQuestionLiveState | null | undefined
   stayInDesk?: boolean | undefined
   openDocument?: OpenDocumentFn | undefined
+  openResource?: OpenResourceFn | undefined
+  renderFactorySlot?: RenderFactorySlotFn | undefined
   openView?: ((view: string, arg: string) => void) | undefined
   inputActions?: InputActions | null | undefined
   draftAck?: DraftAck | undefined

@@ -1,6 +1,8 @@
 import { EN_INTAKE } from './dictionaries-en-intake.ts'
+import { EN_METHODS } from './dictionaries-en-methods.ts'
 
 export const EN: Record<string, string> = {
+  ...EN_METHODS,
   'tab.title': 'BizSim',
   'tab.guide': 'Decision Brief',
   'hub.brief': 'Brief',

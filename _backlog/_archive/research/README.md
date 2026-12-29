@@ -21,10 +21,11 @@
 改为题名目录：单材料题的目录名与材料名同 stem——stem 就是这轮研究的档案标识，改名会丢引用。
 唯一例外是 `bizsim-harness-gap/`，它本来就没有日期前缀，保留原名。
 
-## 新归档（11）
+## 新归档（12）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
+| [2026-12-29-simulation-engine-architecture/](2026-12-29-simulation-engine-architecture/README.md) · 推演引擎可扩展架构、DSH 原生能力与中小老板沙盘表达 | 如何在严守 vendor/dsh 只读、bsim 单写与零依赖等既有护栏下，构建「显性 ID + SKILL-frontmatter 自说明 + 动态选择 + 易扩展定制」的 5 引擎商业推演架构（现有 2 个 + 强烈建议 3 个），并突破性地以亲民交互沙盘呈现给国内中小老板？ | 6 份 + ux/ UX v10 5页原型 | [01 内核](../issues/2026-12-29-01-engine-spine-and-five-engines-core.md) → [02 发现问数](../issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → [03 投影体验台](../issues/2026-12-29-03-ux-v10-projection-and-showcase.md) → [04 五沙盘回执](../issues/2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md) | 2026-12-30 |
 | [2026-12-29-full-ui-ux-surface-scan/](2026-12-29-full-ui-ux-surface-scan/README.md) · 如何系统性走遍 BizSim 全部界面与状态以无死角暴露低级错误与体验短板？当前实测发现哪些问题、根因是什么、分别能否及如何修复？ | 如何系统性走遍 BizSim 全部界面与状态以无死角暴露低级错误与体验短板？当前实测发现哪些问题、根因是什么、分别能否及如何修复？ | 2 份 | 用户委托（2026-12-29，重启插件后全界面体检与扫描方案） | 2026-12-29 |
 | [2026-12-29-what-and-eval-round4-bug-engine-remediation/](2026-12-29-what-and-eval-round4-bug-engine-remediation/README.md) · 关停 1,195 个历史 Bug 的四重结构生成器 | 在前三轮之后，1,195 个历史 Bug 暴露出的硬功夫、流程、下笔改码思路与智能体质量思路的深层结构性生成器是什么？如何中肯取舍既有二轮评估交接建议，并制定可证伪、不重复前三轮的根本改观蓝图？ | [活文档](2026-12-29-what-and-eval-round4-bug-engine-remediation/what-and-eval-round4-bug-engine-remediation.md)、[证据](2026-12-29-what-and-eval-round4-bug-engine-remediation/2026-12-29-bug-engine-forensics.md) | 用户委托（2026-12-29，第四轮剥洋葱与根本改观规划） | 2026-12-29 |
 | [2026-12-28-what-and-eval-round3-unanswered-ask/](2026-12-28-what-and-eval-round3-unanswered-ask/README.md) · A1 修好了量尺，但评估里没有「人」 | 两轮采纳之后，第二轮 Phase A1 修好了 oracle 量尺；W2 剩余 11/21 失败里 8 个 `wallMs>180s`、7 个停在未回答的 `ask_user_question`——第三层根因是否是 eval 没有 operator（只认隐藏 id `horizon_target` 的 H0 答案）把「守规矩地问人」判成 trial-timeout，以及把 pending ask 作为 stage slice 合法终态是否就是最小修复？ | — | 用户委托（2026-12-28，第三轮剥洋葱） | 2026-12-29 |

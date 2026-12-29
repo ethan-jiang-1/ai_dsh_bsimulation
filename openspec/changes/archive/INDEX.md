@@ -80,6 +80,7 @@
 | [2026-12-30-engine-spine-and-five-engines-core](2026-12-30-engine-spine-and-five-engines-core/proposal.md) | 2026-12-30 | artifacts/scenarios, run/protocol | 2 | 2 | 0 | BizSim currently ships only two simulation methods (`what-if` and `multi-period-cashflow`), yet two-method hardcoding leaks across core Node/CLI/proj… | — |
 | [2026-12-30-lead-engine-discovery-and-pocket-elicitation](2026-12-30-lead-engine-discovery-and-pocket-elicitation/proposal.md) | 2026-12-30 | agent/orchestration, platform/host-runtime | 0 | 4 | 0 | Issue 01 landed the open-closed 5-engine deterministic kernel (`what-if`, `multi-period-cashflow`, `funnel-cohort`, `inventory-working-capital`, `pri… | — |
 | [2026-12-30-ux-v10-engine-projection-and-showcase](2026-12-30-ux-v10-engine-projection-and-showcase/proposal.md) | 2026-12-30 | cockpit/projection, cockpit/workspace-ui | 0 | 4 | 0 | Mainline Cockpit remains on UX v9: `SettingsTab` hides BizSim's five simulation engines behind three abstract posture controls, `GuidePage` presents … | — |
+| [2026-12-30-ux-v10-five-labs-and-calc-receipts](2026-12-30-ux-v10-five-labs-and-calc-receipts/proposal.md) | 2026-12-30 | cockpit/decision-ui, cockpit/live-ui | 0 | 2 | 0 | Issues 01–03 landed the 5-engine deterministic kernel, Lead engine discovery & pocket elicitation, generalized 5-engine host projections, 5 validated… | — |
 
 ## Sealed epochs
 

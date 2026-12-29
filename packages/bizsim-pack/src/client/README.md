@@ -8,8 +8,8 @@ Imports follow a strict downward DAG enforced by `verify-client-domain-graph` wi
 
 | Layer | Path | Role |
 |---|---|---|
-| **Layer 0 (Contract & Shared Runtime)** | `contract/` | Zero-domain shared client contracts (`types.ts`, `wire.ts`, `constants.ts`, `diagnostics.ts`, `dictionaries-zh.ts`, `dictionaries-en.ts`, `dictionaries-zh-intake.ts`, `dictionaries-en-intake.ts`, `style.ts`, `async-guard.ts`, `viewer-tabs.ts`, `what-if-calc.ts`, `trust-proof.ts`, `clean-export.ts`, `settings-labels.ts`, `process-labels.ts`, `dsh-primitives.tsx`, `shell.tsx` + `surface.css` + `studio.css`, `store.ts`, `studio-store.ts`, `specimen-store.ts`, `situation.ts`, `cases.ts`, `settings-sync.ts`, `format.ts`, `settings.ts`, `brand.tsx`, `primitives.tsx`, `view-model.ts`, `stage-spine.ts`, `viewer-lock.ts`, `intake-actions.tsx`, `helpers.tsx`, `actions.ts`, `enhancements.tsx`, `cockpit-hub.tsx`) |
-| **Layer 1 (`decision/`)** | `decision/` | Brief, Decision Studio, and shared 6-section dossier (`brief.tsx`, `brief-not-ready.tsx`, `dossier-sections.tsx`, `charts.tsx`, `studio-labs.tsx`, `cashflow-lab.tsx`, `iteration-diff-card.tsx`, `decision-studio.tsx`, `decision-studio.module.css`) |
+| **Layer 0 (Contract & Shared Runtime)** | `contract/` | Zero-domain shared client contracts (`types.ts`, `wire.ts`, `constants.ts`, `diagnostics.ts`, `dictionaries-zh.ts`, `dictionaries-en.ts`, `dictionaries-zh-intake.ts`, `dictionaries-en-intake.ts`, `dictionaries-zh-methods.ts`, `dictionaries-en-methods.ts`, `style.ts`, `async-guard.ts`, `viewer-tabs.ts`, `what-if-calc.ts`, `trust-proof.ts`, `clean-export.ts`, `settings-labels.ts`, `process-labels.ts`, `dsh-primitives.tsx`, `shell.tsx` + `surface.css` + `studio.css`, `store.ts`, `studio-store.ts`, `specimen-store.ts`, `situation.ts`, `cases.ts`, `settings-sync.ts`, `format.ts`, `settings.ts`, `brand.tsx`, `primitives.tsx`, `view-model.ts`, `stage-spine.ts`, `viewer-lock.ts`, `intake-actions.tsx`, `helpers.tsx`, `actions.ts`, `enhancements.tsx`, `cockpit-hub.tsx`) |
+| **Layer 1 (`decision/`)** | `decision/` | Brief, Decision Studio, shared 6-section dossier, and all 5 interactive labs (`brief.tsx`, `brief-not-ready.tsx`, `dossier-sections.tsx`, `charts.tsx`, `chart-kit.tsx`, `studio-labs.tsx`, `cashflow-lab.tsx`, `funnel-cohort-lab.tsx`, `inventory-wc-lab.tsx`, `pricing-mix-lab.tsx`, `iteration-diff-card.tsx`, `decision-studio.tsx`, `decision-studio.module.css`) |
 | **Layer 1 (`cases/`)** | `cases/` | Workspace & case list Master-Detail page (`cases.tsx`, `case-card.tsx`) |
 | **Layer 1 (`process/`)** | `process/` | Process pipeline phases, gates, verdicts, PEV, and subagent inspection (`process.tsx`) |
 | **Layer 1 (`settings/`)** | `settings/` | Workspace run settings & composer quick-pace selector (`settings.tsx`) |
@@ -21,7 +21,7 @@ Imports follow a strict downward DAG enforced by `verify-client-domain-graph` wi
 
 ## Adding a string
 
-Every user-facing string is a `bizsim` dictionary key. Add it to `contract/dictionaries-zh.ts` (`contract/dictionaries-zh-intake.ts` for intake) and `contract/dictionaries-en.ts` (`contract/dictionaries-en-intake.ts` for intake) in the same change, read it with `tr(t, key)`, and never render a literal label.
+Every user-facing string is a `bizsim` dictionary key. Add it to `contract/dictionaries-zh.ts` (`contract/dictionaries-zh-intake.ts` for intake, `contract/dictionaries-zh-methods.ts` for labs/methods) and `contract/dictionaries-en.ts` (`contract/dictionaries-en-intake.ts` / `contract/dictionaries-en-methods.ts`) in the same change, read it with `tr(t, key)`, and never render a literal label.
 
 ## Scroll & Host CSS Contract
 

@@ -40,6 +40,7 @@ import { Brief } from './decision/brief.tsx'
 import { briefNotReady, isUnreadableBrief } from './decision/brief-not-ready.tsx'
 import { DecisionView } from './decision/decision-studio.tsx'
 import { renderFullDossier } from './decision/dossier-sections.tsx'
+import { STUDIO_LABS } from './decision/studio-labs.tsx'
 import { CaseDocActions } from './doc-actions/doc-actions.tsx'
 import { registerExpertToolViews, registerTypedToolViews } from './expert/tool-views.tsx'
 import { ComposerPlaceholder, HeroOptionsEntry, QuickstartDock, resetQuickstartState } from './intake/quickstart.tsx'
@@ -185,6 +186,12 @@ export function apply(ctx: ClientPluginContext): void {
     }, StudioLabHost) ?? (() => {}), 'bizsim: studio lab factory')
   }
 
+  Object.entries(STUDIO_LABS).forEach(([methodId, entry]) => {
+    ctx.effect(() => ctx.slots.inject('bizsim.studio.lab', () => (
+      ctx.slots.register({ name: 'bizsim.studio.lab', key: methodId, locale: NS }, entry.component)
+    )), `bizsim: studio lab ${methodId}`)
+  })
+
   ctx.effect(() => ctx.slots.inject('settings.section', () => (
     ctx.slots.register({
       name: 'settings.section',
@@ -317,7 +324,7 @@ export function apply(ctx: ClientPluginContext): void {
         locale={localeId}
         localeSubscribe={localeSubscribe}
         renderFactorySlot={props.renderFactorySlot}
-        renderSpecimenDossier={({ p, studio }) => renderFullDossier({
+        renderSpecimenDossier={({ p, studio, renderFactorySlot: factoryFn }) => renderFullDossier({
           t,
           p,
           studio,
@@ -326,6 +333,7 @@ export function apply(ctx: ClientPluginContext): void {
           readonly: true,
           inputActions: null,
           openDocument: undefined,
+          renderFactorySlot: factoryFn,
         })}
       />
     ))
@@ -486,7 +494,13 @@ export function apply(ctx: ClientPluginContext): void {
   }), 'bizsim: composer placeholder')
 
   registerExpertToolViews(ctx, { ns: NS, t, openResource, openDocument })
-  registerTypedToolViews(ctx, { ns: NS, t })
+  registerTypedToolViews(ctx, {
+    ns: NS,
+    t,
+    locale: localeId,
+    openBrief: () => { openCockpitTab(ctx.sidebarRight, 'brief') },
+    openDocument,
+  })
 
   ctx.effect(() => ctx.slots.inject('sidebar.right.tab.document.actions', () => (
     ctx.slots.register({

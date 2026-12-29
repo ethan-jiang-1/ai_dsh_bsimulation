@@ -95,6 +95,7 @@
 | `command` | `pace` | `packages/bizsim-pack/src/client/contract/enhancements.tsx` |
 | `shortcut` | `bizsim.cockpit.open` | `packages/bizsim-pack/src/client/contract/enhancements.tsx` |
 | `sidebar-tab` | `bizsim` | `packages/bizsim-pack/src/client/registration.tsx` |
+| `slot` | `bizsim.studio.lab` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `conversation.chat.turnTail` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `conversation.hero.brand.mark` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `conversation.hero.options` | `packages/bizsim-pack/src/client/contract/enhancements.tsx` |

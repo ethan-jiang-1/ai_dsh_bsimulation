@@ -8,7 +8,6 @@ import {
   type StudioCashflowData,
   type StudioCashflowStrategy,
 } from '../../shared/methods/multi-period-cashflow.ts'
-import { DshButton } from '../contract/dsh-primitives.tsx'
 import { Tag } from '../contract/primitives.tsx'
 import { tr, trParams } from '../contract/style.ts'
 import type {
@@ -21,7 +20,11 @@ import type {
   Translator,
 } from '../contract/types.ts'
 import { BasisRefChip } from './charts.tsx'
+import { DualControlSlider, renderStudioLabHeader, type StudioLabHeaderProps } from './chart-kit.tsx'
 import studioStyles from './decision-studio.module.css'
+
+export { renderStudioLabHeader }
+export type { StudioLabHeaderProps }
 
 const STRATEGY_COLORS = [
   'var(--dsw-alias-state-business-primary)',
@@ -465,57 +468,6 @@ export function hasCashflowLabData(studio?: StudioData | null): boolean {
   return Boolean(cashflow && Array.isArray(cashflow.strategies) && cashflow.strategies.length > 0)
 }
 
-export interface StudioLabHeaderProps {
-  title: string
-  labProps: StudioLabProps
-  localFilled: boolean
-  onLocalFilled: () => void
-  onReset: () => void
-  buildDraft: () => string
-}
-
-/** Shared read-only lab card header with reset and draft handoff controls. */
-export function renderStudioLabHeader(props: StudioLabHeaderProps): ReactElement {
-  const { labProps } = props
-  const t = labProps.t
-  const canDraft = typeof labProps.inputActions?.setDraft === 'function'
-  const filled = labProps.draftAck ? labProps.draftAck.filled : props.localFilled
-  const showAck = filled && typeof labProps.openView !== 'function'
-  return (
-    <div className="bsim-card-head">
-      <div className="bsim-card-title">
-        {props.title}
-        <Tag tone="info">{tr(t, 'studio.whatIfReadOnly')}</Tag>
-      </div>
-      <div className="bsim-studio-actions">
-        <DshButton type="button" variant="ghost" size="sm" onClick={props.onReset}>
-          {tr(t, 'studio.whatIfReset')}
-        </DshButton>
-        {canDraft
-          ? (
-            <DshButton
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                labProps.inputActions?.setDraft?.(props.buildDraft())
-                if (typeof labProps.openView === 'function') labProps.openView('chat', '')
-                else if (labProps.draftAck) labProps.draftAck.onFilled()
-                else props.onLocalFilled()
-              }}
-            >
-              {tr(t, 'studio.whatIfAsk')}
-            </DshButton>
-          )
-          : null}
-        {showAck
-          ? <span className="bsim-note" role="status" style={{ margin: 0 }}>{tr(t, 'brief.draftReady')}</span>
-          : null}
-      </div>
-    </div>
-  )
-}
-
 /** Read-only interactive multi-period cashflow & TCO comparison lab inside Decision Studio. */
 export function CashflowLab(props: StudioLabProps): ReactElement | null {
   const t = props.t
@@ -614,13 +566,25 @@ export function CashflowLab(props: StudioLabProps): ReactElement | null {
     })
   }
 
+  const stressActive = revenuePct === 80 && (!showArSlider || arDaysDelta === 20)
+
   return (
-    <section className={`bsim-card bsim-whatif-lab bsim-cashflow-lab ${studioStyles.studioSection}`}>
+    <section
+      className={`bsim-card bsim-whatif-lab bsim-cashflow-lab ${studioStyles.studioSection}`}
+      data-studio-lab="multi-period-cashflow"
+    >
       {renderStudioLabHeader({
         title: tr(t, 'studio.cashflowTitle'),
         labProps: props,
         localFilled: localDraftSent,
         onLocalFilled: () => { setLocalDraftSent(true) },
+        stressId: 'multi-period-cashflow',
+        stressLabel: tr(t, 'studio.cashflowStressLabel'),
+        stressActive,
+        onStress: () => {
+          setRevenuePct(80)
+          if (showArSlider) setArDaysDelta(20)
+        },
         onReset: () => {
           setRevenuePct(100)
           setFixedCostPct(100)
@@ -754,27 +718,21 @@ export function CashflowLab(props: StudioLabProps): ReactElement | null {
 
       <div className="bsim-slider-grid">
         {levers.map(lever => (
-          <div key={lever.id} className="bsim-slider-item">
-            <div className="bsim-slider-head">
-              <label htmlFor={lever.id}>{lever.label}</label>
-              <strong>{lever.display}</strong>
-            </div>
-            <input
-              id={lever.id}
-              data-lever={lever.key}
-              aria-label={lever.label}
-              aria-valuetext={lever.display}
-              type="range"
-              min={String(lever.min)}
-              max={String(lever.max)}
-              step={String(lever.step)}
-              value={String(lever.value)}
-              onChange={(event) => {
-                const nextVal = Number(event.target.value)
-                if (Number.isFinite(nextVal)) lever.onChange(nextVal)
-              }}
-            />
-          </div>
+          <DualControlSlider
+            key={lever.id}
+            t={t}
+            lever={{
+              id: lever.id,
+              dataKey: lever.key,
+              label: lever.label,
+              value: lever.value,
+              display: lever.display,
+              min: lever.min,
+              max: lever.max,
+              step: lever.step,
+              onChange: lever.onChange,
+            }}
+          />
         ))}
       </div>
     </section>

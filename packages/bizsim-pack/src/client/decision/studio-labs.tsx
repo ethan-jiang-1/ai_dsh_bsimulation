@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { FUNNEL_COHORT_METHOD_ID } from '../../shared/methods/funnel-cohort.ts'
+import { INVENTORY_WC_METHOD_ID } from '../../shared/methods/inventory-working-capital.ts'
 import { MULTI_PERIOD_CASHFLOW_METHOD_ID } from '../../shared/methods/multi-period-cashflow.ts'
+import { PRICING_MIX_METHOD_ID } from '../../shared/methods/pricing-channel-mix.ts'
 import { DEFAULT_SIMULATION_METHOD } from '../../shared/methods/types.ts'
 import { Tag } from '../contract/primitives.tsx'
 import { tr, trParams } from '../contract/style.ts'
@@ -20,10 +23,14 @@ import {
   formatWhatIfMetricLabel,
 } from '../contract/what-if-calc.ts'
 import { CashflowLab, renderStudioLabHeader, hasCashflowLabData } from './cashflow-lab.tsx'
-import { BasisRefChip, formatGroupedNumber } from './charts.tsx'
+import { formatGroupedNumber } from './charts.tsx'
+import { DualControlSlider, renderLabProvenanceRefs } from './chart-kit.tsx'
+import { FunnelCohortLab, hasFunnelCohortLabData } from './funnel-cohort-lab.tsx'
+import { InventoryWorkingCapitalLab, hasInventoryWcLabData } from './inventory-wc-lab.tsx'
+import { PricingChannelMixLab, hasPricingMixLabData } from './pricing-mix-lab.tsx'
 import studioStyles from './decision-studio.module.css'
 
-export { CashflowLab }
+export { CashflowLab, FunnelCohortLab, InventoryWorkingCapitalLab, PricingChannelMixLab }
 export type { StudioLabComponent, StudioLabEntry, StudioLabProps }
 
 function renderScenarioPresets(props: {
@@ -106,13 +113,34 @@ export function WhatIfLab(props: StudioLabProps): ReactElement | null {
   const results = evaluateWhatIfDisplay(studio, overrides)
   const sliderIds = new Set(drivers.map(d => d.id))
   const nonSliderOverrides = Object.entries(overrides).filter(([id]) => !sliderIds.has(id))
+  const primaryDriver = drivers[0]
+  const stressPrimaryVal = primaryDriver
+    ? Math.max(
+      primaryDriver.min,
+      primaryDriver.min + Math.floor(((primaryDriver.base * 0.8) - primaryDriver.min) / primaryDriver.step) * primaryDriver.step,
+    )
+    : null
+  const stressActive = Boolean(
+    primaryDriver
+    && stressPrimaryVal !== null
+    && overrides[primaryDriver.id] === stressPrimaryVal,
+  )
   return (
-    <section className={`bsim-card bsim-whatif-lab ${studioStyles.studioSection}`}>
+    <section className={`bsim-card bsim-whatif-lab ${studioStyles.studioSection}`} data-studio-lab="what-if">
       {renderStudioLabHeader({
         title: tr(t, 'studio.whatIfTitle'),
         labProps: props,
         localFilled: localDraftSent,
         onLocalFilled: () => { setLocalDraftSent(true) },
+        stressId: 'what-if',
+        stressLabel: primaryDriver ? tr(t, 'studio.whatIfStressLabel') : undefined,
+        stressActive,
+        onStress: primaryDriver && stressPrimaryVal !== null
+          ? () => {
+            setActiveScenarioId(null)
+            setOverrides(prev => ({ ...prev, [primaryDriver.id]: stressPrimaryVal }))
+          }
+          : undefined,
         onReset: () => {
           setOverrides({})
           setActiveScenarioId(null)
@@ -172,49 +200,36 @@ export function WhatIfLab(props: StudioLabProps): ReactElement | null {
           const sliderId = `bsim-whatif-${d.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`
           const valueText = `${current}${d.unit ? ` ${d.unit}` : ''}`
           return (
-            <div key={d.id} className="bsim-slider-item">
-              <div className="bsim-slider-head">
-                <span className="bsim-slider-label-wrap">
-                  <label htmlFor={sliderId}>{d.label}</label>
-                  {' '}
-                  <BasisRefChip
-                    t={t}
-                    refId={d.id}
-                    basisMap={props.basisMap}
-                    sourceMap={props.sourceMap}
-                    sessionId={props.sessionId}
-                    runPath={props.runPath}
-                    openDocument={props.openDocument}
-                  />
-                </span>
-                <strong>{valueText}</strong>
-              </div>
-              <input
-                id={sliderId}
-                aria-label={d.label}
-                aria-valuetext={valueText}
-                type="range"
-                data-driver={d.id}
-                min={String(d.min)}
-                max={String(d.max)}
-                step={String(d.step)}
-                value={String(current)}
-                onChange={(event) => {
-                  const nextVal = Number(event.target.value)
-                  if (!Number.isFinite(nextVal)) return
+            <DualControlSlider
+              key={d.id}
+              t={t}
+              labProps={props}
+              lever={{
+                id: sliderId,
+                dataKey: d.id,
+                attrKind: 'driver',
+                label: d.label,
+                value: current,
+                display: valueText,
+                min: d.min,
+                max: d.max,
+                step: d.step,
+                basisRef: d.id,
+                onChange: (nextVal) => {
                   setActiveScenarioId(null)
                   setOverrides(prev => ({ ...prev, [d.id]: nextVal }))
-                }}
-              />
-            </div>
+                },
+              }}
+            />
           )
         })}
       </div>
+      {renderLabProvenanceRefs([], studio?.conditional_refs, props)}
     </section>
   )
 }
 
-/** Layer-1 Cockpit Studio lab registry keyed by registered `SimulationMethod` ID. */
+/** Layer-1 Cockpit Studio lab registry keyed by all 5 registered `SimulationMethod` IDs. */
 export const STUDIO_LABS: Readonly<Record<string, StudioLabEntry>> = {
   [DEFAULT_SIMULATION_METHOD]: {
     component: WhatIfLab,
@@ -223,6 +238,18 @@ export const STUDIO_LABS: Readonly<Record<string, StudioLabEntry>> = {
   [MULTI_PERIOD_CASHFLOW_METHOD_ID]: {
     component: CashflowLab,
     hasData: hasCashflowLabData,
+  },
+  [FUNNEL_COHORT_METHOD_ID]: {
+    component: FunnelCohortLab,
+    hasData: hasFunnelCohortLabData,
+  },
+  [INVENTORY_WC_METHOD_ID]: {
+    component: InventoryWorkingCapitalLab,
+    hasData: hasInventoryWcLabData,
+  },
+  [PRICING_MIX_METHOD_ID]: {
+    component: PricingChannelMixLab,
+    hasData: hasPricingMixLabData,
   },
 }
 

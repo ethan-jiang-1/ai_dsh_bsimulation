@@ -10,7 +10,9 @@ import {
   type BriefPreviewRenderProps,
   type InputActions,
   type OpenDocumentFn,
+  type OpenResourceFn,
   type ProjectionData,
+  type RenderFactorySlotFn,
   type ResumePendingCaseFn,
   type StudioData,
   type Translator,
@@ -45,6 +47,8 @@ export function renderCaseStatusOrNotReady(opts: {
   userQuestions?: UserQuestionLiveState | null | undefined
   stayInDesk?: boolean | undefined
   openDocument?: OpenDocumentFn | undefined
+  openResource?: OpenResourceFn | undefined
+  renderFactorySlot?: RenderFactorySlotFn | undefined
   inputActions?: InputActions | null | undefined
   openView?: ((view: string, arg: string) => void) | undefined
   draftAck?: { readonly filled: boolean; readonly onFilled: () => void } | undefined
@@ -80,6 +84,8 @@ export function renderCaseStatusOrNotReady(opts: {
     stayInDesk: opts.stayInDesk,
     readonly: isBlankViewer,
     openDocument: opts.openDocument,
+    openResource: opts.openResource,
+    renderFactorySlot: opts.renderFactorySlot,
     inputActions: isBlankViewer ? null : opts.inputActions,
     openView: opts.openView,
     draftAck: opts.draftAck,

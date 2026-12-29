@@ -21,9 +21,25 @@ import { deriveCaseViewModel } from '../contract/view-model.ts'
 import { isResumedSession } from '../contract/viewer-lock.ts'
 import { renderCaseStatusOrNotReady } from './brief-not-ready.tsx'
 import { renderFullDossier, type DossierActionCallbacks } from './dossier-sections.tsx'
-import { CashflowLab, STUDIO_LABS, WhatIfLab, resolveStudioLab } from './studio-labs.tsx'
+import {
+  CashflowLab,
+  FunnelCohortLab,
+  InventoryWorkingCapitalLab,
+  PricingChannelMixLab,
+  STUDIO_LABS,
+  WhatIfLab,
+  resolveStudioLab,
+} from './studio-labs.tsx'
 
-export { CashflowLab, STUDIO_LABS, WhatIfLab, resolveStudioLab }
+export {
+  CashflowLab,
+  FunnelCohortLab,
+  InventoryWorkingCapitalLab,
+  PricingChannelMixLab,
+  STUDIO_LABS,
+  WhatIfLab,
+  resolveStudioLab,
+}
 
 export interface DecisionDocumentProps extends DossierActionCallbacks {
   t: Translator
@@ -81,28 +97,8 @@ export function DecisionView(props: DossierActionCallbacks & {
     onResumePendingCase: props.onResumePendingCase,
   })
   const isBlankViewer = vm.capabilities.readonly
-  const body = renderCaseStatusOrNotReady({
+  const sharedDossierProps = {
     t,
-    vm,
-    projection: p,
-    studio: studioView.data,
-    studioError: studioView.error,
-    cwd,
-    sessionId: props.sessionId,
-    locale: localeOf(props),
-    wsConnected,
-    userQuestions,
-    stayInDesk: true,
-    draftAck,
-    openDocument: props.openDocument,
-    inputActions: isBlankViewer ? null : props.inputActions,
-    openView: props.openView,
-    onResumePendingCase: props.onResumePendingCase,
-    onRevealQuestion: props.onRevealQuestion,
-  }) ?? decisionDocument({
-    t,
-    p,
-    syncStale: vm.syncStale,
     studio: studioView.data,
     studioError: studioView.error,
     cwd,
@@ -114,11 +110,21 @@ export function DecisionView(props: DossierActionCallbacks & {
     draftAck,
     openDocument: props.openDocument,
     openResource: props.openResource,
+    renderFactorySlot: props.renderFactorySlot,
     inputActions: isBlankViewer ? null : props.inputActions,
     openView: props.openView,
-    readonly: isBlankViewer,
     onResumePendingCase: props.onResumePendingCase,
     onRevealQuestion: props.onRevealQuestion,
+  }
+  const body = renderCaseStatusOrNotReady({
+    ...sharedDossierProps,
+    vm,
+    projection: p,
+  }) ?? decisionDocument({
+    ...sharedDossierProps,
+    p,
+    syncStale: vm.syncStale,
+    readonly: isBlankViewer,
   })
   return <div className="bsim-view bsim-view--wide">{body}</div>
 }

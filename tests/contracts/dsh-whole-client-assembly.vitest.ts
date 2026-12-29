@@ -589,11 +589,20 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       )
       page()?.querySelector<HTMLButtonElement>('button[data-guide-open-specimen="douyin-apparel-funnel"]')?.click()
       await waitForCondition(
-        () => Boolean(page()?.querySelector('[data-specimen-kpi-summary="funnel-cohort"]')),
+        () => Boolean(page()?.querySelector('[data-studio-lab="funnel-cohort"]')),
         4000,
-        'root SlotFactory renders SpecimenMethodKpiCard fallback without SessionProvider',
+        'root SlotFactory renders keyed interactive FunnelCohortLab without SessionProvider',
       )
-      expect(page()?.querySelector('[data-specimen-kpi-summary="funnel-cohort"]')?.textContent ?? '').toContain('真实净CAC')
+      const fcLab = page()?.querySelector('[data-studio-lab="funnel-cohort"]')
+      expect(fcLab?.querySelector('[data-waterfall-bar="gross_gmv"]')).toBeTruthy()
+      expect(fcLab?.textContent ?? '').toContain('真实净CAC')
+      const beforeStress = fcLab?.textContent ?? ''
+      fcLab?.querySelector<HTMLButtonElement>('[data-lab-stress="funnel-cohort"]')?.click()
+      await waitForCondition(
+        () => (page()?.querySelector('[data-studio-lab="funnel-cohort"]')?.textContent ?? '') !== beforeStress,
+        2000,
+        'one-click stress provocation recalculates FunnelCohortLab in memory',
+      )
       expect(slotCrashes).toEqual([])
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
       await waitForCondition(() => !page() && !!document.querySelector(coldLink), 4000, 'Escape returns to cold start')

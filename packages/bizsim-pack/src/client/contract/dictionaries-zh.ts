@@ -1,6 +1,8 @@
 import { ZH_INTAKE } from './dictionaries-zh-intake.ts'
+import { ZH_METHODS } from './dictionaries-zh-methods.ts'
 
 export const ZH: Record<string, string> = {
+  ...ZH_METHODS,
   'tab.title': 'BizSim',
   'tab.guide': '商业决策简报',
   'hub.brief': '简报',

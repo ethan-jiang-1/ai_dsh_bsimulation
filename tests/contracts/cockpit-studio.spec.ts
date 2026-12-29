@@ -1941,3 +1941,200 @@ test('buildStudioDetail generalizes all 5 method payloads, cross-engine conditio
     assert.ok(studio.conditional_refs.includes('B-01'), `${spec.method} must forward conditional_refs B-01`)
   }
 })
+
+test('UX v10 all 5 interactive labs pass 3-way 5:5 parity, SVG charts, dual inputs, and one-click stress provocation', async () => {
+  const { listSharedSimulationMethods } = await import('../../packages/bizsim-pack/src/shared/methods/registry.ts')
+  const { listNodeSimulationMethods } = await import('../../packages/bizsim-pack/src/lib/methods/registry.ts')
+  const {
+    FunnelCohortLab,
+    InventoryWorkingCapitalLab,
+    PricingChannelMixLab,
+  } = await import('../../packages/bizsim-pack/src/client/decision/decision-studio.tsx')
+  const { resolveBundledSpecimen, projectBundledSpecimenStudio } = await import('../../packages/bizsim-pack/src/cockpit/specimen.ts')
+
+  // 1. 3-way 5:5 parity across SharedMethodRegistry, NodeMethodRegistry, and STUDIO_LABS
+  const sharedIds = listSharedSimulationMethods().map(m => m.id).sort()
+  const nodeIds = listNodeSimulationMethods().map(m => m.id).sort()
+  const labIds = Object.keys(STUDIO_LABS).sort()
+  assert.deepEqual(sharedIds, [
+    'funnel-cohort',
+    'inventory-working-capital',
+    'multi-period-cashflow',
+    'pricing-channel-mix',
+    'what-if',
+  ])
+  assert.deepEqual(nodeIds, sharedIds)
+  assert.deepEqual(labIds, sharedIds)
+
+  const tZh: Translator = key => ZH[key] ?? key
+  const tEn: Translator = key => EN[key] ?? key
+  const loadSpecimenStudio = (id: string): StudioData => {
+    const res = resolveBundledSpecimen(id)
+    if (!res.ok) throw new Error(`specimen ${id} failed: ${res.error}`)
+    const st = projectBundledSpecimenStudio(res)
+    if (!st.ok) throw new Error(`specimen ${id} studio failed: ${st.error}`)
+    return toClientStudio(st.data)
+  }
+
+  // 2. FunnelCohortLab on douyin-apparel-funnel
+  const fcStudio = loadSpecimenStudio('douyin-apparel-funnel')
+  assert.equal(STUDIO_LABS['funnel-cohort']?.hasData(fcStudio), true)
+  const fcMounted = await mountReal(createElement(FunnelCohortLab, {
+    t: tZh,
+    studio: fcStudio,
+    runPath: 'specimen:douyin-apparel-funnel',
+    basisMap: {},
+    sourceMap: {},
+  }))
+  try {
+    assert.ok(fcMounted.container.querySelector('[data-studio-lab="funnel-cohort"]'))
+    assert.ok(fcMounted.container.querySelector('[data-waterfall-bar="gross_gmv"]'))
+    assert.ok(fcMounted.container.querySelector('[data-fc-retention-strip="true"]'))
+    assert.ok(fcMounted.container.querySelector('[data-fc-reverse-breakeven="true"]'))
+    assert.doesNotMatch(fcMounted.container.innerHTML, /#[0-9a-fA-F]{3,6}\b/, 'zero #hex colors allowed in SVG/HTML')
+    const baseFcText = domText(fcMounted.container)
+    const stressBtn = fcMounted.container.querySelector<HTMLButtonElement>('[data-lab-stress="funnel-cohort"]')
+    assert.ok(stressBtn)
+    await React.act(async () => { stressBtn.click() })
+    assert.notEqual(domText(fcMounted.container), baseFcText, 'stress button must recalculate FunnelCohortLab KPIs')
+    const numInput = fcMounted.container.querySelector<HTMLInputElement>('input[data-lever-number="returnRateDeltaPp"]')
+    assert.ok(numInput)
+    assert.equal(numInput.value, '10')
+  } finally {
+    await fcMounted.unmount()
+  }
+
+  // 3. InventoryWorkingCapitalLab on seasonal-goods-inventory
+  const invStudio = loadSpecimenStudio('seasonal-goods-inventory')
+  assert.equal(STUDIO_LABS['inventory-working-capital']?.hasData(invStudio), true)
+  const invMounted = await mountReal(createElement(InventoryWorkingCapitalLab, {
+    t: tEn,
+    studio: invStudio,
+    runPath: 'specimen:seasonal-goods-inventory',
+    basisMap: {},
+    sourceMap: {},
+  }))
+  try {
+    assert.ok(invMounted.container.querySelector('[data-studio-lab="inventory-working-capital"]'))
+    assert.ok(invMounted.container.querySelector('[data-band-period="1"]'))
+    assert.ok(invMounted.container.querySelector('[data-nwc-line="true"]'), 'SvgStackedAreaBand must plot the net working capital line')
+    assert.ok(invMounted.container.querySelector('[data-inv-alert-bar="true"]'))
+    assert.doesNotMatch(invMounted.container.innerHTML, /#[0-9a-fA-F]{3,6}\b/)
+    const rectTitles = [...invMounted.container.querySelectorAll('svg rect title')].map(el => el.textContent ?? '')
+    assert.ok(rectTitles.some(t => t.includes('Inventory')), 'stacked band tooltip must use localized series label')
+    const firstBand = invMounted.container.querySelector<SVGGElement>('[data-band-period="3"]')
+    assert.ok(firstBand)
+    await React.act(async () => { firstBand.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    const detailBar = invMounted.container.querySelector('[data-inv-period-detail="true"]')
+    assert.ok(detailBar, 'clicking a period bar must reveal the period AP/NWC breakdown readout')
+    assert.match(detailBar.textContent ?? '', /AP offset/i)
+
+    const baseInvText = domText(invMounted.container)
+    const stressBtn = invMounted.container.querySelector<HTMLButtonElement>('[data-lab-stress="inventory-working-capital"]')
+    assert.ok(stressBtn)
+    await React.act(async () => { stressBtn.click() })
+    assert.notEqual(domText(invMounted.container), baseInvText)
+    const numInput = invMounted.container.querySelector<HTMLInputElement>('input[data-lever-number="demandPct"]')
+    assert.ok(numInput)
+    assert.equal(numInput.value, '70')
+
+    // DualControlSlider buffered typing: typing partial "8" on min=40 must NOT snap to 40,
+    // typing "85" updates live, clearing "" + blur restores 85 instead of jumping to 0, and 999 + Enter clamps to 150.
+    await setRangeValue(numInput, '8')
+    assert.equal(numInput.value, '8', 'partial multi-digit typing below min must stay buffered')
+    await setRangeValue(numInput, '85')
+    assert.equal(numInput.value, '85')
+    assert.equal(invMounted.container.querySelector<HTMLInputElement>('input[data-lever="demandPct"]')?.value, '85')
+    await setRangeValue(numInput, '')
+    assert.equal(numInput.value, '', 'clearing input must not jump to 0')
+    await React.act(async () => { numInput.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
+    assert.equal(numInput.value, '85', 'blur on empty input restores last committed value')
+    await setRangeValue(numInput, '999')
+    await React.act(async () => { numInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+    assert.equal(numInput.value, '150', 'Enter clamps out-of-range numeric draft to lever max')
+  } finally {
+    await invMounted.unmount()
+  }
+
+  // 4. PricingChannelMixLab on meituan-promo-mix (including safe dynamic migrationPct max & no crash at max)
+  const pmStudio = loadSpecimenStudio('meituan-promo-mix')
+  assert.equal(STUDIO_LABS['pricing-channel-mix']?.hasData(pmStudio), true)
+  const pmMounted = await mountReal(createElement(PricingChannelMixLab, {
+    t: tZh,
+    studio: pmStudio,
+    runPath: 'specimen:meituan-promo-mix',
+    basisMap: {},
+    sourceMap: {},
+  }))
+  try {
+    assert.ok(pmMounted.container.querySelector('[data-studio-lab="pricing-channel-mix"]'))
+    assert.ok(pmMounted.container.querySelector('[data-pm-breakeven-gauge="true"]'))
+    assert.ok(pmMounted.container.querySelector('[data-waterfall-bar="list_rev"]'))
+    assert.ok(pmMounted.container.querySelector('[data-pm-margin-matrix="true"]'))
+    assert.doesNotMatch(pmMounted.container.innerHTML, /#[0-9a-fA-F]{3,6}\b/)
+    const migSlider = pmMounted.container.querySelector<HTMLInputElement>('input[data-lever="migrationPct"]')
+    assert.ok(migSlider)
+    assert.equal(migSlider.max, '220', 'meituan-promo-mix migrationPct slider max must stay within available dine_in units (<=222%)')
+    await setRangeValue(migSlider, migSlider.max)
+    assert.ok(pmMounted.container.querySelector('[data-studio-lab="pricing-channel-mix"]'), 'dragging migrationPct to max must not crash the lab')
+    const basePmText = domText(pmMounted.container)
+    const stressBtn = pmMounted.container.querySelector<HTMLButtonElement>('[data-lab-stress="pricing-channel-mix"]')
+    assert.ok(stressBtn)
+    await React.act(async () => { stressBtn.click() })
+    assert.notEqual(domText(pmMounted.container), basePmText)
+    const numInput = pmMounted.container.querySelector<HTMLInputElement>('input[data-lever-number="discountDeltaPp"]')
+    assert.ok(numInput)
+    assert.equal(numInput.value, '5')
+  } finally {
+    await pmMounted.unmount()
+  }
+
+  // 4b. renderLabEvalError provides a working Reset recovery button
+  const { renderLabEvalError } = await import('../../packages/bizsim-pack/src/client/decision/chart-kit.tsx')
+  let resetClicks = 0
+  const errMounted = await mountReal(renderLabEvalError('invalid combination', () => { resetClicks += 1 }, '重置')!)
+  try {
+    const errResetBtn = errMounted.container.querySelector<HTMLButtonElement>('[data-lab-eval-error="true"] button')
+    assert.ok(errResetBtn, 'eval error card must render a Reset recovery button when onReset is passed')
+    await React.act(async () => { errResetBtn.click() })
+    assert.equal(resetClicks, 1)
+  } finally {
+    await errMounted.unmount()
+  }
+
+  // 5. WhatIfLab (with conditional_refs provenance) & CashflowLab dual numeric inputs and stress buttons
+  const wiStudio = loadSpecimenStudio('cafe-payback')
+  const wiMounted = await mountReal(createElement(WhatIfLab, {
+    t: tZh,
+    studio: wiStudio,
+    runPath: 'specimen:cafe-payback',
+    basisMap: {},
+    sourceMap: {},
+  }))
+  try {
+    assert.ok(wiMounted.container.querySelector('[data-studio-lab="what-if"]'))
+    assert.ok(wiMounted.container.querySelector('[data-lab-stress="what-if"]'))
+    assert.ok(wiMounted.container.querySelector('input[data-driver-number]'))
+    const wiProv = wiMounted.container.querySelector('[data-lab-provenance="true"]')
+    assert.ok(wiProv, 'WhatIfLab must display studio.conditional_refs provenance chips')
+    assert.match(wiProv.textContent ?? '', /B-02/)
+  } finally {
+    await wiMounted.unmount()
+  }
+
+  const cfStudio = loadSpecimenStudio('chain-expansion-cashflow')
+  const cfMounted = await mountReal(createElement(CashflowLab, {
+    t: tZh,
+    studio: cfStudio,
+    runPath: 'specimen:chain-expansion-cashflow',
+    basisMap: {},
+    sourceMap: {},
+  }))
+  try {
+    assert.ok(cfMounted.container.querySelector('[data-studio-lab="multi-period-cashflow"]'))
+    assert.ok(cfMounted.container.querySelector('[data-lab-stress="multi-period-cashflow"]'))
+    assert.ok(cfMounted.container.querySelector('input[data-lever-number="revenuePct"]'))
+  } finally {
+    await cfMounted.unmount()
+  }
+})

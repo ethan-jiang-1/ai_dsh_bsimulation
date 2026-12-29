@@ -185,6 +185,11 @@ test('the client registers one unified BizSim tab, left-sidebar Cases hub, and c
     'sidebar.brand.mark',
     'sidebar.brand.name',
     'conversation.hero.brand.mark',
+    'bizsim.studio.lab',
+    'bizsim.studio.lab',
+    'bizsim.studio.lab',
+    'bizsim.studio.lab',
+    'bizsim.studio.lab',
     'settings.section',
     'sidebar.right.pane.tab',
     'sidebar.right.pane.tab.title',
@@ -199,6 +204,7 @@ test('the client registers one unified BizSim tab, left-sidebar Cases hub, and c
     'conversation.input.dock',
     'conversation.input.dock',
     'conversation.input.placeholder',
+    'tool.call.toolview',
     'tool.call.toolview',
     'tool.call.toolview',
     'tool.call.toolview',
@@ -1000,7 +1006,11 @@ test('every static dictionary key resolves and no CJK literal lives outside the 
   }
   for (const file of files) {
     const rel = path.relative(dir, file).split(path.sep).join('/')
-    if (rel === 'contract/dictionaries-zh.ts' || rel === 'contract/dictionaries-zh-intake.ts') continue
+    if (
+      rel === 'contract/dictionaries-zh.ts'
+      || rel === 'contract/dictionaries-zh-intake.ts'
+      || rel === 'contract/dictionaries-zh-methods.ts'
+    ) continue
     let text = fs.readFileSync(file, 'utf8')
     // A language name is self-described; the English dictionary carries "中文"
     // for the selector. Nothing else outside the zh dictionary may be CJK.

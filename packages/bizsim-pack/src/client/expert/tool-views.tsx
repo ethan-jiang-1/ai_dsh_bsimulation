@@ -2,13 +2,14 @@ import { useEffect, useState, type ReactElement } from 'react'
 import { reportClientWarn } from '../contract/diagnostics.ts'
 import { DshButton, DshStateDot, DshTag, DshTextShimmer, dshIcon } from '../contract/dsh-primitives.tsx'
 import { subagentChatAddress } from '../contract/process-labels.ts'
-import { cwdKey, onStoreData, store, usePassiveProjection } from '../contract/store.ts'
+import { cwdKey, getCachedProjection, onStoreData, store, usePassiveProjection } from '../contract/store.ts'
 import { cachedStudioVerdicts, onStudioVerdicts } from '../contract/studio-store.ts'
 import { text, tr, trParams, verdictLabel } from '../contract/style.ts'
 import {
   asList,
   isArrayOf,
   type ClientPluginContext,
+  type LocaleGetter,
   type OpenDocumentFn,
   type OpenResourceFn,
   type ProjectionData,
@@ -22,6 +23,7 @@ import {
 export const EXPERT_TOOL_NAMES = ['analyst', 'critic', 'panelist', 'validator'] as const
 export const BIZSIM_TYPED_TOOL_NAMES = [
   'bizsim_calc',
+  'bizsim_methods',
   'bizsim_state',
   'bizsim_check',
   'bizsim_case',
@@ -31,6 +33,7 @@ export const BIZSIM_TYPED_TOOL_NAMES = [
 
 const TYPED_TOOL_ICONS: Readonly<Record<string, string>> = {
   bizsim_calc: 'IconDataOutlineRegular',
+  bizsim_methods: 'IconSearchOutlineRegular',
   bizsim_state: 'IconDatabaseOutlineRegular',
   bizsim_check: 'IconChecklistOutlineRegular',
   bizsim_case: 'IconFolderOpenOutlineRegular',
@@ -178,6 +181,7 @@ export function artifactLabelKey(rel: unknown): string {
 
 export interface ExpertToolCardProps {
   t?: Translator | undefined
+  locale?: LocaleGetter | string | undefined
   toolName?: string | undefined
   block?: ToolCallBlockLike | undefined
   phase?: string | undefined
@@ -192,6 +196,7 @@ export interface ExpertToolCardProps {
   ) | undefined
   openResource?: OpenResourceFn | undefined
   openDocument?: OpenDocumentFn | undefined
+  openBrief?: (() => void) | undefined
   openFile?: ((path: string) => void) | undefined
 }
 
@@ -552,9 +557,21 @@ function formatCompactValue(value: unknown): string | null {
   return null
 }
 
-function calcTopValues(data: Record<string, unknown> | null): string[] {
+interface CalcReceiptPill {
+  readonly text: string
+  readonly tone: 'ok' | 'danger' | 'neutral'
+}
+
+function classifyReceiptNumber(raw: unknown, label: string): 'ok' | 'danger' | 'neutral' {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return 'neutral'
+  if (raw < 0) return 'danger'
+  if (raw > 0 && /(?:profit|contrib|margin|roas|mer|gmroi|cash)/i.test(label)) return 'ok'
+  return 'neutral'
+}
+
+function calcTopReceiptPills(data: Record<string, unknown> | null): CalcReceiptPill[] {
   if (!data) return []
-  const items: string[] = []
+  const items: CalcReceiptPill[] = []
   if (Array.isArray(data.outputs)) {
     for (const raw of data.outputs) {
       const row = asPlainRecord(raw)
@@ -563,7 +580,7 @@ function calcTopValues(data: Record<string, unknown> | null): string[] {
       const label = text(row.metric_id, text(row.formula_ref, text(row.key, '')))
       const unit = text(row.unit, '')
       const numPart = `${val}${unit ? ` ${unit}` : ''}`
-      items.push(label ? `${label}: ${numPart}` : numPart)
+      items.push({ text: label ? `${label}: ${numPart}` : numPart, tone: classifyReceiptNumber(row.value, label) })
       if (items.length >= 2) return items
     }
     if (items.length > 0) return items
@@ -575,7 +592,20 @@ function calcTopValues(data: Record<string, unknown> | null): string[] {
       for (const [k, v] of Object.entries(outputs)) {
         const val = formatCompactValue(v)
         if (!val) continue
-        items.push(`${k}: ${val}`)
+        items.push({ text: `${k}: ${val}`, tone: classifyReceiptNumber(v, k) })
+        if (items.length >= 2) return items
+      }
+    }
+  }
+  if (Array.isArray(data.strategies)) {
+    for (const raw of data.strategies) {
+      const summary = asPlainRecord(asPlainRecord(raw)?.summary)
+      if (!summary) continue
+      for (const [k, v] of Object.entries(summary)) {
+        if (typeof v !== 'number' || !Number.isFinite(v)) continue
+        const val = formatCompactValue(v)
+        if (!val) continue
+        items.push({ text: `${k}: ${val}`, tone: classifyReceiptNumber(v, k) })
         if (items.length >= 2) return items
       }
     }
@@ -671,12 +701,25 @@ function summarizeDeepTool(
   }
 }
 
+function isEnglishLocale(locale: LocaleGetter | string | undefined, t: Translator): boolean {
+  const raw = typeof locale === 'function' ? locale() : locale
+  if (typeof raw === 'string' && raw.trim() !== '') return raw.trim().toLowerCase().startsWith('en')
+  return !/[^\x00-\x7f]/.test(tr(t, 'tool.typed.bizsim_methods'))
+}
+
 function summarizeTypedTool(
   t: Translator,
   toolName: string,
   args: Record<string, unknown>,
   data: Record<string, unknown> | null,
-): { detail: string | null; detailTitle?: string | undefined; tag: { tone: TagTone; label: string } | null } {
+  enLocale: boolean,
+): {
+  detail: string | null
+  detailTitle?: string | undefined
+  receiptPills?: readonly CalcReceiptPill[] | undefined
+  tag: { tone: TagTone; label: string } | null
+  verified?: boolean | undefined
+} {
   if (toolName === 'bizsim_case' || toolName === 'bizsim_project' || toolName === 'bizsim_transition') {
     return summarizeDeepTool(t, toolName, args, data)
   }
@@ -710,22 +753,63 @@ function summarizeTypedTool(
       tag,
     }
   }
+  if (toolName === 'bizsim_methods') {
+    const action = text(data?.action, text(args.action, ''))
+    const described = asPlainRecord(data?.detail)
+    if (action === 'describe' || described) {
+      const id = text(described?.id, text(args.method, ''))
+      const title = enLocale
+        ? text(described?.title_en, text(described?.title_zh, ''))
+        : text(described?.title_zh, text(described?.title_en, ''))
+      return {
+        detail: title || (id ? trParams(t, 'tool.typed.formula', { id }) : null),
+        tag: id ? { tone: 'info', label: id } : null,
+        verified: true,
+      }
+    }
+    if (Array.isArray(data?.methods)) {
+      const names = data.methods
+        .map(item => asPlainRecord(item))
+        .filter((item): item is Record<string, unknown> => Boolean(item))
+        .map(item => text(item.id, ''))
+        .filter(Boolean)
+      return {
+        detail: names.length > 0 ? names.slice(0, 5).join(' · ') : null,
+        tag: { tone: 'info', label: trParams(t, 'tool.typed.methodsCount', { count: String(data.methods.length) }) },
+        verified: true,
+      }
+    }
+    const fallbackId = text(args.method, '')
+    return {
+      detail: fallbackId ? trParams(t, 'tool.typed.formula', { id: fallbackId }) : null,
+      tag: fallbackId ? { tone: 'info', label: fallbackId } : null,
+      verified: true,
+    }
+  }
+  const calcMode = text(args.mode, text(data?.mode, ''))
+  const isExplainOnly = calcMode === 'explain'
   const formulaRef = text(args.formula_ref, text(data?.method, ''))
   const res = asPlainRecord(data?.formula_result)
   const unit = text(res?.unit, '')
   const val = formatCompactValue(res?.value)
-  const topValues = val ? [] : calcTopValues(data)
   const metric = val
     ? `${val}${unit ? ` ${unit}` : ''}`
     : (Array.isArray(data?.outputs) && data.outputs.length > 0
       ? trParams(t, 'tool.typed.outputsCount', { count: String(data.outputs.length) })
       : null)
-  const detail = topValues.length > 0
-    ? topValues.join(' · ')
+  const formulaTone = val ? classifyReceiptNumber(res?.value, formulaRef || unit) : 'neutral'
+  const topPills: CalcReceiptPill[] = val
+    ? [{ text: formulaRef ? `${formulaRef}: ${metric}` : (metric ?? val), tone: formulaTone }]
+    : calcTopReceiptPills(data)
+  const detail = topPills.length > 0
+    ? null
     : (formulaRef ? trParams(t, 'tool.typed.formula', { id: formulaRef }) : null)
+  const tagTone: TagTone = formulaTone === 'danger' ? 'danger' : (formulaTone === 'ok' ? 'success' : 'info')
   return {
     detail,
-    tag: metric ? { tone: 'info', label: metric } : null,
+    receiptPills: topPills,
+    tag: metric ? { tone: tagTone, label: metric } : null,
+    verified: !isExplainOnly,
   }
 }
 
@@ -734,6 +818,7 @@ export function BizSimToolCard(props: ExpertToolCardProps): ReactElement {
   const toolName = props.toolName && (BIZSIM_TYPED_TOOL_NAMES as readonly string[]).includes(props.toolName)
     ? props.toolName
     : 'bizsim_calc'
+  const passive = getCachedProjection(props.sessionId)
   const block = props.block ?? {}
   const phase = props.phase ?? ('kind' in block ? 'result' : (block.phase === 'preparing' ? 'preparing' : 'start'))
   const args = parseToolCallArgs(block)
@@ -743,26 +828,60 @@ export function BizSimToolCard(props: ExpertToolCardProps): ReactElement {
   const dotState = isError ? 'blocked' : (isRunning ? 'active' : 'done')
   const statusLabel = tr(t, isError ? 'tool.status.error' : (isRunning ? 'tool.status.running' : 'tool.status.done'))
   const duration = elapsedLabel(t, block, phase)
-  const summary = summarizeTypedTool(t, toolName, args, parsed.data)
+  const summary = summarizeTypedTool(t, toolName, args, parsed.data, isEnglishLocale(props.locale, t))
   const trimmedRaw = parsed.rawText.trim()
   const isJsonLike = trimmedRaw.startsWith('{') || trimmedRaw.startsWith('[')
   const structuredError = isError && parsed.data ? text(parsed.data.error, text(parsed.data.message, '')) : ''
   const errorNotice = parsed.parseError
     ? (!isError || isJsonLike ? tr(t, 'tool.typed.parseError') : trimmedRaw.slice(0, 200))
     : (structuredError || null)
+  const isReceiptTool = toolName === 'bizsim_calc' || toolName === 'bizsim_methods'
+  const showVerifiedReceipt = isReceiptTool
+    && phase === 'result'
+    && !isError
+    && !parsed.parseError
+    && summary.verified !== false
+  const receiptPills = showVerifiedReceipt ? (summary.receiptPills ?? []) : []
+  const cachedProj = cachedProjectionOf(props, passive?.data ?? null)
+  const runPath = cachedRunPathOf(props, cachedProj)
+  const canOpenBrief = showVerifiedReceipt && typeof props.openBrief === 'function'
+  const canOpenScenarios = showVerifiedReceipt
+    && toolName === 'bizsim_calc'
+    && Boolean(props.sessionId && runPath && typeof props.openDocument === 'function')
 
   return (
-    <div className={`bsim-expert-card${isError ? ' bsim-expert-card--error' : ''}`} data-bizsim-tool={toolName}>
+    <div
+      className={`bsim-expert-card${isError ? ' bsim-expert-card--error' : ''}`}
+      data-bizsim-tool={toolName}
+      data-calc-receipt={showVerifiedReceipt ? 'verified' : undefined}
+    >
       <div className="bsim-expert-head">
         <span className="bsim-expert-role">
           <DshStateDot state={dotState} size={7} />
           {dshIcon(TYPED_TOOL_ICONS[toolName] ?? 'IconSearchOutlineRegular', { size: 14 })}
           <DshTag tone={isError ? 'danger' : 'info'}>{tr(t, `tool.typed.${toolName}`)}</DshTag>
+          {showVerifiedReceipt
+            ? <DshTag tone="success">{tr(t, 'tool.typed.programVerified')}</DshTag>
+            : null}
           <DshTextShimmer active={isRunning} className="bsim-expert-status">{statusLabel}</DshTextShimmer>
           {duration ? <span className="bsim-note" style={{ margin: 0 }}>{duration}</span> : null}
         </span>
         {summary.tag ? <DshTag tone={summary.tag.tone}>{summary.tag.label}</DshTag> : null}
       </div>
+      {receiptPills.length > 0
+        ? (
+          <div className="bsim-receipt-kpis">
+            {receiptPills.map((pill, idx) => (
+              <span
+                key={`pill-${idx}`}
+                className={`bsim-receipt-pill${pill.tone === 'ok' ? ' bsim-receipt-pill--ok' : (pill.tone === 'danger' ? ' bsim-receipt-pill--danger' : '')}`}
+              >
+                {pill.text}
+              </span>
+            ))}
+          </div>
+        )
+        : null}
       {summary.detail
         ? <div className="bsim-expert-desc" title={summary.detailTitle}>{summary.detail}</div>
         : (phase === 'preparing' || (phase === 'start' && !isError)
@@ -771,22 +890,66 @@ export function BizSimToolCard(props: ExpertToolCardProps): ReactElement {
       {errorNotice
         ? <div className="bsim-note" style={{ margin: 0 }}>{errorNotice}</div>
         : null}
+      {canOpenBrief || canOpenScenarios
+        ? (
+          <div className="bsim-expert-actions">
+            {canOpenBrief
+              ? (
+                <DshButton
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => { props.openBrief?.() }}
+                >
+                  {tr(t, 'tool.typed.openBrief')}
+                </DshButton>
+              )
+              : null}
+            {canOpenScenarios && props.sessionId && runPath
+              ? (
+                <DshButton
+                  variant="ghost"
+                  size="sm"
+                  title="scenarios/SCENARIOS.md"
+                  onClick={() => { props.openDocument?.(props.sessionId ?? '', runPath, 'scenarios/SCENARIOS.md') }}
+                >
+                  {tr(t, 'tool.typed.openScenarios')}
+                </DshButton>
+              )
+              : null}
+          </div>
+        )
+        : null}
     </div>
   )
 }
 
+function LiveBizSimToolCard(props: ExpertToolCardProps): ReactElement {
+  const passive = usePassiveProjection(props.sessionId)
+  const resolvedRunPath = props.runPath || passive?.data?.run?.path || undefined
+  return <BizSimToolCard {...props} runPath={resolvedRunPath} />
+}
+
 export function registerTypedToolViews(
   ctx: ClientPluginContext,
-  deps: { ns: string; t: Translator },
+  deps: {
+    ns: string
+    t: Translator
+    locale?: LocaleGetter | undefined
+    openBrief?: (() => void) | undefined
+    openDocument?: OpenDocumentFn | undefined
+  },
 ): void {
   BIZSIM_TYPED_TOOL_NAMES.forEach((toolName) => {
     ctx.effect(() => ctx.slots.inject('tool.call.toolview', () => ctx.slots.register(
       { name: 'tool.call.toolview', key: toolName, locale: deps.ns },
       (props: ExpertToolCardProps) => (
-        <BizSimToolCard
+        <LiveBizSimToolCard
           {...props}
           t={deps.t}
+          locale={deps.locale}
           toolName={props.toolName || toolName}
+          openBrief={deps.openBrief}
+          openDocument={deps.openDocument}
         />
       ),
     )), `bizsim: toolview ${toolName}`)

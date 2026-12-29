@@ -10,10 +10,10 @@ review_note: 用户审阅五页 UX v10 原型、红蓝对抗与三路独立冷�
 # 推演引擎可扩展架构、DSH 原生能力与中小老板沙盘表达
 
 > 问题：如何在严守 vendor/dsh 只读、bsim 单写与零依赖等既有护栏下，构建「显性 ID + SKILL-frontmatter 自说明 + 动态选择 + 易扩展定制」的 5 引擎商业推演架构（现有 2 个 + 强烈建议 3 个），并突破性地以亲民交互沙盘呈现给国内中小老板？
-> 消费者：[01 引擎骨架与五引擎内核](../../_archive/issues/2026-12-29-01-engine-spine-and-five-engines-core.md) → [02 Lead 发现与口袋账单问数](../../_archive/issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → [03 UX v10 投影、5 样例与体验台](../../_archive/issues/2026-12-29-03-ux-v10-projection-and-showcase.md) → [04 UX v10 五套互动沙盘与验算回执](../../issues/2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)
-> 产出的卡：[2026-12-29-01-engine-spine-and-five-engines-core](../../_archive/issues/2026-12-29-01-engine-spine-and-five-engines-core.md) · [2026-12-29-02-lead-discovery-and-pocket-elicitation](../../_archive/issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md) · [2026-12-29-03-ux-v10-projection-and-showcase](../../_archive/issues/2026-12-29-03-ux-v10-projection-and-showcase.md) · [2026-12-29-04-ux-v10-five-labs-and-calc-receipts](../../issues/2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)
+> 消费者：[01 引擎骨架与五引擎内核](../../issues/2026-12-29-01-engine-spine-and-five-engines-core.md) → [02 Lead 发现与口袋账单问数](../../issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → [03 UX v10 投影、5 样例与体验台](../../issues/2026-12-29-03-ux-v10-projection-and-showcase.md) → [04 UX v10 五套互动沙盘与验算回执](../../issues/2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)
+> 产出的卡：[2026-12-29-01-engine-spine-and-five-engines-core](../../issues/2026-12-29-01-engine-spine-and-five-engines-core.md) · [2026-12-29-02-lead-discovery-and-pocket-elicitation](../../issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md) · [2026-12-29-03-ux-v10-projection-and-showcase](../../issues/2026-12-29-03-ux-v10-projection-and-showcase.md) · [2026-12-29-04-ux-v10-five-labs-and-calc-receipts](../../issues/2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)
 > 结论：定案「方案 A+ 加固版 + 强化版 S1 发现 + UX v10 亲民沙盘」——5 核心引擎单包同构、清零 20 处硬编码、`ENGINE.md` 生成器 + Lead 静态 `sim-engines` Skill + `bizsim_methods` 第 8 工具、审批硬锁 `bsim method set`（守 `v14`）、DSH `SlotFactory` (`bizsim.studio.lab.host`) + 零依赖 `chart-kit`、Pre-Case ≤3 问口袋账单与倒推保本红线，外置伴生包挂起至 `T-038`；按 `MAX_DELTA_CAPABILITIES = 2` 满载精简为 **4 张待落地 issue ↔ 4 个严格串行 Change（1:1，01→02→03→04）** 推进落地。
-> 归档：—
+> 归档：2026-12-30
 
 ## 材料
 

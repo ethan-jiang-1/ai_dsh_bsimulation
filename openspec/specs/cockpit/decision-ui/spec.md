@@ -132,14 +132,14 @@ Decision Studio SHALL render provenance hover cards, an honest `SensitivityTorna
 
 ### Requirement: Decision Studio renders a read-only multi-period cashflow lab via STUDIO_LABS
 
-`STUDIO_LABS` SHALL register `'multi-period-cashflow'` to render `CashflowLab` with read-only SVG trajectories, KPI metrics, risk badges, interactive per-period readouts, profitable-yet-cash-strained insight, `basis_refs`/`conditional_refs` chips, honest `payback_kind` wording, three core sliders, and a conditional 4th `arDaysDelta` slider when `ar_days > 0` or `ap_days > 0`.
+Keyed `bizsim.studio.lab` slots (and `STUDIO_LABS`) SHALL register all 5 read-only labs (`what-if`, `multi-period-cashflow`, `funnel-cohort`, `inventory-working-capital`, `pricing-channel-mix`) in 5:5 parity with `SharedMethodRegistry`/`NodeMethodRegistry`, built on zero-dep `--dsw-*` `chart-kit.tsx` primitives with dual slider+number inputs, stress provocation, `conditional_refs`, and shared `renderFactorySlot('bizsim.studio.lab.host', ...)` reuse across Decision Desk and Guide.
 
 #### Scenario: Multi-period Studio view renders accessible bilingual cashflow visuals and draft-only controls
 
-- **WHEN** Decision Desk renders a `multi-period-cashflow` studio projection in `zh` or `en` and the user adjusts read-only levers or clicks Reset or Ask
-- **THEN** `CashflowLab` renders multi-strategy SVG paths, localized KPI columns, and labelled sliders using `--dsw-*` tokens, recomputes metrics identically to the shared engine without file writes, passes structural accessibility checks, and leaves `what-if` cases rendering `WhatIfLab`
+- **WHEN** Decision Desk or Guide renders any of the 5 registered methods in `zh` or `en` and the user adjusts sliders, numeric inputs, or one-click stress provocation, or clicks Reset or Ask
+- **THEN** the keyed `bizsim.studio.lab` entry renders pure `--dsw-*` SVG charts (`SvgWaterfallChart`, `SvgStackedAreaBand`, or cashflow trajectories), recomputes deterministically via shared engines with zero disk writes, and preserves `what-if` and `multi-period-cashflow` behavior
 
 #### Scenario: CashflowLab renders risk badges, interactive readouts, honest payback_kind, and conditional AR slider
 
-- **WHEN** `CashflowLab` renders a `positive_from_start` or buffer-breaching strategy with or without `ar_days > 0`
-- **THEN** it shows the matching risk badge, interactive per-period readout, profitable-yet-cash-strained banner when triggered, `basis_refs`/`conditional_refs` chips, honest `payback_kind` copy (never "Not reached" for `positive_from_start`), and the 4th AR-days slider strictly when `ar_days > 0` or `ap_days > 0`
+- **WHEN** `CashflowLab` renders a `positive_from_start` or buffer-breaching strategy, or `FunnelCohortLab`, `InventoryWorkingCapitalLab`, or `PricingChannelMixLab` renders return drag, NWC redlines, negative-margin cells, or `reverse_breakeven`
+- **THEN** each lab displays matching risk/status badges, `basis_refs`/`conditional_refs` provenance chips, honest `payback_kind`/`breakeven_status` wording, and 3-way 5:5 parity with `SharedMethodRegistry` and `NodeMethodRegistry`

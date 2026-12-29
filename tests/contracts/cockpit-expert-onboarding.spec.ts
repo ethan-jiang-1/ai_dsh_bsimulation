@@ -294,6 +294,7 @@ test('registration wires expert toolviews, quickstart dock, and case doc actions
     'bizsim_calc',
     'bizsim_case',
     'bizsim_check',
+    'bizsim_methods',
     'bizsim_project',
     'bizsim_state',
     'bizsim_transition',
@@ -1546,6 +1547,7 @@ test('registerTypedToolViews and BizSimToolCard render all six host tools with f
   })
   assert.deepEqual(BIZSIM_TYPED_TOOL_NAMES, [
     'bizsim_calc',
+    'bizsim_methods',
     'bizsim_state',
     'bizsim_check',
     ...BIZSIM_DEEP_TOOL_NAMES,
@@ -1560,7 +1562,80 @@ test('registerTypedToolViews and BizSimToolCard render all six host tools with f
     slots: { inject: (_n, cb) => cb(), register: (opts, comp) => { slotsReg.push({ opts, comp }); return () => {} } },
   }
   registerTypedToolViews(regCtx, { ns: 'bizsim', t: k => ZH[k] ?? k })
-  assert.equal(slotsReg.length, 6)
+  assert.equal(slotsReg.length, 7)
+
+  const methodsCardHtml = renderHtml(createElement(BizSimToolCard, {
+    t: k => ZH[k] ?? k,
+    locale: 'zh',
+    toolName: 'bizsim_methods',
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      args: { action: 'list' },
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          action: 'list',
+          methods: [{ id: 'what-if' }, { id: 'funnel-cohort' }],
+          detail: null,
+        }),
+      }],
+    },
+  }))
+  assert.match(methodsCardHtml, /引擎清单/)
+  assert.match(methodsCardHtml, /程序已验算/)
+  assert.match(methodsCardHtml, /2 套已注册引擎/)
+
+  const methodsDescribeZhHtml = renderHtml(createElement(BizSimToolCard, {
+    t: k => ZH[k] ?? k,
+    locale: 'zh',
+    toolName: 'bizsim_methods',
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      args: { action: 'describe', method: 'funnel-cohort' },
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          action: 'describe',
+          methods: [],
+          detail: {
+            id: 'funnel-cohort',
+            title_zh: '投流获客与复购留存',
+            title_en: 'Paid Acquisition & Cohort Repurchase',
+          },
+        }),
+      }],
+    },
+  }))
+  assert.match(methodsDescribeZhHtml, /投流获客与复购留存/)
+  assert.match(methodsDescribeZhHtml, /funnel-cohort/)
+  assert.doesNotMatch(methodsDescribeZhHtml, /0 套已注册引擎/)
+
+  const methodsDescribeEnHtml = renderHtml(createElement(BizSimToolCard, {
+    t: k => EN[k] ?? k,
+    locale: 'en',
+    toolName: 'bizsim_methods',
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      args: { action: 'describe', method: 'funnel-cohort' },
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          action: 'describe',
+          methods: [],
+          detail: {
+            id: 'funnel-cohort',
+            title_zh: '投流获客与复购留存',
+            title_en: 'Paid Acquisition & Cohort Repurchase',
+          },
+        }),
+      }],
+    },
+  }))
+  assert.match(methodsDescribeEnHtml, /Paid Acquisition &amp; Cohort Repurchase/)
+  assert.doesNotMatch(methodsDescribeEnHtml, /0 registered engines/)
 
   for (const deepTool of BIZSIM_DEEP_TOOL_NAMES) {
     assert.ok(ZH[`tool.typed.${deepTool}`], `zh missing tool.typed.${deepTool}`)
@@ -1650,6 +1725,49 @@ test('registerTypedToolViews and BizSimToolCard render all six host tools with f
   }))
   assert.match(calcText, /12\.5/)
   assert.match(calcText, /months/)
+  assert.match(calcText, /calc\.runway\.v1: 12\.5 months/)
+
+  const calcNegMounted = await mountReal(createElement(BizSimToolCard, {
+    t: k => ZH[k] ?? k,
+    toolName: 'bizsim_calc',
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      args: { mode: 'formula', formula_ref: 'fc.first_order_net_profit.v1' },
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          mode: 'formula',
+          formula_result: { formula_ref: 'fc.first_order_net_profit.v1', value: -18000, unit: 'CNY' },
+        }),
+      }],
+    },
+  }))
+  try {
+    const dangerPill = calcNegMounted.container.querySelector('.bsim-receipt-pill--danger')
+    assert.ok(dangerPill, 'negative formula_result must render a danger receipt pill')
+    assert.match(dangerPill.textContent ?? '', /-18000 CNY/)
+  } finally {
+    await calcNegMounted.unmount()
+  }
+
+  const calcExplainHtml = renderHtml(createElement(BizSimToolCard, {
+    t: k => ZH[k] ?? k,
+    toolName: 'bizsim_calc',
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      args: { mode: 'explain', formula_ref: 'calc.runway.v1' },
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          mode: 'explain',
+          explanation: 'Runway = cash / burn',
+        }),
+      }],
+    },
+  }))
+  assert.doesNotMatch(calcExplainHtml, /程序已验算/, 'mode=explain must not display Program-verified badge')
 
   const calcOutputsText = renderHtml(createElement(BizSimToolCard, {
     t: k => ZH[k] ?? k,
@@ -1799,7 +1917,46 @@ test('BizSimToolCard shows top 2 calc outputs and humanized hints[] for bizsim_c
   }))
   assert.match(calcCaseText, /18\.97\s*months/)
   assert.match(calcCaseText, /151\s*units\/day/)
+  assert.match(calcCaseText, /程序已验算/)
   assert.doesNotMatch(calcCaseText, /44808/, 'only top 2 recalculated values should appear')
+
+  // Interactive calc receipt CTAs call real openBrief and openDocument handlers (never openView)
+  let briefOpens = 0
+  const docOpens: Array<[string, string, string]> = []
+  const receiptMounted = await mountReal(createElement(BizSimToolCard, {
+    t: k => ZH[k] ?? k,
+    toolName: 'bizsim_calc',
+    phase: 'result',
+    sessionId: 'sess-receipt-1',
+    runPath: '/ws/runs/case-receipt',
+    openBrief: () => { briefOpens += 1 },
+    openDocument: (sid, rPath, rel) => { docOpens.push([sid, rPath, rel]); return true },
+    block: {
+      kind: 'tool-result',
+      args: {},
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          method: 'funnel-cohort',
+          strategies: [{ id: 'base', summary: { first_order_net_profit: -36000, first_order_net_roas: 1.41 } }],
+        }),
+      }],
+    },
+  }))
+  try {
+    assert.ok(receiptMounted.container.querySelector('[data-calc-receipt="verified"]'))
+    assert.ok(receiptMounted.container.querySelector('.bsim-receipt-pill--danger'))
+    assert.ok(receiptMounted.container.querySelector('.bsim-receipt-pill--ok'))
+    const buttons = [...receiptMounted.container.querySelectorAll<HTMLButtonElement>('button')]
+    const briefBtn = buttons.find(b => (b.textContent ?? '').includes('打开决策简报'))
+    const scBtn = buttons.find(b => (b.textContent ?? '').includes('查看情景表'))
+    assert.ok(briefBtn && scBtn, 'calc receipt must render both Brief and Scenarios CTAs')
+    await act(async () => { briefBtn.click(); scBtn.click() })
+    assert.equal(briefOpens, 1)
+    assert.deepEqual(docOpens, [['sess-receipt-1', '/ws/runs/case-receipt', 'scenarios/SCENARIOS.md']])
+  } finally {
+    await receiptMounted.unmount()
+  }
 
   const checkHintsZh = renderHtml(createElement(BizSimToolCard, {
     t: k => ZH[k] ?? k,
