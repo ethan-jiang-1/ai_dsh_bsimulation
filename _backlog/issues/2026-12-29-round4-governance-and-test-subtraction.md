@@ -47,10 +47,10 @@ type: Task
 ## 验收标准
 
 - [x] AC1: 在 `openspec-gate-ceremony-trim` 的 `design.md` 给出 `checks/gates/openspec.ts` 逐项「保留（护产品/宪章）vs 裁剪（零产品保护仪式）」清单；裁剪后 `checks/gates/openspec.ts` 与 `tests/checks/gates/openspec-flow.test.ts` 净 LOC 实质下降（目标合计净减 >= 500 LOC），且 9 类核心护产品/宪章检查（`skipSpecsRuntimeErrors`、`conformsToErrors`、`seamProofErrors`、`impactReconciliationErrors`、`mainSpecHealthErrors`、`deltaPollutionErrors`、`removedRequirementErrors`、`designRejectedErrors`、`closeoutLaneEvidenceErrors` 及 `protected` 人工审批）100% 保持咬合。
-- [ ] AC2: 对 `ROUND_TEST_ALLOWLIST` 剩余的 `roundN-*` 文件逐个完成独有断言审计，将有效公开 Seam 断言迁回对应领域主套件后整文件删除并同步缩减 `checks/gates/hygiene.ts` 的 `ROUND_TEST_ALLOWLIST`，使全仓 `roundN-*` 存量从 31 文件降至 <= 12 文件（净减 >= 60%）。
-- [ ] AC3: 对非 `checks/` 的 6 份覆盖率/内部实现凑数套件（如 `defensive-coverage.spec.ts`、`defensive-coverage-client.spec.ts`、`lock-internals.spec.ts` 等共 4,066L）完成行为价值审计，将有效公开 Seam 断言迁回领域主套件后删除纯覆盖率凑数文件（净减 >= 2,000 LOC），且不松动任何基线（`baseline-guard` 绿）。
-- [ ] AC4: 在 `docs/engineering/dev-loop.md` 补入 `T-028` 定期减法对账节奏（每轮大里程碑扫描并退役过时 spec / 门禁 / 脆测），让减法成为常态机制。
-- [ ] AC5: 两个 change 均通过独立 subagent 审查，`pnpm verify:fast`、`pnpm openspec:check`、`pnpm test:spec`、`pnpm test:e2e`（如受影响）、`pnpm test:checks` 与 `pnpm test:mutants` 全绿（零基线松动）。
+- [x] AC2: 对 `ROUND_TEST_ALLOWLIST` 剩余的 `roundN-*` 文件逐个完成独有断言审计，将有效公开 Seam 断言迁回对应领域主套件后整文件删除并同步缩减 `checks/gates/hygiene.ts` 的 `ROUND_TEST_ALLOWLIST`，使全仓 `roundN-*` 存量从 31 文件降至 <= 12 文件（净减 >= 60%）。
+- [x] AC3: 对非 `checks/` 的 6 份覆盖率/内部实现凑数套件（如 `defensive-coverage.spec.ts`、`defensive-coverage-client.spec.ts`、`lock-internals.spec.ts` 等共 4,066L）完成行为价值审计，将有效公开 Seam 断言迁回领域主套件后删除纯覆盖率凑数文件（净减 >= 2,000 LOC），且不松动任何基线（`baseline-guard` 绿）。
+- [x] AC4: 在 `docs/engineering/dev-loop.md` 补入 `T-028` 定期减法对账节奏（每轮大里程碑扫描并退役过时 spec / 门禁 / 脆测），让减法成为常态机制。
+- [x] AC5: 两个 change 均通过独立 subagent 审查，`pnpm verify:fast`、`pnpm openspec:check`、`pnpm test:spec`、`pnpm test:e2e`（如受影响）、`pnpm test:checks` 与 `pnpm test:mutants` 全绿（零基线松动）。
 
 ## Change map
 
