@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
 type: Task
+review: agent
+reviewed: 2026-12-29
+reviewer: subagent:6fc15ef9-1390-4261-8925-27f55f89847e
+review_note: Dual-axis review approved (Spec subagent:6fc15ef9-1390-4261-8925-27f55f89847e, Standards subagent:d297b9f4-7607-4a65-af54-dd1e02e55f89). AC1: packages/bizsim-pack/src/lib/decode.ts (zero deps, zero ReadResult duplication). AC2: packages/bizsim-pack/src/host/workspace.ts, packages/bizsim-pack/src/cockpit/routes.ts, packages/bizsim-pack/src/cockpit/projection.ts + tests/contracts/module-surface.spec.ts + Session.prototype.id getter fix (tests/lib/host/host-workspace.spec.ts) + test:mutants 5/5 killed (M18,M29,M46,M47,M55). AC3: tests/lib/method/decode.spec.ts (RED 7/7 -> GREEN 7/7) + 12 targeted suites 258/258 + defensive-coverage.spec.ts 6/6. AC4: deleted tests/lib/cockpit/round8-cockpit-truth.spec.ts migrated to cockpit.e2e.ts/cockpit-process.spec.ts/cockpit-cases.e2e.ts/cockpit-charts-whatif.spec.ts/cockpit-surface.spec.ts and removed from checks/gates/hygiene.ts ROUND_TEST_ALLOWLIST. AC5: verify --strict-warnings 32/32, test:spec 197/197, test:e2e 77/77, test:checks 125/125, test:client:whole 7/7 (test:page pre-existing React 19 UMD removal in probes/e2e/dom-replay.ts:429, fixed next).
 ---
 
 # Issue: Round 4 Track 2：零依赖边界解码原语与非 Shell 前三大失血热点迁移
 
-> 来源研究：[2026-12-29-what-and-eval-round4-bug-engine-remediation](../research/2026-12-29-what-and-eval-round4-bug-engine-remediation/README.md)
+> 来源研究：[2026-12-29-what-and-eval-round4-bug-engine-remediation](../../research/2026-12-29-what-and-eval-round4-bug-engine-remediation/README.md)
 
 ## 问题与期望结果
 
@@ -62,4 +66,4 @@ git fix-churn 取证已证伪「文件越长 bug 越多」（`600–999 LOC` 桶
 
 ## 落地关联
 
-- change: `zero-dep-boundary-decode-codec` (proposed)
+- change: `zero-dep-boundary-decode-codec` (archived 2026-12-29)

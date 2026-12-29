@@ -70,6 +70,7 @@
 | [2026-12-29-eval-pending-ask-terminal](2026-12-29-eval-pending-ask-terminal/proposal.md) | 2026-12-29 | — | 0 | 0 | 0 | A1 之后 W2 的 11 个残余失败里 **8 个 `wallMs > 180s`**：**7 个停在未回答的 `ask_user_question`**（`h0-frame` / `basis_authorize` / `deck`），1 个停在 `wait_agent`；报告只标了 2 个 … | — |
 | [2026-12-29-public-seam-cli](2026-12-29-public-seam-cli/proposal.md) | 2026-12-29 | artifacts/basis, run/gates | 1 | 2 | 0 | 第一张卡 `round3-unanswered-ask` 之后，W2 残余失败里还剩一组「Lead 的公开 seam 不回答 WHAT」的真实根因：`bsim check` 默认文本输出只打 `FAIL` + errors，不调 `deriveGateHints()`（`scripts/bsim/… | — |
 | [2026-12-29-public-seam-skills](2026-12-29-public-seam-skills/proposal.md) | 2026-12-29 | — | 0 | 0 | 0 | `public-seam-cli` 修了 CLI/gate 回执与 `## Sources` 投影；case 可见的 skill 载体仍有四处不回答 WHAT：`intake/SKILL.md:51` 字面点名 `human/ANSWERS.json`（h0 T1 被引去读答案 → oracle-… | — |
+| [2026-12-29-zero-dep-boundary-decode-codec](2026-12-29-zero-dep-boundary-decode-codec/proposal.md) | 2026-12-29 | — | 0 | 0 | 0 | Git fix-churn forensics falsified the hypothesis that file length drives bug rate (`600–999 LOC` had the lowest rate at `11.61 fix/KLOC`). The real n… | — |
 
 ## Sealed epochs
 
