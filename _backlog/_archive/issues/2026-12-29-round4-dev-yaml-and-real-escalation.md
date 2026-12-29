@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
 type: Task
+review: agent
+reviewed: 2026-12-29
+reviewer: subagent:7fe52544-0377-44ee-9e88-1abdd1a4fde6
+review_note: Dual-axis subagent review APPROVED (Spec 7fe52544 + Standards b953b36d). AC1: package.json+pnpm-lock.yaml+checks/gates/yaml.ts | AC2: checks/gates/pack.ts+tests/checks/gates/pack-gate.test.ts | AC3: checks/gates/openspec.ts+tests/checks/gates/openspec-flow.test.ts | AC4: tools/backlog/defect-class.ts+openspec/methods/bug-fix.md+_backlog/AGENTS.md | AC5: probes/analyze/defect-families.json+checks/gates/hygiene.ts (ROUND_TEST_ALLOWLIST -2) | AC6: independent dual-axis subagent reviews + verify:closeout PASS (checks: 30/30 + 125/125 + docs 161/161) + frontmatter.ts untouched.
 ---
 
 # Issue: Round 4 Track 1：dev 侧 YAML 单一解析器与堵死 defect-class 伪升格漏洞
 
-> 来源研究：[2026-12-29-what-and-eval-round4-bug-engine-remediation](../research/2026-12-29-what-and-eval-round4-bug-engine-remediation/README.md)
+> 来源研究：[2026-12-29-what-and-eval-round4-bug-engine-remediation](../../research/2026-12-29-what-and-eval-round4-bug-engine-remediation/README.md)
 
 ## 问题与期望结果
 
@@ -66,5 +70,5 @@ type: Task
 
 ## 落地关联
 
-- change: `dev-yaml-single-owner` (proposed)
-- change: `defect-class-real-escalation` (proposed)
+- change: `dev-yaml-single-owner` (archived 2026-12-29)
+- change: `defect-class-real-escalation` (archived 2026-12-29)
