@@ -53,7 +53,7 @@ type: Task
 - [ ] AC2: `checks/gates/pack.ts` 删除全部 317 行手写 YAML 行扫描器与缩进正则，改由共享 yaml 解析器按结构读取顶层行、`insert` 行与 config keys，并将非法 YAML / 非数组顶层报为 gate error；在 `tests/checks/gates/` 新增结构化回归测试先红后绿覆盖多行 flow、unicode 转义 config key、anchor/alias、`config.plugins` 非行语义与无效 YAML。
 - [ ] AC3: `checks/gates/openspec.ts` 删除 `stripYamlComment` / `splitYamlFlowArray` / `decodeYamlScalar` 手写扫描器，`parseConformsTo` 改由共享 yaml 解析器驱动（保留反引号剥离与既有错误语义），`tests/checks/gates/openspec-flow.test.ts` 与 `tests/checks/openspec/archive-change.test.ts` 全绿。
 - [ ] AC4: `tools/backlog/defect-class.ts` 允许结构性升格（如 `single-owner` 等）将 `升格资产` 指向真实存在的生产/门禁/工具源码文件（不再强制仅限 `tests/`），并在 `actual >= 3` 时拒绝 `input-space-matrix`（封顶第 2 轮）；`openspec/methods/bug-fix.md` 与 `_backlog/AGENTS.md` 同步写入第 3 轮封顶规则与实测失败准入门（停办无实测支撑的静态猎虫波次）。
-- [ ] AC5: 更新 `probes/analyze/defect-families.json` 的 `handwritten-yaml-rewrite` owner/asset（不改 `roundDates`）；将 `tests/checks/gates/round8-pack-gate-truth.test.ts` 与 `tests/checks/analyze/round8-defect-class-truth.test.ts` 的独有断言迁入所属主测试文件后整文件删除，并从 `checks/gates/hygiene.ts` 的 `ROUND_TEST_ALLOWLIST` 移除（净减 2 个允许项）。
+- [ ] AC5: 更新 `probes/analyze/defect-families.json` 的 `handwritten-yaml-rewrite` owner/asset（不改 `roundDates`）；将原 round8-pack-gate-truth.test.ts（迁入 `tests/checks/gates/pack-gate.test.ts` 与 `tests/checks/gates/zero-approval.test.ts`）与 `tests/checks/analyze/round8-defect-class-truth.test.ts` 的独有断言迁入所属主测试文件后整文件删除，并从 `checks/gates/hygiene.ts` 的 `ROUND_TEST_ALLOWLIST` 移除（净减 2 个允许项）。
 - [ ] AC6: 两个 change 均通过独立 subagent 审查（触及 `checks/gates/` 与 `tools/`），`pnpm verify:fast`、`pnpm openspec:check`、`pnpm test:checks` 全绿，且 `tools/backlog/frontmatter.ts` 未被破坏。
 
 ## Change map
@@ -63,3 +63,7 @@ type: Task
 - why_this_many: 两个独立机制且可分别原子验证与归档：1) dev 侧双影子 YAML 解析器统一收口；2) 缺陷类伪升格规则修复与实测准入门
 - not_split_because: pack.ts 与 openspec.ts 共享同一份 dev yaml 解析封装与依赖升级必须同变更落地；defect-class.ts 代码、方法文档与测试迁移必须同变更对齐
 - landing_order: 1) dev-yaml-single-owner → 2) defect-class-real-escalation（严格串行，先归档 1 再开 2）
+
+## 落地关联
+
+- change: `dev-yaml-single-owner` (proposed)

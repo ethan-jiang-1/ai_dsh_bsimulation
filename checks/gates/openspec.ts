@@ -46,6 +46,7 @@ import {
 } from '../../tools/openspec/archive-ledger.ts'
 import { parseFrontmatter } from '../../tools/backlog/frontmatter.ts'
 import { checkResearchShape } from './research.ts'
+import { parseYamlObject } from './yaml.ts'
 import {
   computeCloseoutDigests,
   isCacheBypassed,
@@ -762,100 +763,12 @@ export function isShippedPackPath(rawPath: string, root: string = repoRoot()): b
   return false
 }
 
-function stripYamlComment(text: string | null | undefined): string {
-  const src = text ?? ''
-  let quote: string | null = null
-  for (let i = 0; i < src.length; i += 1) {
-    const ch = src[i]
-    if (quote === '"') {
-      if (ch === '\\') { i += 1; continue }
-      if (ch === '"') quote = null
-      continue
-    }
-    if (quote === "'") {
-      if (ch === "'" && src[i + 1] === "'") { i += 1; continue }
-      if (ch === "'") quote = null
-      continue
-    }
-    if (ch === '"' || ch === "'") {
-      quote = ch
-      continue
-    }
-    if (ch === '#' && (i === 0 || /\s/.test(src[i - 1] ?? ''))) {
-      return src.slice(0, i).trimEnd()
-    }
-  }
-  return src.trimEnd()
-}
-
-function splitYamlFlowArray(inner: string): { ok: true; items: string[] } | { ok: false; error: string } {
-  const items: string[] = []
-  let current = ''
-  let quote: string | null = null
-  for (let i = 0; i < inner.length; i += 1) {
-    const ch = inner[i] ?? ''
-    if (quote === '"') {
-      current += ch
-      if (ch === '\\' && i + 1 < inner.length) {
-        current += inner[i + 1] ?? ''
-        i += 1
-      } else if (ch === '"') {
-        quote = null
-      }
-      continue
-    }
-    if (quote === "'") {
-      current += ch
-      if (ch === "'" && inner[i + 1] === "'") {
-        current += "'"
-        i += 1
-      } else if (ch === "'") {
-        quote = null
-      }
-      continue
-    }
-    if (ch === '"' || ch === "'") {
-      quote = ch
-      current += ch
-      continue
-    }
-    if (ch === ',') {
-      items.push(current.trim())
-      current = ''
-      continue
-    }
-    current += ch
-  }
-  if (quote !== null) return { ok: false, error: `unclosed quote in x-conforms-to array: [${inner}]` }
-  if (current.trim() !== '' || items.length > 0) items.push(current.trim())
-  return { ok: true, items }
-}
-
-function decodeYamlScalar(raw: string | null | undefined): { ok: true; value: string } | { ok: false; error: string } {
-  const trimmed = (raw ?? '').trim()
-  if (!trimmed) return { ok: true, value: '' }
-  if (trimmed.startsWith('"')) {
-    if (trimmed.length < 2 || !trimmed.endsWith('"')) {
-      return { ok: false, error: `malformed double-quoted x-conforms-to value: ${trimmed}` }
-    }
-    try {
-      const parsed: unknown = JSON.parse(trimmed)
-      if (typeof parsed !== 'string') return { ok: false, error: `malformed double-quoted x-conforms-to value: ${trimmed}` }
-      return { ok: true, value: parsed.trim() }
-    } catch {
-      return { ok: false, error: `invalid escape in double-quoted x-conforms-to value: ${trimmed}` }
-    }
-  }
-  if (trimmed.startsWith("'")) {
-    if (trimmed.length < 2 || !trimmed.endsWith("'")) {
-      return { ok: false, error: `malformed single-quoted x-conforms-to value: ${trimmed}` }
-    }
-    return { ok: true, value: trimmed.slice(1, -1).replaceAll("''", "'").trim() }
-  }
+function stripWrappingBackticks(raw: string): string {
+  const trimmed = raw.trim()
   if (trimmed.startsWith('`') && trimmed.endsWith('`') && trimmed.length >= 2) {
-    return { ok: true, value: trimmed.slice(1, -1).trim() }
+    return trimmed.slice(1, -1).trim()
   }
-  return { ok: true, value: trimmed }
+  return trimmed
 }
 
 export function parseConformsTo(metadataText: string | null | undefined): {
@@ -863,57 +776,48 @@ export function parseConformsTo(metadataText: string | null | undefined): {
   targets: string[]
   parseErrors: string[]
 } {
-  const lines = (metadataText ?? '').split('\n')
-  const start = lines.findIndex(line => /^x-conforms-to\s*:/.test(line))
-  if (start < 0) return { declared: false, targets: [], parseErrors: [] }
+  const text = metadataText ?? ''
+  const parsed = parseYamlObject(text)
+  if (!parsed.ok) {
+    if (!/^x-conforms-to\s*:/m.test(text)) {
+      return { declared: false, targets: [], parseErrors: [] }
+    }
+    return {
+      declared: true,
+      targets: [],
+      parseErrors: parsed.errors.map(error => `invalid YAML in x-conforms-to: ${error}`),
+    }
+  }
+  if (!Object.hasOwn(parsed.value, 'x-conforms-to')) {
+    return { declared: false, targets: [], parseErrors: [] }
+  }
 
+  const rawValue = parsed.value['x-conforms-to']
   const parseErrors: string[] = []
-  const rawRest = stripYamlComment((lines[start] ?? '').replace(/^x-conforms-to\s*:/, '')).trim()
-  const rawTokens: string[] = []
-  if (rawRest) {
-    if (rawRest.startsWith('[')) {
-      if (!rawRest.endsWith(']')) {
-        parseErrors.push(`unclosed inline x-conforms-to array in .openspec.yaml: ${rawRest}`)
-      } else {
-        const inner = rawRest.slice(1, -1).trim()
-        if (inner) {
-          const split = splitYamlFlowArray(inner)
-          if (!split.ok) parseErrors.push(split.error)
-          else rawTokens.push(...split.items)
-        }
+  const rawItems: string[] = []
+  if (rawValue === null || rawValue === undefined || rawValue === '') {
+    parseErrors.push('x-conforms-to is empty; name `<capability>::<existing-requirement>`')
+  } else if (typeof rawValue === 'string') {
+    rawItems.push(rawValue)
+  } else if (Array.isArray(rawValue)) {
+    if (rawValue.length === 0) {
+      parseErrors.push('x-conforms-to is empty; name `<capability>::<existing-requirement>`')
+    }
+    for (const entry of rawValue) {
+      if (typeof entry !== 'string') {
+        parseErrors.push('x-conforms-to entries must be strings')
+        continue
       }
-    } else {
-      rawTokens.push(rawRest)
+      rawItems.push(entry)
     }
   } else {
-    for (let i = start + 1; i < lines.length; i += 1) {
-      const line = lines[i] ?? ''
-      if (/^\s*(?:#.*)?$/.test(line)) continue
-      if (/^\S/.test(line)) break
-      const item = /^\s+-\s+(.+?)\s*$/.exec(line)
-      if (!item?.[1]) {
-        return {
-          declared: true,
-          targets: [],
-          parseErrors: [`malformed x-conforms-to list line in .openspec.yaml: "${line.trim()}"`],
-        }
-      }
-      rawTokens.push(stripYamlComment(item[1]).trim())
-    }
+    parseErrors.push('x-conforms-to must be a string or a list of strings')
   }
 
   const targets: string[] = []
   const seen = new Set<string>()
-  if (rawTokens.length === 0 && parseErrors.length === 0) {
-    parseErrors.push('x-conforms-to is empty; name `<capability>::<existing-requirement>`')
-  }
-  for (const token of rawTokens) {
-    const decoded = decodeYamlScalar(token)
-    if (!decoded.ok) {
-      parseErrors.push(decoded.error)
-      continue
-    }
-    const item = decoded.value
+  for (const raw of rawItems) {
+    const item = stripWrappingBackticks(raw)
     if (!item || CONFORMS_PLACEHOLDER.test(item)) {
       parseErrors.push(`x-conforms-to contains an empty or placeholder target: "${item}"`)
       continue

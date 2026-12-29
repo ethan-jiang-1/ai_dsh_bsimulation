@@ -1717,8 +1717,15 @@ test('x-conforms-to validates targets (flat and nested), permits shipped pack bu
     parseErrors: [],
   })
 
-  assert.match(parseConformsTo('skip_specs: true\nx-conforms-to: "run-protocol::Unclosed\n').parseErrors.join('; '), /malformed double-quoted/)
-  assert.match(parseConformsTo('skip_specs: true\nx-conforms-to: ["run-protocol::Unclosed]\n').parseErrors.join('; '), /unclosed quote/)
+  const multilineFlow = parseConformsTo('skip_specs: true\nx-conforms-to: [\n  "run-protocol::Fix \\u00231",\n  "cockpit/ui::It\'s #1"\n]\n')
+  assert.deepEqual(multilineFlow, {
+    declared: true,
+    targets: ['run-protocol::Fix #1', "cockpit/ui::It's #1"],
+    parseErrors: [],
+  })
+
+  assert.match(parseConformsTo('skip_specs: true\nx-conforms-to: "run-protocol::Unclosed\n').parseErrors.join('; '), /invalid YAML|Missing closing|quote/i)
+  assert.match(parseConformsTo('skip_specs: true\nx-conforms-to: ["run-protocol::Unclosed]\n').parseErrors.join('; '), /invalid YAML|Missing closing|quote|flow/i)
 
   // Applied x-conforms-to change without deterministic test evidence fails.
   const noTestTasks = appliedTasks

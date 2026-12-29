@@ -1,7 +1,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import path from 'node:path'
 import vm from 'node:vm'
 import { createRequire } from 'node:module'
 import * as cordisMod from '@deepseek-ai/cordis'
@@ -22,22 +21,11 @@ interface ReactBundle {
 }
 
 function resolveReactBundle(): ReactBundle {
-  const pnpmDirs = [at('node_modules/.pnpm'), at('vendor/dsh/node_modules/.pnpm')]
-  const find = (prefix: string): string => {
-    for (const dir of pnpmDirs) {
-      if (!fs.existsSync(dir)) continue
-      const entry = fs.readdirSync(dir).find(name => name.startsWith(prefix))
-      if (entry) return path.join(dir, entry, 'node_modules', prefix.replace(/@.*$/, ''))
-    }
-    throw new Error(`package ${prefix} not found in workspace pnpm store`)
-  }
-  const reactDir = find('react@18.')
-  const reactDomDir = find('react-dom@18.')
   return {
-    react: req(reactDir),
-    reactJsx: req(path.join(reactDir, 'jsx-runtime')),
-    reactDom: req(reactDomDir),
-    reactDomClient: req(path.join(reactDomDir, 'client')),
+    react: req('react'),
+    reactJsx: req('react/jsx-runtime'),
+    reactDom: req('react-dom'),
+    reactDomClient: req('react-dom/client'),
   }
 }
 

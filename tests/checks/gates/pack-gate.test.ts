@@ -4,11 +4,10 @@ import path from 'node:path'
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { checkPack } from '../../../checks/gates/pack.ts'
-import { checkZeroApproval } from '../../../checks/gates/zero-approval.ts'
 import { ROOT } from '../../helpers/paths.ts'
 
 function makeFixture(): string {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-r8-pack-'))
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-pack-gate-'))
   fs.cpSync(path.join(ROOT, 'packages/bizsim-pack'), path.join(tmp, 'packages/bizsim-pack'), {
     recursive: true,
     filter: src => !src.includes('node_modules'),
@@ -72,21 +71,6 @@ test('accepts a top-level tool-subagent override that preserves the base config 
   assert.equal(res.errors.some(error => error.includes('tool-subagent')), false, res.errors.join('; '))
 })
 
-test('rejects a quoted approval: never key in a shipped carrier', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-r8-approval-'))
-  try {
-    fs.mkdirSync(path.join(root, 'packages/bizsim-pack/presets'), { recursive: true })
-    for (const shape of ['"approval": never\n', "'approval': never\n", '{"approval":"never"}\n']) {
-      fs.writeFileSync(path.join(root, 'packages/bizsim-pack/presets/x.yml'), shape)
-      assert.equal(checkZeroApproval(root).ok, false, `${shape.trim()} must be rejected`)
-    }
-    fs.writeFileSync(path.join(root, 'packages/bizsim-pack/presets/x.yml'), 'approval: never\n')
-    assert.equal(checkZeroApproval(root).ok, false, 'the unquoted control must stay rejected')
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true })
-  }
-})
-
 test('accepts a valid system-prompt override after a block scalar', () => {
   const res = withPatch(
     '- id: system-prompt\n  description: >-\n    docs say:\n    config:\n      bogus: 1\n  config:\n    personaPrefix: hi',
@@ -130,6 +114,66 @@ test('accepts an order-independent block scalar header (|2-) before config and a
   )
   assert.equal(zeroIndentList.ok, false)
   assert.match(zeroIndentList.errors.join('; '), /preset-standard.*order/)
+})
+
+test('accepts a multi-line flow mapping config preserving upstream keys', () => {
+  const res = withPatch(
+    "- id: session-query-sqlite\n  config: {\n    path: ':memory:',\n    openAt: never\n  }",
+  )
+  assert.equal(res.errors.some(error => error.includes('session-query-sqlite')), false, res.errors.join('; '))
+})
+
+test('rejects a unicode-escaped config key that drops upstream keys', () => {
+  const res = withPatch('- id: session-query-sqlite\n  "conf\\u0069g":\n    path: \':memory:\'')
+  assert.equal(res.ok, false)
+  assert.match(res.errors.join('; '), /session-query-sqlite.*openAt/)
+})
+
+test('resolves YAML anchors and aliases when checking preserved config keys', () => {
+  const res = withPatch(
+    "- id: session-query-sqlite\n  config: &cfg\n    path: ':memory:'\n    openAt: never\n"
+    + '- id: typert-loader\n  config:\n    packages: []\n'
+    + '- id: session-query-sqlite\n  config: *cfg',
+  )
+  assert.equal(res.errors.some(error => error.includes('session-query-sqlite')), false, res.errors.join('; '))
+})
+
+test('treats config.plugins entries as data rather than loader rows and keeps insert rows declared', () => {
+  const tmp = makeFixture()
+  try {
+    const vendorPatch = path.join(tmp, 'vendor/dsh/packages/bundle/base/cordis.patch.yml')
+    fs.appendFileSync(
+      vendorPatch,
+      '\n- insert:\n    - id: synthetic-inserted-row\n      config:\n        alpha: 1\n        beta: 2\n'
+      + '        plugins:\n          - id: nested-plugin-data-id\n            config:\n              gamma: 3\n',
+    )
+    const patchFile = path.join(tmp, 'packages/bizsim-pack/cordis.patch.yml')
+    fs.appendFileSync(patchFile, '\n- id: nested-plugin-data-id\n  disabled: true\n')
+    const asData = checkPack(tmp)
+    assert.match(asData.errors.join('; '), /replaces row "nested-plugin-data-id"/)
+
+    fs.appendFileSync(patchFile, '\n- id: synthetic-inserted-row\n  config:\n    alpha: 1\n')
+    const insertedClobber = checkPack(tmp)
+    assert.match(insertedClobber.errors.join('; '), /synthetic-inserted-row.*drops upstream key\(s\).*beta/)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('reports malformed YAML and non-array patch roots as gate errors instead of throwing', () => {
+  const malformed = withPatch('- id: [unclosed')
+  assert.equal(malformed.ok, false)
+  assert.match(malformed.errors.join('; '), /invalid YAML|cordis\.patch\.yml/i)
+
+  const tmp = makeFixture()
+  try {
+    fs.writeFileSync(path.join(tmp, 'packages/bizsim-pack/cordis.patch.yml'), 'id: not-an-array\n')
+    const nonArray = checkPack(tmp)
+    assert.equal(nonArray.ok, false)
+    assert.match(nonArray.errors.join('; '), /top-level YAML array/i)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
 })
 
 test('checkPack enforces bundled specimen RUN_SCHEMA_VERSION parity and gate validity (Pass -> Fail -> Pass)', () => {

@@ -48,7 +48,6 @@ const ROUND_TEST_ALLOWLIST = new Set([
   'tests/checks/analyze/round8-defect-class-truth.test.ts',
   'tests/checks/dev/round8-closeout-proof-truth.test.ts',
   'tests/checks/eval/round8-eval-report-truth.test.ts',
-  'tests/checks/gates/round8-pack-gate-truth.test.ts',
   'tests/checks/gates/round8-rule-enforcement.test.ts',
   'tests/cli/round7-cli-truth.e2e.ts',
   'tests/hitl/round1-host-guard-boundary.spec.ts',

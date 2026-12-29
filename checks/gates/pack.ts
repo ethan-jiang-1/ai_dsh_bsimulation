@@ -3,6 +3,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { collectVendorExperimentalPackages, errorMessage, errorStderrOrMessage, exists, rangeIncludesVersion, spawnCommandAsync, toRootPackageName } from './lib.ts'
+import { parseHostYamlArray } from './yaml.ts'
 import { readPlatformModules } from '../../tools/build/client.ts'
 import { verifyPackFreshness } from '../../tools/build/pack.ts'
 import { resolveBundledSpecimen } from '../../packages/bizsim-pack/src/cockpit/specimen.ts'
@@ -58,68 +59,70 @@ function readJsonObject(
 
 const DEP_SECTIONS = ['dependencies', 'optionalDependencies', 'devDependencies', 'peerDependencies'] as const
 const RETIRED_AGENT_TEAM_RE = /^@deepseek-ai\/dsh-experimental-.*agent-team/
-const BLOCK_SCALAR_HEADER_RE = /:\s*[|>](?:[+-]\d*|\d+[+-]?)?\s*(?:#.*)?$/
-const PATCH_NAME_RE = /(?:^|[\s,{])['"]?name['"]?\s*:\s*['"]?(@deepseek-ai\/[a-z0-9._-]+(?:\/[a-z0-9._-]+)*)['"]?/g
+const HOST_PKG_NAME_RE = /^@deepseek-ai\/[a-z0-9._-]+(?:\/[a-z0-9._-]+)*$/
 /** The vendor bundles a `--from-default-profile web` profile composes. */
 const VENDOR_WEB_BUNDLES = ['base', 'web-app'] as const
-/** Any `- id:` row line, nested under `insert:` (declares a row) or at indent 0 (replaces one). */
-const ROW_ID_RE = /^\s*-\s+id:\s*['"]?([A-Za-z0-9_.@/-]+)['"]?\s*(?:#.*)?$/
-/** A replacement row: indent 0 only. A nested `- id:` under `insert:` declares a new row instead. */
-const TOP_LEVEL_ROW_ID_RE = /^-\s+id:\s*['"]?([A-Za-z0-9_.@/-]+)['"]?\s*(?:#.*)?$/
 
-function stripUnquotedComment(line: string): string {
-  let quote: '"' | "'" | null = null
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i]
-    if (quote) {
-      if (ch === quote && line[i - 1] !== '\\') quote = null
-      continue
-    }
-    if (ch === '"' || ch === "'") {
-      quote = ch
-    } else if (ch === '#' && (i === 0 || /\s/.test(line[i - 1] ?? ''))) {
-      return line.slice(0, i)
-    }
-  }
-  return line
+interface PatchRow {
+  readonly id: string
+  readonly topLevel: boolean
+  /** `null` when the row carries no `config` field (so it leaves prior config intact). */
+  readonly configKeys: readonly string[] | null
 }
 
-function collectPatchHostPackages(patchText: string): string[] {
-  const found: string[] = []
-  let blockScalarIndent: number | null = null
-  for (const rawLine of patchText.split('\n')) {
-    const trimmed = rawLine.trim()
-    const indent = rawLine.length - rawLine.trimStart().length
-    if (blockScalarIndent !== null) {
-      if (trimmed === '' || indent > blockScalarIndent) continue
-      blockScalarIndent = null
-    }
-    if (trimmed === '' || trimmed.startsWith('#')) continue
-    if (BLOCK_SCALAR_HEADER_RE.test(rawLine)) {
-      blockScalarIndent = indent
-      continue
-    }
-    const clean = stripUnquotedComment(rawLine)
-    for (const match of clean.matchAll(PATCH_NAME_RE)) {
-      if (match[1]) found.push(toRootPackageName(match[1]))
+/**
+ * Every loader row a parsed patch declares or replaces. A row is a plain object
+ * with a non-empty string `id` inside either the root array or an `insert:` list.
+ * Entries under `config` (such as `config.plugins`) are configuration data, not rows.
+ */
+function collectPatchRows(value: readonly unknown[]): PatchRow[] {
+  const rows: PatchRow[] = []
+  const visitList = (items: readonly unknown[], topLevel: boolean): void => {
+    for (const item of items) {
+      if (!isPlainObject(item)) continue
+      if (typeof item.id === 'string' && item.id !== '') {
+        let configKeys: readonly string[] | null = null
+        if (Object.hasOwn(item, 'config')) {
+          configKeys = isPlainObject(item.config) ? Object.keys(item.config) : []
+        }
+        rows.push({ id: item.id, topLevel, configKeys })
+      }
+      if (Object.hasOwn(item, 'insert') && Array.isArray(item.insert)) {
+        visitList(item.insert, false)
+      }
     }
   }
+  visitList(value, true)
+  return rows
+}
+
+/** Host packages mounted via string `name` properties anywhere in a parsed patch. */
+function collectPatchHostPackages(patchValue: readonly unknown[]): string[] {
+  const found: string[] = []
+  const visitValue = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) visitValue(item)
+      return
+    }
+    if (!isPlainObject(value)) return
+    if (typeof value.name === 'string' && HOST_PKG_NAME_RE.test(value.name)) {
+      found.push(toRootPackageName(value.name))
+    }
+    for (const child of Object.values(value)) visitValue(child)
+  }
+  visitValue(patchValue)
   return found
 }
 
 /**
- * Row ids a patch declares or replaces.
- * @param patchText - one bundle patch as text
- * @param topLevelOnly - `true` keeps only indent-0 rows, which replace an existing row
+ * Row ids a parsed patch declares or replaces.
+ * @param patchValue - parsed root YAML sequence
+ * @param topLevelOnly - `true` keeps only root-array rows, which replace an existing row
  */
-function collectRowIds(patchText: string, topLevelOnly: boolean): string[] {
-  const pattern = topLevelOnly ? TOP_LEVEL_ROW_ID_RE : ROW_ID_RE
-  const ids: string[] = []
-  for (const rawLine of patchText.split('\n')) {
-    const match = pattern.exec(rawLine)
-    if (match?.[1]) ids.push(match[1])
-  }
-  return ids
+function collectRowIds(patchValue: readonly unknown[], topLevelOnly: boolean): string[] {
+  return collectPatchRows(patchValue)
+    .filter(row => !topLevelOnly || row.topLevel)
+    .map(row => row.id)
 }
 
 /**
@@ -156,262 +159,84 @@ function vendorBundlePatchFiles(root: string, bundle: string): string[] | null {
 }
 
 /**
- * Row ids the pinned vendor web profile declares, or `null` when neither bundle
- * has a patch — a partial fixture tree, or a submodule the `vendor` gate
- * already reports. A null return skips the check rather than failing a tree that
- * never claimed a host profile.
- * @param root - repository root
+ * Top-level `config:` mapping keys per row `id`, last row carrying `config` wins.
+ * A row without `config` leaves the previous row's keys untouched; a carried
+ * non-object `config` (including list/null) records an empty key set (real clobber).
  */
-function vendorWebRowIds(root: string): Set<string> | null {
-  const ids = new Set<string>()
-  let found = false
-  for (const bundle of VENDOR_WEB_BUNDLES) {
-    const files = vendorBundlePatchFiles(root, bundle)
-    if (files === null) continue
-    found = true
-    for (const file of files) {
-      for (const id of collectRowIds(fs.readFileSync(file, 'utf8'), false)) ids.add(id)
-    }
-  }
-  return found ? ids : null
-}
-
-/**
- * Extract top-level `config:` mapping keys per row `id` from a YAML patch.
- * Used to detect `- id:` wholesale `config` replacement clobbering upstream keys.
- */
-function splitFlowEntries(raw: string): string[] {
-  const parts: string[] = []
-  let depth = 0
-  let quote = ''
-  let current = ''
-  for (let index = 0; index < raw.length; index += 1) {
-    const char = raw[index] ?? ''
-    if (quote) {
-      current += char
-      if (char === quote && raw[index - 1] !== '\\') quote = ''
-      continue
-    }
-    if (char === '"' || char === "'") {
-      quote = char
-      current += char
-      continue
-    }
-    if (char === '{' || char === '[') depth += 1
-    else if (char === '}' || char === ']') depth -= 1
-    if (char === ',' && depth === 0) {
-      parts.push(current)
-      current = ''
-      continue
-    }
-    current += char
-  }
-  if (current.trim()) parts.push(current)
-  return parts
-}
-
-function flowEntryKey(entry: string): { key: string; value: string } | null {
-  let quote = ''
-  let depth = 0
-  for (let index = 0; index < entry.length; index += 1) {
-    const char = entry[index] ?? ''
-    if (quote) {
-      if (char === quote && entry[index - 1] !== '\\') quote = ''
-      continue
-    }
-    if (char === '"' || char === "'") {
-      quote = char
-      continue
-    }
-    if (char === '{' || char === '[') depth += 1
-    else if (char === '}' || char === ']') depth -= 1
-    if (char === ':' && depth === 0) {
-      const key = entry.slice(0, index).trim().replace(/^['"]|['"]$/g, '')
-      if (!/^[A-Za-z0-9_.-]+$/.test(key)) return null
-      return { key, value: entry.slice(index + 1).trim() }
-    }
-  }
-  return null
-}
-
-/** Keys of a flow-style mapping body (`{ a: 1, b: { c: 2 } }` → a, b). */
-function flowMapKeys(body: string): string[] {
-  const keys: string[] = []
-  for (const entry of splitFlowEntries(body)) {
-    const parsed = flowEntryKey(entry)
-    if (parsed) keys.push(parsed.key)
-  }
-  return keys
-}
-
-const blockScalarHead = (line: string): boolean =>
-  BLOCK_SCALAR_HEADER_RE.test(line) || /^-\s*[|>](?:[+-]\d*|\d+[+-]?)?\s*(?:#.*)?$/.test(line)
-
-/**
- * A `- id:` entry is a row only when its list parent is a top-level `- insert:`
- * group or it is top-level itself; a `- id:` inside a `config.plugins` list is
- * data, not a row. The nearest lower-indent line tells the two apart: a list
- * continuation follows a `- ` item, a nested value follows a mapping key.
- */
-function isRowLevelEntry(lines: readonly string[], index: number, indent: number): boolean {
-  for (let k = index - 1; k >= 0; k -= 1) {
-    const line = lines[k] ?? ''
-    const trimmed = line.trim()
-    if (trimmed === '' || trimmed.startsWith('#')) continue
-    if (line.length - line.trimStart().length < indent) return /^\s*-\s/.test(line)
-  }
-  return true
-}
-
-function collectRowConfigKeys(patchText: string, topLevelOnly: boolean): Map<string, Set<string>> {
+function collectRowConfigKeys(patchValue: readonly unknown[], topLevelOnly: boolean): Map<string, Set<string>> {
   const result = new Map<string, Set<string>>()
-  const lines = patchText.split(/\r?\n/)
-  const rowPattern = topLevelOnly ? TOP_LEVEL_ROW_ID_RE : ROW_ID_RE
-  for (let i = 0; i < lines.length; i += 1) {
-    const rawLine = lines[i] ?? ''
-    const match = rowPattern.exec(rawLine)
-    if (!match?.[1]) {
-      // Flow-style row: `- { id: session-query-sqlite, config: { path: ':memory:' } }`
-      if (topLevelOnly ? !/^-\s*\{/.test(rawLine) : !/^\s*-\s*\{/.test(rawLine)) continue
-      const flowIndent = rawLine.length - rawLine.trimStart().length
-      if (!topLevelOnly && !isRowLevelEntry(lines, i, flowIndent)) continue
-      const inner = rawLine.trim().replace(/^-\s*\{/, '').replace(/\}\s*(?:#.*)?$/, '')
-      let flowId = ''
-      let flowHasConfig = false
-      const flowKeys = new Set<string>()
-      for (const entry of splitFlowEntries(inner)) {
-        const parsed = flowEntryKey(entry)
-        if (!parsed) continue
-        if (parsed.key === 'id') flowId = parsed.value.trim().replace(/^['"]|['"]$/g, '')
-        if (parsed.key === 'config') {
-          flowHasConfig = true
-        }
-        if (parsed.key === 'config' && parsed.value.startsWith('{') && parsed.value.endsWith('}')) {
-          for (const key of flowMapKeys(parsed.value.slice(1, -1))) flowKeys.add(key)
-        }
-      }
-      if (flowId && flowHasConfig) result.set(flowId, flowKeys)
-      continue
+  for (const row of collectPatchRows(patchValue)) {
+    if (topLevelOnly && !row.topLevel) continue
+    if (row.configKeys !== null) {
+      result.set(row.id, new Set(row.configKeys))
     }
-    const id = match[1]
-    const rowIndent = rawLine.length - rawLine.trimStart().length
-    if (!topLevelOnly && !isRowLevelEntry(lines, i, rowIndent)) continue
-    let configIndent: number | null = null
-    let keyIndent: number | null = null
-    let scalarIndent: number | null = null
-    let sawConfig = false
-    const keys = new Set<string>()
-    for (let j = i + 1; j < lines.length; j += 1) {
-      const line = lines[j] ?? ''
-      const trimmed = line.trim()
-      if (trimmed === '' || trimmed.startsWith('#')) continue
-      const indent = line.length - line.trimStart().length
-      if (indent <= rowIndent) break
-      if (scalarIndent !== null) {
-        if (indent > scalarIndent) continue
-        scalarIndent = null
-      }
-      if (configIndent === null) {
-        if (blockScalarHead(trimmed)) {
-          scalarIndent = indent
-          continue
-        }
-        const cfg = /^(['"]?)config\1\s*:\s*(.*)$/.exec(trimmed)
-        if (!cfg) continue
-        sawConfig = true
-        const rest = (cfg[2] ?? '').replace(/\s+#.*$/, '').trim()
-        if (rest === '') {
-          configIndent = indent
-          continue
-        }
-        if (rest.startsWith('{')) {
-          const end = rest.lastIndexOf('}')
-          for (const key of flowMapKeys(rest.slice(1, end >= 0 ? end : undefined))) keys.add(key)
-          break
-        }
-        continue
-      }
-      if (indent <= configIndent) break
-      if (trimmed.startsWith('-')) {
-        if (keyIndent === null) {
-          // the config value itself is a list, not a mapping
-          keys.clear()
-          break
-        }
-        // A list-valued field inside a mapping config (e.g. preset-standard
-        // plugins); its entries may be indented at key level (zero-indent list).
-        continue
-      }
-      if (keyIndent === null) keyIndent = indent
-      if (indent === keyIndent) {
-        const km = /^['"]?([A-Za-z0-9_.-]+)['"]?\s*:/.exec(trimmed)
-        if (km?.[1]) keys.add(km[1])
-      }
-      if (blockScalarHead(trimmed)) scalarIndent = indent
-    }
-    // Rows apply in order: the last row that carries a `config` wins. A row
-    // without a `config` field leaves the previous row's config untouched (the
-    // host only replaces config when the patch actually carries it). A carried
-    // empty config still replaces, so an empty key set is a real clobber.
-    if (sawConfig) result.set(id, keys)
   }
   return result
 }
 
-function vendorWebRowConfigKeys(root: string): Map<string, Set<string>> {
-  const merged = new Map<string, Set<string>>()
+function loadVendorWebPatches(
+  root: string,
+  errors: string[],
+): { rows: Set<string>; configs: Map<string, Set<string>> } | null {
+  const rows = new Set<string>()
+  const configs = new Map<string, Set<string>>()
+  let foundFile = false
+  let parsedAny = false
   for (const bundle of VENDOR_WEB_BUNDLES) {
     const files = vendorBundlePatchFiles(root, bundle)
     if (files === null) continue
     for (const file of files) {
-      const text = fs.readFileSync(file, 'utf8')
-      for (const [id, keys] of collectRowConfigKeys(text, false)) {
-        const set = merged.get(id) ?? new Set<string>()
-        for (const k of keys) set.add(k)
-        merged.set(id, set)
+      foundFile = true
+      const label = path.relative(root, file).replaceAll('\\', '/')
+      const parsed = parseHostYamlArray(fs.readFileSync(file, 'utf8'), label)
+      if (!parsed.ok) {
+        errors.push(`vendor bundle patch ${label}: invalid YAML (${parsed.errors.join('; ')})`)
+        continue
+      }
+      parsedAny = true
+      for (const id of collectRowIds(parsed.value, false)) rows.add(id)
+      for (const [id, keys] of collectRowConfigKeys(parsed.value, false)) {
+        const set = configs.get(id) ?? new Set<string>()
+        for (const key of keys) set.add(key)
+        configs.set(id, set)
       }
     }
   }
-  return merged
+  if (!foundFile) return null
+  return parsedAny ? { rows, configs } : null
 }
 
 /**
  * Reject a `- id:` row a pack patch replaces when the pinned host no longer
  * declares it, or when a `- id:` `config:` block would wholesale-clobber an
  * upstream `config:` key (`vendor/dsh` replaces `config` wholesale, never deep-merges).
- * @param packDir - the pack directory
- * @param bundlePatches - `dsh.bundle.patch` entries, relative to the pack
+ * @param parsedPatches - already-parsed pack bundle patches
  * @param root - repository root
  * @param errors - collector for gate errors
  */
 function checkPatchRowIds(
-  packDir: string,
-  bundlePatches: readonly string[],
+  parsedPatches: readonly { rel: string; value: readonly unknown[] }[],
   root: string,
   errors: string[],
 ): void {
-  const vendorRows = vendorWebRowIds(root)
-  if (!vendorRows) {
+  const vendor = loadVendorWebPatches(root, errors)
+  if (!vendor) {
     if (isDirectory(path.join(root, 'vendor/dsh/packages/bundle'))) {
       errors.push('vendor/dsh/packages/bundle exists but no web bundle patch files could be parsed (refusing fail-open skip)')
     }
     return
   }
-  const vendorConfigs = vendorWebRowConfigKeys(root)
-  for (const rel of bundlePatches) {
-    const patchPath = path.join(packDir, rel)
-    if (!isRegularFile(patchPath)) continue
-    const text = fs.readFileSync(patchPath, 'utf8')
-    for (const id of collectRowIds(text, true)) {
-      if (vendorRows.has(id)) continue
+  for (const { rel, value } of parsedPatches) {
+    for (const id of collectRowIds(value, true)) {
+      if (vendor.rows.has(id)) continue
       errors.push(
         `bundle patch ${rel} replaces row "${id}" that the pinned web profile `
         + `(${VENDOR_WEB_BUNDLES.join(' + ')}) does not declare; the row is a silent no-op `
         + '(drop it or re-target it to the row the host now ships)',
       )
     }
-    for (const [id, packKeys] of collectRowConfigKeys(text, true)) {
-      const upstreamKeys = vendorConfigs.get(id)
+    for (const [id, packKeys] of collectRowConfigKeys(value, true)) {
+      const upstreamKeys = vendor.configs.get(id)
       if (!upstreamKeys) continue
       const dropped = [...upstreamKeys].filter(k => !packKeys.has(k)).sort()
       if (dropped.length > 0) {
@@ -479,19 +304,24 @@ function checkPackStatic(root: string): {
     errors.push('dsh.bundle.patch missing or empty')
   }
   const mountedHostPkgs = new Set<string>()
-  const patchRels: string[] = []
+  const parsedPatches: Array<{ rel: string; value: readonly unknown[] }> = []
   for (const rel of Array.isArray(patches) ? patches : []) {
     if (typeof rel !== 'string' || rel.trim() === '') {
       errors.push('dsh.bundle.patch entries must be non-empty strings')
       continue
     }
-    patchRels.push(rel)
     const patchPath = path.join(pack, rel)
     if (!isRegularFile(patchPath)) {
       errors.push(`bundle patch missing: ${rel}`)
       continue
     }
-    for (const pkg of collectPatchHostPackages(fs.readFileSync(patchPath, 'utf8'))) {
+    const parsed = parseHostYamlArray(fs.readFileSync(patchPath, 'utf8'), rel)
+    if (!parsed.ok) {
+      errors.push(`bundle patch ${rel}: invalid YAML (${parsed.errors.join('; ')})`)
+      continue
+    }
+    parsedPatches.push({ rel, value: parsed.value })
+    for (const pkg of collectPatchHostPackages(parsed.value)) {
       mountedHostPkgs.add(pkg)
       if (RETIRED_AGENT_TEAM_RE.test(pkg)) {
         errors.push(`bundle patch ${rel} retains retired ${pkg}`)
@@ -502,7 +332,7 @@ function checkPackStatic(root: string): {
     }
   }
 
-  checkPatchRowIds(pack, patchRels, root, errors)
+  checkPatchRowIds(parsedPatches, root, errors)
 
   if (dshField?.compatibility) {
     errors.push('dsh.compatibility is not a host field; declare engines.dsh instead')

@@ -39,3 +39,13 @@ test('zero-approval scan stays green on token-free carriers and refuses an empty
   write(camel, 'packages/bizsim-pack/src/lib/paths.ts', 'export const mode = "bypassPermissions"\n')
   expectError(checkZeroApproval(camel), /bypassPermissions/, 'bypassPermissions token')
 })
+
+test('rejects a quoted approval: never key in a shipped carrier', () => {
+  const root = tempRoot()
+  for (const shape of ['"approval": never\n', "'approval': never\n", '{"approval":"never"}\n']) {
+    write(root, 'packages/bizsim-pack/presets/x.yml', shape)
+    assert.equal(checkZeroApproval(root).ok, false, `${shape.trim()} must be rejected`)
+  }
+  write(root, 'packages/bizsim-pack/presets/x.yml', 'approval: never\n')
+  assert.equal(checkZeroApproval(root).ok, false, 'the unquoted control must stay rejected')
+})
