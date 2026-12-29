@@ -236,15 +236,15 @@ test('client slot contributions withdraw cleanly on host slot collapse and re-re
     const fiber = bench.ctx.plugin(bench.bizsimClient)
     await fiber.await()
     const countAll = (): number => DSH_HOST_SLOT_NAMES.reduce((acc, s) => acc + slotEntries(bench.ctx, s).length, 0)
-    assert.equal(countAll(), 26)
+    assert.equal(countAll(), 29)
 
     // Host slot tree collapses (e.g. DSH layout/sidebar HMR reload): every BizSim slot must withdraw cleanly.
     bench.collapseRootSlots()
-    assert.equal(countAll(), 0, 'all 26 slot entries must collapse when host slot declarations withdraw')
+    assert.equal(countAll(), 0, 'all 29 slot entries must collapse when host slot declarations withdraw')
 
     // Host slot tree redeclares: every ctx.slots.inject(...) contribution must automatically re-mount.
     bench.redeclareRootSlots()
-    assert.equal(countAll(), 26, 'all 26 slot entries must re-register after host slot redeclaration')
+    assert.equal(countAll(), 29, 'all 29 slot entries must re-register after host slot redeclaration')
 
     await fiber.dispose()
     assert.equal(countAll(), 0)
@@ -266,7 +266,7 @@ test('source client module mounts cleanly into real DSH SlotRegistry and removes
     const fiber = bench.ctx.plugin(sourceClient)
     await fiber.await()
     assert.equal(bench.dom.window.document.head.querySelectorAll('#bizsim-surface').length, 1)
-    assert.equal(slotEntries(bench.ctx, 'tool.call.toolview').length, 7)
+    assert.equal(slotEntries(bench.ctx, 'tool.call.toolview').length, 10)
     await fiber.dispose()
     assert.equal(
       bench.dom.window.document.head.querySelectorAll('style[data-plugin="dsh-bizsim-pack"], #bizsim-surface').length,
@@ -279,7 +279,7 @@ test('source client module mounts cleanly into real DSH SlotRegistry and removes
   }
 })
 
-test('shipped client bundle mounts all 26 entries into real DSH SlotRegistry and cleans up completely on HMR dispose + remount', async () => {
+test('shipped client bundle mounts all 29 entries into real DSH SlotRegistry and cleans up completely on HMR dispose + remount', async () => {
   const bench = await createRealDshClientBench()
   try {
     assert.ok(bench.bizsimClient)
@@ -289,7 +289,7 @@ test('shipped client bundle mounts all 26 entries into real DSH SlotRegistry and
     // Every declared DSH host slot must receive its expected BizSim contribution(s).
     for (const slotName of DSH_HOST_SLOT_NAMES) {
       const count = slotEntries(bench.ctx, slotName).length
-      const expected = slotName === 'tool.call.toolview' ? 7 : (['conversation.input.dock', 'conversation.input.left', 'main'].includes(slotName) ? 2 : 1)
+      const expected = slotName === 'tool.call.toolview' ? 10 : (['conversation.input.dock', 'conversation.input.left', 'main'].includes(slotName) ? 2 : 1)
       assert.equal(count, expected, `slot "${slotName}" expected ${expected} entry(ies), got ${count}`)
     }
     assert.deepEqual([...bench.tabs.keys()], ['dsh-bizsim-pack'])
@@ -318,7 +318,7 @@ test('shipped client bundle mounts all 26 entries into real DSH SlotRegistry and
     const fiber2 = bench.ctx.plugin(bench.bizsimClient)
     await fiber2.await()
     const totalAfterRemount = DSH_HOST_SLOT_NAMES.reduce((acc, s) => acc + slotEntries(bench.ctx, s).length, 0)
-    assert.equal(totalAfterRemount, 26, 'remount must restore exact 26 slot entries')
+    assert.equal(totalAfterRemount, 29, 'remount must restore exact 29 slot entries')
     assert.equal(bench.dom.window.document.head.querySelectorAll('#bizsim-surface').length, 1)
     assert.equal(bench.dom.window.document.head.querySelectorAll('style[data-plugin="dsh-bizsim-pack"]').length, 2)
     assert.deepEqual([...bench.tabs.keys()], ['dsh-bizsim-pack'])

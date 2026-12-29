@@ -46,7 +46,7 @@ interface PwPage {
   emulateMedia: (opts: { colorScheme: 'light' | 'dark' }) => Promise<void>
   waitForTimeout: (ms: number) => Promise<void>
   screenshot: (opts: { path: string; fullPage?: boolean }) => Promise<void>
-  evaluate: <T>(fn: () => T) => Promise<T>
+  evaluate: <T>(fn: (() => T) | string) => Promise<T>
   locator: (selector: string) => PwLocator
   getByRole: (role: string, opts?: { name?: RegExp | string }) => PwLocator
   keyboard: { press: (key: string) => Promise<void> }
@@ -167,133 +167,135 @@ async function dismissPreviewNotice(page: PwPage): Promise<void> {
   }
 }
 
-async function runDomOracle(page: PwPage): Promise<ShotDomOracle> {
-  return page.evaluate(() => {
-    function parseRgba(input: string): [number, number, number, number] | null {
-      const m = input.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/i)
-      if (!m) return null
-      return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])]
-    }
-    function composite(fg: [number, number, number, number], bg: [number, number, number, number]): [number, number, number, number] {
-      const a = fg[3]
-      return [
-        fg[0] * a + bg[0] * (1 - a),
-        fg[1] * a + bg[1] * (1 - a),
-        fg[2] * a + bg[2] * (1 - a),
-        Math.min(1, a + bg[3] * (1 - a)),
-      ]
-    }
-    function luminance(rgb: [number, number, number, number]): number {
-      const toLin = (v: number): number => {
-        const s = v / 255
-        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)
+const DOM_ORACLE_SCRIPT = `(() => {
+  function parseRgba(input) {
+    const m = input.match(/rgba?\\(\\s*([\\d.]+)\\s*,\\s*([\\d.]+)\\s*,\\s*([\\d.]+)(?:\\s*,\\s*([\\d.]+))?\\s*\\)/i)
+    if (!m) return null
+    return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])]
+  }
+  function composite(fg, bg) {
+    const a = fg[3]
+    return [
+      fg[0] * a + bg[0] * (1 - a),
+      fg[1] * a + bg[1] * (1 - a),
+      fg[2] * a + bg[2] * (1 - a),
+      Math.min(1, a + bg[3] * (1 - a)),
+    ]
+  }
+  function toLin(v) {
+    const s = v / 255
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)
+  }
+  function luminance(rgb) {
+    return 0.2126 * toLin(rgb[0]) + 0.7152 * toLin(rgb[1]) + 0.0722 * toLin(rgb[2])
+  }
+  function contrastRatio(c1, c2) {
+    const l1 = luminance(c1)
+    const l2 = luminance(c2)
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+  }
+  function effectiveBg(el) {
+    const layers = []
+    let cur = el
+    while (cur) {
+      const parsed = parseRgba(getComputedStyle(cur).backgroundColor)
+      if (parsed && parsed[3] > 0) {
+        layers.push(parsed)
+        if (parsed[3] >= 0.99) break
       }
-      return 0.2126 * toLin(rgb[0]) + 0.7152 * toLin(rgb[1]) + 0.0722 * toLin(rgb[2])
+      cur = cur.parentElement
     }
-    function contrastRatio(c1: [number, number, number, number], c2: [number, number, number, number]): number {
-      const l1 = luminance(c1)
-      const l2 = luminance(c2)
-      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+    const isDark = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches
+    let acc = isDark ? [15, 17, 21, 1] : [255, 255, 255, 1]
+    for (let i = layers.length - 1; i >= 0; i -= 1) {
+      const layer = layers[i]
+      if (layer) acc = composite(layer, acc)
     }
-    function effectiveBg(el: Element): [number, number, number, number] {
-      const layers: [number, number, number, number][] = []
-      let cur: Element | null = el
-      while (cur) {
-        const parsed = parseRgba(getComputedStyle(cur).backgroundColor)
-        if (parsed && parsed[3] > 0) {
-          layers.push(parsed)
-          if (parsed[3] >= 0.99) break
-        }
-        cur = cur.parentElement
-      }
-      const isDark = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches
-      let acc: [number, number, number, number] = isDark ? [15, 17, 21, 1] : [255, 255, 255, 1]
-      for (let i = layers.length - 1; i >= 0; i -= 1) {
-        const layer = layers[i]
-        if (layer) acc = composite(layer, acc)
-      }
-      return acc
-    }
-    function shortSelector(el: Element): string {
-      const cls = typeof el.className === 'string' && el.className.trim()
-        ? `.${el.className.trim().split(/\s+/).slice(0, 2).join('.')}`
-        : ''
-      return `${el.tagName.toLowerCase()}${cls}`
-    }
+    return acc
+  }
+  function shortSelector(el) {
+    const cls = typeof el.className === 'string' && el.className.trim()
+      ? '.' + el.className.trim().split(/\\s+/).slice(0, 2).join('.')
+      : ''
+    return el.tagName.toLowerCase() + cls
+  }
 
-    const doc = document.documentElement
-    const scrollWidth = doc.scrollWidth
-    const clientWidth = doc.clientWidth
-    const overflow = scrollWidth > clientWidth + 2
+  const doc = document.documentElement
+  const scrollWidth = doc.scrollWidth
+  const clientWidth = doc.clientWidth
+  const overflow = scrollWidth > clientWidth + 2
 
-    const crushed: Array<{ selector: string; text: string; width: number; height: number; reason: string }> = []
-    document.querySelectorAll('.bsim-tag, .bsim-turn-meta > svg, .bsim-header-id > svg').forEach((el) => {
-      const rect = el.getBoundingClientRect()
-      if (rect.width === 0 && rect.height === 0) return
-      const txt = el.textContent.trim()
-      if (el.tagName.toLowerCase() === 'svg') {
-        if (rect.width < 10 || rect.height < 10) {
-          crushed.push({ selector: shortSelector(el), text: '', width: Math.round(rect.width), height: Math.round(rect.height), reason: 'svg-crushed' })
-        }
-      } else if (txt.length >= 2 && rect.width < 24) {
-        crushed.push({ selector: shortSelector(el), text: txt.slice(0, 24), width: Math.round(rect.width), height: Math.round(rect.height), reason: 'tag-crushed' })
+  const crushed = []
+  document.querySelectorAll('.bsim-tag, .bsim-turn-meta > svg, .bsim-header-id > svg').forEach((el) => {
+    const rect = el.getBoundingClientRect()
+    if (rect.width === 0 && rect.height === 0) return
+    const txt = (el.textContent || '').trim()
+    if (el.tagName.toLowerCase() === 'svg') {
+      if (rect.width < 10 || rect.height < 10) {
+        crushed.push({ selector: shortSelector(el), text: '', width: Math.round(rect.width), height: Math.round(rect.height), reason: 'svg-crushed' })
       }
-    })
-    document.querySelectorAll('.bsim-dock-head').forEach((head) => {
-      const hr = head.getBoundingClientRect()
-      if (hr.width === 0) return
-      head.querySelectorAll('.bsim-tag').forEach((tag) => {
-        const tr = tag.getBoundingClientRect()
-        if (tr.width > 0 && tr.right > hr.right + 4) {
-          crushed.push({ selector: shortSelector(tag), text: tag.textContent.trim().slice(0, 24), width: Math.round(tr.width), height: Math.round(tr.height), reason: 'dock-tag-clipped' })
-        }
-      })
-    })
-
-    const contrastFailures: Array<{ selector: string; text: string; ratio: number; minRatio: number; fg: string; bg: string }> = []
-    let contrastTruncated = false
-    const seen = new Set<string>()
-    const bsimRoots = Array.from(document.querySelectorAll('[class*="bsim-"]'))
-    for (const el of bsimRoots) {
-      if (contrastFailures.length >= 25) {
-        contrastTruncated = true
-        break
-      }
-      const style = getComputedStyle(el)
-      if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) continue
-      const rect = el.getBoundingClientRect()
-      if (rect.width < 2 || rect.height < 2) continue
-      const directText = Array.from(el.childNodes)
-        .filter(n => n.nodeType === Node.TEXT_NODE)
-        .map(n => n.textContent ?? '')
-        .join('')
-        .trim()
-      if (!directText) continue
-      const fgRaw = parseRgba(style.color)
-      if (!fgRaw) continue
-      const bg = effectiveBg(el)
-      const fg = fgRaw[3] >= 0.99 ? fgRaw : composite(fgRaw, bg)
-      const fontSize = Number.parseFloat(style.fontSize) || 12
-      const isLarge = fontSize >= 24 || (fontSize >= 18.66 && Number(style.fontWeight) >= 700)
-      const minRatio = isLarge ? 3.0 : 4.5
-      const ratio = Number(contrastRatio(fg, bg).toFixed(2))
-      if (ratio < minRatio) {
-        const sig = `${shortSelector(el)}:${ratio}:${directText.slice(0, 20)}`
-        if (seen.has(sig)) continue
-        seen.add(sig)
-        contrastFailures.push({
-          selector: shortSelector(el),
-          text: directText.slice(0, 32),
-          ratio,
-          minRatio,
-          fg: style.color,
-          bg: `rgb(${Math.round(bg[0])}, ${Math.round(bg[1])}, ${Math.round(bg[2])})`,
-        })
-      }
+    } else if (txt.length >= 2 && rect.width < 24) {
+      crushed.push({ selector: shortSelector(el), text: txt.slice(0, 24), width: Math.round(rect.width), height: Math.round(rect.height), reason: 'tag-crushed' })
     }
-
-    return { overflow, scrollWidth, clientWidth, crushed, contrastFailures, contrastTruncated }
   })
+  document.querySelectorAll('.bsim-dock-head').forEach((head) => {
+    const hr = head.getBoundingClientRect()
+    if (hr.width === 0) return
+    head.querySelectorAll('.bsim-tag').forEach((tag) => {
+      const tr = tag.getBoundingClientRect()
+      if (tr.width > 0 && tr.right > hr.right + 4) {
+        crushed.push({ selector: shortSelector(tag), text: (tag.textContent || '').trim().slice(0, 24), width: Math.round(tr.width), height: Math.round(tr.height), reason: 'dock-tag-clipped' })
+      }
+    })
+  })
+
+  const contrastFailures = []
+  let contrastTruncated = false
+  const seen = new Set()
+  const bsimRoots = Array.from(document.querySelectorAll('[class*="bsim-"]'))
+  for (const el of bsimRoots) {
+    if (contrastFailures.length >= 25) {
+      contrastTruncated = true
+      break
+    }
+    const style = getComputedStyle(el)
+    if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) continue
+    const rect = el.getBoundingClientRect()
+    if (rect.width < 2 || rect.height < 2) continue
+    const directText = Array.from(el.childNodes)
+      .filter(n => n.nodeType === Node.TEXT_NODE)
+      .map(n => n.textContent || '')
+      .join('')
+      .trim()
+    if (!directText) continue
+    const fgRaw = parseRgba(style.color)
+    if (!fgRaw) continue
+    const bg = effectiveBg(el)
+    const fg = fgRaw[3] >= 0.99 ? fgRaw : composite(fgRaw, bg)
+    const fontSize = Number.parseFloat(style.fontSize) || 12
+    const isLarge = fontSize >= 24 || (fontSize >= 18.66 && Number(style.fontWeight) >= 700)
+    const minRatio = isLarge ? 3.0 : 4.5
+    const ratio = Number(contrastRatio(fg, bg).toFixed(2))
+    if (ratio < minRatio) {
+      const sig = shortSelector(el) + ':' + ratio + ':' + directText.slice(0, 20)
+      if (seen.has(sig)) continue
+      seen.add(sig)
+      contrastFailures.push({
+        selector: shortSelector(el),
+        text: directText.slice(0, 32),
+        ratio,
+        minRatio,
+        fg: style.color,
+        bg: 'rgb(' + Math.round(bg[0]) + ', ' + Math.round(bg[1]) + ', ' + Math.round(bg[2]) + ')',
+      })
+    }
+  }
+
+  return { overflow, scrollWidth, clientWidth, crushed, contrastFailures, contrastTruncated }
+})()`
+
+async function runDomOracle(page: PwPage): Promise<ShotDomOracle> {
+  return page.evaluate<ShotDomOracle>(DOM_ORACLE_SCRIPT)
 }
 
 function writeGalleryHtml(report: SweepReport): string {
@@ -436,7 +438,7 @@ function buildMatrixWorkspace(wsDir: string): string[] {
   const created: string[] = []
 
   // 1. Valid intake case
-  runBsim(['init', '--workspace', wsDir, '--bp', bpFile, '--slug', 'case-matrix-intake', '--type', 'decision_review', '--language', 'zh', '--question', '试点 3 家门店还是 10 家同步开？'], wsDir)
+  runBsim(['init', '--workspace', wsDir, '--bp', bpFile, '--slug', 'matrix-intake', '--type', 'decision_review', '--language', 'zh', '--question', '试点 3 家门店还是 10 家同步开？'], wsDir)
   created.push('case-matrix-intake')
 
   // 2. Closed specimen copy (duplicate title to test UI-05 slug disambiguation)
@@ -460,7 +462,7 @@ function buildMatrixWorkspace(wsDir: string): string[] {
   created.push('case-matrix-superseded')
 
   // 4. Live blocked + compatible_drift case (UI-06 priority check)
-  runBsim(['init', '--workspace', wsDir, '--bp', bpFile, '--slug', 'case-matrix-blocked', '--type', 'decision_review', '--language', 'zh', '--question', '阻塞且版本漂移测试案'], wsDir)
+  runBsim(['init', '--workspace', wsDir, '--bp', bpFile, '--slug', 'matrix-blocked', '--type', 'decision_review', '--language', 'zh', '--question', '阻塞且版本漂移测试案'], wsDir)
   runBsim(['block', path.join(runsDir, 'case-matrix-blocked'), '--reason', '等待补充租赁合同条款'], wsDir)
   const blkStatePath = path.join(runsDir, 'case-matrix-blocked', 'state.json')
   const blkState = JSON.parse(fs.readFileSync(blkStatePath, 'utf8')) as Record<string, unknown>
@@ -486,9 +488,20 @@ function buildMatrixWorkspace(wsDir: string): string[] {
 function seedSandboxHome(homeDir: string, wsDir: string): void {
   const storageDir = path.join(homeDir, 'storages')
   fs.mkdirSync(storageDir, { recursive: true })
+  const srcProfile = path.join(ROOT, 'runtime/harness-home/profiles/bizsim')
+  if (fs.existsSync(srcProfile)) {
+    const dstProfile = path.join(homeDir, 'profiles/bizsim')
+    fs.mkdirSync(dstProfile, { recursive: true })
+    for (const file of ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'cordis.yml', 'cordis.patch.yml']) {
+      const srcFile = path.join(srcProfile, file)
+      if (fs.existsSync(srcFile)) fs.copyFileSync(srcFile, path.join(dstProfile, file))
+    }
+    const srcNm = path.join(srcProfile, 'node_modules')
+    if (fs.existsSync(srcNm)) fs.symlinkSync(srcNm, path.join(dstProfile, 'node_modules'))
+  }
   const ws = {
     unit: { name: 'workspace', version: 2 },
-    global: { initialized: true, workspaceIds: ['ui-sweep-ws-0001'], archivedSessionIds: [], pinnedSessionIds: [] },
+    global: { initialized: true, workspaceIds: ['ui-sweep-ws-0001'], archivedSessionIds: [], pinnedSessionIds: [], defaultWorkspaceId: 'ui-sweep-ws-0001' },
     tables: {
       workspaces: {
         'ui-sweep-ws-0001': {
@@ -547,16 +560,18 @@ async function runLiveSweep(outDir: string, chromePath: string): Promise<SweepRe
 
     // 2. Guide & Specimen (desktop dark/light + split 900px)
     await page.setViewportSize({ width: 1280, height: 800 })
-    const guideBtn = page.locator('.bsim-guide-footer button').first()
-    if (await guideBtn.isVisible().catch(() => false)) {
-      await guideBtn.click()
-      await page.waitForTimeout(500)
+    const guideBtn = page.getByRole('button', { name: /推演原理与示例|怎么推演的|Guide/i }).first()
+    const fallbackGuideBtn = page.locator('.bsim-guide-footer button').first()
+    const activeGuideBtn = (await guideBtn.isVisible().catch(() => false)) ? guideBtn : fallbackGuideBtn
+    if (await activeGuideBtn.isVisible().catch(() => false)) {
+      await activeGuideBtn.click()
+      await page.waitForTimeout(600)
       shots.push(await captureShot(page, diag, outDir, { id: 'live-04-guide-light', label: 'Guide', theme: 'light', viewport: '1280x800', ariaSelector: '.bsim-guide' }))
       const specBtn = page.locator('.bsim-guide-hero-actions button').first()
       if (await specBtn.isVisible().catch(() => false)) {
         await specBtn.click()
         await page.locator('.bsim-studio').first().waitFor({ timeout: 15_000 }).catch(() => {})
-        await page.waitForTimeout(400)
+        await page.waitForTimeout(500)
         shots.push(await captureShot(page, diag, outDir, { id: 'live-05-specimen-light', label: 'Specimen Desk', theme: 'light', viewport: '1280x800', ariaSelector: '.bsim-studio' }))
         await page.emulateMedia({ colorScheme: 'dark' })
         shots.push(await captureShot(page, diag, outDir, { id: 'live-06-specimen-dark', label: 'Specimen Desk', theme: 'dark', viewport: '1280x800' }))
@@ -564,6 +579,7 @@ async function runLiveSweep(outDir: string, chromePath: string): Promise<SweepRe
     }
 
     // 3. Cases list & preview (1280 + 390)
+    await page.emulateMedia({ colorScheme: 'dark' })
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 })
     await page.waitForTimeout(1200)
     await dismissPreviewNotice(page)
@@ -596,7 +612,13 @@ async function runMatrixSweep(outDir: string, chromePath: string): Promise<Sweep
   fs.mkdirSync(dshHome, { recursive: true })
   const created = buildMatrixWorkspace(wsDir)
   seedSandboxHome(dshHome, wsDir)
-  const server = await startIsolatedDsh({ root: ROOT, dshHome, port: 0 })
+  const vendorBin = path.join(ROOT, 'vendor/dsh/apps/cli/lib/bin.js')
+  const server = await startIsolatedDsh({
+    root: ROOT,
+    dshHome,
+    dshBin: fs.existsSync(vendorBin) ? vendorBin : '',
+    port: 0,
+  })
   const shots: ShotReport[] = []
   try {
     const auth = await exchangeAuthCookie(server.tokenUrl)
@@ -604,7 +626,7 @@ async function runMatrixSweep(outDir: string, chromePath: string): Promise<Sweep
     const casesRes = await auth.fetchJson('/bizsim/cases', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ workspaces: [wsDir] }),
+      body: JSON.stringify({ paths: [wsDir] }),
     })
     const matrixApi: Record<string, { projStatus: number; studioStatus: number; schemaCompat?: unknown; legacy?: unknown }> = {}
     for (const slug of created) {
@@ -631,6 +653,8 @@ async function runMatrixSweep(outDir: string, chromePath: string): Promise<Sweep
       await page.waitForTimeout(1500)
       await dismissPreviewNotice(page)
       if (await openCasesView(page)) {
+        await page.locator('.bsim-case').first().waitFor({ timeout: 10_000 }).catch(() => {})
+        await page.waitForTimeout(300)
         shots.push(await captureShot(page, diag, outDir, { id: 'matrix-01-cases-light', label: 'Matrix Cases', theme: 'light', viewport: '1280x800', ariaSelector: '.bsim-cases-page' }))
         const count = await page.locator('.bsim-case').count()
         for (let i = 0; i < Math.min(count, 6); i += 1) {

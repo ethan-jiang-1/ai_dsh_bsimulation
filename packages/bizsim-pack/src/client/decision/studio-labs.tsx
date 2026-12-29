@@ -20,7 +20,7 @@ import {
   formatWhatIfMetricLabel,
 } from '../contract/what-if-calc.ts'
 import { CashflowLab, renderStudioLabHeader, hasCashflowLabData } from './cashflow-lab.tsx'
-import { BasisRefChip } from './charts.tsx'
+import { BasisRefChip, formatGroupedNumber } from './charts.tsx'
 import studioStyles from './decision-studio.module.css'
 
 export { CashflowLab }
@@ -134,10 +134,10 @@ export function WhatIfLab(props: StudioLabProps): ReactElement | null {
           const auditTip = `${r.metric_id} (${r.formula_ref})`
           const valueText = r.unachievablePayback || r.currentValue === null
             ? tr(t, 'studio.whatIfUnachievablePayback')
-            : `${r.currentValue}${r.unit ? ` ${r.unit}` : ''}`
+            : `${formatGroupedNumber(String(r.currentValue))}${r.unit ? ` ${r.unit}` : ''}`
           const deltaText = r.unachievablePayback || r.delta === null
             ? tr(t, 'studio.whatIfNoPaybackNote')
-            : `${r.delta === 0 ? '±0' : (r.delta > 0 ? `+${r.delta}` : String(r.delta))} ${tr(t, 'studio.vsBase')}`
+            : `${r.delta === 0 ? '±0' : `${r.delta > 0 ? '+' : ''}${formatGroupedNumber(String(r.delta))}`} ${tr(t, 'studio.vsBase')}`
           let statusNode: ReactElement | null = null
           if (r.fixedCostStatus === 'covered') {
             statusNode = <div className="bsim-kpi-status bsim-kpi-status--ok">{tr(t, 'studio.whatIfFixedCovered')}</div>

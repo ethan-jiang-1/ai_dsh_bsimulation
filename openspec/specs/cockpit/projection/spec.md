@@ -42,7 +42,7 @@ The `/bizsim/*` read routes SHALL be read-only (`405` on other verbs), accept on
 
 ### Requirement: Process projection narrates phases, gate state, and child subagents read-only
 
-`detail=process` SHALL return a bounded read-only process document over eight phases, clearing `check:trace` on `advance:closed PASS`, keeping historical (`< RUN_SCHEMA_VERSION`) closed delivered runs as `done` (current-schema tamper still `blocked`), exempting terminal `pev` fail exceptions, degrading unreadable artifacts without throwing, and preferring live `ctx.sessionQuery.traceSession`.
+`detail=process` SHALL return a bounded read-only process document over eight phases, clearing `check:trace` on `advance:closed PASS`, keeping historical closed delivered runs as `done`, exempting terminal `pev` fail exceptions, degrading unreadable artifacts without throwing, counting `owner: 'human'` alongside `'user'` in `scopeOf`, and preferring live `ctx.sessionQuery.traceSession`.
 
 #### Scenario: Process detail degrades unreadable artifacts, clears superseded failures, and discovers bare-UUID children
 
@@ -58,6 +58,11 @@ The `/bizsim/*` read routes SHALL be read-only (`405` on other verbs), accept on
 
 - **WHEN** `detail=process` inspects a `v11` closed `accepted_working_view` run with later external `FAIL` rows or `pev.verdict === 'fail'`, versus a current `v14` closed run with post-publish `check:brief FAIL`
 - **THEN** the `v11` closed run stays `done` with `exception: null`, `advance:closed PASS` clears prior `check:trace FAIL`, and the `v14` post-publish tamper still reports `blocked`
+
+#### Scenario: v14 human decisions count accurately in scopeOf
+
+- **WHEN** `detail=process` builds `scope` for a run containing HITL rows owned by `human` (alone or mixed with `operator`)
+- **THEN** `scope.kind` resolves to `human` (or `mixed` when combined with `operator`) and `scope.counts.human` reflects the exact human row count
 
 ### Requirement: Run settings validate, serialize, persist per workspace, and resolve to posture
 
@@ -239,7 +244,7 @@ gate SHALL report an empty `readErrors`, so a view can name the failure truthful
 
 ### Requirement: Read-only projection exposes middle-state lifecycle, compatibility, blockers, decisions, and breaker metadata
 
-`buildProjection(runDir)` and `GET /bizsim/projection` SHALL stay read-only while emitting `observed_at`, `run.status`, `run.revision`, `simulation.method`, `pack_compat`, `blockers[]`, `candidates`, `research`, `publish`, `lineage`, `decisions[]`, `feedback_notes`, optional `breaker`, `reliability.validation`, and fail-closed `materials` receipts. Terminal runs (`closed`/`superseded`) omit `compatible_drift` blockers and mark them non-recoverable.
+`buildProjection(runDir)` and `GET /bizsim/projection` SHALL stay read-only emitting middle-state fields (`observed_at`, `pack_compat`, `blockers[]`, `candidates`, `research`, `publish`, `lineage`, `decisions[]`, `feedback_notes`, `breaker`, `reliability.validation`, `materials`). Future schemas (`> RUN_SCHEMA_VERSION`) SHALL report `schema_compat: 'future'` and `legacy: false`, and `buildStudioDetail` SHALL degrade unsupported schemas/methods cleanly instead of throwing.
 
 #### Scenario: Expanded v9 projection captures middle states and active breaker without writing disk
 
@@ -260,6 +265,11 @@ gate SHALL report an empty `readErrors`, so a view can name the failure truthful
 
 - **WHEN** `buildProjection()` inspects a `closed` or `superseded` case whose `agent_pack` drifted within supported schema
 - **THEN** `pack_compat.recoverable` is `false` and `blockers[]` omits the `compatible_drift` entry
+
+#### Scenario: Future schema reports non-legacy compatibility and bounded studio degradation
+
+- **WHEN** `buildProjection()` and `buildStudioDetail()` inspect a case with `run_schema_version > RUN_SCHEMA_VERSION` (such as `v15-future`) or an unknown simulation method
+- **THEN** `buildProjection()` sets `schema_compat: 'future'` and `legacy: false` while keeping `pack_compat.status === 'incompatible'`, and `buildStudioDetail()` returns a bounded empty `StudioDetail` with an error message rather than throwing HTTP 400
 
 ### Requirement: Cockpit client JSON responses are narrowed at the wire boundary
 

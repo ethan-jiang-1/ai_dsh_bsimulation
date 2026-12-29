@@ -89,7 +89,7 @@ test('v11 corpus preserves v2 insertion-order basisDigest while v14 defaults to 
   }
 })
 
-test('v15-future corpus parses envelope cleanly, fails closed in gates, and projects incompatible without corrupt-state errors', () => {
+test('v15-future corpus parses envelope cleanly, fails closed in gates, and projects incompatible without corrupt-state errors', async () => {
   const v15Dir = path.join(CORPUS, 'v15-future')
   const state = readState(v15Dir)
   assert.equal(state.run_schema_version, 15)
@@ -112,10 +112,18 @@ test('v15-future corpus parses envelope cleanly, fails closed in gates, and proj
   const proj = buildProjection(v15Dir)
   assert.equal(proj.pack_compat.status, 'incompatible')
   assert.equal(proj.pack_compat.recoverable, false)
+  assert.equal(proj.schema_compat, 'future')
+  assert.equal(proj.legacy, false)
   assert.equal(proj.final.exists, true)
   assert.equal(proj.brief, null)
   assert.match(proj.errors.join('; '), /outside this pack's supported range/)
   assert.equal(proj.errors.some(e => /invalid phase|basis_digest_version|simulation/i.test(e)), false)
+
+  const { buildStudioDetail } = await import('../../../packages/bizsim-pack/src/cockpit/studio.ts')
+  const studio = buildStudioDetail(v15Dir, state)
+  assert.equal(studio.schema, 'bizsim-studio/1')
+  assert.deepEqual(studio.basis.items, [])
+  assert.match(studio.errors.join('; '), /outside this pack's supported range/)
 })
 
 test('v6-retired corpus preserves envelope, reports incompatible in pack/projection, and keeps FINAL readable', () => {
@@ -130,6 +138,8 @@ test('v6-retired corpus preserves envelope, reports incompatible in pack/project
   const proj = buildProjection(v6Dir)
   assert.equal(proj.pack_compat.status, 'incompatible')
   assert.equal(proj.pack_compat.recoverable, false)
+  assert.equal(proj.schema_compat, 'retired')
+  assert.equal(proj.legacy, true)
   assert.equal(proj.final.exists, true)
   assert.match(proj.errors.join('; '), /outside this pack's supported range/)
 })

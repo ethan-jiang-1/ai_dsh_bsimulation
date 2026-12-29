@@ -92,6 +92,7 @@ export interface DshButtonProps {
   'aria-expanded'?: boolean | undefined
   'aria-haspopup'?: boolean | 'menu' | 'listbox' | 'tree' | 'grid' | 'dialog' | undefined
   'data-reveal-question'?: string | undefined
+  'data-bsim-action'?: string | undefined
   onClick?: ((event?: { stopPropagation?: () => void }) => void) | undefined
   onKeyDown?: KeyboardEventHandler<HTMLButtonElement> | undefined
   children?: ReactNode | undefined
@@ -102,6 +103,7 @@ function applyOptionalButtonProps(target: Record<string, unknown>, props: DshBut
   if (props.role !== undefined) target.role = props.role
   if (props.onKeyDown !== undefined) target.onKeyDown = props.onKeyDown
   if (props['data-reveal-question'] !== undefined) target['data-reveal-question'] = props['data-reveal-question']
+  if (props['data-bsim-action'] !== undefined) target['data-bsim-action'] = props['data-bsim-action']
   return target
 }
 
@@ -142,6 +144,7 @@ export function DshButton(props: DshButtonProps): ReactElement {
       aria-expanded={props['aria-expanded']}
       aria-haspopup={props['aria-haspopup']}
       data-reveal-question={props['data-reveal-question']}
+      data-bsim-action={props['data-bsim-action']}
       className={fallbackClass}
       onClick={props.onClick}
       onKeyDown={props.onKeyDown}

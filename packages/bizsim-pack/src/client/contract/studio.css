@@ -1,4 +1,4 @@
-.bsim-view--wide { max-width: 1120px; padding-bottom: 132px; }
+.bsim-view--wide { max-width: 1120px; padding-bottom: 168px; }
 .bsim-studio { box-sizing: border-box; width: 100%; min-width: 0; container-type: inline-size; max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; }
 .bsim-studio > *, .bsim-studio-grid-2 > *, .bsim-sens-list { min-width: 0; }
 .bsim-studio-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 0.5px solid var(--dsw-alias-border-l2); }

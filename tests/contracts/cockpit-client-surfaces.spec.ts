@@ -646,7 +646,7 @@ test('390px split document actions stay inside the viewport', async () => {
     await React.act(async () => { trigger.click() })
     assert.equal(trigger.getAttribute('aria-expanded'), 'true')
     const items = narrowView.container.querySelectorAll('[role="menuitem"]')
-    assert.equal(items.length, 3, 'compact doc-actions menu exposes Brief, Copy one-pager, and Copy raw audit draft')
+    assert.equal(items.length, 4, 'compact doc-actions menu exposes Brief, Copy one-pager, Clean reading view, and Copy raw audit draft')
 
     const escEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
     await React.act(async () => { trigger.dispatchEvent(escEvent) })
@@ -658,7 +658,7 @@ test('390px split document actions stay inside the viewport', async () => {
     restoreNarrowWidth()
   }
 
-  // Desktop (>480px) renders inline unless the resolved non-contents header is < 300px
+  // Desktop (>480px) renders inline unless the resolved non-contents header is < 460px
   const restoreDesktopWidth = setWindowInnerWidth(1280)
   let restoreRo: (() => void) | undefined
   let restoreGcs: (() => void) | undefined
@@ -676,7 +676,7 @@ test('390px split document actions stay inside the viewport', async () => {
       'desktop width keeps inline doc-action buttons unfolded',
     )
 
-    // Walk past display:contents slot wrapper to observe real header < 300px at desktop 1280px viewport
+    // Walk past display:contents slot wrapper to observe real header < 460px at desktop 1280px viewport
     let observedTarget: unknown = null
     let resizeCb: (() => void) | undefined
     restoreRo = stubGlobal('ResizeObserver', class {
@@ -717,16 +717,16 @@ test('390px split document actions stay inside the viewport', async () => {
     await vi.waitFor(() => {
       assert.ok(
         obsView!.container.querySelector('.bsim-doc-actions-trigger'),
-        'desktop header < 300px behind display:contents folds cleanly',
+        'desktop header < 460px behind display:contents folds cleanly',
       )
     })
-    headerWidth = 420
+    headerWidth = 500
     await React.act(async () => { resizeCb?.() })
     await vi.waitFor(() => {
       assert.equal(
         obsView!.container.querySelector('.bsim-doc-actions-trigger'),
         null,
-        'widening header >= 300px restores inline doc-actions',
+        'widening header >= 460px restores inline doc-actions',
       )
     })
   } finally {
@@ -1560,4 +1560,134 @@ test('Wave 4 client surfaces: artifact error attribution, gateFileNames filterin
   const css = fs.readFileSync(at('packages/bizsim-pack/src/client/contract/surface.css'), 'utf8')
   assert.match(css, /\.bsim-dot--superseded/)
   assert.match(css, /\.bsim-dot--idle/)
+})
+
+test('Change 2 surfaces: localized blockers, tucked CLI command, CockpitHub settings icon, process human/seat/iter, specimen polish, preview dedup, and clean FINAL link', async () => {
+  const { CockpitHub } = await import('../../packages/bizsim-pack/src/client/contract/cockpit-hub.tsx')
+  const { CompatBreakerBanners, FullLifecycleDossier } = await import('../../packages/bizsim-pack/src/client/decision/dossier-sections.tsx')
+  const { processDocument } = await import('../../packages/bizsim-pack/src/client/process/process.tsx')
+  const { PanelSpectrumMatrix } = await import('../../packages/bizsim-pack/src/client/decision/charts.tsx')
+  const { renderCaseGuardState } = await import('../../packages/bizsim-pack/src/client/contract/helpers.tsx')
+  const { EN } = await import('../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts')
+  const tZh = (key: string, fb?: string) => ZH[key] ?? fb ?? key
+
+  // UI-07: CompatBreakerBanners hides raw CLI command when GUI accept button is rendered; tucks in <details> when readonly
+  const compatWithBtn = renderHtml(React.createElement(CompatBreakerBanners, {
+    t: tZh,
+    runPath: '/ws/runs/c1',
+    compat: { status: 'compatible_drift', recordedVersion: '0.6.0', installedVersion: '0.7.3', recoverable: true, commands: ['bsim accept-pack <run>'] },
+  }))
+  assert.match(compatWithBtn, /接受当前版本继续/)
+  assert.doesNotMatch(compatWithBtn, /bsim accept-pack/)
+  const compatReadonly = renderMarkup(React.createElement(CompatBreakerBanners, {
+    t: tZh,
+    readonly: true,
+    runPath: '/ws/runs/c1',
+    compat: { status: 'compatible_drift', recordedVersion: '0.6.0', installedVersion: '0.7.3', recoverable: true, commands: ['bsim accept-pack <run>'] },
+  }))
+  assert.match(compatReadonly, /<details[^>]*>[\s\S]*bsim accept-pack/)
+
+  // UI-08: future schema guard renders future-version notice instead of legacy copy
+  const futureGuardEl = renderCaseGuardState({
+    t: tZh,
+    status: 'future',
+    finalExists: true,
+    cwd: '/ws/runs/v15',
+    runPath: '/ws/runs/v15',
+    sessionId: 's1',
+  })
+  assert.ok(futureGuardEl)
+  const futureGuard = renderHtml(futureGuardEl)
+  assert.match(futureGuard, /更新版本/)
+  assert.doesNotMatch(futureGuard, /历史早期案件/)
+
+  // UI-13: CockpitHub exposes accessible secondary settings icon trigger in header
+  const hubHtml = renderMarkup(React.createElement(CockpitHub, {
+    t: tZh,
+    sessionId: 's1',
+    BriefComponent: () => React.createElement('div', null, 'brief-body'),
+    ProcessComponent: () => React.createElement('div', null, 'process-body'),
+    SettingsComponent: () => React.createElement('div', null, 'settings-body'),
+  }))
+  assert.match(hubHtml, /data-bsim-action="open-settings"/)
+
+  // UI-11: processDocument sums human+user, uses canonicalSeatLabel, and strips iter- prefix
+  const procHtml = renderHtml(processDocument({
+    t: tZh,
+    p: {},
+    d: {
+      scope: { kind: 'mixed', counts: { operator: 1, user: 1, human: 2 } },
+      phases: [],
+      gates: [],
+      verdicts: [{ lens: 'cfo', verdict: 'conditional', confidence: 3 }],
+      pev: { iteration: 'iter-1', verdict: 'pass', findings: { total: 0, minor: 0, major: 0, critical: 0 } },
+    },
+  }))
+  assert.match(procHtml, /3 人工/)
+  assert.match(procHtml, /财务总监（CFO）/)
+  assert.doesNotMatch(procHtml, /iter-1/)
+  assert.match(procHtml, /第 1 轮/)
+
+  // UI-09: PanelSpectrumMatrix prints specimen note ONCE, not per verdict
+  const panelHtml = renderHtml(React.createElement(PanelSpectrumMatrix, {
+    t: tZh,
+    readonlySpecimen: true,
+    verdicts: [
+      { lens: 'cfo', verdict: 'oppose', bucket: 'oppose' },
+      { lens: 'cmo', verdict: 'support', bucket: 'support' },
+      { lens: 'ops', verdict: 'conditional', bucket: 'conditional' },
+    ],
+  }))
+  const noteMatches = panelHtml.match(new RegExp(ZH['studio.panelSpecimenNote'] ?? 'NEVER', 'g')) ?? []
+  assert.equal(noteMatches.length, 1, 'panelSpecimenNote must render once at bottom, not per seat card')
+
+  // UI-07, UI-09, UX-01, UX-02: FullLifecycleDossier localizes blockers, polishes specimen, deduplicates preview topbar, links format=clean
+  const previewMarkup = renderMarkup(React.createElement(FullLifecycleDossier, {
+    t: tZh,
+    mode: 'preview',
+    readonly: true,
+    p: {
+      run: { id: 'specimen-cafe-payback', path: 'specimen:cafe-payback', phase: 'closed', status: 'closed_unpublished', question: '咖啡店试点吗？', iteration: 1 },
+      specimen: { id: 'cafe-payback', readonly: true },
+      session: 'unlinked',
+      readiness: { state: 'ready' },
+      final: { exists: true },
+      blockers: [{ kind: 'blocked', code: 'block_requested', message: 'block requested: a human must record block_disposition', recoverable: true }],
+      publish: { published: false, closedUnpublished: true, verified: false, finalExists: true, receiptCount: 0 },
+    },
+    studio: {
+      iterationDiff: {
+        available: true,
+        from: 0,
+        to: 1,
+        basis: { available: false, changes: [] },
+        metrics: [],
+        panel: [],
+        decision: {
+          changed: false,
+          beforeRecommendation: null,
+          afterRecommendation: null,
+          beforeConfidence: null,
+          afterConfidence: null,
+        },
+      },
+    },
+  }))
+  assert.doesNotMatch(previewMarkup, /bsim-studio-topbar/, 'Cases preview omits duplicate Decision Desk topbar')
+  assert.doesNotMatch(previewMarkup, /决策台 · 咖啡店试点吗？/, 'Cases preview omits duplicate Decision Desk title')
+  const previewText = previewMarkup.replace(/<[^>]+>/g, ' ')
+  assert.doesNotMatch(previewText, /block requested: a human must record block_disposition/, 'BlockerAlertList localizes visible text instead of leaking raw English')
+  assert.match(previewText, /当前流程已暂停，等待人工确认恢复或处理。/)
+  assert.match(previewMarkup, /title="block requested: a human must record block_disposition"/, 'raw message preserved on hover title for auditability')
+  assert.doesNotMatch(previewMarkup, /暂无活跃问题卡/, 'offline specimen hides active-question-card badge')
+  assert.match(previewMarkup, /预置只读示例/)
+  assert.doesNotMatch(previewMarkup, /data-dossier-section="iteration-diff"/, 'offline specimen hides empty 0->1 iteration diff')
+  assert.match(previewMarkup, /format=clean/, 'delivery section exposes clean executive FINAL link')
+
+  // UI-12: executive copy purification in both dictionaries
+  assert.doesNotMatch(ZH['dossier.candidatesTitle'] ?? '', /PEV-C/)
+  assert.doesNotMatch(EN['dossier.candidatesTitle'] ?? '', /PEV-C/)
+  assert.doesNotMatch(ZH['dossier.ledgerTitle'] ?? '', /4 阶梯/)
+  assert.doesNotMatch(ZH['dossier.feedbackNotesSummary'] ?? '', /FEEDBACK\.md/)
+  assert.doesNotMatch(EN['dossier.feedbackNotesSummary'] ?? '', /FEEDBACK\.md/)
 })

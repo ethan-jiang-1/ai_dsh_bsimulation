@@ -14,6 +14,7 @@ import {
   pendingBlockRequest,
 } from '../lib/ledger.ts'
 import {
+  RUN_SCHEMA_VERSION,
   effectiveStateSchemaVersion,
   isSupportedSchemaVersion,
   readState,
@@ -854,6 +855,7 @@ function buildUnsupportedSchemaProjection(
   const rawQuestion = readQuestionSafe(runDir)
   const question = rawQuestion && rawQuestion !== '(H0 pending)' ? rawQuestion : null
   const timestampRes = strictString(state.updated_at)
+  const isFuture = effectiveVersion !== null && effectiveVersion > RUN_SCHEMA_VERSION
   const timestamp = timestampRes.ok ? timestampRes.value : ''
   const unsupportedMsg = unsupportedSchemaError(effectiveVersion)
   const readErrors = sink.readErrors.map(line => portableProjectionText(runDir, line))
@@ -911,7 +913,8 @@ function buildUnsupportedSchemaProjection(
     audit: { dids: 0, sources: 0, decisions: 0, checks: 0 },
     final: finalInfo,
     session: nonEmptyString(state.session_id).ok ? 'linked' : 'unlinked',
-    legacy: true,
+    legacy: !isFuture,
+    schema_compat: isFuture ? 'future' : 'retired',
     pack_compat: {
       status: 'incompatible',
       recordedVersion,

@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
 type: Task
+review: agent
+reviewed: 2026-12-29
+reviewer: agent
+review_note: AC1: probes/e2e/ui-sweep.ts live(9/9)+matrix(7/7)+data-bsim-* anchors; AC2: packages/bizsim-pack/src/client/contract/surface.css Change 1 (5a9e30af9) + runtime/reports/ui-sweep/live-2026-12-29T13-45-49-010Z/report.json; AC3: tests/contracts/cockpit-client.spec.ts + tests/contracts/dsh-plugin-lifecycle.spec.ts (tool.call.toolview=10); AC4: runtime/reports/ui-sweep/matrix-2026-12-29T13-46-18-938Z/report.json (superseded+slug+blocked priority); AC5: packages/bizsim-pack/src/client/contract/surface.css + runtime/reports/ui-sweep/live-2026-12-29T13-45-49-010Z/report.json (contrastFailureCount=0); AC6: tests/lib/run/schema-corpus.spec.ts + tests/lib/cockpit/cockpit-process.spec.ts + runtime/reports/ui-sweep/matrix-2026-12-29T13-46-18-938Z/matrix-api.json; AC7: tests/contracts/cockpit-surface-parity.spec.ts + tests/contracts/cockpit-client-store.spec.ts + tests/contracts/cockpit-client-surfaces.spec.ts + pnpm test:page; AC8: tests/contracts/cockpit-studio.spec.ts + tests/contracts/cockpit-charts-whatif.spec.ts + runtime/reports/ui-sweep/matrix-2026-12-29T13-46-18-938Z/matrix-case-4.png; AC9: tests/contracts/cockpit-client-surfaces.spec.ts + runtime/reports/ui-sweep/live-2026-12-29T13-45-49-010Z/live-08-cases-preview-dark.png; AC10: runtime/reports/verify/2026-12-29T13-42-21-108Z.json (verify:fast 30/30) + restarted dev GUI 3132 PID 18795 + live/matrix ui-sweep + read_file inspection
 ---
 
 # Issue: 全界面 UI/UX 缺陷闭环修复与 Playwright 走查探针建设
@@ -76,3 +80,4 @@ type: Task
 ## 落地关联
 
 - change: `cockpit-ui-ux-layout-states-and-toolviews` (archived 2026-12-29)
+- change: `cockpit-executive-copy-specimen-and-projection` (archived 2026-12-29)

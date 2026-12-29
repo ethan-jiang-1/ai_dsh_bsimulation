@@ -1552,7 +1552,7 @@ test('dual-sandbox-studio-upgrade: WhatIfLab renders scenario preset pills and n
     const slider = mounted.container.querySelector<HTMLInputElement>('input[data-driver="B-003"]')
     assert.equal(slider?.value, '150')
     const txt = domText(mounted.container)
-    assert.match(txt, /37500/)
+    assert.match(txt, /37,500/)
     assert.match(txt, /B-004/)
     assert.match(txt, /250 EUR/)
     assert.match(txt, /non-slider override/i)
@@ -1796,7 +1796,7 @@ test('dual-sandbox-studio-upgrade: IterationDiffCard gates on iteration >= 2 and
     assert.match(txtEn, /Round comparison \(Iter 1 → Iter 2\)/)
     assert.match(txtEn, /B-001/)
     assert.match(txtEn, /M-RUNWAY/)
-    assert.match(txtEn, /cfo/)
+    assert.match(txtEn, /Finance \(CFO\)/)
     assert.match(txtEn, /No-go/)
 
     const subBtn = [...mounted.container.querySelectorAll('button')].find(btn => (btn.textContent ?? '').includes('View reasoning'))

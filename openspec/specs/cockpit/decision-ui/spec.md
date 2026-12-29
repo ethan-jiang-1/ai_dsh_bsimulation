@@ -8,12 +8,12 @@ Define BizSim decision reading, interactive simulation sandboxes, and executive 
 
 ### Requirement: Unified right-sidebar tab is read-only, discoverable, and session-local
 
-The client SHALL mount one unified, read-only, session-local right-sidebar tab (`Brief | Process` primary tabs without a ghost `decision` branch; `settings` reachable only as an explicit secondary view with a back-to-brief bar), register its additive guide card at `order: 5`, tolerate `null` settings or readiness, integrate commands/shortcuts, hide composer `SettingsEntry` on blank and case-bound sessions, and perform one-shot auto-open only after surface adoption.
+The client SHALL mount one read-only session-local right-sidebar tab (`Brief | Process` primary tabs; `settings` reachable as secondary view via back-to-brief bar and an accessible `CockpitHub` header icon button), register its additive guide card at `order: 5`, tolerate `null` settings/readiness, keep composer `SettingsEntry` hidden on blank and case-bound sessions, and consume one-shot auto-open after surface adoption.
 
 #### Scenario: Unified tab stays read-only, tolerates null payloads, and waits for surface adoption
 
 - **WHEN** the right-sidebar tab opens with `null` settings/readiness, receives a pending HITL ask, or auto-opens from Cases
-- **THEN** it renders read-only with strictly 2 primary segmented tabs (`brief | process`), maps legacy `decision` navigation back to `brief`, shows a back-to-brief bar when `settings` is explicitly opened, names the next HITL ask, registers the additive guide at `order: 5`, hides `SettingsEntry` when a session is bound to an active case, and consumes its one-shot auto-open token only after surface adoption
+- **THEN** it renders read-only with strictly 2 primary segmented tabs (`brief | process`), maps legacy `decision` navigation back to `brief`, exposes a secondary settings icon button in `CockpitHub` header that switches into `settings` with a back-to-brief bar, names the next HITL ask, registers the additive guide at `order: 5`, hides `SettingsEntry` when a session is bound to an active case, and consumes its one-shot auto-open token only after surface adoption
 
 ### Requirement: Decision view and brief surface present evidence, countercase, and HITL cues
 
@@ -50,7 +50,7 @@ subagent roles.
 
 ### Requirement: Decision Desk renders full-lifecycle six-section dossier and coordinates with DSH composerSeat
 
-`DecisionView` SHALL render one six-section dossier (`now`, `conclusion`, `evidence`, `against`, `decision`, `delivery`) with a compact 4-proof strip (`neutral` on specimen), expandable `EvidenceCoverageBar`, numeric badges, plain-language timeline, `not_done`/`criticalOpenBlocksAdopt` beside `adopt`, and `composerSeat` actions frozen under faults. Terminal cases hide `compatible_drift` banners and distinguish `superseded`; error hints attribute non-`state.json` artifacts accurately.
+`DecisionView` SHALL render one six-section dossier with localized blockers (no raw English leakage or redundant CLI lines when GUI accept exists), purified executive copy, polished offline specimen visuals/status, formatted sensitivity/What-If units without duplicate chips, deduplicated `Cases` preview header, composer clearance, compact `CaseDocActions` with `?format=clean` reading link alongside `FinalLink`, and fault-safe `composerSeat` actions.
 
 #### Scenario: Middle-state continuity keeps existing evidence and interactive labs visible under recommendation lock
 
@@ -60,7 +60,7 @@ subagent roles.
 #### Scenario: Ready Decision Desk restores critical conditions, crux falsifiers, gap impacts, candidates, and 4-tier intent receipts
 
 - **WHEN** `DecisionView` renders a case with `ValidationConditions` (`critical` + `open`), `crux.status`/`crux.falsifier`, `gaps.impact`, `candidates` + PEV-C verdicts, settled `decisions`, `lineage.rerunCount`, and `feedback_notes`
-- **THEN** the `against` section shows `crux.status`, `crux.falsifier`, `gaps.impact`, and candidate PEV-C summaries, and the `decision` section flags `critical` + `open` conditions blocking `adopt` alongside the 4-tier `userQuestions` + `DECISIONS.md` ledger receipt, `rerun` lineage hint, and collapsible non-authoritative feedback notes
+- **THEN** the `against` section shows `crux.status`, `crux.falsifier`, `gaps.impact`, and candidate review summaries, and the `decision` section flags `critical` + `open` conditions blocking `adopt` alongside the decision confirmation ledger receipt, `rerun` lineage hint, and collapsible non-authoritative feedback notes
 
 #### Scenario: In-place composerSeat coordination reveals pending question panels and respects action freezes
 
@@ -76,6 +76,11 @@ subagent roles.
 
 - **WHEN** the UI renders a `closed`/`superseded` case with `compatible_drift`, an optional artifact read failure, a non-filename gate error, or strips digest bullets in clean export
 - **THEN** drift banners stay hidden on terminal runs, `superseded` renders distinct status/dot, `unreadableRowHint` avoids blaming `state.json`, `gateFileNames` omits raw prose sentences, and clean export leaves no orphaned `-` bullets
+
+#### Scenario: Executive copy, offline specimen polish, studio formatting, and clean FINAL access
+
+- **WHEN** Decision Desk, `Cases` preview, `ProcessTab`, `CaseDocActions`, or future-schema guard renders
+- **THEN** `BlockerAlertList` localizes by `kind`/`code` (deduplicating `pack_compat`), `CompatBreakerBanners` hides the raw CLI line when the GUI accept button renders, offline specimens hide empty `0->1` `IterationDiffCard`, hide `暂无活跃问题卡`, show `studio.panelSpecimenNote` once, and show specimen publish status; `SensitivityTornado` strips duplicate `(B-XX)` refs and redundant periods while formatting thousands separators; `Cases` preview omits duplicate `决策台` topbar; `ProcessTab` counts `human`, uses `canonicalSeatLabel`, and strips `iter-`; `CaseDocActions` collapses below `460px` and provides a `?format=clean` reading link alongside `DossierDeliverySection` without breaking `FinalLink`
 
 ### Requirement: Evidence and deliverable links surface a refusal and the brief names the error class
 

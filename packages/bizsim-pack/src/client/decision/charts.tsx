@@ -4,6 +4,7 @@ import { confidenceDisplay } from '../contract/format.ts'
 import { Meter, Paragraph, Tag } from '../contract/primitives.tsx'
 import { subagentChatAddress } from '../contract/process-labels.ts'
 import { text, tr } from '../contract/style.ts'
+import { formatWhatIfMetricLabel } from '../contract/what-if-calc.ts'
 import {
   canonicalSeatLabel,
   deriveBasisProvenance,
@@ -294,9 +295,28 @@ function sensitivityUnitGroup(raw?: string): string {
   return u.toLowerCase()
 }
 
+export function formatGroupedNumber(raw: string): string {
+  const m = /^([+-]?\s*)(\d+)(\.\d+)?([\s\S]*)$/.exec(raw.trim())
+  if (!m) return raw
+  const intPart = (m[2] ?? '').replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return `${m[1] ?? ''}${intPart}${m[3] ?? ''}${m[4] ?? ''}`
+}
+
+function unitContainsPeriod(unit: string, period: string): boolean {
+  const u = unit.toLowerCase()
+  const p = period.toLowerCase()
+  if (!u || !p) return false
+  if (p === 'monthly' || p === 'month') return /\/\s*(?:mo|months?|\u6708)\b/i.test(u) || u.includes('/\u6708')
+  if (p === 'daily' || p === 'day') return /\/\s*(?:days?|\u5929)\b/i.test(u) || /\bper\s+day\b/i.test(u)
+  if (p === 'yearly' || p === 'annual' || p === 'year') return /\/\s*(?:yr|years?|annual|\u5e74)\b/i.test(u)
+  if (p === 'quarterly' || p === 'quarter') return /\/\s*(?:q|qtr|quarters?|\u5b63)\b/i.test(u)
+  return u.includes(p)
+}
+
 function formatSensitivityEffect(effectText: unknown, rawUnit?: string, rawPeriod?: string): string {
-  let out = text(effectText, '')
+  let out = formatGroupedNumber(text(effectText, ''))
   const unit = typeof rawUnit === 'string' ? rawUnit.trim() : ''
+  const period = typeof rawPeriod === 'string' ? rawPeriod.trim() : ''
   if (unit && out) {
     const escaped = unit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     const tailRe = new RegExp(`(?:^|\\s|\\d)${escaped}$`, 'i')
@@ -304,7 +324,7 @@ function formatSensitivityEffect(effectText: unknown, rawUnit?: string, rawPerio
   } else if (unit) {
     out += unit
   }
-  if (rawPeriod) out += ` / ${rawPeriod}`
+  if (period && !unitContainsPeriod(unit, period)) out += ` / ${period}`
   return out
 }
 
@@ -389,6 +409,12 @@ function sensitivityDualIndicator(t: Translator, row: AnalyzedSensitivityRow): {
   return null
 }
 
+function stripDuplicateRefLabel(variable: string, refId?: string): string {
+  if (!refId) return variable
+  const escaped = refId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return variable.replace(new RegExp(`\\s*[（(]${escaped}[)）]\\s*$`), '').trim()
+}
+
 function renderSensitivityHeading(
   t: Translator,
   row: AnalyzedSensitivityRow,
@@ -398,7 +424,7 @@ function renderSensitivityHeading(
   const { item } = row
   return (
     <div className="bsim-sens-name">
-      {text(item.variable, '')}
+      {stripDuplicateRefLabel(text(item.variable, ''), row.refId)}
       {row.refId
         ? (
           <BasisRefChip
@@ -466,6 +492,9 @@ function renderSensitivityThresholdCard(
   const { item } = row
   const indicator = sensitivityDualIndicator(t, row)
   const kindLabel = tr(t, `studio.sensKind.${row.effectKind}`, row.effectKind)
+  const metricLabel = item.formula_ref
+    ? formatWhatIfMetricLabel(t, { metric_id: item.metric_id ?? '', formula_ref: item.formula_ref, label: '' })
+    : ''
   const valueClass = row.neg ? 'bsim-sens-val bsim-sens-val--neg' : 'bsim-sens-val'
   const showUncomputed = row.isUncomputed || row.val === null
   return (
@@ -485,7 +514,7 @@ function renderSensitivityThresholdCard(
           + `${tr(t, 'view.threshold', 'threshold')} ${text(item.threshold, tr(t, 'view.none'))}`}
       </div>
       <div className="bsim-sens-card-meta">
-        <Tag tone="outline">{kindLabel}</Tag>
+        <Tag tone="outline">{metricLabel && metricLabel !== item.metric_id ? `${kindLabel} · ${metricLabel}` : kindLabel}</Tag>
         <ProvenanceBadge t={t} kind={row.provenance} />
         {showUncomputed
           ? <div className="bsim-sens-uncomputed">{uncomputedTextOf(t, row)}</div>
@@ -658,13 +687,13 @@ export function PanelSpectrumMatrix(props: {
                   </div>
                 )
                 : null}
-              {props.readonlySpecimen
-                ? <div className="bsim-sens-sub">{tr(t, 'studio.panelSpecimenNote')}</div>
-                : null}
             </div>
           )
         })}
       </div>
+      {props.readonlySpecimen
+        ? <div className="bsim-sens-sub" style={{ marginTop: 8 }}>{tr(t, 'studio.panelSpecimenNote')}</div>
+        : null}
     </section>
   )
 }

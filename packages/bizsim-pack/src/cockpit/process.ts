@@ -416,9 +416,10 @@ function scopeOf(hitl: readonly HitlProcessRow[], state: RunState) {
     counts[row.owner] = (counts[row.owner] ?? 0) + 1
   }
   const owners = Object.keys(counts)
+  const isHumanOwner = (owner: string): boolean => owner === 'user' || owner === 'human'
   let kind = 'unknown'
   if (owners.length && owners.every(owner => owner === 'operator')) kind = 'simulated'
-  else if (owners.length && owners.every(owner => owner === 'user')) kind = 'human'
+  else if (owners.length && owners.every(isHumanOwner)) kind = 'human'
   else if (owners.length) kind = 'mixed'
   return { kind, owners, counts, status: state.status }
 }

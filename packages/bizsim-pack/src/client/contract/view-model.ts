@@ -123,12 +123,13 @@ function resolveStatus(
   viewState: ReturnType<typeof projectionState>,
   proj: ProjectionData | null,
   readinessState: string,
-): 'no-workspace' | 'loading' | 'run-set' | 'no-case' | 'error' | 'legacy' | 'not_ready' | 'ready' {
+): 'no-workspace' | 'loading' | 'run-set' | 'no-case' | 'error' | 'future' | 'legacy' | 'not_ready' | 'ready' {
   if (opts.missingWorkspace) return 'no-workspace'
   if (opts.view?.loading && !proj) return 'loading'
   if (viewState.kind === 'run-set') return 'run-set'
   if (viewState.kind === 'no-case') return 'no-case'
   if (!proj) return 'error'
+  if (proj.schema_compat === 'future') return 'future'
   if (proj.legacy) return 'legacy'
   if (!proj.readiness || readinessState === 'not_ready') return 'not_ready'
   return 'ready'
@@ -137,7 +138,7 @@ function resolveStatus(
 export interface CaseViewModel {
   mode: SessionMode
   capabilities: SessionCapabilities
-  status: 'no-workspace' | 'loading' | 'run-set' | 'no-case' | 'error' | 'legacy' | 'not_ready' | 'ready'
+  status: 'no-workspace' | 'loading' | 'run-set' | 'no-case' | 'error' | 'future' | 'legacy' | 'not_ready' | 'ready'
   viewKind: ReturnType<typeof projectionState>['kind']
   /** The projection failure's code when the status is `error` (BUG-777). */
   failureCode: string | null
@@ -221,14 +222,15 @@ export function deriveCaseViewModel(options?: {
   const capabilities = sessionCapabilities(mode)
   const legacy = Boolean(proj?.legacy)
   const hasReadiness = Boolean(proj?.readiness?.state)
+  const isFutureSchema = proj?.schema_compat === 'future'
   const canShowRecommendation = Boolean(
     proj && !proj.legacy && (hasReadiness
       ? (readinessState === 'ready' || readinessState === 'ready_with_gaps')
       : Boolean(opts.allowImplicitReadiness)),
   )
   const call = proj?.brief?.call ?? null
-  const recommendation = canShowRecommendation && call?.recommendation ? call.recommendation : null
-  const confidence = canShowRecommendation && call?.confidence ? call.confidence : null
+  const recommendation = canShowRecommendation && !isFutureSchema && call?.recommendation ? call.recommendation : null
+  const confidence = canShowRecommendation && !isFutureSchema && call?.confidence ? call.confidence : null
   const pendingHitl = proj?.ask?.hitl?.type ? proj.ask.hitl : null
   const hasResumableHitl = hasResumablePendingHitl(proj)
   const ask = askWithRecorded(proj?.brief ?? null, proj)
@@ -258,7 +260,7 @@ export function deriveCaseViewModel(options?: {
     workspace: ws,
     readinessState,
     legacy,
-    canShowRecommendation,
+    canShowRecommendation: canShowRecommendation && !isFutureSchema,
     recommendation,
     confidence,
     pendingHitl,

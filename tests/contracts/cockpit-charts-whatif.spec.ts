@@ -681,6 +681,22 @@ test('SensitivityTornado handles all 5 EFFECT_KINDS and never draws fake bars fo
   assert.equal(cards.length, 5, 'ending_cash, level, ratio, duration, and lone delta all degrade to threshold cards')
   const cashCardText = textOf(expandChartTree(cards.find(c => textOf(c).includes('Cash trough'))))
   assert.match(cashCardText, /现金跌破 0|红线/)
+  // UI-10: thousands formatting, period deduplication, duplicate ref stripping, and metric context
+  const surplusCardText = textOf(expandChartTree(cards.find(c => textOf(c).includes('Monthly surplus'))))
+  assert.match(surplusCardText, /44,808\s*CNY\/month/)
+  assert.doesNotMatch(surplusCardText, /CNY\/month\s*\/\s*monthly/i)
+  const dupRefTree = SensitivityTornado({
+    t: tZh,
+    change: [
+      { variable: '日均杯数（B-02）', metric_id: 'M-NET', formula_ref: 'calc.unit_contribution_after_fixed.v1', current: '240', threshold: '>= 272', effect: '44808', effect_kind: 'level', unit: 'CNY/month', period: 'monthly', source: 'B-02' },
+    ],
+  })
+  const dupRefText = textOf(expandChartTree(dupRefTree))
+  assert.doesNotMatch(dupRefText, /（B-02）/)
+  assert.doesNotMatch(dupRefText, /\/ monthly/i)
+  assert.match(dupRefText, /44,808\s*CNY\/month/)
+  assert.match(dupRefText, /B-02/)
+  assert.match(dupRefText, /月毛利扣固定成本/)
 })
 
 test('PanelSpectrumMatrix renders bilingual seat labels, strengths/risks/kill/basis_refs chips, and hides link on specimen', () => {

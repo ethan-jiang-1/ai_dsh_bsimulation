@@ -17,6 +17,7 @@ import { subagentChatAddress } from '../contract/process-labels.ts'
 import { CockpitShell } from '../contract/shell.tsx'
 import { cwdKey, useProcess, useProjection } from '../contract/store.ts'
 import { exceptionText, fill, summaryText, tr, trParams, verdictLabel } from '../contract/style.ts'
+import { canonicalSeatLabel } from '../contract/trust-proof.ts'
 import {
   asList,
   type HubSectionViewProps,
@@ -158,7 +159,7 @@ export function processDocument(props: {
     : scope.kind === 'human'
       ? tr(t, 'process.scopeHuman')
       : scope.kind === 'mixed'
-        ? trParams(t, 'process.scopeMixed', { o: scope.counts?.operator ?? 0, u: scope.counts?.user ?? 0 })
+        ? trParams(t, 'process.scopeMixed', { o: scope.counts?.operator ?? 0, u: (scope.counts?.user ?? 0) + (scope.counts?.human ?? 0) })
         : tr(t, 'process.scopeUnknown')
   const scopeTone: TagTone = scope.kind === 'simulated' || scope.kind === 'mixed' ? 'warn' : 'neutral'
   const exceptions = (d.phases ?? []).filter(phase => Boolean(phase.exception))
@@ -279,7 +280,7 @@ export function processDocument(props: {
               return (
                 <div key={verdict.lens} className="bsim-verdict">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <strong>{verdict.lens}</strong>
+                    <strong title={verdict.lens}>{canonicalSeatLabel(t, verdict.lens)}</strong>
                     <Tag tone={verdictTone}>{verdictLabel(t, verdict.verdict)}</Tag>
                     {conf ? <span className="bsim-note" style={{ margin: 0 }}>{conf.spaced}</span> : null}
                   </div>
@@ -299,7 +300,7 @@ export function processDocument(props: {
               </Tag>
               <span className="bsim-note" style={{ margin: 0 }}>
                 {fill(tr(t, 'process.pevSummary'), {
-                  iteration: String(d.pev.iteration),
+                  iteration: String(d.pev.iteration).replace(/^iter-/i, ''),
                   total: findings.total ?? 0,
                   minor: findings.minor ?? 0,
                   major: findings.major ?? 0,

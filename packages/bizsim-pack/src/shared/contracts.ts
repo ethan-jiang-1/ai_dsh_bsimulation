@@ -417,6 +417,7 @@ export interface ProjectionData {
   code?: string | undefined
   error?: unknown
   legacy?: boolean | undefined
+  schema_compat?: 'supported' | 'retired' | 'future' | undefined
   session?: string | undefined
   observed_at?: string | undefined
   has_deterministic_calc?: boolean | undefined

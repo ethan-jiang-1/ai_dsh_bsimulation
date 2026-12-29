@@ -1179,3 +1179,20 @@ test('publish.verified requires a FINAL.md receipt for the linked session and cl
     assert.notEqual(deriveCaseSituation({ projection: { run: p.run, publish: p.publish } }).stage, 'published')
   }
 })
+
+test('buildProcessDetail counts v14 owner human decisions as human in scopeOf', () => {
+  const root = tempDir('bsim-scope-human-')
+  const runDir = path.join(root, 'runs', 'case-human')
+  initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'Human scope?' })
+  writeFile(path.join(runDir, 'decisions/DECISIONS.md'), [
+    '# DECISIONS',
+    '',
+    '| id | phase | type | option | candidate | owner | status | call_id | note | at |',
+    '|---|---|---|---|---|---|---|---|---|---|',
+    '| DEC-001 | intake | frame_run | confirm | none | human | confirmed | c1 | ok | 2026-12-20T00:00:00.000Z |',
+    '',
+  ].join('\n'))
+  const detail = buildProcessDetail(runDir, readState(runDir))
+  assert.equal(detail.scope.kind, 'human')
+  assert.equal(detail.scope.counts.human, 1)
+})

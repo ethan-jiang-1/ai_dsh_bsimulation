@@ -47,7 +47,7 @@
 .bsim-footer { margin-top: 14px; padding: 8px 0 6px; border-top: 0.5px solid var(--dsw-alias-border-l2); }
 .bsim-footer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .bsim-doc-actions { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.bsim-link { color: var(--dsw-alias-link); font-size: 12px; font-weight: 500; text-decoration: none; }
+.bsim-link { color: color-mix(in srgb, var(--dsw-alias-link) 78%, var(--dsw-alias-label-primary)); font-size: 12px; font-weight: 500; text-decoration: none; }
 .bsim-link:hover { text-decoration: underline; }
 .bsim-state { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); padding: 10px 12px; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-module-platform); }
 .bsim-state--error { color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 78%, var(--dsw-alias-label-primary)); border-color: var(--dsw-alias-state-error-primary); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent); }
@@ -74,7 +74,7 @@
 .bsim-button { font-family: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; flex-shrink: 0; color: var(--dsw-alias-label-primary); background: transparent; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); padding: 3px 9px; display: inline-flex; align-items: center; gap: 4px; }
 .bsim-button:hover { background: var(--dsw-alias-interactive-bg-hover); }
 .bsim-button:disabled { cursor: default; opacity: 0.6; }
-.bsim-button--primary { margin-left: auto; color: var(--dsw-alias-link); border-color: var(--dsw-alias-link); }
+.bsim-button--primary { margin-left: auto; color: color-mix(in srgb, var(--dsw-alias-link) 78%, var(--dsw-alias-label-primary)); border-color: var(--dsw-alias-link); }
 .bsim-button:focus-visible, .bsim-link:focus-visible, .bsim-chip:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; }
 .bsim-chip { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
 .bsim-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -94,7 +94,9 @@
 .bsim-tech { margin: 10px 0 0; padding-top: 8px; border-top: 0.5px solid var(--dsw-alias-border-l2); font-size: 11px; color: var(--dsw-alias-label-secondary); }
 .bsim-tech summary { cursor: pointer; color: var(--dsw-alias-label-secondary); }
 .bsim-tech summary:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; }
-.bsim-tech-phase { margin-top: 6px; }
+.bsim-tech-phase { margin-top: 8px; }
+.bsim-tech-phase > strong { display: block; margin-bottom: 4px; color: var(--dsw-alias-label-secondary); }
+.bsim-tech .bsim-row { align-items: baseline; padding: 4px 0; border-bottom: 0.5px solid var(--dsw-alias-border-l1); }
 .bsim-reliability { padding-top: 8px; border-top: 0.5px solid var(--dsw-alias-border-l1); }
 .bsim-next { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-primary); }
 .bsim-crux-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }

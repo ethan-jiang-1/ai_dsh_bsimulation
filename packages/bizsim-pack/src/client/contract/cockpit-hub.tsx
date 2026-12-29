@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ComponentType, type ReactElement } from 'react'
 import { caseQuestion } from './cases.ts'
-import { DshButton, DshSegmentedTabs } from './dsh-primitives.tsx'
+import { DshButton, DshSegmentedTabs, dshIcon } from './dsh-primitives.tsx'
 import { toneForReadiness } from './format.ts'
 import { SurfaceHeader } from './primitives.tsx'
 import { CockpitShell } from './shell.tsx'
@@ -109,6 +109,21 @@ export function CockpitHub(props: CockpitHubProps): ReactElement {
           readiness={readiness}
           asOf={p?.run?.as_of ?? null}
           locale={props.locale}
+          actions={!isSecondary && props.SettingsComponent
+            ? (
+              <DshButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                data-bsim-action="open-settings"
+                aria-label={tr(t, 'settings.title')}
+                title={tr(t, 'settings.title')}
+                onClick={() => { setSection('settings') }}
+              >
+                {dshIcon('IconSettingsOutlineRegular', { size: 14 }) ?? tr(t, 'settings.title')}
+              </DshButton>
+            )
+            : null}
         />
       )}
     >

@@ -488,7 +488,7 @@ test('the loaded Brief, Decision, and Process link FINAL through the session', a
     const found = mounted.map(m => Array.from(m.container.querySelectorAll('a[href]')).map(a => a.getAttribute('href')))
     assert.deepEqual(found, [
       ['bizsim/final?session=session-audit'],
-      ['bizsim/final?session=session-audit'],
+      ['bizsim/final?session=session-audit', 'bizsim/final?session=session-audit&format=clean'],
       ['bizsim/final?session=session-audit'],
     ])
   } finally {

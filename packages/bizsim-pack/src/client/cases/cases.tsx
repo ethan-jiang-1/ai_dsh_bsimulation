@@ -83,10 +83,10 @@ function CaseDetailPane(props: {
     )
   } else if (!p) {
     body = <StateBox error>{tr(t, 'brief.error')}</StateBox>
-  } else if (p.legacy) {
+  } else if (p.schema_compat === 'future' || p.legacy) {
     body = (
       <StateBox>
-        <div>{tr(t, 'brief.legacy')}</div>
+        <div>{tr(t, p.schema_compat === 'future' ? 'brief.futureSchema' : 'brief.legacy')}</div>
         <FinalLink
           cwd={selected.row.path}
           sessionId={docSessionId}

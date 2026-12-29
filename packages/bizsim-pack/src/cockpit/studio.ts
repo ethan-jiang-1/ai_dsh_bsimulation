@@ -30,7 +30,14 @@ import type { StudioDriverSpec, StudioDerivedMetric } from '../lib/methods/types
 import { columnIndex } from '../lib/md.ts'
 import { caseFiles, isArtifactReadError, readJsonObject } from '../lib/read.ts'
 import { INELIGIBLE_BASIS_STATUSES, parseStrictNumeric } from '../lib/calc.ts'
-import { readState, simulationMethodOf, type RunState } from '../lib/state.ts'
+import {
+  effectiveStateSchemaVersion,
+  isSupportedSchemaVersion,
+  readState,
+  simulationMethodOf,
+  unsupportedSchemaError,
+  type RunState,
+} from '../lib/state.ts'
 import { asText, errorMessageOf, isRecord } from '../lib/value.ts'
 import { basisCounts, type BasisStatusCounts } from './basis-counts.ts'
 import { portableProjectionText, pushUniqueError } from './projection.ts'
@@ -659,6 +666,36 @@ function isStudioCashflowData(value: unknown): value is StudioCashflowData {
     && Array.isArray(value.strategies)
 }
 
+function emptyStudioDetail(runDir: string, method: string, message: string): StudioDetail {
+  return {
+    schema: 'bizsim-studio/1',
+    method,
+    conditional_refs: [],
+    basis: {
+      counts: { total: 0, usable: 0, conditional: 0, missing: 0, conflicting: 0 },
+      items: [],
+      truncated: false,
+    },
+    sources: [],
+    model: { derived: [], numericBasis: {} },
+    scenarios: [],
+    verdicts: [],
+    criteria: [],
+    iterationDiff: null,
+    posture: {
+      present: false,
+      family: null,
+      evidence: null,
+      output: null,
+      conventions: null,
+      summary: '',
+      rows: [],
+      errors: [],
+    },
+    errors: [portableProjectionText(runDir, message)],
+  }
+}
+
 /**
  * Read-only bounded studio projection (`bizsim-studio/1`); never writes state.
  */
@@ -676,12 +713,25 @@ export function buildStudioDetail(
       resolvedState = null
     }
   }
-  const { method } = simulationMethodOf(resolvedState)
+  if (resolvedState) {
+    const effectiveVersion = effectiveStateSchemaVersion(runDir, resolvedState)
+    if (!isSupportedSchemaVersion(effectiveVersion)) {
+      return emptyStudioDetail(runDir, asText(resolvedState.simulation?.method, 'unknown'), unsupportedSchemaError(effectiveVersion))
+    }
+  }
+  let method: string
+  let studioMethod: ReturnType<typeof getNodeSimulationMethod>
+  try {
+    method = simulationMethodOf(resolvedState).method
+    studioMethod = getNodeSimulationMethod(method)
+  } catch (err: unknown) {
+    return emptyStudioDetail(runDir, asText(resolvedState?.simulation?.method, 'unknown'), errorMessageOf(err))
+  }
   const referencedIds = referencedBasisIdsOf(runDir)
   const { basis, numericBasis, unitMap, conditionalIds } = readBasis(runDir, errors, referencedIds)
   const materials = readStudioMaterials(runDir, errors)
   const sources = readSources(runDir, errors, materials)
-  const modelResult = getNodeSimulationMethod(method).buildStudioModel(
+  const modelResult = studioMethod.buildStudioModel(
     runDir,
     numericBasis,
     unitMap,

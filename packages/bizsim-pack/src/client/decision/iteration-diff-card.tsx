@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react'
+import { formatGroupedNumber } from './charts.tsx'
 import { Tag } from '../contract/primitives.tsx'
 import { tr, trParams } from '../contract/style.ts'
+import { canonicalSeatLabel } from '../contract/trust-proof.ts'
 import type { IterationDiffReport, Translator } from '../contract/types.ts'
 
 function formatChangeKind(t: Translator, change: 'added' | 'removed' | 'modified'): string {
@@ -20,8 +22,9 @@ export function IterationDiffCard(props: {
   readonly t: Translator
   readonly iteration: number
   readonly diff?: IterationDiffReport | null | undefined
+  readonly metricLabels?: Readonly<Record<string, string>> | undefined
 }): ReactElement | null {
-  const { t, iteration, diff } = props
+  const { t, iteration, diff, metricLabels } = props
   if (iteration < 1 || !diff || !diff.available) return null
   const title = trParams(t, 'studio.iterDiffTitle', {
     from: String(diff.from ?? iteration - 1),
@@ -65,10 +68,14 @@ export function IterationDiffCard(props: {
               <ul className="bsim-iter-diff-list">
                 {diff.metrics.slice(0, 8).map((m) => {
                   const unit = m.unit ? ` ${m.unit}` : ''
-                  const delta = m.delta === null ? '' : ` (${m.delta > 0 ? `+${m.delta}` : String(m.delta)})`
+                  const beforeStr = m.before === null ? '—' : formatGroupedNumber(String(m.before))
+                  const afterStr = m.after === null ? '—' : formatGroupedNumber(String(m.after))
+                  const delta = m.delta === null
+                    ? ''
+                    : ` (${m.delta > 0 ? `+${formatGroupedNumber(String(m.delta))}` : formatGroupedNumber(String(m.delta))})`
                   return (
-                    <li key={m.id}>
-                      {`${m.id}: ${m.before ?? '—'} → ${m.after ?? '—'}${unit}${delta}`}
+                    <li key={m.id} title={m.id}>
+                      {`${metricLabels?.[m.id] ?? m.id}: ${beforeStr} → ${afterStr}${unit}${delta}`}
                     </li>
                   )
                 })}
@@ -85,8 +92,8 @@ export function IterationDiffCard(props: {
                   const beforeLabel = p.beforeVerdict ? tr(t, `panel.${p.beforeVerdict}`, p.beforeVerdict) : '—'
                   const afterLabel = p.afterVerdict ? tr(t, `panel.${p.afterVerdict}`, p.afterVerdict) : '—'
                   return (
-                    <li key={p.lens}>
-                      {`${p.lens}: ${beforeLabel} → ${afterLabel}`}
+                    <li key={p.lens} title={p.lens}>
+                      {`${canonicalSeatLabel(t, p.lens)}: ${beforeLabel} → ${afterLabel}`}
                     </li>
                   )
                 })}

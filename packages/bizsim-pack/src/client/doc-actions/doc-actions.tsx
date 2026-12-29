@@ -64,7 +64,7 @@ function resolveHeaderElement(node: HTMLElement | null): HTMLElement | null {
 }
 
 function isCompactHeaderViewport(headerEl: HTMLElement | null): boolean {
-  if (headerEl && headerEl.clientWidth > 0 && headerEl.clientWidth < 300) return true
+  if (headerEl && headerEl.clientWidth > 0 && headerEl.clientWidth < 460) return true
   return typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth > 0 && window.innerWidth <= 480
 }
 
@@ -245,6 +245,12 @@ export function CaseDocActions(props: {
     commitCopy(fetchRawAuditDraft(runRoot))
   }
 
+  const openCleanBrief = (): void => {
+    if (typeof window !== 'undefined' && typeof window.open === 'function') {
+      window.open(`bizsim/final?run=${encodeURIComponent(runRoot)}&format=clean`, '_blank', 'noopener,noreferrer')
+    }
+  }
+
   const copyLabelKey = copyStatusKeyOf(copyStatus)
   const canBackToBrief = Boolean(props.sidebarRight && typeof props.sidebarRight.openTab === 'function')
   const hasCopyAction = matched.isFinal
@@ -341,6 +347,22 @@ export function CaseDocActions(props: {
               {hasCopyAction
                 ? (
                   <DshButton
+                    key="menu-open-clean"
+                    role="menuitem"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setOpenMenu(false)
+                      openCleanBrief()
+                    }}
+                  >
+                    {tr(t, 'docActions.openCleanBrief')}
+                  </DshButton>
+                )
+                : null}
+              {hasCopyAction
+                ? (
+                  <DshButton
                     key="menu-copy-raw"
                     role="menuitem"
                     variant="ghost"
@@ -418,6 +440,18 @@ export function CaseDocActions(props: {
             className={`bsim-doc-actions-menu${alignMenuStart ? ' bsim-doc-actions-menu--start' : ''}`}
             style={!alignMenuStart && menuRightOffset ? { right: `${menuRightOffset}px`, left: 'auto' } : undefined}
           >
+            <DshButton
+              key="menu-open-clean"
+              role="menuitem"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setOpenMenu(false)
+                openCleanBrief()
+              }}
+            >
+              {tr(t, 'docActions.openCleanBrief')}
+            </DshButton>
             <DshButton
               key="menu-copy-raw"
               role="menuitem"

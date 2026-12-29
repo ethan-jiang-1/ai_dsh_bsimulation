@@ -99,10 +99,10 @@ export function renderCaseGuardState(opts: {
     const key = `brief.${projectionFailureHint(opts.failureCode ?? null)}`
     return <StateBox error>{tr(t, key, tr(t, 'brief.error'))}</StateBox>
   }
-  if (status === 'legacy') {
+  if (status === 'future' || status === 'legacy') {
     return (
       <StateBox>
-        <div>{tr(t, 'brief.legacy')}</div>
+        <div>{tr(t, status === 'future' ? 'brief.futureSchema' : 'brief.legacy')}</div>
         <FinalLink
           cwd={opts.cwd}
           sessionId={opts.sessionId}

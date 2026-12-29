@@ -59,6 +59,7 @@ import {
   type TrustProofStatus,
 } from '../contract/trust-proof.ts'
 import { BasisRefChip, EvidenceCoverageBar, PanelSpectrumMatrix, ProvenanceBadge, SensitivityTornado } from './charts.tsx'
+import { formatWhatIfMetricLabel } from '../contract/what-if-calc.ts'
 import { IterationDiffCard } from './iteration-diff-card.tsx'
 import { resolveStudioLab } from './studio-labs.tsx'
 import studioStyles from './decision-studio.module.css'
@@ -88,6 +89,36 @@ export function gateFileNames(errors: readonly string[]): string {
   return names.join(' · ')
 }
 
+function activeCompatBannerOf(
+  compat?: ProjectionData['pack_compat'],
+  terminal?: boolean,
+): ProjectionData['pack_compat'] | null {
+  if (!compat) return null
+  if (compat.status === 'incompatible') return compat
+  if (!terminal && (compat.status === 'compatible_drift' || compat.status === 'legacy')) return compat
+  return null
+}
+
+function isTerminalRun(p: ProjectionData): boolean {
+  return p.run?.phase === 'closed' || p.run?.status === 'superseded'
+}
+
+function cleanBriefHrefOf(
+  runPath: string | null | undefined,
+  cwd: string | null | undefined,
+  sessionId?: string | null,
+  preferRunHref?: boolean,
+): string | null {
+  if (typeof runPath === 'string' && runPath.startsWith('specimen:')) {
+    return `bizsim/final?specimen=${encodeURIComponent(runPath.slice('specimen:'.length))}&format=clean`
+  }
+  if (sessionId && !preferRunHref) {
+    return `bizsim/final?session=${encodeURIComponent(sessionId)}&format=clean`
+  }
+  const target = (cwd && cwd.trim()) || (runPath && runPath.trim()) || ''
+  return target ? `bizsim/final?run=${encodeURIComponent(target)}&format=clean` : null
+}
+
 /** Render compatibility and retry-breaker banners for a case view model. */
 export function renderCaseCompatBanners(props: {
   t: Translator
@@ -102,7 +133,7 @@ export function renderCaseCompatBanners(props: {
     breaker: props.p.breaker,
     runPath: props.p.run?.path ?? null,
     readonly: props.readonly,
-    terminal: props.p.run?.phase === 'closed' || props.p.run?.status === 'superseded',
+    terminal: isTerminalRun(props.p),
   })
 }
 
@@ -133,6 +164,9 @@ function sourceReadinessTone(readiness?: string | null): TagTone {
 function publishSummaryText(t: Translator, p: ProjectionData): { tone: TagTone; label: string } {
   if (p.run?.status === 'superseded') return { tone: 'neutral', label: tr(t, 'dossier.publishStatus.superseded') }
   const pub = p.publish
+  if (isSpecimenOfflineProjection(p) && !pub?.verified) {
+    return { tone: 'info', label: tr(t, 'dossier.publishStatus.specimen') }
+  }
   if (!pub) return { tone: 'neutral', label: tr(t, 'dossier.publishStatus.draft') }
   if (pub.verified) {
     return { tone: 'success', label: trParams(t, 'dossier.publishStatus.published', { count: String(pub.receiptCount) }) }
@@ -318,16 +352,26 @@ function dossierErrorBanners(t: Translator, vm: CaseViewModel): ReactElement {
   )
 }
 
+function blockerMessageKey(b: ProjectionBlocker): string {
+  if (b.kind === 'pack_compat') {
+    return b.code === 'incompatible' ? 'dossier.blocker.packCompatIncompatible' : 'dossier.blocker.packCompatDrift'
+  }
+  if (b.kind === 'blocked') return 'dossier.blocker.blocked'
+  if (b.kind === 'unreadable') return 'dossier.blocker.unreadable'
+  return 'dossier.blocker.default'
+}
+
 function BlockerAlertList(props: {
   t: Translator
   blockers?: readonly ProjectionBlocker[] | undefined
+  hasCompatBanner?: boolean | undefined
 }): ReactElement | null {
-  const list = asList(props.blockers).filter(Boolean)
+  const list = asList(props.blockers).filter(b => Boolean(b) && !(props.hasCompatBanner && b.kind === 'pack_compat'))
   if (list.length === 0) return null
   return (
     <ul className="bsim-notready-list" style={{ margin: 0 }}>
       {list.map((b, idx) => (
-        <li key={`blk-${idx}`}>{b.message}</li>
+        <li key={`blk-${idx}`} title={b.message}>{tr(props.t, blockerMessageKey(b))}</li>
       ))}
     </ul>
   )
@@ -380,12 +424,7 @@ export function CompatBreakerBanners(props: {
   terminal?: boolean | undefined
 }): ReactElement {
   const { t, syncStale, compat, breaker, runPath, readonly, terminal } = props
-  const compatBanner = compat && (
-    compat.status === 'incompatible'
-    || (!terminal && (compat.status === 'compatible_drift' || compat.status === 'legacy'))
-  )
-    ? compat
-    : null
+  const compatBanner = activeCompatBannerOf(compat, terminal)
   const canAcceptPack = Boolean(
     !readonly
     && typeof runPath === 'string'
@@ -418,11 +457,14 @@ export function CompatBreakerBanners(props: {
                 installed: compatBanner.installedVersion ?? tr(t, 'view.unknown'),
               })}
             </div>
-            {compatBanner.commands?.[0]
+            {!canAcceptPack && compatBanner.commands?.[0]
               ? (
-                <div className={studioStyles.dossierCodeLine}>
-                  {trParams(t, 'dossier.compatCommand', { cmd: compatBanner.commands[0] })}
-                </div>
+                <details className="bsim-tech" style={{ marginTop: 6, paddingTop: 4, borderTop: 0 }}>
+                  <summary>{tr(t, 'process.techDetail')}</summary>
+                  <div className={studioStyles.dossierCodeLine} style={{ marginTop: 4 }}>
+                    {trParams(t, 'dossier.compatCommand', { cmd: compatBanner.commands[0] })}
+                  </div>
+                </details>
               )
               : null}
             {canAcceptPack && runPath
@@ -460,7 +502,11 @@ function DossierNowSection(props: DossierRenderProps & { vm: CaseViewModel }): R
 
       {renderCaseCompatBanners({ t, p, vm, readonly: props.readonly })}
 
-      <BlockerAlertList t={t} blockers={p.blockers} />
+      <BlockerAlertList
+        t={t}
+        blockers={p.blockers}
+        hasCompatBanner={Boolean(activeCompatBannerOf(p.pack_compat, isTerminalRun(p)))}
+      />
       {liveSteps.length > 0 ? <LiveStepStrip t={t} steps={liveSteps} className="bsim-live-steps" /> : null}
       {props.notReady
         ? <p className="bsim-notready-lead">{tr(t, isLiveWaiting ? 'brief.notReadyWaiting' : 'brief.notReadyLead')}</p>
@@ -861,11 +907,14 @@ function DossierAgainstGapsSection(props: DossierRenderProps & { vm: CaseViewMod
               </Tag>
             </div>
             <ul className="bsim-notready-list">
-              {cands.items.map(c => (
-                <li key={c.id}>
-                  {`${c.id}${c.inSet ? ' ★' : ''} · PEV-C ×${c.pevCount} · ${text(c.latestVerdict, tr(t, 'view.none'))}`}
-                </li>
-              ))}
+              {cands.items.map((c) => {
+                const checkCount = trParams(t, 'dossier.candidateChecks', { count: String(c.pevCount) })
+                return (
+                  <li key={c.id}>
+                    {`${c.id}${c.inSet ? ' ★' : ''} · ${checkCount} · ${text(c.latestVerdict, tr(t, 'view.none'))}`}
+                  </li>
+                )
+              })}
             </ul>
           </section>
         )
@@ -906,9 +955,17 @@ function DossierDecisionSection(props: DossierRenderProps & { vm: CaseViewModel 
     <section className="bsim-card bsim-ask" data-dossier-section="decision">
       <div className={studioStyles.dossierSectionHead}>
         <div className="bsim-card-title">{tr(t, 'dossier.decision')}</div>
-        <Tag tone={vm.situation.pendingQuestionState === 'open' || vm.situation.pendingQuestionState === 'continued' ? 'warn' : 'neutral'}>
-          {tr(t, `dossier.questionState.${vm.situation.pendingQuestionState}`)}
-        </Tag>
+        {!(isSpecimenOfflineProjection(p) && vm.situation.pendingQuestionState === 'none')
+          ? (
+            <Tag
+              tone={vm.situation.pendingQuestionState === 'open' || vm.situation.pendingQuestionState === 'continued'
+                ? 'warn'
+                : 'neutral'}
+            >
+              {tr(t, `dossier.questionState.${vm.situation.pendingQuestionState}`)}
+            </Tag>
+          )
+          : null}
       </div>
       {p.ask?.hitl?.type
         ? (
@@ -1008,13 +1065,15 @@ function DossierDecisionSection(props: DossierRenderProps & { vm: CaseViewModel 
         : null}
       {feedbackNotes && feedbackNotes.count > 0
         ? (
-          <DshDisclosureRow title={trParams(t, 'dossier.feedbackNotesSummary', { count: String(feedbackNotes.count) })}>
-            <ul className="bsim-notready-list">
-              {feedbackNotes.entries.map(item => (
-                <li key={`fb-${item.index}`}>{`[${item.source}/${item.route}] ${item.text}`}</li>
-              ))}
-            </ul>
-          </DshDisclosureRow>
+          <div title="human/FEEDBACK.md">
+            <DshDisclosureRow title={trParams(t, 'dossier.feedbackNotesSummary', { count: String(feedbackNotes.count) })}>
+              <ul className="bsim-notready-list">
+                {feedbackNotes.entries.map(item => (
+                  <li key={`fb-${item.index}`}>{`[${item.source}/${item.route}] ${item.text}`}</li>
+                ))}
+              </ul>
+            </DshDisclosureRow>
+          </div>
         )
         : null}
     </section>
@@ -1052,6 +1111,20 @@ function DossierDeliverySection(props: DossierRenderProps & { vm: CaseViewModel 
           finalLabel={tr(t, 'brief.final')}
           steps={p.process?.steps}
         />
+        {(() => {
+          const cleanHref = vm.finalExists
+            ? cleanBriefHrefOf(vm.runPath, props.cwd, props.sessionId, props.preferRunHref)
+            : null
+          return cleanHref
+            ? (
+              <div style={{ marginTop: 6 }}>
+                <a className="bsim-link" target="_blank" rel="noreferrer" href={cleanHref}>
+                  {tr(t, 'dossier.cleanBriefLink')}
+                </a>
+              </div>
+            )
+            : null
+        })()}
       </div>
       <DshDisclosureRow title={tr(t, 'dossier.provenanceToggle')}>
         <div className={studioStyles.dossierCodeLine} title={text(p.run?.id, '') || undefined}>
@@ -1089,29 +1162,53 @@ export function FullLifecycleDossier(props: DossierRenderProps): ReactElement {
   const asOfText = relativeTime(asOf, props.locale || 'zh') ?? text(asOf, '—')
   const showTopActions = props.mode !== 'preview'
   const secProps = { ...props, vm }
+  const metricLabels: Record<string, string> = {}
+  for (const d of studio?.model?.derived ?? []) {
+    if (d.metric_id) {
+      metricLabels[d.metric_id] = formatWhatIfMetricLabel(t, {
+        metric_id: d.metric_id,
+        formula_ref: d.formula_ref,
+        label: d.label ?? '',
+      })
+    }
+  }
+  const hideSpecimenZeroDiff = isSpecimenOfflineProjection(p) && (studio?.iterationDiff?.from ?? 0) === 0
 
   return (
     <DshHoverCardGroup className={`bsim-studio ${studioStyles.studioSurface}`}>
       {dossierErrorBanners(t, vm)}
-      <div className="bsim-studio-topbar">
-        <div className="bsim-studio-titlewrap">
-          <strong title={text(p.run?.id, '') || undefined}>
-            {`${tr(t, 'view.decision')} · ${p.run ? caseQuestion(t, p.run.question) : ''}`}
-          </strong>
-          <time className="bsim-note" dateTime={asOf ?? undefined} title={asOf ?? undefined} style={{ margin: 0 }}>
-            {`${tr(t, 'brief.updated')} ${asOfText}`}
-          </time>
-        </div>
-        {showTopActions ? dossierTopbarActions(props, vm) : null}
-      </div>
+      {props.mode === 'preview'
+        ? (
+          <div className="bsim-studio-titlewrap">
+            <time className="bsim-note" dateTime={asOf ?? undefined} title={asOf ?? undefined} style={{ margin: 0 }}>
+              {`${tr(t, 'brief.updated')} ${asOfText}`}
+            </time>
+          </div>
+        )
+        : (
+          <div className="bsim-studio-topbar">
+            <div className="bsim-studio-titlewrap">
+              <strong title={text(p.run?.id, '') || undefined}>
+                {`${tr(t, 'view.decision')} · ${p.run ? caseQuestion(t, p.run.question) : ''}`}
+              </strong>
+              <time className="bsim-note" dateTime={asOf ?? undefined} title={asOf ?? undefined} style={{ margin: 0 }}>
+                {`${tr(t, 'brief.updated')} ${asOfText}`}
+              </time>
+            </div>
+            {showTopActions ? dossierTopbarActions(props, vm) : null}
+          </div>
+        )}
 
       <TrustProofStrip t={t} projection={p} studio={studio} />
       {DossierNowSection(secProps)}
-      {IterationDiffCard({
-        t,
-        iteration: typeof p.run?.iteration === 'number' ? p.run.iteration : (studio?.iterationDiff?.to ?? 0),
-        diff: studio?.iterationDiff,
-      })}
+      {!hideSpecimenZeroDiff
+        ? IterationDiffCard({
+          t,
+          iteration: typeof p.run?.iteration === 'number' ? p.run.iteration : (studio?.iterationDiff?.to ?? 0),
+          diff: studio?.iterationDiff,
+          metricLabels,
+        })
+        : null}
       {DossierConclusionSection(secProps)}
       {DossierEvidenceSection(secProps)}
       {DossierAgainstGapsSection(secProps)}
