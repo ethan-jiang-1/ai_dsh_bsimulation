@@ -13,7 +13,7 @@ review_note: 已完成 5 层扫描与截图目检，产出 issue 2026-12-29-full
 > 消费者：[_backlog/issues/2026-12-29-full-ui-ux-remediation-and-sweep.md](../../issues/2026-12-29-full-ui-ux-remediation-and-sweep.md)
 > 产出的卡：2026-12-29-full-ui-ux-remediation-and-sweep
 > 结论：已识别 16 项 UI 缺陷、7 项 UX 结构性短板及 3 项宿主只读边界；确立 DSH 原生 Playwright `probes/e2e/ui-sweep.ts` 与 2-Change OpenSpec 闭环修复方案。
-> 归档：—
+> 归档：2026-12-29
 
 ## 材料
 

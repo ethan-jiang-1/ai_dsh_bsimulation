@@ -91,7 +91,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-29-full-ui-ux-surface-scan/](2026-12-29-full-ui-ux-surface-scan/README.md) | 如何系统性走遍 BizSim 全部界面与状态以无死角暴露低级错误与体验短板？当前实测发现哪些问题、根因是什么、分别能否及如何修复？ | 用户委托（2026-12-29，重启插件后全界面体检与扫描方案） | 2 份 |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
