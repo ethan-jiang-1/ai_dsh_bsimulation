@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import * as readLib from '../../../packages/bizsim-pack/src/lib/read.ts'
+import { assertContainedPath } from '../../../packages/bizsim-pack/src/lib/paths.ts'
 import * as valueLib from '../../../packages/bizsim-pack/src/lib/value.ts'
 import { BP, tempDir } from '../../helpers/paths.ts'
 
@@ -106,4 +107,21 @@ test('assertNever rejects unexpected discriminated variants', () => {
     () => (readLib.describeReadFailure as (result: unknown) => string)({ ok: false, status: 'unknown', error: null }),
     /unexpected.*ReadResult\.status/i,
   )
+})
+
+test('caseFiles.read reads the canonical contained target, not the lexical path', () => {
+  const base = fs.realpathSync(tempDir('bsim-canonical-read-'))
+  const root = path.join(base, 'case')
+  fs.mkdirSync(path.join(root, 'x/y'), { recursive: true })
+  fs.symlinkSync('x/y', path.join(root, 'jump'))
+  fs.writeFileSync(path.join(root, 'secret.txt'), 'INSIDE_SECRET\n')
+  fs.writeFileSync(path.join(base, 'secret.txt'), 'OUTSIDE_SECRET\n')
+  const target = 'jump/../../secret.txt'
+  const canonical = path.join(root, 'secret.txt')
+  assert.equal(assertContainedPath(root, target).target, canonical)
+  const viaResult = readLib.readTextResult(root, target)
+  assert.equal(viaResult.ok && viaResult.value, 'INSIDE_SECRET\n')
+  const files = readLib.caseFiles(root)
+  assert.equal(files.path(target), canonical)
+  assert.equal(files.read(target), 'INSIDE_SECRET\n')
 })

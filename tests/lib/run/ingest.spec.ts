@@ -8,6 +8,7 @@ import { assertContainedInbox, ingestToInbox, assertSafeTextBpBuffer, INGEST_LIM
 import { readZipEntries } from '../../../packages/bizsim-pack/src/lib/ingest-zip.ts'
 import { extractDocxMarkdown, extractDocxResult, extractPptxMarkdown, extractXlsxMarkdown } from '../../../packages/bizsim-pack/src/lib/ingest-ooxml.ts'
 import { extractPdfText } from '../../../packages/bizsim-pack/src/lib/ingest-pdf.ts'
+import { parseDocument, tableRows } from '../../../packages/bizsim-pack/src/lib/document.ts'
 import { ROOT } from '../../helpers/paths.ts'
 import { errorMessage } from '../../../checks/gates/lib.ts'
 
@@ -2309,4 +2310,92 @@ test('ingestToInbox flags partial single-file BP truncation and preserves hidden
   assert.equal(hiddenRec?.status, 'skipped')
   assert.equal(hiddenRec?.signals?.hiddenSheetCount, 1)
   assert.ok(hiddenRec?.notices?.includes('xlsx_hidden_sheets'), JSON.stringify(hiddenRec))
+})
+
+test('indirect PDF /Contents arrays, multiline TSV, GFM-escaped OOXML/CSV cells, CDATA comments, and maxAssembledChars stay sound', () => {
+  const buildPdf = (indirectArray: boolean): Buffer => {
+    const cmapA = 'begincmap\n1 beginbfchar\n<01> <0041>\nendbfchar\nendcmap'
+    const cmapB = 'begincmap\n1 beginbfchar\n<01> <0042>\nendbfchar\nendcmap'
+    const content = 'BT /F1 12 Tf <' + '01'.repeat(24) + '> Tj ET'
+    const c1 = indirectArray ? '/Contents 20 0 R' : '/Contents [22 0 R]'
+    const c2 = indirectArray ? '/Contents 21 0 R' : '/Contents [23 0 R]'
+    const objs = [
+      `1 0 obj\n<< /Type /Page /Parent 3 0 R /Resources << /Font << /F1 10 0 R >> >> ${c1} >>\nendobj\n`,
+      `2 0 obj\n<< /Type /Page /Parent 3 0 R /Resources << /Font << /F1 11 0 R >> >> ${c2} >>\nendobj\n`,
+      '3 0 obj\n<< /Type /Pages /Kids [1 0 R 2 0 R] /Count 2 >>\nendobj\n',
+      '9 0 obj\n<< /Type /Catalog /Pages 3 0 R >>\nendobj\n',
+      '10 0 obj\n<< /Type /Font /ToUnicode 12 0 R >>\nendobj\n',
+      '11 0 obj\n<< /Type /Font /ToUnicode 13 0 R >>\nendobj\n',
+      `12 0 obj\n<< /Length ${cmapA.length} >>\nstream\n${cmapA}\nendstream\nendobj\n`,
+      `13 0 obj\n<< /Length ${cmapB.length} >>\nstream\n${cmapB}\nendstream\nendobj\n`,
+      ...(indirectArray ? ['20 0 obj\n[22 0 R]\nendobj\n', '21 0 obj\n[23 0 R]\nendobj\n'] : []),
+      `22 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n`,
+      `23 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n`,
+    ]
+    return Buffer.from(['%PDF-1.4\n', ...objs, 'trailer\n<< /Root 9 0 R >>\n%%EOF\n'].join(''), 'latin1')
+  }
+  const indirectPdf = extractPdfText(buildPdf(true))
+  assert.equal(indirectPdf.text, extractPdfText(buildPdf(false)).text)
+  assert.match(indirectPdf.text, /A[\s\S]*B/)
+
+  const docx = (tbl: string) => buildZip([{
+    name: 'word/document.xml',
+    content: `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Plan</w:t></w:r></w:p>${tbl}</w:body></w:document>`,
+    method: 0,
+  }])
+  const backtickDoc = parseDocument(extractDocxMarkdown(docx('<w:tbl><w:tr><w:tc><w:p><w:r><w:t>M</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>V</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>N</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:p><w:r><w:t>Code</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>uses a ` to quote</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>other ` tick</w:t></w:r></w:p></w:tc></w:tr></w:tbl>')))
+  assert.deepEqual(backtickDoc.issues, [])
+  assert.ok(tableRows(backtickDoc).some(r => r.cells.length === 3 && r.cells.join(' ').includes('to quote')))
+  const commentDoc = parseDocument(extractDocxMarkdown(docx('<w:tbl><w:tr><w:tc><w:p><w:r><w:t>K</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>V</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:p><w:r><w:t>note</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>template &lt;!-- keep this visible</w:t></w:r></w:p></w:tc></w:tr></w:tbl>')))
+  assert.deepEqual(commentDoc.issues, [])
+  assert.ok(tableRows(commentDoc).some(r => r.cells.join(' ').includes('keep this visible')))
+  const pipeDoc = parseDocument(extractDocxMarkdown(docx('<w:tbl><w:tr><w:tc><w:p><w:r><w:t>K</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>V</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:p><w:r><w:t>path</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>C:\\|temp</w:t></w:r></w:p></w:tc></w:tr></w:tbl>')))
+  assert.deepEqual(pipeDoc.issues, [])
+  assert.ok(tableRows(pipeDoc).some(r => r.cells.length === 2 && r.cells[1]?.includes('|temp')))
+
+  const xlsx = buildZip([
+    { name: 'xl/workbook.xml', content: '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="S1" sheetId="1" r:id="rId1"/></sheets></workbook>', method: 0 },
+    { name: 'xl/_rels/workbook.xml.rels', content: '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>', method: 0 },
+    { name: 'xl/worksheets/sheet1.xml', content: '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>x</t></is></c><c r="B2" t="s"><v>2</v></c></row></sheetData></worksheet>', method: 0 },
+    { name: 'xl/sharedStrings.xml', content: '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>M</t></si><si><t>V</t></si><si><t>a&#13;b</t></si></sst>', method: 0 },
+  ])
+  const xlsxDoc = parseDocument(extractXlsxMarkdown(xlsx).markdown)
+  assert.deepEqual(xlsxDoc.issues, [])
+  assert.ok(tableRows(xlsxDoc).some(r => r.cells.join('|').includes('b')))
+
+  const cdataMd = extractDocxMarkdown(buildZip([{
+    name: 'word/document.xml',
+    content: '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t><![CDATA[Revenue <!-- prior year --> 10]]></w:t></w:r></w:p><w:p><w:r><w:t><![CDATA[Next line &amp; untouched]]></w:t></w:r></w:p></w:body></w:document>',
+    method: 0,
+  }]))
+  assert.match(cdataMd, /Revenue <!-- prior year --> 10/)
+  assert.match(cdataMd, /Next line &amp; untouched/)
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-ingest-truth-'))
+  try {
+    const ws = path.join(root, 'ws')
+    const src = path.join(root, 'src')
+    fs.mkdirSync(ws, { recursive: true })
+    fs.mkdirSync(src, { recursive: true })
+    fs.writeFileSync(path.join(src, 'bp.md'), '# BP\n')
+    fs.writeFileSync(path.join(src, 'notes.tsv'), 'Item\tNote\nRow1\t"line one\nline two"\nRow2\tplain\n')
+    fs.writeFileSync(path.join(src, 'notes.csv'), 'Key,Value\ncode,"uses a ` tick"\nnote,template <!-- keep this visible\npath,C:\\|temp\n')
+    const bp = fs.readFileSync(path.join(ws, ingestToInbox({ workspace: ws, sourcePath: src }).bpRel), 'utf8')
+    assert.match(bp, /line one line two/)
+    assert.equal(parseDocument(bp).issues.length, 0)
+
+    for (const limit of [450, 1000, 5000]) {
+      const wsL = path.join(root, `ws-${limit}`)
+      const srcL = path.join(root, `src-${limit}`)
+      fs.mkdirSync(wsL, { recursive: true })
+      fs.mkdirSync(srcL, { recursive: true })
+      fs.writeFileSync(path.join(srcL, 'a.md'), '# Plan\n' + 'Detail sentence. '.repeat(400))
+      fs.writeFileSync(path.join(srcL, 'b.md'), '# Second\n' + 'More detail. '.repeat(100))
+      const bpL = fs.readFileSync(path.join(wsL, ingestToInbox({ workspace: wsL, sourcePath: srcL, limits: { ...INGEST_LIMITS, maxAssembledChars: limit } }).bpRel), 'utf8')
+      assert.ok(bpL.length <= limit, `limit ${limit}: ${bpL.length} chars`)
+      if (limit >= 1000) assert.match(bpL, /Detail sentence\./)
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
 })

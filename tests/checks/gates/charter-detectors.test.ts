@@ -70,3 +70,27 @@ test('a Markdown doc or policy link on a Detector line is rejected as non-execut
   assert.equal(rows[0]?.refs[0]?.kind, 'doc')
   assert.match(charterDetectorProblems(root).join('\n'), /point at Markdown docs, not executable detectors/)
 })
+
+test('level-3 invariants, explicit 无 reasons, and combined Owner/Detector lines parse cleanly', () => {
+  const l3 = chartered('# CHARTER\n\n## 1. One\n\n- **Invariant:** x.\n- **Detector:** the reviewer looks at it.\n\n### 2. Two\n\n- **Invariant:** y.\n- **Detector:** `pnpm verify`.\n')
+  const parsed = charterDetectorRows(l3)
+  assert.equal(parsed.length, 2)
+  assert.equal(parsed[0]?.enforced, false)
+  assert.equal(parsed[1]?.enforced, true)
+  assert.match(charterDetectorProblems(l3).join('\n'), /§1 \(One\)/)
+
+  const twoLines = chartered('# CHARTER\n\n## 1. One\n\n- **Invariant:** x.\n- **Detector:** `pnpm verify`.\n- **Detector:** prose only.\n')
+  assert.equal(charterDetectorRows(twoLines)[0]?.enforced, true)
+
+  const explicitNone = chartered('# CHARTER\n\n## 1. One\n\n- **Invariant:** x.\n- **Detector:** 无（the `pnpm verify` gate does not cover this）.\n')
+  const noneRow = charterDetectorRows(explicitNone)[0]
+  assert.equal(noneRow?.enforced, false)
+  assert.equal(noneRow?.declaresNone, true)
+  assert.equal(noneRow?.refs.length, 0)
+  assert.deepEqual(charterDetectorProblems(explicitNone), [])
+
+  const combined = chartered('# CHARTER\n\n## 1. One\n\n- **Invariant:** x.\n- **Owner / Detector:** [spec-trace](docs/reference/spec-trace.md) + `checks/gates/demo.ts` (seamProofErrors).\n')
+  write(combined, 'docs/reference/spec-trace.md', '# spec trace\n')
+  assert.equal(charterDetectorRows(combined)[0]?.enforced, true)
+  assert.deepEqual(charterDetectorProblems(combined), [])
+})

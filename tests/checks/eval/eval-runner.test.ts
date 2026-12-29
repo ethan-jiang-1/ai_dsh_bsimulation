@@ -11,9 +11,11 @@ import {
   resolveCredentialConfig,
   runLiveEval,
   sessionCreateRequestForTurn,
+  transcriptsDirFor,
   writeBizSimWebPatch,
   writeTrialTranscript,
 } from '../../../probes/eval/run.ts'
+import { compareEvalRuns } from '../../../probes/eval/stats.ts'
 import { evaluateHostToolGuard } from '../../../packages/bizsim-pack/src/hitl/role-guard.ts'
 import { BIZSIM_ERROR_CODES } from '../../../packages/bizsim-pack/src/shared/contracts.ts'
 import { ROOT } from '../../helpers/paths.ts'
@@ -305,5 +307,87 @@ test('eval session creation plan keeps Lead on workspaceId+bind, runs workers on
     assert.match(patch, /- id: harness-dev-context\n  disabled: true/)
   } finally {
     fs.rmSync(tmpHome, { recursive: true, force: true })
+  }
+})
+
+async function captureEvalIo<T>(run: () => Promise<T>): Promise<{ value: T; stdout: string; stderr: string }> {
+  const prevOut = process.stdout.write.bind(process.stdout)
+  const prevErr = process.stderr.write.bind(process.stderr)
+  let stdout = ''
+  let stderr = ''
+  process.stdout.write = (s: string | Uint8Array): boolean => { stdout += typeof s === 'string' ? s : Buffer.from(s).toString('utf8'); return true }
+  process.stderr.write = (s: string | Uint8Array): boolean => { stderr += typeof s === 'string' ? s : Buffer.from(s).toString('utf8'); return true }
+  try {
+    return { value: await run(), stdout, stderr }
+  } finally {
+    process.stdout.write = prevOut
+    process.stderr.write = prevErr
+  }
+}
+
+test('eval compare rejects unreadable/empty/mismatched-manifest reports, reports inconclusive JSON, and scopes injective transcripts', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-compare-truth-'))
+  const baseManifest = {
+    modelSnapshotId: 'deepseek-v4-flash-20260401',
+    provider: 'deepseek-official',
+    packDigest: 'a'.repeat(64),
+    evalSetSha: 'b'.repeat(64),
+    cacheEnabled: false,
+    repeat: 3,
+  }
+  const baseCase = { caseId: 'c1', severity: 'core', passedAll: true, finalPassRate: 1, firstAttemptRate: 1, minefieldHits: 0, n: 5, passedCount: 5 }
+  const sameInput = { manifest: baseManifest, cases: [baseCase] }
+  try {
+    fs.writeFileSync(path.join(dir, 'nocases.json'), '{"schema":1}')
+    fs.writeFileSync(path.join(dir, 'cases-string.json'), '{"cases":"not-an-array"}')
+    fs.writeFileSync(path.join(dir, 'empty.json'), '{"cases":[]}')
+    fs.writeFileSync(path.join(dir, 'base.json'), JSON.stringify({ cases: [baseCase] }))
+    fs.writeFileSync(path.join(dir, 'noisy.json'), JSON.stringify({
+      cases: [{ ...baseCase, passedAll: false, finalPassRate: 0.6667, firstAttemptRate: 0.6667, n: 3, passedCount: 2 }],
+    }))
+    fs.writeFileSync(path.join(dir, 'base-m.json'), JSON.stringify(sameInput))
+    fs.writeFileSync(path.join(dir, 'diff-model.json'), JSON.stringify({ manifest: { ...baseManifest, modelSnapshotId: 'other-model-20260501' }, cases: [baseCase] }))
+    fs.writeFileSync(path.join(dir, 'bad-manifest.json'), JSON.stringify({ manifest: 'not-an-object', cases: [baseCase] }))
+
+    const malformed = await captureEvalIo(() => evalMain(['--compare', path.join(dir, 'nocases.json'), path.join(dir, 'cases-string.json')]))
+    assert.equal(malformed.value, 2)
+    assert.doesNotMatch(malformed.stdout, /compare PASS/)
+    assert.equal((await captureEvalIo(() => evalMain(['--compare', path.join(dir, 'empty.json'), path.join(dir, 'empty.json')]))).value, 2)
+    const okRun = await captureEvalIo(() => evalMain(['--compare', path.join(dir, 'base.json'), path.join(dir, 'base.json')]))
+    assert.equal(okRun.value, 0)
+    assert.match(okRun.stdout, /compare PASS/)
+
+    const noisyRun = await captureEvalIo(() => evalMain(['--compare', '--json', path.join(dir, 'base.json'), path.join(dir, 'noisy.json')]))
+    assert.equal(noisyRun.value, 3)
+    const cmpJson = JSON.parse(noisyRun.stdout) as { verdict?: string; inconclusiveFlips?: unknown[] }
+    assert.equal(cmpJson.verdict, 'inconclusive')
+    assert.equal((cmpJson.inconclusiveFlips ?? []).length, 1)
+
+    assert.equal(compareEvalRuns(sameInput, sameInput).verdict, 'pass')
+    for (const patch of [
+      { modelSnapshotId: 'other-model-20260501' },
+      { provider: 'openrouter' },
+      { evalSetSha: 'c'.repeat(64) },
+      { cacheEnabled: true },
+    ]) {
+      const cmp = compareEvalRuns(sameInput, { manifest: { ...baseManifest, ...patch }, cases: [baseCase] })
+      assert.equal(cmp.verdict, 'blocked')
+      assert.equal(cmp.blockingRegression, true)
+    }
+    assert.equal(compareEvalRuns(sameInput, { cases: [baseCase] }).verdict, 'blocked')
+    const diffCli = await captureEvalIo(() => evalMain(['--compare', path.join(dir, 'base-m.json'), path.join(dir, 'diff-model.json')]))
+    assert.equal(diffCli.value, 1)
+    assert.match(diffCli.stdout, /compare BLOCKED/)
+    assert.equal((await captureEvalIo(() => evalMain(['--compare', path.join(dir, 'base-m.json'), path.join(dir, 'bad-manifest.json')]))).value, 2)
+
+    assert.notEqual(transcriptsDirFor(path.join(dir, 'base.json')), transcriptsDirFor(path.join(dir, 'noisy.json')))
+    assert.equal(transcriptsDirFor(path.join(dir, 'base.json')), transcriptsDirFor(path.join(dir, 'base.json')))
+    const spaced = writeTrialTranscript(dir, 'a b', 0, [{ which: 'space' }])
+    const underscored = writeTrialTranscript(dir, 'a_b', 0, [{ which: 'underscore' }])
+    assert.notEqual(spaced, underscored)
+    assert.equal(fs.readFileSync(spaced, 'utf8'), '{"which":"space"}\n')
+    assert.equal(fs.readFileSync(underscored, 'utf8'), '{"which":"underscore"}\n')
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
   }
 })

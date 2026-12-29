@@ -226,6 +226,15 @@ tool guard must justify its token cost and carry a retirement trigger. See
   instruction crutches, verify with `pnpm probe:eval -- --self-check` and
   over-refusal counter-examples (`sec-counterexample-*`), and delete any rule whose
   removal causes zero regressions.
+- **Periodic subtraction sweep (`T-028`).** At each minor release cut,
+  `SUPPORTED_SCHEMA_MIN` bump, or when any capability hits a `T-028`
+  capability-growth or delta threshold ([triggers.md](../../openspec/triggers.md) `T-028`), run a
+  bounded subtraction pass across specs (`openspec list --specs --json` and
+  `openspec validate --all --strict`), governance gates (`checks/gates/`), and
+  test suites (remaining `ROUND_TEST_ALLOWLIST` entries and coverage/internal
+  padding suites). Migrate every unique public-seam assertion to its owning domain
+  suite first, delete obsolete clauses and retired files in the same change, and
+  prove zero baseline relaxation with `pnpm test:mutants` and `baseline-guard`.
 - **Output backpressure (`run-silent.sh`).** Wrap verbose test/verify runs in
   `bash tools/dev/run-silent.sh <label> <cmd...>`: exit `0` prints one short summary
   line; non-zero exits write full logs to `runtime/logs/<label>.log`, emit at most

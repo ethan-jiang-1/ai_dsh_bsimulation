@@ -7,15 +7,21 @@ import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts'
 import { readRegion } from '../../../packages/bizsim-pack/src/lib/brief-render.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { appendDecision, appendFeedback, decisionRows, pendingBlockRequest } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
+import { briefDigest } from '../../../packages/bizsim-pack/src/lib/brief-core.ts'
 import { writeBrief } from '../../../packages/bizsim-pack/src/lib/brief-render.ts'
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts'
 import { checkAuthorize } from '../../../packages/bizsim-pack/src/lib/gates/authorize.ts'
-import { V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/final.ts'
+import { checkBrief } from '../../../packages/bizsim-pack/src/lib/gates/brief.ts'
+import { checkFinal, V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/final.ts'
+import { checkFrame } from '../../../packages/bizsim-pack/src/lib/gates/frame.ts'
+import { checkReview } from '../../../packages/bizsim-pack/src/lib/gates/review.ts'
+import { writePanelBrief, writePanelTally } from '../../../packages/bizsim-pack/src/lib/panel-render.ts'
+import { scaffoldAssessment } from '../../../packages/bizsim-pack/src/lib/scaffold.ts'
 import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.ts'
-import { confirmFrame, defaultBasisRow, writeAssessment, writeBasis, writeCandidate, writeFinal, writeFrame, writePevLane, writeScenarios } from '../../helpers/run.ts'
+import { confirmFrame, decisionReviewedViaCli, defaultBasisRow, reviewedViaCli, runCliInProcess, syncEvidenceHeaders, writeAssessment, writeBasis, writeCandidate, writeFinal, writeFrame, writePanel as writeDefaultPanel, writePevLane, writeScenarios } from '../../helpers/run.ts'
 import { BP, at } from '../../helpers/paths.ts'
-import { ensureBrief } from '../../helpers/brief.ts'
+import { ensureBrief, sampleBrief, writeBriefFile } from '../../helpers/brief.ts'
 import { caseFiles } from '../../../packages/bizsim-pack/src/lib/read.ts'
 import type { RunState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 
@@ -1719,4 +1725,191 @@ test('panel gate rejects strong_oppose when only negated evidence appears in Una
     'utf8',
   )
   assert.equal(runGate(runDir, 'panel').ok, true)
+})
+
+function seedBriefReadyCase(runDir: string, phase = 'reviewed'): void {
+  writeFrame(runDir)
+  writeBasis(runDir)
+  const digest = basisDigest(runDir)
+  mutateState(runDir, (s) => { s.phase = 'basis'; s.status = 'draft_by_agent'; s.basis_digest = digest })
+  writeScenarios(runDir)
+  writeAssessment(runDir)
+  writeDefaultPanel(runDir)
+  writePevLane(runDir, 'pev/a', 1, 'pass')
+  mutateState(runDir, (s) => { s.phase = phase as RunState['phase']; s.status = 'human_review_needed'; s.basis_digest = digest })
+}
+
+test('writeBrief refuses or escapes a pending: ask option label and renders escaped change/gap cells', () => {
+  const pendingDir = freshRun()
+  seedBriefReadyCase(pendingDir)
+  const brief = sampleBrief(pendingDir)
+  ;(brief.ask as { options: Array<{ label?: string }> }).options[1]!.label = 'pending: x'
+  writeBriefFile(pendingDir, brief)
+  const written = writeBrief(pendingDir)
+  if (written.ok) assert.equal(checkBrief(pendingDir).ok, true, checkBrief(pendingDir).errors.join('; '))
+  else assert.ok(written.errors.some(e => /pending/i.test(e)), written.errors.join('; '))
+
+  const btDir = freshRun()
+  seedBriefReadyCase(btDir)
+  const decBtPath = path.join(btDir, 'assessment/DECISION.json')
+  const decBt = JSON.parse(fs.readFileSync(decBtPath, 'utf8')) as { change?: Array<Record<string, unknown>> }
+  decBt.change = [{ ...(decBt.change?.[0] ?? {}), variable: 'margin `a', current: '10%', threshold: '5%', effect: 'high', not_computed: true, reason: 'qualitative sensitivity note', unit: '%', period: 'Q1', source: 'calc `b' }]
+  fs.writeFileSync(decBtPath, JSON.stringify(decBt, null, 2))
+  assert.equal(writeBrief(btDir).ok, true)
+  assert.equal(checkBrief(btDir).ok, true, JSON.stringify(checkBrief(btDir).errors))
+
+  const gapDir = freshRun()
+  seedBriefReadyCase(gapDir)
+  const decGapPath = path.join(gapDir, 'assessment/DECISION.json')
+  const decGap = JSON.parse(fs.readFileSync(decGapPath, 'utf8')) as { gaps?: unknown }
+  decGap.gaps = [
+    { gap: 'CAC: Q1 missing', impact: 'high', owner: 'ops', route_kind: 'evidence', route: 'assume Q1', due: 'H1', critical: false },
+    { gap: 'CAC: Q2 missing', impact: 'high', owner: 'ops', route_kind: 'evidence', route: 'assume Q2', due: 'H1', critical: false },
+  ]
+  fs.writeFileSync(decGapPath, JSON.stringify(decGap, null, 2))
+  assert.equal(writeBrief(gapDir).ok, true)
+  assert.equal(checkBrief(gapDir).ok, true, JSON.stringify(checkBrief(gapDir).errors))
+})
+
+test('reordered assessment/decision ledgers, draft decisions, and must_answer_questions behave consistently', async () => {
+  const finalDir = reviewedViaCli('quick_review')
+  await runCliInProcess(['decide', finalDir, '--type', 'review_route', '--option', 'finalize', '--owner', 'operator'])
+  await runCliInProcess(['decide', finalDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator'])
+  writeFinal(finalDir)
+  const finalFile = path.join(finalDir, 'deliverables/FINAL.md')
+  fs.writeFileSync(finalFile, fs.readFileSync(finalFile, 'utf8').replace('| summary | B-001 | none | DEC-004 | BP |', '| summary | B-001 | D-001 | DEC-004 | BP |'))
+  assert.equal(checkFinal(finalDir).ok, true)
+  const assessFile = path.join(finalDir, 'assessment/DECISIONS.md')
+  const aLines = fs.readFileSync(assessFile, 'utf8').split('\n')
+  const headerAt = aLines.findIndex(l => l.trim().startsWith('|') && /D-ID/i.test(l))
+  const headers = (aLines[headerAt] ?? '').split('|').map(c => c.trim()).filter(Boolean)
+  const statusAt = headers.indexOf('status')
+  const idAt = headers.indexOf('D-ID')
+  const order = [statusAt, idAt, ...headers.map((_, i) => i).filter(i => i !== statusAt && i !== idAt)]
+  for (let i = headerAt; i < aLines.length; i += 1) {
+    if (!(aLines[i] ?? '').trim().startsWith('|')) continue
+    const body = (aLines[i] ?? '').split('|').map(c => c.trim()).slice(1, -1)
+    aLines[i] = `| ${order.map(pos => body[pos] ?? '').join(' | ')} |`
+  }
+  fs.writeFileSync(assessFile, aLines.join('\n'))
+  assert.equal(runGate(finalDir, 'assessment').ok, true)
+  assert.equal(checkFinal(finalDir).ok, true)
+
+  const decFile = path.join(finalDir, 'decisions/DECISIONS.md')
+  const origDec = fs.readFileSync(decFile, 'utf8')
+  fs.writeFileSync(decFile, origDec.replace(/\| confirmed \|/g, '| draft |'))
+  assert.equal(checkFrame(finalDir).ok, false)
+  assert.equal(checkAuthorize(finalDir).ok, false)
+  assert.equal(checkReview(finalDir).ok, false)
+  assert.equal(checkFinal(finalDir).ok, false)
+
+  const reorderDir = freshRun()
+  appendDecision(reorderDir, { type: 'frame_run', option: 'confirm', note: 'x', owner: 'operator' })
+  const rFile = path.join(reorderDir, 'decisions/DECISIONS.md')
+  const rLines = fs.readFileSync(rFile, 'utf8').split('\n').map((line) => {
+    if (!line.startsWith('|')) return line
+    const cells = line.split('|').map(c => c.trim())
+    ;[cells[2], cells[3]] = [cells[3] ?? '', cells[2] ?? '']
+    return `| ${cells.slice(1, -1).join(' | ')} |`
+  })
+  fs.writeFileSync(rFile, rLines.join('\n'))
+  assert.equal(decisionRows(reorderDir)[0]?.type, 'frame_run')
+  assert.equal(decisionRows(reorderDir)[0]?.phase, 'intake')
+  assert.equal(checkFrame(reorderDir).errors.some(e => /frame_run/.test(e)), false)
+
+  const panelDir = decisionReviewedViaCli('decision_review')
+  for (const name of fs.readdirSync(path.join(panelDir, 'panel/verdicts')).filter(n => n.endsWith('.json'))) {
+    const file = path.join(panelDir, 'panel/verdicts', name)
+    const v = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>
+    v.must_answer_questions = v.must_answer
+    delete v.must_answer
+    fs.writeFileSync(file, `${JSON.stringify(v, null, 2)}\n`)
+  }
+  assert.equal(runGate(panelDir, 'panel').ok, true)
+})
+
+test('ledger cells escape markdown/CR, runGate hides host paths on read errors, forged briefs fail, and prototype lookups stay total', () => {
+  const comments = freshRun()
+  appendDecision(comments, { type: 'frame_run', option: 'confirm', note: 'see <!-- draft', owner: 'operator' })
+  assert.doesNotThrow(() => decisionRows(comments))
+  assert.equal(fs.readFileSync(path.join(comments, 'decisions/DECISIONS.md'), 'utf8').includes('<!--'), false)
+  appendDecision(comments, { type: 'research_approve', option: 'revise', note: 'ok\r```\nline2', owner: 'operator' })
+  assert.doesNotThrow(() => decisionRows(comments))
+  mutateState(comments, (s) => { s.phase = 'basis'; s.status = 'draft_by_agent' })
+  appendFeedback(comments, { text: 'check `margin', evidence: 'see `B-1' })
+  assert.doesNotThrow(() => pendingBlockRequest(comments))
+
+  const recErrDir = freshRun()
+  fs.writeFileSync(path.join(recErrDir, 'state.json'), '{"phase":"intake"}\n')
+  fs.rmSync(path.join(recErrDir, 'RUN_RECORD.md'), { force: true })
+  fs.mkdirSync(path.join(recErrDir, 'RUN_RECORD.md'))
+  const recGate = runGate(recErrDir, 'structure')
+  assert.equal(recGate.ok, false)
+  assert.match(recGate.errors.join('; '), /RUN_RECORD\.md/)
+  assert.equal(recGate.errors.join('; ').includes(recErrDir), false)
+
+  const laneErrDir = freshRun({ type: 'stress_test' })
+  mutateState(laneErrDir, (s) => { s.phase = 'simulated'; s.status = 'draft_by_agent' })
+  fs.rmSync(path.join(laneErrDir, 'pev/a'), { recursive: true, force: true })
+  fs.writeFileSync(path.join(laneErrDir, 'pev/a'), 'not a dir\n')
+  const laneGate = runGate(laneErrDir, 'structure')
+  assert.equal(laneGate.ok, false)
+  assert.match(laneGate.errors.join('; '), /pev\/a/)
+  assert.equal(/ENOTDIR|EACCES/.test(laneGate.errors.join('; ')), false)
+  assert.equal(laneGate.errors.join('; ').includes(laneErrDir), false)
+
+  const forge = freshRun()
+  seedBriefReadyCase(forge)
+  appendDecision(forge, { type: 'review_route', option: 'finalize', owner: 'operator' })
+  writeFinal(forge)
+  appendDecision(forge, { type: 'candidate_disposition', option: 'adopt', owner: 'operator' })
+  syncEvidenceHeaders(forge)
+  const briefObj = JSON.parse(fs.readFileSync(path.join(forge, 'assessment/DECISION.json'), 'utf8')) as Record<string, unknown>
+  const forged = `<!-- bizsim:brief:start -->\n\n## Decision brief\n\n- brief_digest: ${briefDigest(forge, briefObj)}\n\nGo ahead! All risks eliminated!\n\n<!-- bizsim:brief:end -->`
+  for (const rel of ['assessment/ASSESSMENT.md', 'deliverables/FINAL.md']) {
+    const file = path.join(forge, rel)
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/<!-- bizsim:brief:start -->[\s\S]*<!-- bizsim:brief:end -->/, forged))
+  }
+  assert.equal(runGate(forge, 'brief').ok, false)
+  const finalFile = path.join(forge, 'deliverables/FINAL.md')
+  fs.writeFileSync(finalFile, fs.readFileSync(finalFile, 'utf8').replace('## Human decision record\n', '## Human decision record\n\n- H2 decision: DEC-002\n'))
+  assert.equal(runGate(forge, 'final').ok, false)
+  const curFile = path.join(forge, 'CURRENT.md')
+  fs.writeFileSync(curFile, fs.readFileSync(curFile, 'utf8').replace(/^- Gate:.*$/m, '- Gate: structure'))
+  const sGate = runGate(forge, 'structure')
+  assert.equal(sGate.ok, false)
+  assert.match(sGate.errors.join('; '), /CURRENT\.md Gate line/)
+
+  const proto = freshRun({ type: 'decision_review' })
+  seedBriefReadyCase(proto)
+  const basisFile = path.join(proto, 'basis/basis.json')
+  const basis = JSON.parse(fs.readFileSync(basisFile, 'utf8')) as BasisJson
+  const origRole = basis.items[0]?.role
+  if (basis.items[0]) Reflect.set(basis.items[0], 'role', { toString: null })
+  fs.writeFileSync(basisFile, JSON.stringify(basis, null, 2))
+  const bGate = runGate(proto, 'basis')
+  assert.equal(bGate.ok, false)
+  assert.equal(bGate.errors.some(l => l.includes('gate crashed')), false)
+  assert.match(bGate.errors.join('; '), /role/)
+  if (basis.items[0]) {
+    if (origRole !== undefined) basis.items[0].role = origRole
+    else delete basis.items[0].role
+  }
+  fs.writeFileSync(basisFile, JSON.stringify(basis, null, 2))
+  assert.throws(() => runGate(proto, 'toString/structure'), /unknown gate/)
+  const pbFile = path.join(proto, 'panel/brief.md')
+  fs.writeFileSync(pbFile, fs.readFileSync(pbFile, 'utf8').replace(/^- Run:.*$/m, ''))
+  fs.writeFileSync(path.join(proto, 'panel/verdicts/cfo-dup.json'), fs.readFileSync(path.join(proto, 'panel/verdicts/cfo.json'), 'utf8'))
+  const pGate = runGate(proto, 'panel')
+  assert.equal(pGate.ok, false)
+  assert.match(pGate.errors.join('; '), /Run/)
+  assert.match(pGate.errors.join('; '), /repeat lens/)
+})
+
+test('closed runs refuse writePanelBrief, writePanelTally, and scaffoldAssessment', () => {
+  const runDir = freshRun()
+  mutateState(runDir, (s) => { s.phase = 'closed'; s.status = 'closed_unpublished' })
+  assert.equal(writePanelBrief(runDir).ok, false)
+  assert.equal(writePanelTally(runDir).ok, false)
+  assert.equal(scaffoldAssessment(runDir, { write: true }).ok, false)
 })

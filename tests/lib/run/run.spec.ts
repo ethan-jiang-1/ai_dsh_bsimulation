@@ -10,7 +10,7 @@ import { decisionRows } from '../../../packages/bizsim-pack/src/lib/decisions.ts
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { describeManualDrift, manualDrift, referenceFiles } from '../../../packages/bizsim-pack/src/lib/manual.ts'
 import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.ts'
-import { mutateState, readState, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { mutateState, mutateStateWithAudit, readState, withGuardedCaseLock, withLock, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import {
   BP as bp,
   freshRun as makeRun,
@@ -460,4 +460,121 @@ test('a duplicate DEC id fails and a deleted id is never reused', () => {
   fs.writeFileSync(ledger, rows.replace(/\| DEC-001 \|[^\n]*\n/, ''), 'utf8')
   const second = appendDecision(runDir, { type: 'frame_run', option: 'confirm', owner: 'operator' })
   assert.equal(second, 'DEC-002')
+})
+
+test('a leading-whitespace heading question is refused before the case is published', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-question-head-'))
+  try {
+    for (const [index, question] of ['  ## Next', '\t## Next', '  ## Where this is'].entries()) {
+      const runDir = path.join(root, `case-${index}`)
+      assert.throws(() => initRun({ runDir, bpPath: bp, runType: 'quick_review', question }), /question/)
+      assert.equal(fs.existsSync(runDir), false)
+    }
+    assert.doesNotThrow(() => initRun({ runDir: path.join(root, 'bullet'), bpPath: bp, runType: 'quick_review', question: '  - phase: closed' }))
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('initRun cleans staging directory on inbox-copy EACCES', () => {
+  if (typeof process.getuid === 'function' && process.getuid() === 0) return
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-init-eacces-'))
+  const ws = path.join(root, 'ws')
+  const inbox = path.join(ws, 'runs', '_inbox-rollback')
+  fs.mkdirSync(path.join(ws, 'runs'), { recursive: true })
+  fs.mkdirSync(path.join(inbox, 'extracted'), { recursive: true })
+  fs.writeFileSync(path.join(inbox, 'BP.md'), '# BP\n')
+  fs.writeFileSync(path.join(inbox, 'manifest.json'), JSON.stringify({ schema: 1 }))
+  const blocked = path.join(inbox, 'extracted/blocked.txt')
+  fs.writeFileSync(blocked, 'secret\n')
+  fs.chmodSync(blocked, 0o000)
+  try {
+    assert.throws(() => initRun({ runDir: path.join(ws, 'runs/case-rollback'), inboxDir: inbox, runType: 'quick_review', question: 'q' }), /EACCES|EPERM/)
+    assert.equal(fs.readdirSync(path.join(ws, 'runs')).some(n => n.startsWith('.case-rollback.init-')), false)
+    assert.equal(fs.existsSync(path.join(ws, 'runs/case-rollback')), false)
+  } finally {
+    fs.chmodSync(blocked, 0o600)
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('withLock protects fresh 0-byte locks, heals aged orphan locks, and re-enters via symlink alias', () => {
+  const prevWait = process.env.BSIM_LOCK_WAIT_MS
+  process.env.BSIM_LOCK_WAIT_MS = '80'
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-lock-public-'))
+  try {
+    for (const name of ['.bsim.lock.reclaim', '.bsim.lock']) {
+      const dir = path.join(base, `fresh-${name}`)
+      fs.mkdirSync(dir)
+      const target = path.join(dir, name)
+      const fd = fs.openSync(target, 'wx')
+      try {
+        assert.throws(() => { withLock(dir, () => {}) }, /locked by another bsim process/)
+        assert.equal(fs.existsSync(target), true)
+        assert.equal(fs.fstatSync(fd).nlink, 1)
+      } finally {
+        fs.closeSync(fd)
+      }
+    }
+    const agedDir = path.join(base, 'aged')
+    fs.mkdirSync(agedDir)
+    const agedLock = path.join(agedDir, '.bsim.lock')
+    fs.writeFileSync(agedLock, '')
+    const past = new Date(Date.now() - 10_000)
+    fs.utimesSync(agedLock, past, past)
+    let healed = false
+    withLock(agedDir, () => { healed = true })
+    assert.equal(healed, true)
+
+    const realDir = path.join(base, 'real-case')
+    const linkDir = path.join(base, 'link-case')
+    fs.mkdirSync(realDir)
+    fs.symlinkSync(realDir, linkDir)
+    let reentered = false
+    withLock(realDir, () => { withLock(linkDir, () => { reentered = true }) })
+    assert.equal(reentered, true)
+  } finally {
+    if (prevWait === undefined) delete process.env.BSIM_LOCK_WAIT_MS
+    else process.env.BSIM_LOCK_WAIT_MS = prevWait
+    fs.rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('mutateState, mutateStateWithAudit, and withGuardedCaseLock enforce pack compat, schema range, and expect ordering', () => {
+  const runDir = freshRun('quick_review')
+  const stateFile = path.join(runDir, 'state.json')
+  const before = fs.readFileSync(stateFile, 'utf8')
+  let calls = 0
+  assert.throws(() => mutateStateWithAudit(runDir, (d) => { calls += 1; Reflect.set(d, 'phase', 'bad') }, { expect: () => false, staleMessage: 'stale-audit' }), /stale-audit/)
+  assert.throws(() => mutateStateWithAudit(runDir, (d) => { calls += 1; Reflect.set(d, 'phase', 'bad') }, { expect: () => false }), /run state changed since it was read \(revision \d+\); reread and retry/)
+  assert.throws(() => mutateState(runDir, (d) => { calls += 1; Reflect.set(d, 'phase', 'bad') }, { expect: () => false, staleMessage: 'stale-plain' }), /stale-plain/)
+  assert.equal(calls, 0)
+  assert.equal(fs.readFileSync(stateFile, 'utf8'), before)
+
+  assert.equal(mutateStateWithAudit(runDir, (d) => { d.iteration = 1 }).revision, 1)
+  const nonFnOpts: Parameters<typeof mutateStateWithAudit>[2] = {}
+  Reflect.set(nonFnOpts, 'expect', 'not-a-function')
+  assert.equal(mutateStateWithAudit(runDir, (d) => { d.iteration = 2 }, nonFnOpts).revision, 2)
+
+  const raw = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as { agent_pack: Record<string, unknown> }
+  delete raw.agent_pack.behaviorDigest
+  delete raw.agent_pack.assetsDigest
+  raw.agent_pack.digest = 'f'.repeat(64)
+  fs.writeFileSync(stateFile, `${JSON.stringify(raw, null, 2)}\n`)
+  const mismatched = fs.readFileSync(stateFile, 'utf8')
+  assert.throws(() => mutateState(runDir, (d) => { d.iteration += 1 }), /agent pack mismatch/)
+  assert.throws(() => mutateStateWithAudit(runDir, (d) => { d.iteration += 1 }, { expect: () => false, staleMessage: 'stale-audit' }), /agent pack mismatch/)
+  assert.throws(() => withGuardedCaseLock(runDir, () => true), /agent pack mismatch/)
+  assert.equal(fs.readFileSync(stateFile, 'utf8'), mismatched)
+  assert.equal(withGuardedCaseLock(runDir, () => 'ok', { allowPackMismatch: true }), 'ok')
+  assert.equal(mutateState(runDir, (d) => { d.iteration = 3 }, { allowPackMismatch: true }).iteration, 3)
+
+  const unsupported: Record<string, unknown> = { ...JSON.parse(fs.readFileSync(stateFile, 'utf8')) as Record<string, unknown>, run_schema_version: 6 }
+  fs.writeFileSync(stateFile, `${JSON.stringify(unsupported, null, 2)}\n`)
+  assert.throws(() => mutateState(runDir, (d) => { d.iteration = 4 }, { allowPackMismatch: true }), /outside this pack's supported range/)
+  delete unsupported.run_schema_version
+  fs.writeFileSync(stateFile, `${JSON.stringify(unsupported, null, 2)}\n`)
+  const recordFile = path.join(runDir, 'RUN_RECORD.md')
+  fs.writeFileSync(recordFile, fs.readFileSync(recordFile, 'utf8').replace(/\| run_schema_version \| \d+ \|/, '| run_schema_version | 6 |'))
+  assert.throws(() => withGuardedCaseLock(runDir, () => true, { allowPackMismatch: true }), /outside this pack's supported range/)
 })

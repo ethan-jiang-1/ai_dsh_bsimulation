@@ -13,7 +13,10 @@ import { block, decide, session, trace } from '../../packages/bizsim-pack/script
 import { parseCommand } from '../../packages/bizsim-pack/scripts/bsim/args.ts'
 import { main as cliMain } from '../../packages/bizsim-pack/scripts/bsim/cli-main.ts'
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts'
-import { mutateState, mutateStateWithAudit, readState } from '../../packages/bizsim-pack/src/lib/state.ts'
+import { checkSources } from '../../packages/bizsim-pack/src/lib/gates/sources.ts'
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts'
+import { appendPresentReceipt, findPresentReceipt } from '../../packages/bizsim-pack/src/lib/present-receipt.ts'
+import { mutateState, mutateStateWithAudit, readState, writeCurrent } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { archive, purge, restore } from '../../packages/bizsim-pack/scripts/bsim/commands/archive.ts'
 import { research } from '../../packages/bizsim-pack/scripts/bsim/commands/research.ts'
 import { rerun } from '../../packages/bizsim-pack/scripts/bsim/commands/rerun.ts'
@@ -25,6 +28,7 @@ import { errorMessage } from '../../checks/gates/lib.ts'
 import { refusalOf } from '../helpers/refusal.ts'
 import { fileHashes } from '../helpers/hash.ts'
 import { ensureBrief } from '../helpers/brief.ts'
+import { BP, tempDir } from '../helpers/paths.ts'
 import {
   confirmFrame,
   freshRun,
@@ -33,10 +37,12 @@ import {
   writeBasis,
   writeCandidate,
   writeFinal,
+  writeFrame,
   writePanel,
   writePevLane,
   writeScenarios,
   reviewedViaCli,
+  runCliInProcess,
   withHome,
 } from '../helpers/run.ts'
 
@@ -1134,4 +1140,97 @@ test('parseCommand rejects duplicate flags and handles --, --flag=val, and unkno
   } finally {
     process.stderr.write = origErr
   }
+})
+
+function seedReviewedRerunCase(runDir: string): void {
+  initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'Should we launch?' })
+  writeFrame(runDir)
+  writeBasis(runDir)
+  const digest = basisDigest(runDir)
+  mutateState(runDir, (s) => { s.phase = 'basis'; s.status = 'draft_by_agent'; s.basis_digest = digest })
+  writeScenarios(runDir)
+  writeAssessment(runDir)
+  writePanel(runDir)
+  writePevLane(runDir, 'pev/a', 1, 'pass')
+  mutateState(runDir, (s) => { s.phase = 'reviewed'; s.status = 'human_review_needed'; s.basis_digest = digest; s.session_id = 'session-seq' })
+  writeFinal(runDir)
+  writeCurrent(runDir)
+  appendPresentReceipt(runDir, { schema: 1, session_id: 'session-seq', path: 'deliverables/FINAL.md', seq: 7, call_id: null, turn: null, presented_at: new Date().toISOString(), pack: null })
+}
+
+test('rerun rolls back failed invalidation writes and rejects symlinked basis/basis.json', () => {
+  const root = tempDir('bsim-rerun-tx-')
+  const runDir = path.join(root, 'ws', 'runs', 'case-rerun-tx')
+  seedReviewedRerunCase(runDir)
+  const marker = path.join(runDir, 'logs/present.invalidated.json')
+  fs.mkdirSync(marker, { recursive: true })
+  const before = readState(runDir)
+  const beforeHashes = fileHashes(runDir)
+  assert.throws(() => rerun.run({ positional: ['rerun', runDir], flags: { reason: 'revise' } }), /present\.invalidated|not a regular file/i)
+  const after = readState(runDir)
+  assert.equal(after.phase, before.phase)
+  assert.equal(after.iteration, before.iteration)
+  assert.equal(after.revision, before.revision)
+  assert.deepEqual(fileHashes(runDir), beforeHashes)
+  assert.equal(fs.existsSync(path.join(runDir, 'history', `iter-${before.iteration}`)), false)
+  assert.equal(findPresentReceipt(runDir, 'session-seq', 'deliverables/FINAL.md')?.seq, 7)
+
+  fs.rmdirSync(marker)
+  assert.equal(rerun.run({ positional: ['rerun', runDir], flags: { reason: 'revise' } }), 0)
+  assert.equal(readState(runDir).phase, 'basis')
+  assert.equal(readState(runDir).iteration, before.iteration + 1)
+  assert.ok(fs.existsSync(path.join(runDir, 'history', `iter-${before.iteration}`, 'basis/basis.json')))
+  assert.ok(fs.existsSync(path.join(runDir, 'history', `iter-${before.iteration}`, 'basis/sources.json')))
+  assert.equal(findPresentReceipt(runDir, 'session-seq', 'deliverables/FINAL.md'), null)
+
+  const symDir = path.join(root, 'ws', 'runs', 'case-rerun-sym')
+  seedReviewedRerunCase(symDir)
+  const outside = path.join(root, 'outside-basis.json')
+  fs.copyFileSync(path.join(symDir, 'basis/basis.json'), outside)
+  fs.rmSync(path.join(symDir, 'basis/basis.json'))
+  fs.symlinkSync(outside, path.join(symDir, 'basis/basis.json'))
+  const symBefore = readState(symDir)
+  assert.throws(() => rerun.run({ positional: ['rerun', symDir], flags: { reason: 'symlink check' } }), /symlink|G18|outside/i)
+  assert.equal(readState(symDir).iteration, symBefore.iteration)
+  assert.equal(fs.existsSync(path.join(symDir, 'history', `iter-${symBefore.iteration}`)), false)
+})
+
+test('research record round-trips special URLs (backtick, backslash, comment markers, CRLF) through checkSources', async () => {
+  for (const [url, license] of [
+    ['https://example.com/a`b', 'MIT`x'],
+    ['https://example.com/a\\b', 'MIT'],
+    ['https://example.com/a<!--b', 'MIT'],
+    ['https://example.com/a-->b', 'MIT'],
+    ['https://example.com/a\nb', 'MIT'],
+    ['https://example.com/a\rb', 'MIT'],
+  ] as const) {
+    const root = tempDir('bsim-research-rt-')
+    const runDir = path.join(root, 'case')
+    initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'q' })
+    writeFrame(runDir, { evidence: 'public_research' })
+    writeBasis(runDir)
+    mutateState(runDir, (s) => { s.phase = 'basis'; s.status = 'draft_by_agent' })
+    const planFile = path.join(root, 'plan.json')
+    fs.writeFileSync(planFile, JSON.stringify({
+      schema: 1, plan_id: 'P1', gap_basis_refs: ['B-1'], purpose: 'api',
+      urls: [{ url, purpose: 'data' }], limits: { max_pages: 1 }, output_handling: 'summarize in basis/sources.json', status: 'draft',
+    }))
+    await research.run({ positional: ['research', 'plan', runDir], flags: { file: planFile } })
+    await research.run({ positional: ['research', 'approve', runDir], flags: { plan: 'P1', owner: 'operator' } })
+    await research.run({
+      positional: ['research', 'record', runDir],
+      flags: { url, sha256: 'b'.repeat(64), 'retrieved-at': '2026-12-01T00:00:00Z', license, freshness: 'current', quality: 'high' },
+    })
+    const sources = checkSources(runDir)
+    assert.equal(sources.ok, true, `${JSON.stringify(url)}: ${sources.errors.join('; ')}`)
+    const ledger = JSON.parse(fs.readFileSync(path.join(runDir, 'basis/sources.json'), 'utf8')) as { sources: Array<{ source_id: string; locator: string }> }
+    assert.equal(ledger.sources.find(s => s.source_id === 'SRC-2')?.locator, url)
+  }
+})
+
+test('bsim brief --write --json emits structured JSON and exits 2 on failure', async () => {
+  const result = await runCliInProcess(['brief', freshRun(), '--write', '--json'])
+  assert.equal(result.status, 2)
+  const parsed = JSON.parse(result.stdout) as { errors?: unknown[] }
+  assert.ok(Array.isArray(parsed.errors) && parsed.errors.length > 0)
 })

@@ -1179,8 +1179,10 @@ test('rejects non-matching prefix-overlapping engines.dsh ranges in checkPack', 
 test('hygieneViolations rejects new roundN-* test files while keeping allowlisted legacy files green (R-063)', () => {
   const newRound = hygieneViolations(['tests/lib/cockpit/round99-layer.spec.ts'])
   assert.ok(newRound.some(err => err.includes('round99-layer.spec.ts') && err.includes('R-063')), newRound.join('\n'))
-  const allowlisted = hygieneViolations(['tests/lib/cockpit/round2-projection-truth.spec.ts'])
+  const allowlisted = hygieneViolations(['tests/lib/cockpit/round7-cockpit-and-client.spec.ts'])
   assert.deepEqual(allowlisted, [])
-  const retired = hygieneViolations(['tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts'])
-  assert.ok(retired.some(err => err.includes('round1-cockpit-truth-boundaries.spec.ts')), 'retired round1 file must stay banned')
+  const retired = hygieneViolations(['tests/lib/cockpit/round2-projection-truth.spec.ts'])
+  assert.ok(retired.some(err => err.includes('round2-projection-truth.spec.ts')), 'retired round2 file must stay banned')
+  const retiredOld = hygieneViolations(['tests/lib/cockpit/round1-cockpit-truth-boundaries.spec.ts'])
+  assert.ok(retiredOld.some(err => err.includes('round1-cockpit-truth-boundaries.spec.ts')), 'retired round1 file must stay banned')
 })

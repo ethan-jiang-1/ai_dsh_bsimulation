@@ -39,7 +39,7 @@
     "numeric-kernel-conformance": {
       "label": "R1: Numeric kernel overflow and unit conformance",
       "owner": "packages/bizsim-pack/src/shared/what-if.ts + src/shared/methods/multi-period-cashflow.ts + src/lib/calc.ts + src/client/contract/what-if-calc.ts",
-      "asset": "tests/lib/method/round1-numeric-truth.spec.ts",
+      "asset": "tests/lib/method/calc.spec.ts + tests/lib/method/multi-period-cashflow.spec.ts + tests/contracts/owner-pair-parity.spec.ts",
       "status": "covered",
       "roundDates": [
         "2026-12-20",
@@ -61,7 +61,7 @@
     "artifact-grammar-gate-integrity": {
       "label": "R1: Artifact grammar and gate roundtrip integrity",
       "owner": "packages/bizsim-pack/src/lib/document.ts + src/lib/ledger.ts + src/lib/brief-render.ts + src/lib/gates/{brief,final,panel,structure}.ts",
-      "asset": "tests/lib/gates/round1-artifact-grammar-gates.spec.ts",
+      "asset": "tests/lib/gates/artifact-gates.spec.ts + tests/lib/gates/scenario.spec.ts",
       "status": "covered",
       "roundDates": [
         "2026-12-20",
@@ -205,7 +205,7 @@
     "host-grammar-parsegap": {
       "label": "Hand-written model of a host command grammar (bash, apply_patch) diverges from the real parser, so guards resolve a different write target and allow it",
       "owner": "packages/bizsim-pack/src/lib/shell.ts + src/hitl/egress.ts + src/hitl/role-guard.ts + src/host/trace-log.ts",
-      "asset": "tests/hitl/bash-differential.e2e.ts + tests/hitl/egress-edge-paths.spec.ts + tests/lib/host/host-role-guards.spec.ts",
+      "asset": "tests/hitl/bash-differential.e2e.ts + tests/hitl/egress.spec.ts + tests/lib/host/host-role-guards.spec.ts",
       "status": "seeded",
       "roundDates": [
         "2026-12-21",
@@ -247,7 +247,7 @@
     "unreadable-collapsed-to-absent": {
       "label": "An unreadable or corrupt artifact is collapsed into absent, empty or healthy instead of an error, so gates and views report a state the disk does not support",
       "owner": "packages/bizsim-pack/src/cockpit/{projection-enrichment,cases,process,studio}.ts + src/lib/{read,trace,trajectory-diagnose}.ts",
-      "asset": "tests/lib/cockpit/round2-projection-truth.spec.ts + tests/lib/cockpit/round7-cockpit-and-client.spec.ts + tests/lib/gates/hostile-artifact-matrix.spec.ts",
+      "asset": "tests/lib/cockpit/projection-v9.spec.ts + tests/lib/cockpit/round7-cockpit-and-client.spec.ts + tests/lib/gates/hostile-artifact-matrix.spec.ts",
       "status": "seeded",
       "roundDates": [
         "2026-12-21",
@@ -292,7 +292,7 @@
     "duplicated-rule-owner": {
       "label": "The same rule is implemented by more than one owner (or by only some of the call sites that need it) and the copies drift or are missing, so equivalent inputs get different verdicts",
       "owner": "packages/bizsim-pack/src/lib/{research,decisions,navigation,pack-id,digest,brief-readiness}.ts + scripts/bsim/commands/{init,setup,doctor,adopt}.ts + tools/backlog/archive-ledger.ts",
-      "asset": "tests/lib/run/round1-protocol-evidence.spec.ts + tests/lib/run/round2-writer-roundtrip.spec.ts + tests/cli/agent-pack-writers.e2e.ts",
+      "asset": "tests/lib/run/round1-protocol-evidence.spec.ts + tests/cli/commands.spec.ts + tests/cli/agent-pack-writers.e2e.ts",
       "status": "seeded",
       "roundDates": [
         "2026-12-21",
@@ -398,7 +398,7 @@
     "partial-write-no-rollback": {
       "label": "A multi-step mutation applies or records part of its effect before the whole operation can succeed and neither undoes nor accumulates it, so disk, audit or in-memory state is left inconsistent",
       "owner": "packages/bizsim-pack/src/lib/{write,case-archive,case-create}.ts + src/host/workspace.ts + src/hitl/role-guard.ts + scripts/bsim/commands/{rerun,uninstall}.ts",
-      "asset": "tests/lib/run/transaction-matrix.spec.ts + tests/lib/run/round2-rerun-transaction.spec.ts + tests/lib/host/host-workspace.spec.ts",
+      "asset": "tests/lib/run/transaction-matrix.spec.ts + tests/cli/commands.spec.ts + tests/lib/host/host-workspace.spec.ts",
       "status": "seeded",
       "roundDates": [
         "2026-12-21",
@@ -408,7 +408,7 @@
     "prototype-key-lookup": {
       "label": "A lookup on a plain object uses in or bare bracket indexing instead of an own-property check, so inherited Object.prototype keys resolve as if present",
       "owner": "packages/bizsim-pack/src/lib/calc.ts + src/lib/methods/what-if.ts + src/lib/gates/phase-gates.ts + src/lib/decisions.ts + src/hitl/answers.ts",
-      "asset": "tests/lib/host/round7-host-fences.spec.ts + tests/lib/gates/round7-gates-and-unit.spec.ts + tests/lib/method/round1-numeric-truth.spec.ts",
+      "asset": "tests/lib/host/round7-host-fences.spec.ts + tests/lib/gates/round7-gates-and-unit.spec.ts + tests/lib/method/calc.spec.ts",
       "status": "seeded",
       "roundDates": [
         "2026-12-23",

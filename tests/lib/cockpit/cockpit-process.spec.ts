@@ -14,8 +14,11 @@ import { registerCockpitRoutes, type CockpitRouteRequest, type CockpitRouteRespo
 type RouteHandler = (req: CockpitRouteRequest, res: CockpitRouteResponse) => void | Promise<void>
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
+import { appendPresentReceipt, makePresentReceipt } from '../../../packages/bizsim-pack/src/lib/present-receipt.ts'
+import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.ts'
 import { freshRun, writeAssessment, writeBasis, writePevLane, writeScenarios } from '../../helpers/run.ts'
-import { writeFile } from '../../helpers/paths.ts'
+import { BP, tempDir, writeFile } from '../../helpers/paths.ts'
 import { writeExhaustedCandidate } from './fixtures.ts'
 import { fileHashes } from '../../helpers/hash.ts'
 
@@ -1141,4 +1144,38 @@ test('process reviewedStats use all verdicts and agree with the projection panel
   assert.equal(params.seats, panel.seats)
   assert.equal(params.oppose, panel.distribution.oppose)
   assert.equal(detail.verdicts.length, 12)
+})
+
+test('publish.verified requires a FINAL.md receipt for the linked session and closed blocked/unpublished runs stay unpublished', () => {
+  const root = tempDir('bsim-publish-truth-')
+  const runDir = path.join(root, 'runs', 'case-publish')
+  const sessionId = 'session-projection-0001'
+  initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'Publish truth?' })
+  fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n')
+  fs.writeFileSync(path.join(runDir, 'assessment/ASSESSMENT.md'), '# Assessment\n')
+  mutateState(runDir, (s) => { s.phase = 'closed'; s.status = 'closed_unpublished'; s.session_id = sessionId })
+
+  appendPresentReceipt(runDir, makePresentReceipt({ sessionId, seq: 1, caseDir: runDir, file: path.join(runDir, 'assessment/ASSESSMENT.md') }))
+  const other = buildProjection(runDir)
+  assert.equal(other.publish.verified, false)
+  assert.equal(other.publish.closedUnpublished, true)
+  assert.notEqual(deriveCaseSituation({ projection: { run: other.run, publish: other.publish } }).stage, 'published')
+  assert.throws(() => publishRun(runDir), /cannot publish/)
+
+  appendPresentReceipt(runDir, makePresentReceipt({ sessionId: 'session-other-0001', seq: 2, caseDir: runDir, file: path.join(runDir, 'deliverables/FINAL.md') }))
+  assert.equal(buildProjection(runDir).publish.verified, false)
+
+  appendPresentReceipt(runDir, makePresentReceipt({ sessionId, seq: 3, caseDir: runDir, file: path.join(runDir, 'deliverables/FINAL.md') }))
+  assert.equal(buildProjection(runDir).publish.verified, true)
+  assert.equal(publishRun(runDir).status, 'accepted_working_view')
+  assert.equal(buildProjection(runDir).publish.published, true)
+
+  const run1041 = path.join(root, 'runs', 'case-1041')
+  initRun({ runDir: run1041, bpPath: BP, runType: 'quick_review', question: 'q' })
+  for (const status of ['blocked', 'closed_unpublished'] as const) {
+    mutateState(run1041, (s) => { s.phase = 'closed'; s.status = status })
+    const p = buildProjection(run1041)
+    assert.equal(p.publish.published, false)
+    assert.notEqual(deriveCaseSituation({ projection: { run: p.run, publish: p.publish } }).stage, 'published')
+  }
 })

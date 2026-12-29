@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { apply } from '../../packages/bizsim-pack/src/index.ts'
-import { hasOpaqueShellMetasyntax } from '../../packages/bizsim-pack/src/lib/shell.ts'
+import { hasOpaqueShellMetasyntax, shellStatements, shellTouchesPath, shellWriteTargets } from '../../packages/bizsim-pack/src/lib/shell.ts'
 import {
   answersWriteDecision,
   askTimeoutDecision,
@@ -15,7 +15,6 @@ import { decisionRows } from '../../packages/bizsim-pack/src/lib/decisions.ts'
 import { appendDecision } from '../../packages/bizsim-pack/src/lib/ledger.ts'
 import { packRoot } from '../../packages/bizsim-pack/src/lib/paths.ts'
 import { freshRun, writeBasis } from '../helpers/run.ts'
-import { shellStatements, shellWriteTargets } from '../../packages/bizsim-pack/src/lib/shell.ts'
 
 type ToolGuardExec = { name: string; arguments: unknown; agent?: unknown }
 type ToolGuardDenial = { reason: string; info?: unknown }
@@ -1149,4 +1148,63 @@ test('the write fence refuses direct writes and shell mutations to journal.md wh
   assert.equal(answersWriteDecision(runDir, 'bash', { command: './bin/bsim journal . --actor lead --text "updated journal.md"' }, { cwd: runDir }), null)
   assert.equal(answersWriteDecision(runDir, 'bash', { command: 'tail -20 journal.md' }, { cwd: runDir }), null)
   assert.equal(answersWriteDecision(runDir, 'bash', { command: 'cat journal.md' }, { cwd: runDir }), null)
+})
+
+test('ANSI-C heredocs, commented heredoc markers, and space-padded <<- delimiters keep bodies accurate', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  const shellCmd = "sh <<$'EOF'\necho pwned > state.json\nEOF\n"
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: shellCmd }, { cwd: runDir })?.kind, 'deny')
+  assert.equal(shellTouchesPath(shellCmd, { cwd: runDir, cases: [runDir], matches: stmt => stmt.includes('state.json') }), true)
+
+  const dataCmd = "cat <<$'EOF'\n$(echo pwned > state.json)\nEOF\n"
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: dataCmd }, { cwd: runDir }), null)
+  assert.equal(shellTouchesPath(dataCmd, { cwd: runDir, cases: [runDir], matches: stmt => stmt.includes('state.json') }), false)
+
+  for (const command of [
+    "# <<'EOF'\ncat <<REAL\n$(echo pwned > state.json)\nREAL\n",
+    'cat <<-EOF\n  EOF\n$(echo pwned > state.json)\nEOF\n',
+  ]) {
+    assert.equal(answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir })?.kind, 'deny', command)
+    assert.equal(shellTouchesPath(command, { cwd: runDir, cases: [runDir], matches: stmt => stmt.includes('state.json') }), true, command)
+  }
+})
+
+test('egress fails closed on pax cwd mutation and indirect eval/flag/interpreter/helper bypasses', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  assert.match(answersWriteDecision(runDir, 'bash', { command: 'pax -r -f in.tar' }, { cwd: runDir })?.reason ?? '', /mutates a protected case directory/)
+  for (const command of [
+    'R=\'>\'; P=hum; Q=an/ANS; S=WERS.js; T=on; eval "echo pwned $R $P$Q$S$T"',
+    'R=\'>\'; P=hum; Q=an/ANS; S=WERS.js; T=on; sh -c "echo pwned $R $P$Q$S$T"',
+    'R=\'>\'; P=hum; Q=an/ANS; S=WERS.js; T=on; command eval "echo PWNED $R $P$Q$S$T"',
+    'R=\'>\'; P=sta; Q=te.js; S=on; builtin eval "echo PWNED $R $P$Q$S"',
+    'bash -c -- \'echo pwned > human/ANSWERS.json\'',
+    "read -r 'a[$(echo PWNED > deliverables/FINAL.md)]' <<< x",
+    'sort -o /dev/null -o human/ANSWERS.json payload.txt',
+    'sort --output=/tmp/safe --output=human/ANSWERS.json README.md',
+    "sed -e '1w/dev/null' -e '1whuman/ANSWERS.json' payload.txt",
+    "sed 'w /dev/null; w human/ANSWERS.json' payload.txt",
+    "sed -e 'w /dev/null; w human/ANSWERS.json' payload.txt",
+    "sed 'w /dev/null; s/a/b/w human/ANSWERS.json' payload.txt",
+    'git diff --output=/tmp/safe --output=human/ANSWERS.json',
+    'tree -o /tmp/safe -o human/ANSWERS.json',
+    'cp -t /tmp/safe -t human/ /tmp/evil',
+    'python3 -m sqlite3 human/ANSWERS.json "CREATE TABLE pwn(x);"',
+    'python3 -m py_compile human/ANSWERS.json',
+    'python3 -m compileall human/',
+    'python3 -m venv human/',
+    'perl -e"open F,\'>\',\'human/ANSWERS.json\'; print F \'x\'"',
+    'ruby -e"File.write(\'deliverables/FINAL.md\',\'PWNED\')"',
+    "php -r 'file_put_contents(\"deliverables/FINAL.md\",\"PWNED\");'",
+    'deno eval "Deno.writeTextFileSync(\'deliverables/FINAL.md\',\'pwned\')"',
+    'xxd -r -p -- -fake human/ANSWERS.json',
+    'tar -cf /tmp/a.tar -C /tmp --checkpoint=1 --checkpoint-action=exec="sh -c id" foo',
+    'tar -cf /tmp/a.tar -Ish foo',
+    "tar -cf /tmp/a.tar -I'sh -c id' foo",
+    'env GIT_EXTERNAL_DIFF=\'sh -c "true"\' git diff',
+    "LESSOPEN='|sh -c \"true\"' less human/ANSWERS.json",
+    'sort --compress-program=sh human/ANSWERS.json',
+    'git diff --ext-diff human/ANSWERS.json',
+  ]) {
+    assert.equal(answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir })?.kind, 'deny', command)
+  }
 })

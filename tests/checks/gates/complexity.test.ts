@@ -126,3 +126,16 @@ test('an allowlist entry needs an owner and an expiry, and an expired one is red
   )
   assert.match(noApprover.join('\n'), /needs an approver \(human:<name>\)/)
 })
+
+test('complexityProblems requires a reason on allowlist entries', () => {
+  const rows = [{ key: 'a.ts::f', file: 'a.ts', name: 'f', line: 1, complexity: 5 }]
+  const missingReason = complexityProblems(rows, {
+    max: 3,
+    allow: { 'a.ts::f': { limit: 5, owner: 'human:bowhead', approver: 'human:bowhead', expires: '2027-03-31' } },
+  }, { now: '2026-12-23' })
+  assert.ok(missingReason.some(e => /needs a reason/.test(e)), missingReason.join('; '))
+  assert.deepEqual(complexityProblems(rows, {
+    max: 3,
+    allow: { 'a.ts::f': { limit: 5, reason: 'kept debt', owner: 'human:bowhead', approver: 'human:bowhead', expires: '2027-03-31' } },
+  }, { now: '2026-12-23' }), [])
+})

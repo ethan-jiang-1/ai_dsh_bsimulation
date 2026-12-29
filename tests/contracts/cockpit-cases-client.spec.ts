@@ -14,7 +14,7 @@ import { Cases } from '../../packages/bizsim-pack/src/client/cases/cases.tsx'
 import { briefDocument } from '../../packages/bizsim-pack/src/client/decision/brief.tsx'
 import { briefNotReady } from '../../packages/bizsim-pack/src/client/decision/brief-not-ready.tsx'
 import { resetStore } from '../../packages/bizsim-pack/src/client/contract/store.ts'
-import { setTabActiveViewer, trackTabMainView } from '../../packages/bizsim-pack/src/client/contract/viewer-tabs.ts'
+import { blankWorkspaceMembers, otherTabActiveSessions, setTabActiveViewer, trackTabMainView } from '../../packages/bizsim-pack/src/client/contract/viewer-tabs.ts'
 import type {
   CaseRunRow,
   ClientPluginContext,
@@ -1816,4 +1816,37 @@ test('projection failure codes map to repair hints and raw parser text stays in 
   // The parser text is data, never the hint.
   assert.match(broken.kind === 'error' ? broken.detail : '', /Expected property name/)
   assert.doesNotMatch(projectionFailureHint(brokenCode), /Expected property name/)
+})
+
+test('viewer-tabs storage, viewer-lock JSON parsing, and blankWorkspaceMembers degrade safely on faults', async () => {
+  const prevStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  try {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('storage blocked') } })
+    assert.equal(setTabActiveViewer('s1'), false)
+    assert.deepEqual(otherTabActiveSessions(), {})
+    assert.deepEqual(
+      blankWorkspaceMembers({ list: { getSnapshot() { throw new Error('store corrupt') } } }, {}, { sessionIds: ['s1'] }, '/ws', null, null, false, {}, null),
+      { candidates: [], activeSessions: [] },
+    )
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: { getItem: () => '["sess-loaded", 42]', setItem: () => { throw new Error('quota') }, removeItem: () => { throw new Error('blocked') } },
+    })
+    vi.resetModules()
+    const validLock = await import('../../packages/bizsim-pack/src/client/contract/viewer-lock.ts')
+    assert.equal(validLock.isResumedSession('sess-loaded'), true)
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: { getItem: () => '{bad', setItem: () => { throw new Error('quota') }, removeItem: () => { throw new Error('blocked') } },
+    })
+    vi.resetModules()
+    const corruptLock = await import('../../packages/bizsim-pack/src/client/contract/viewer-lock.ts')
+    corruptLock.markResumedSession('sess-r1', true)
+    assert.equal(corruptLock.isResumedSession('sess-r1'), true)
+    corruptLock.markResumedSession('sess-r1', false)
+    assert.equal(corruptLock.isResumedSession('sess-r1'), false)
+  } finally {
+    if (prevStorage) Object.defineProperty(globalThis, 'localStorage', prevStorage)
+    else delete (globalThis as { localStorage?: Storage }).localStorage
+  }
 })

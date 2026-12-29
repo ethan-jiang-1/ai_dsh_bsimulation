@@ -854,3 +854,18 @@ test('validateState rejects impossible cross-field phase/status and intake/candi
   setState(runDir, { phase: 'framed', status: 'draft_by_agent', active_candidate: 'cand-1' })
   assert.throws(() => readState(runDir), /phase "framed" cannot carry active_candidate/)
 })
+
+test('validateState rejects a string comparison_round while accepting integers including 0', () => {
+  const runDir = decisionReviewedViaCli('decision_review')
+  const file = path.join(runDir, 'state.json')
+  const state = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>
+  state.comparison_round = '3'
+  fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`)
+  assert.throws(() => readState(runDir), /comparison_round/)
+  state.comparison_round = 3
+  fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`)
+  assert.equal(readState(runDir).comparison_round, 3)
+  state.comparison_round = 0
+  fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`)
+  assert.equal(readState(runDir).comparison_round, 0)
+})

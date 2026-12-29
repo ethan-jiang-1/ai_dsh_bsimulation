@@ -1428,3 +1428,35 @@ test('new-change CLI --conforms-to rejects unknown targets fail-closed before cr
   )
   assert.equal(fs.existsSync(path.join(repo, 'openspec/changes/tmp-nonexistent-conforms-check')), false)
 })
+
+test('the 删除项 gate rejects dashes, TODO, bare none, fenced examples and borrowed continuation lines', () => {
+  const makeRev4Dir = (tasks: string): { root: string; dir: string } => {
+    const root = tempRoot()
+    write(root, 'openspec/triggers.md', '# Triggers\n\n| id | decision deferred | observable trigger | re-open action | status |\n|---|---|---|---|---|\n| T-001 | Split Finance | Finance needs a calculator | create issue | active |\n')
+    write(root, 'openspec/rejected/README.md', '# Rejected\n\n## Four-quadrant\nopenspec/specs/ openspec/triggers.md openspec/policies/\n\n## Admission\nok\n\n## Reopen\nok\n')
+    write(root, 'openspec/rejected/cockpit.md', '# Rejected: cockpit\n\n## Scope\n\nCockpit.\n\n## Active\n\n### <a id="r-001"></a>R-001 — No overlay\n- **Seam**: `ui`\n- **Rejected**: overlay\n- **Why**: duplicates\n- **Instead**: additive slot\n- **Reopen when**: `T-001`\n- **Origin**: `2026-12-04-x`\n\n## Superseded\n\n- none\n')
+    makeCard(root, 'card-1', { opened: '2026-12-04', changes: '`rev4-change`', acceptance: '- AC1: works' })
+    const dir = makeChange(root, 'rev4-change', {
+      metadata: 'schema: bizsim\nskip_specs: true\nx-schema-rev: 4\n',
+      delta: null,
+      proposalText: proposal().replace('- `run-protocol`: one requirement.', '- none: tooling'),
+      design: DESIGN.replace('## Context\n\nc', '## Context\n\n- Checked rejected: none: no route').replace('- a — rejected', '- a — rejected\n- Promote to openspec/rejected/: no (not a rejected route)'),
+      tasks,
+    })
+    return { root, dir }
+  }
+  const head = '# Tasks\n\n- [ ] 1.1 test\n\n## Delivery Record\n\n- 外部行为: none\n- 影响面: `checks/gates/openspec.mjs`\n- 实际跑了什么: test\n- 未执行的检查: none\n'
+  const tail = '\n## Deviation Register\n\n- none: ok\n'
+  for (const tasks of [
+    `${head}- 删除项: —\n${tail}`,
+    `${head}- 删除项: TODO\n${tail}`,
+    `${head}- 删除项: none\n${tail}`,
+    `${head}\`\`\`\n- 删除项: deleted a rule\n\`\`\`\n${tail}`,
+    `${head}- 删除项:\n  - 影响面: \`x.ts\`\n${tail}`,
+  ]) {
+    const { root, dir } = makeRev4Dir(tasks)
+    assert.ok(checkChangeShape(root, dir).length > 0, 'placeholder 删除项 must be red')
+  }
+  const good = makeRev4Dir(`${head}- 删除项: deleted the old rule\n${tail}`)
+  assert.deepEqual(checkChangeShape(good.root, good.dir), [])
+})

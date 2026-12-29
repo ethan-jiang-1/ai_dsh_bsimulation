@@ -1,4 +1,4 @@
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -7,6 +7,7 @@ import path from 'node:path'
 import {
   baselineFrom,
   coverageProblems,
+  exemptionLockErrors,
   parseLcov,
   type CoverageBaseline,
   type CoverageFileEntry,
@@ -263,4 +264,27 @@ test('rejects non-finite branch floors and duplicate SF records', () => {
     branchFloor: 80,
   }, { productFiles: [FILE] })
   assert.ok(dup.some(e => e.includes('duplicate coverage SF record')), dup.join('; '))
+})
+
+test('exemptionLockErrors validates owner/expiry types, rejects placeholders, and uses local calendar day', () => {
+  const badOwner = exemptionLockErrors('x', { owner: 42, expires: '2027-03-31' }, { now: '2026-12-23' })
+  assert.ok(badOwner.some(e => /owner/.test(e) && /human:<name>/.test(e)), badOwner.join('; '))
+  const badExpires = exemptionLockErrors('x', { owner: 'human:bowhead', expires: ['2027-03-31'] }, { now: '2026-12-23' })
+  assert.ok(badExpires.some(e => /expires/.test(e) && /YYYY-MM-DD/.test(e)), badExpires.join('; '))
+  for (const owner of ['human: TBD', 'human: <name>', 'human: team:platform', 'human: agent']) {
+    assert.ok(exemptionLockErrors('x', { owner, expires: '2027-03-31' }, { now: '2026-12-23' }).some(e => /must be human:<name>/.test(e)), owner)
+  }
+  assert.deepEqual(exemptionLockErrors('x', { owner: 'human:bowhead', expires: '2027-03-31' }, { now: '2026-12-23' }), [])
+
+  const prevTz = process.env.TZ
+  process.env.TZ = 'Asia/Shanghai'
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(new Date('2026-12-24T20:19:00.000Z'))
+    assert.ok(exemptionLockErrors('x', { owner: 'human:bowhead', expires: '2026-12-24' }).some(e => /expired on 2026-12-24/.test(e)))
+  } finally {
+    vi.useRealTimers()
+    if (prevTz === undefined) delete process.env.TZ
+    else process.env.TZ = prevTz
+  }
 })

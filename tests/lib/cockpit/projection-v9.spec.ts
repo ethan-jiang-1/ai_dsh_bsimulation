@@ -2,8 +2,11 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.ts'
 import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.ts'
 import { buildStudioDetail } from '../../../packages/bizsim-pack/src/cockpit/studio.ts'
+import { phaseGates } from '../../../packages/bizsim-pack/src/lib/check.ts'
+import { researchApprovalOf } from '../../../packages/bizsim-pack/src/lib/research.ts'
 import {
   registerCockpitRoutes,
   type CockpitRouteRequest,
@@ -18,7 +21,7 @@ import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { appendAskReceipt, makeAskReceipt } from '../../../packages/bizsim-pack/src/lib/ask-receipt.ts'
 import { appendDecision, appendFeedback } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { appendPresentReceipt, makePresentReceipt } from '../../../packages/bizsim-pack/src/lib/present-receipt.ts'
-import { mutateState, readState, type RunState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { mutateState, readState, writeCurrent, type RunState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 
 function patchStateJson(runDir: string, mutate: (state: RunState) => void): void {
   const file = path.join(runDir, 'state.json')
@@ -541,4 +544,71 @@ test('buildProjection populates reliability.validation hooks and findings_by_sev
   initRun({ runDir: runQuick, bpPath: BP, runType: 'quick_review', question: 'Quick?' })
   const quickProj = buildProjection(runQuick)
   assert.deepEqual(quickProj.reliability.validation, { state: 'na' })
+})
+
+test('projection research approval matches researchApprovalOf across block/superseded/revise, uses versioned gates, redacts G18 symlinks, and ignores corrupt receipts', () => {
+  const root = tempDir('bsim-proj-truth-')
+  const seedResearch = (label: string) => {
+    const runDir = path.join(root, 'runs', `case-${label}`)
+    initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'Research?' })
+    const approveId = appendDecision(runDir, { type: 'research_approve', option: 'approve', owner: 'operator', note: 'plan=P1' })
+    const plan = { schema: 1, plan_id: 'P1', gap_basis_refs: ['B-1'], purpose: 'm', urls: [{ url: 'https://example.com/r', purpose: 'b' }], limits: { max_pages: 1 }, output_handling: 'basis/sources.json', status: 'approved', approved_by: approveId }
+    fs.mkdirSync(path.join(runDir, 'research'), { recursive: true })
+    fs.writeFileSync(path.join(runDir, 'research/plan.json'), `${JSON.stringify(plan, null, 2)}\n`)
+    return { runDir, plan }
+  }
+  const approved = seedResearch('approved')
+  assert.equal(researchApprovalOf(approved.runDir, approved.plan).approved, true)
+  assert.equal(buildProjection(approved.runDir).research.approved, true)
+  const blocked = seedResearch('blocked')
+  mutateState(blocked.runDir, (s) => { s.status = 'blocked' })
+  assert.equal(researchApprovalOf(blocked.runDir, blocked.plan).approved, false)
+  assert.equal(buildProjection(blocked.runDir).research.approved, false)
+  const sup = seedResearch('superseded')
+  mutateState(sup.runDir, (s) => { s.status = 'superseded' })
+  assert.equal(researchApprovalOf(sup.runDir, sup.plan).approved, false)
+  assert.equal(buildProjection(sup.runDir).research.approved, false)
+  const rev = seedResearch('revised')
+  appendDecision(rev.runDir, { type: 'research_approve', option: 'revise', owner: 'operator', note: 'narrow' })
+  assert.equal(researchApprovalOf(rev.runDir, rev.plan).approved, true)
+  assert.equal(buildProjection(rev.runDir).research.approved, true)
+
+  const gatedDir = path.join(root, 'runs', 'case-gates')
+  initRun({ runDir: gatedDir, bpPath: BP, runType: 'quick_review', question: 'Gates?' })
+  mutateState(gatedDir, (s) => { s.phase = 'reviewed'; s.status = 'human_review_needed' })
+  for (const version of [11, 12]) {
+    mutateState(gatedDir, (s) => { s.run_schema_version = version })
+    writeCurrent(gatedDir)
+    assert.deepEqual(buildProjection(gatedDir).process.gates, phaseGates('quick_review', 'reviewed', version))
+  }
+  patchStateJson(gatedDir, (s) => { s.run_schema_version = 8 })
+  const retired = buildProjection(gatedDir)
+  assert.equal(retired.pack_compat.status, 'incompatible')
+  assert.deepEqual(retired.process.gates, [])
+
+  const spaced = path.join(root, 'My Documents')
+  fs.mkdirSync(spaced, { recursive: true })
+  const secret = path.join(spaced, 'secret.txt')
+  fs.writeFileSync(secret, 'secret\n')
+  const g18Dir = path.join(root, 'runs', 'case-g18')
+  initRun({ runDir: g18Dir, bpPath: BP, runType: 'quick_review', question: 'q' })
+  fs.mkdirSync(path.join(g18Dir, 'candidates/c1'), { recursive: true })
+  fs.symlinkSync(secret, path.join(g18Dir, 'candidates/c1/PLAN.md'))
+  const proj = buildProjection(g18Dir)
+  assert.deepEqual(proj.readErrors, [])
+  assert.ok(proj.errors.some(l => /G18/.test(l)))
+  assert.ok(!proj.errors.join('\n').includes(secret))
+  fs.mkdirSync(path.join(g18Dir, 'basis'), { recursive: true })
+  fs.symlinkSync(secret, path.join(g18Dir, 'basis/basis.json'))
+  assert.ok(!buildProcessDetail(g18Dir, readState(g18Dir)).errors.join('\n').includes(secret))
+  assert.ok(!buildStudioDetail(g18Dir, readState(g18Dir)).errors.join('\n').includes(secret))
+
+  const corruptDir = path.join(root, 'runs', 'case-1043')
+  initRun({ runDir: corruptDir, bpPath: BP, runType: 'quick_review', question: 'q' })
+  mutateState(corruptDir, (s) => { s.phase = 'closed'; s.status = 'accepted_working_view'; s.session_id = 'session-real' })
+  fs.mkdirSync(path.join(corruptDir, 'logs'), { recursive: true })
+  fs.writeFileSync(path.join(corruptDir, 'logs/present.jsonl'), 'not json\n{"foo":"bar"}\n\n{"session_id":"other","path":"basis/BASIS.md"}\n')
+  const corruptProj = buildProjection(corruptDir)
+  assert.equal(corruptProj.publish.receiptCount, 0)
+  assert.ok(corruptProj.errors.some(l => l.includes('logs/present.jsonl: ignored 1 corrupt JSONL line(s)')))
 })

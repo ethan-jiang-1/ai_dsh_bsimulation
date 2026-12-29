@@ -386,3 +386,33 @@ test('withExternalCaseOutput rejects explicit empty out instead of falling back'
     assert.equal(fs.existsSync(fallback), false)
   }
 })
+
+test('tar import rejects entries that collide under Unicode case folding and NFC/NFD', () => {
+  const src = caseDir()
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-export-fold-'))
+  try {
+    const baseTar = path.join(tmp, 'export.tar')
+    exportCase(src, { out: baseTar })
+    for (const [index, [first, second]] of ([['notes/aß.md', 'notes/ass.md'], ['notes/ς.md', 'notes/σ.md']] as const).entries()) {
+      const entries = readTar(baseTar)
+      const manifest = JSON.parse(entries.get(MANIFEST_NAME)!.toString('utf8')) as MutableExportManifest
+      for (const [name, content] of [[first, 'FIRST\n'], [second, 'SECOND\n']] as const) {
+        const data = Buffer.from(content, 'utf8')
+        entries.set(name, data)
+        manifest.files.push({ path: name, bytes: data.length, sha256: sha256(data) })
+      }
+      entries.set(MANIFEST_NAME, Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8'))
+      const colliding = path.join(tmp, `collide-${index}.tar`)
+      fs.writeFileSync(colliding, buildRawTar([...entries.entries()].map(([name, data]) => ({ path: name, data }))))
+      assert.throws(() => readTar(colliding), /duplicate/i)
+      const dst = path.join(tmp, `case-collide-${index}`)
+      assert.throws(() => importCase(colliding, dst), /duplicate/i)
+      assert.equal(fs.existsSync(dst), false)
+    }
+    const nfdTar = path.join(tmp, 'nfd.tar')
+    fs.writeFileSync(nfdTar, buildRawTar([{ path: 'caf\u00e9.md', data: 'NFC' }, { path: 'cafe\u0301.md', data: 'NFD' }]))
+    assert.throws(() => readTar(nfdTar), /duplicate/i)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})

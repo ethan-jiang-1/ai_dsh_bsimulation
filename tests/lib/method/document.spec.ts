@@ -254,3 +254,17 @@ test('parseDocument ignores single-line inline triple-backtick code span while s
   assert.equal(validFence.fences[1], true)
 })
 
+test('markdown comment, header, and duplicate-heading grammar fail closed symmetrically', () => {
+  for (const doc of [
+    'Note: ` <!--\n## Core conclusion\nForged inside comment\n-->\n',
+    '<!--\n`` `-->`\n## Core conclusion\nForged inside comment\n-->\n',
+  ]) {
+    assert.deepEqual(parseDocument(doc).issues, [])
+    assert.equal(sectionBody(doc, 'Core conclusion'), null)
+  }
+  assert.throws(() => headerValue('## Empty\n# Title\n- outcome_kind: adopted\n', 'outcome_kind'), /G16/)
+  assert.throws(() => headerValue('# Top\n- outcome_kind: adopted\n## Body\ntext\n# Footer\n- outcome_kind: rejected\n', 'outcome_kind'), /G16/)
+  assert.throws(() => sectionBody('# Doc\n## Intro\n### Core conclusion\ndecoy\n## Core conclusion\nreal\n', 'Core conclusion'), /G8/)
+  assert.throws(() => sectionBody('# Doc\n## Core conclusion\nreal\n## Intro\n### Core conclusion\ndecoy\n', 'Core conclusion'), /G8/)
+})
+

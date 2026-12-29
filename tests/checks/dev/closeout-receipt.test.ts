@@ -274,3 +274,50 @@ test('unread _backlog card-body edits keep test:spec/test:e2e receipts, while ve
     fs.rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('closeout digests include tracked root inputs, executable modes, and gitignored vendor lib/types declarations', () => {
+  const root = makeFixtureRepo()
+  try {
+    fs.writeFileSync(path.join(root, '.nvmrc'), '24\n', 'utf8')
+    fs.mkdirSync(path.join(root, 'vendor'), { recursive: true })
+    fs.writeFileSync(path.join(root, 'vendor/README.md'), '# Vendor\n', 'utf8')
+    fs.mkdirSync(path.join(root, 'tools/dev'), { recursive: true })
+    fs.writeFileSync(path.join(root, 'tools/dev/run-silent.sh'), '#!/bin/sh\n', 'utf8')
+    fs.appendFileSync(path.join(root, '.gitignore'), 'vendor/dsh/**/lib/\n', 'utf8')
+    git(root, ['add', '.'])
+    git(root, ['commit', '-qm', 'extra-inputs'])
+
+    const before = computeCloseoutDigests(root)
+    assert.ok(before)
+    fs.appendFileSync(path.join(root, '.gitignore'), '# changed\n')
+    const afterIgnore = computeCloseoutDigests(root)
+    assert.ok(afterIgnore)
+    assert.notEqual(afterIgnore.codeDigest, before.codeDigest)
+    assert.notEqual(afterIgnore.docsDigest, before.docsDigest)
+    assert.notEqual(afterIgnore.proseDigest, before.proseDigest)
+
+    fs.writeFileSync(path.join(root, 'vendor/README.md'), '# Vendor changed\n')
+    const afterVendor = computeCloseoutDigests(root)
+    assert.ok(afterVendor)
+    assert.notEqual(afterVendor.codeDigest, afterIgnore.codeDigest)
+
+    fs.chmodSync(path.join(root, 'tools/dev/run-silent.sh'), 0o755)
+    const afterMode = computeCloseoutDigests(root)
+    assert.ok(afterMode)
+    assert.notEqual(afterMode.codeDigest, afterVendor.codeDigest)
+
+    const dts = path.join(root, 'vendor/dsh/packages/demo/lib/types/index.d.ts')
+    fs.mkdirSync(path.dirname(dts), { recursive: true })
+    fs.writeFileSync(dts, 'export interface SlotMap { demo?: string }\n')
+    const beforeDts = computeCloseoutDigests(root)
+    assert.ok(beforeDts)
+    fs.writeFileSync(dts, 'export interface SlotMap { demo?: number }\n')
+    const afterDts = computeCloseoutDigests(root)
+    assert.ok(afterDts)
+    assert.notEqual(afterDts.codeDigest, beforeDts.codeDigest)
+    assert.notEqual(afterDts.docsDigest, beforeDts.docsDigest)
+    assert.notEqual(afterDts.proseDigest, beforeDts.proseDigest)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})

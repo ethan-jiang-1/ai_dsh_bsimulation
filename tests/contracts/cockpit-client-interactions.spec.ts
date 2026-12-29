@@ -5,6 +5,8 @@ import vm from 'node:vm'
 import * as React from 'react'
 import { jsxRuntimeFor, loadClientBundle } from '../helpers/client-bundle.ts'
 import { BUNDLE, bootClient, flushMicro, mountReal, renderHtml } from '../helpers/real-react.ts'
+import { KIND } from '../../packages/bizsim-pack/src/client/contract/constants.ts'
+import { mountEnhancements } from '../../packages/bizsim-pack/src/client/contract/enhancements.tsx'
 import { resetStore } from '../../packages/bizsim-pack/src/client/contract/store.ts'
 import { apply, inject } from '../../packages/bizsim-pack/src/client/index.ts'
 import { setDshPrimitives, type DshPrimitivesMap } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx'
@@ -1575,4 +1577,42 @@ test('a failed accept-pack request is shown by CompatAcceptControl without an un
     globalThis.fetch = prevFetch
     resetStore()
   }
+})
+
+test('mountEnhancements shortcut bizsim.cockpit.open preserves this binding on sidebarRight', () => {
+  class StrictSidebarRight {
+    readonly calls: Array<{ kind: string; target: unknown }> = []
+    openTab(): void {}
+    commandTarget(raw: unknown): unknown {
+      if (!(this instanceof StrictSidebarRight)) throw new TypeError('unbound commandTarget')
+      return typeof raw === 'string' && raw ? { id: raw } : null
+    }
+    openTabFromTarget(kind: string, target: unknown): void {
+      if (!(this instanceof StrictSidebarRight)) throw new TypeError('unbound openTabFromTarget')
+      this.calls.push({ kind, target })
+    }
+  }
+  const sidebarRight = new StrictSidebarRight()
+  let registered: { resolve?: (input?: { target?: unknown }) => { status?: string; run?: () => void } } | null = null
+  const shortcuts = { register: (spec: NonNullable<typeof registered>) => { registered = spec; return () => {} } }
+  mountEnhancements(
+    makePluginCtx({
+      sidebarRight,
+      inject: (deps: readonly string[], fn: (scope: ClientPluginContext) => void) => {
+        if (!deps.includes('shortcuts')) return
+        fn(makePluginCtx({
+          sidebarRight,
+          get: (name: string) => (name === 'shortcuts' ? shortcuts : null),
+          effect: (cb: () => void) => { cb() },
+        }))
+      },
+    }),
+    (k: string) => k,
+  )
+  const shortcut = registered as { resolve?: (input?: { target?: unknown }) => { status?: string; run?: () => void } } | null
+  assert.ok(shortcut?.resolve)
+  const outcome = shortcut.resolve({ target: 'ws-1' })
+  assert.equal(outcome.status, 'handled')
+  assert.doesNotThrow(() => { outcome.run?.() })
+  assert.deepEqual(sidebarRight.calls, [{ kind: KIND, target: { id: 'ws-1' } }])
 })

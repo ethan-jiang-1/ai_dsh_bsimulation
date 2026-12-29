@@ -6,8 +6,9 @@ import path from 'node:path'
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { buildWhatIfStudioModel } from '../../../packages/bizsim-pack/src/lib/methods/what-if.ts'
 import { BP } from '../../helpers/paths.ts'
-import { writeBasis } from '../../helpers/run.ts'
+import { writeBasis, writeFrame, writeScenarios } from '../../helpers/run.ts'
 
 const bp = BP
 const FILLED = `# Scenarios
@@ -427,4 +428,37 @@ test('checkScenario returns structured error on null or primitive model.derived 
   const result = runGate(runDir, 'scenario')
   assert.equal(result.ok, false)
   assert.match(result.errors.join('; '), /derived\[0\]/)
+})
+
+test('scenario gate and studio reject duplicate or missing metric ids', () => {
+  const r = freshRun({ type: 'quick_review' })
+  writeFrame(r)
+  writeBasis(r)
+  writeScenarios(r)
+  const modelPath = path.join(r, 'scenarios/model.json')
+  const model = JSON.parse(fs.readFileSync(modelPath, 'utf8')) as { derived?: Array<Record<string, unknown>> }
+  const good = model.derived?.[0]
+  assert.ok(good)
+  model.derived = [
+    { ...good, output: 999999999, unit: 'FAKE' },
+    good,
+    { formula_ref: good.formula_ref, inputs: good.inputs, output: 888888888, unit: 'EUR' },
+  ]
+  fs.writeFileSync(modelPath, JSON.stringify(model, null, 2))
+  const gate = runGate(r, 'scenario')
+  assert.equal(gate.ok, false)
+  assert.match(gate.errors.join('; '), /duplicated|no metric_id/)
+
+  const items = (JSON.parse(fs.readFileSync(path.join(r, 'basis/basis.json'), 'utf8')) as { items: Array<{ basis_id?: string; value?: unknown; unit?: string }> }).items
+  const numBasis: Record<string, number> = {}
+  const unitMap: Record<string, string> = {}
+  for (const item of items) {
+    const val = Number(item.value)
+    if (item.basis_id && Number.isFinite(val)) numBasis[item.basis_id] = val
+    if (item.basis_id && typeof item.unit === 'string') unitMap[item.basis_id] = item.unit
+  }
+  const outputs = (buildWhatIfStudioModel(r, numBasis, unitMap, [])?.derived ?? []).map(e => [e.metric_id, e.output])
+  assert.equal(outputs.some(([, v]) => v === 999999999), false)
+  assert.equal(outputs.some(([id]) => id === 'M1'), false)
+  assert.equal(outputs.some(([, v]) => v === 888888888), false)
 })

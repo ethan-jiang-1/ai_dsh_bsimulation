@@ -16,6 +16,7 @@ import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts'
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { BP } from '../../helpers/paths.ts'
+import { freshRun } from '../../helpers/run.ts'
 
 async function bindCase(ctx: Context, agent: unknown, runDir: string): Promise<void> {
   const wd = Reflect.get(ctx, 'workingDirectory') as { set: (target: unknown, cwd: string) => Promise<unknown> }
@@ -907,5 +908,71 @@ test('failed or rejected panelist write does not permanently poison ownedVerdict
     dispose()
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('Lead shell fence scans command substitutions, redirects, tilde writes, and unmodelled writers while staying readable', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  const leadGuard = (command: string) => evaluateHostToolGuard({ get: () => null }, {
+    name: 'bash',
+    arguments: { command },
+    agent: { session: { header: { id: 'lead-guard', cwd: runDir, agentPreset: 'lead', origin: 'user' } } },
+  })
+  for (const cmd of [
+    'echo $(echo pwned > pev/a/iter-1/VALIDATE.md)',
+    'cd pev/a/iter-1 && echo $(echo x > VALIDATE.md)',
+    'cat <<EOF\n$(echo x > pev/a/iter-1/VALIDATE.md)\nEOF',
+    'echo "it\'s" $(echo x > pev/a/iter-1/VALIDATE.md)',
+    'echo \\$(echo x > pev/a/iter-1/VALIDATE.md)',
+    'cd $(echo x > pev/a/iter-1/VALIDATE.md)',
+    'cd pev/a/iter-1 && cat <<EOF\n$(echo x > VALIDATE.md)\nEOF',
+    'cat<<EOF\n$(echo x > pev/a/iter-1/VALIDATE.md)\nEOF',
+    'python3 -<<PY\nopen("pev/a/iter-1/VALIDATE.md","w").write("x")\nPY',
+    'cd pev/a/iter-1 && cat<<EOF\n$(echo x > VALIDATE.md)\nEOF',
+    "echo 'echo x > VALIDATE.md'; cd pev/a/iter-1; echo $(echo x > VALIDATE.md)",
+    'echo `echo x > VALIDATE.md`; cd pev/a/iter-1; echo `echo x > VALIDATE.md`',
+    'cat <<EOF; cd pev/a; echo b\n$(echo x > pev/a/iter-1/VALIDATE.md)\nEOF',
+    'awk \'BEGIN{print "{}" > "panel/verdicts/y.json"}\'',
+    "find panel/verdicts -name 'x.json' -delete",
+    'curl -o panel/verdicts/z.json http://example.invalid/x',
+    'wget -O panel/verdicts/z.json http://example.invalid/x',
+    "find -L panel/verdicts -name 'x.json' -delete",
+    'curl -sSo panel/verdicts/z.json http://example.invalid/x',
+    'wget -qO panel/verdicts/z.json http://example.invalid/x',
+    'gzip panel/verdicts/cfo.json',
+    'bzip2 panel/verdicts/cfo.json',
+    'zip panel/verdicts/cfo.zip panel/verdicts/cfo.json',
+    'git clean -fd panel/verdicts',
+    'git restore -- panel/verdicts/cfo.json',
+    'git diff --output panel/verdicts/cfo.json',
+    'git diff --output=panel/verdicts/cfo.json',
+    'tree -o panel/verdicts/cfo.json',
+    'rm -rf panel',
+    'mv panel /tmp/panel',
+    'cd panel/verdicts && gzip cfo.json',
+    'sh -c "gzip panel/verdicts/cfo.json"',
+    'printf x | sh -c "gzip panel/verdicts/cfo.json"',
+  ]) {
+    assert.ok(leadGuard(cmd), `must deny: ${cmd}`)
+  }
+  for (const cmd of [
+    'echo \'$(echo x > pev/a/iter-1/VALIDATE.md)\'',
+    'awk \'{print "panel/verdicts/y.json"}\' file | grep y',
+    'cat panel/verdicts/cfo.json',
+    'head -n 5 panel/verdicts/cfo.json',
+    'ls panel/verdicts',
+    'grep -n verdict panel/verdicts/cfo.json',
+  ]) {
+    assert.equal(leadGuard(cmd), undefined, `must allow: ${cmd}`)
+  }
+  const home = path.dirname(path.dirname(runDir))
+  const prevHome = process.env.HOME
+  process.env.HOME = home
+  try {
+    const rel = path.relative(home, path.join(runDir, 'panel/verdicts/y.json')).split(path.sep).join('/')
+    assert.ok(leadGuard(`echo '{}' > ~/${rel}`))
+  } finally {
+    if (prevHome === undefined) delete process.env.HOME
+    else process.env.HOME = prevHome
   }
 })

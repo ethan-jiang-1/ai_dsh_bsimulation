@@ -48,8 +48,6 @@ policy suites stay under `tests/checks/`.
 | `cockpit-surface.spec.ts` | `askOptions` lists every option with recommended and recorded flags |
 | `cockpit-view-model.spec.ts` | closed 4-state `SessionMode` capability matrix, single `deriveCaseViewModel`, and `createLatestAction` latest-wins/timeout/fault paths |
 | `data-card.spec.ts` | every card table carries the ten per-fact columns |
-| `defensive-coverage.spec.ts` | host and CLI fail-closed guards reject malformed inputs and degraded filesystem states |
-| `defensive-coverage-client.spec.ts` | client fail-closed branches: actions/dock/turn-card edge paths, primitives/studio fallbacks, viewer-tabs storage, subagent unavailable state, and legacy confidence formatting |
 | `distribution-contract.spec.ts` | guide 68 names the six distribution axes with an owner each |
 | `doc-contract.spec.ts` | every documented `--gate` list equals the gate registry |
 | `doc-structure.spec.ts` | docs page shape, read-when, See also, the lib/helper maps, and inline test paths |

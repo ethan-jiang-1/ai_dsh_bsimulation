@@ -952,3 +952,11 @@ test('trace gate rejects catalogued child with unreadable or missing log', async
     assert.match(check.errors.join('; '), /session-extra-0001.*unavailable/)
   }
 })
+
+test('a frozen trace summary with a malformed shape is rejected instead of throwing', () => {
+  const runDir = freshRun()
+  fs.mkdirSync(path.join(runDir, 'logs'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'logs/session-summary.json'), JSON.stringify({ schema: 1, frozen_at: 'x', summary: {} }))
+  assert.equal(readTraceSummary(runDir), null)
+  assert.doesNotThrow(() => traceRun(runDir))
+})

@@ -131,6 +131,9 @@ test('a directory that qualifies as both stays a workspace', () => {
   fs.writeFileSync(path.join(project, '.bizsim.json'), '{}')
   const resolved = workspaceOfInput(project)
   assert.equal(resolved.workspace, project)
+  assert.equal(qualifiesAsRunSet(project), true)
+  assert.equal(qualifiesAsWorkspace(project), true)
+  assert.equal(resolveTarget({ explicit: project, env: null, record: null, cwd: project }).kind, 'workspace')
 })
 
 test('a symlinked run set is refused by the resolver and the write guard', () => {

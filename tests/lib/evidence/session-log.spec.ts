@@ -884,3 +884,20 @@ test('readSessionTailText skips false ZSTD_MAGIC collisions inside frame payload
   const tail = readSessionTailText(log)
   assert.ok(tail.includes('workspace-root/change'), `expected workspace-root/change in tail, got: ${JSON.stringify(tail)}`)
 })
+
+test('goal/change clear tombstones clear summary goal and >1 MiB zstd first frames yield header', () => {
+  const clearFile = tempFile('session.v4.jsonl')
+  fs.writeFileSync(clearFile, [
+    { type: 'session', version: 4, id: 'session-clear-0001', cwd: path.dirname(clearFile), agentPreset: 'lead' },
+    { type: 'goal/change', data: { operation: 'create', goal: { id: 'goal-1', revision: 1, objective: 'go', phase: 'active' }, roundsStarted: 0 } },
+    { type: 'goal/change', data: { kind: 'goal/change', version: 1, operation: 'clear', cleared: { id: 'goal-1', revision: 1 }, clearedAt: 2 } },
+  ].map(e => JSON.stringify(e)).join('\n') + '\n')
+  assert.equal(summarizeSessionLog(clearFile).goal, null)
+
+  const fatFile = tempFile('session.v4.jsonl.zstd')
+  const header = { type: 'session', version: 4, id: 'session-fat-0001', cwd: '/tmp/ws', agentPreset: 'lead', note: 'x'.repeat(1_500_000) }
+  fs.writeFileSync(fatFile, zlib.zstdCompressSync(Buffer.from(`${JSON.stringify(header)}\n${JSON.stringify({ type: 'turn/end', data: {} })}\n`, 'utf8')))
+  assert.equal(readSessionHeader(fatFile)?.id, 'session-fat-0001')
+  assert.equal(readSessionHeader(fatFile, { includeWorkingDirectory: true }).header?.id, 'session-fat-0001')
+  assert.equal(summarizeSessionLog(fatFile).eventCount, 2)
+})

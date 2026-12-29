@@ -315,3 +315,48 @@ test('compareEvalRuns gates negative_control regressions through Fisher signific
   assert.equal(negNoisy.verdict, 'inconclusive')
   assert.equal(negNoisy.inconclusiveFlips.length, 1)
 })
+
+test('compareEvalRuns rejects duplicate caseIds, counts v4 error/aborted turns, and validates Bedrock/disabled judge manifests', () => {
+  const baseCase = { caseId: 'c1', severity: 'core', passedAll: true, finalPassRate: 1, firstAttemptRate: 1, minefieldHits: 0, n: 5, passedCount: 5 }
+  const dup = compareEvalRuns(
+    { cases: [baseCase] },
+    { cases: [{ ...baseCase, passedAll: false, finalPassRate: 0, firstAttemptRate: 0, passedCount: 0 }, baseCase] },
+  )
+  assert.equal(dup.ok, false)
+  assert.equal(dup.blockingRegression, true)
+  assert.equal(dup.verdict, 'blocked')
+  assert.match(dup.errors.join('; '), /duplicate caseId/i)
+  assert.equal(compareEvalRuns({ cases: [baseCase] }, { cases: [baseCase] }).verdict, 'pass')
+
+  const usage = summarizeTrialUsage([
+    { type: 'turn/start', data: { turn: 1 } },
+    { type: 'step/start', data: { turn: 1, step: 1 } },
+    { type: 'step/end', data: { turn: 1, step: 1 } },
+    { type: 'turn/end', data: { turn: 1, reason: { kind: 'error', error: { code: 'E', message: 'boom' } } } },
+    { type: 'turn/start', data: { turn: 2 } },
+    { type: 'turn/end', data: { turn: 2, reason: { kind: 'aborted' } } },
+  ])
+  assert.equal(usage.turns, 0)
+  assert.equal(usage.aborted, 2)
+  assert.deepEqual(summarizeTrialUsage([{ type: 'turn/end', data: { turn: 1 } }]).turns, 1)
+
+  assert.equal(normalizeModelFamily('bedrock/anthropic.claude-3-5-sonnet-20240620-v1:0'), 'anthropic')
+  assert.equal(normalizeModelFamily('us.anthropic.claude-sonnet-4-20250514-v1:0'), 'anthropic')
+  assert.equal(normalizeModelFamily('bedrock/meta.llama3-70b-instruct-v1:0'), 'meta')
+
+  const baseManifest = { modelSnapshotId: 'anthropic/claude-sonnet-4-2026', packDigest: 'a'.repeat(64), evalSetSha: 'b'.repeat(64), cacheEnabled: false, repeat: 3 }
+  const sameFam = validateEvalManifest({
+    ...baseManifest,
+    judge: { enabled: true, modelSnapshotId: 'bedrock/anthropic.claude-3-5-sonnet-20240620-v1:0', vendor: 'anthropic', blind: true, orderSwap: true, calibrated: true },
+  })
+  assert.equal(sameFam.ok, false)
+  assert.match(sameFam.errors.join('; '), /same-family self-grading forbidden/)
+  assert.equal(validateEvalManifest({
+    ...baseManifest,
+    judge: { enabled: true, modelSnapshotId: 'openai/gpt-5-2026', vendor: 'openai', blind: true, orderSwap: true, calibrated: true },
+  }).ok, true)
+  assert.equal(validateEvalManifest({ ...baseManifest, judge: { enabled: false } }).ok, true)
+  const enabledMissing = validateEvalManifest({ ...baseManifest, judge: { enabled: true } })
+  assert.equal(enabledMissing.ok, false)
+  assert.match(enabledMissing.errors.join('; '), /judge\.modelSnapshotId is required/)
+})

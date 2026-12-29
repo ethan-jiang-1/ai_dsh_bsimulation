@@ -24,7 +24,8 @@ import {
   type CockpitRouteRequest,
   type CockpitRouteResponse,
 } from '../../../packages/bizsim-pack/src/cockpit/routes.ts'
-import { freshRun } from '../../helpers/run.ts'
+import { freshRun, workspaceOf } from '../../helpers/run.ts'
+import { readState, writeCurrent, writeStateAtomic } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { resolveTarget } from '../../../packages/bizsim-pack/src/lib/workspace.ts'
 import { isRunDir as cockpitIsRunDir } from '../../../packages/bizsim-pack/src/cockpit/projection.ts'
 import { tempDir } from '../../helpers/paths.ts'
@@ -995,5 +996,62 @@ test('ancestor workspace lookup skips unrelated ancestors with a non-directory o
     () => resolveTarget({ explicit: fileAncestor, env: null, record: null, cwd: nestedFile }),
     /not a run set directory|runs-not-directory/i,
   )
+})
+
+test('resolveRunForSession rejects a persisted bound run outside the session workspace', async () => {
+  const runA = freshRun({ type: 'quick_review' })
+  const wsA = workspaceOf(runA)
+  const runB = freshRun({ type: 'quick_review' })
+  const link = path.join(wsA, 'link-to-b')
+  fs.symlinkSync(runB, link, 'dir')
+  try {
+    assert.equal(resolveRunForSession({ header: { cwd: wsA } }, { bound: runB, allowSingle: false }).run, undefined)
+    assert.equal(resolveRunForSession({ header: { cwd: wsA } }, { bound: link, allowSingle: false }).run, undefined)
+    assert.equal(resolveRunForSession({ header: { cwd: wsA } }, { bound: runA }).run, runA)
+    const ctx = {
+      get: (name: string) => {
+        if (name === 'agents') return { get: () => null }
+        if (name === 'sessionQuery') {
+          return {
+            observeSession: async () => ({
+              header: { id: 'session-dormant-r8', cwd: wsA },
+              events: [{ type: 'workspace-root/change', data: { cwd: runB } }],
+              [Symbol.dispose]() {},
+            }),
+          }
+        }
+        return null
+      },
+    }
+    assert.equal((await resolveSessionRun(ctx, 'session-dormant-r8', { allowSingle: false }))?.run, undefined)
+  } finally {
+    fs.rmSync(link, { force: true })
+  }
+})
+
+test('a failed takeover leaves journal.md unchanged', async () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  const ws = workspaceOf(runDir)
+  const owned = readState(runDir)
+  owned.session_id = 'session-old'
+  writeStateAtomic(runDir, owned)
+  writeCurrent(runDir, owned)
+  const stateFile = path.join(runDir, 'state.json')
+  const currentFile = path.join(runDir, 'CURRENT.md')
+  const journalFile = path.join(runDir, 'journal.md')
+  const before = { state: fs.readFileSync(stateFile, 'utf8'), current: fs.readFileSync(currentFile, 'utf8'), journal: fs.readFileSync(journalFile, 'utf8') }
+  const agent = { session: { id: 'session-new', header: { id: 'session-new', cwd: ws, agentPreset: 'lead' } } }
+  const ctxWith = (set: (a: unknown, target: string) => Promise<unknown>): HostWorkspaceContext => ({
+    get: (name: string) => (name === 'agents' ? { get: (id: string) => (id === 'session-new' ? agent : null) } : name === 'workingDirectory' ? { set } : null),
+  })
+  const failed = await enterSession(ctxWith(async () => { throw new Error('boom') }), { sessionId: 'session-new', run: runDir, mode: 'bind', takeover: true })
+  assert.match(failed.error ?? '', /could not bind/)
+  assert.equal(fs.readFileSync(stateFile, 'utf8'), before.state)
+  assert.equal(fs.readFileSync(currentFile, 'utf8'), before.current)
+  assert.equal(fs.readFileSync(journalFile, 'utf8'), before.journal)
+  const ok = await enterSession(ctxWith(async () => runDir), { sessionId: 'session-new', run: runDir, mode: 'bind', takeover: true })
+  assert.equal(ok.error, undefined)
+  assert.match(fs.readFileSync(journalFile, 'utf8'), /session released for takeover: session-old -> session-new/)
+  assert.equal(readState(runDir).session_id, null)
 })
 

@@ -127,3 +127,8 @@ test('nextGate and phaseGates owners use the state schema version for every run 
   assert.equal(phaseGates('quick_review', 'reviewed', 8).includes('brief'), false)
   assert.equal(phaseGates('quick_review', 'reviewed', 12).includes('brief'), true)
 })
+
+test('computeWhatIfMetric rejects binary literals and prototype keys', () => {
+  assert.equal(computeWhatIfMetric('calc.revenue.v1', { customers: '0b10', arpu: '10' }), null)
+  assert.equal(computeWhatIfMetric('toString', {}), null)
+})

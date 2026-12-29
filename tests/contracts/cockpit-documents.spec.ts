@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { loadClientBundle } from '../helpers/client-bundle.ts'
 import { mountReal, renderMarkup } from '../helpers/real-react.ts'
 import { AskOptions } from '../../packages/bizsim-pack/src/client/contract/primitives.tsx'
+import { processDocument } from '../../packages/bizsim-pack/src/client/process/process.tsx'
 import type {
   AskOptionItem,
   CaseRunRow,
@@ -1421,4 +1422,46 @@ test('clean-export helper strips HTML comments, 64-hex digests, and raw enums wh
   } finally {
     globalThis.fetch = origFetch
   }
+})
+
+test('processDocument disables unavailable subagents and formats legacy 0..1 confidence as percentage', async () => {
+  const opened: Array<{ address: string; opts?: unknown }> = []
+  const { container, unmount } = await mountReal(React.createElement(processDocument, {
+    t,
+    p: { run: { id: 'case-sub', path: '/tmp/run', phase: 'reviewed' }, readiness: { state: 'ready', completeness: 'complete' }, brief: {}, ask: null, errors: [], missing: [] },
+    d: {
+      phases: [{ id: 'closed', state: 'pending', summary: { key: 'closedPending' } }],
+      gates: [],
+      checks: { total: 0, shown: 0, rows: [] },
+      verdicts: [
+        { lens: 'cfo', verdict: 'conditional', confidence: 0.6 },
+        { lens: 'ops', verdict: 'support', confidence: 4 },
+      ],
+      subagents: [{ sessionId: 'session-missing-sub-1', mode: 'one-shot', role: 'validator', available: false }],
+    },
+    cwd: '/tmp/run',
+    sessionId: 'session-lead-unclosed',
+    openResource: (address: string, opts?: { preferNewPane?: boolean | undefined }) => { opened.push({ address, opts }); return true },
+  }))
+  try {
+    const btn = [...container.querySelectorAll('button')].find(el => (el.textContent ?? '').includes('validator'))
+    assert.ok(btn)
+    assert.equal(btn.disabled, true)
+    assert.match(btn.textContent ?? '', /process\.subagentUnavailable/)
+    btn.click()
+    assert.equal(opened.length, 0)
+  } finally {
+    await unmount()
+  }
+  const markup = renderMarkup(React.createElement(processDocument, {
+    t,
+    p: { brief: {} },
+    d: {
+      phases: [], gates: [], checks: { total: 0, shown: 0, rows: [] },
+      verdicts: [{ lens: 'cfo', verdict: 'conditional', confidence: 0.6 }, { lens: 'ops', verdict: 'support', confidence: 4 }],
+    },
+  }))
+  assert.doesNotMatch(markup, /0\.6\s*\/\s*5/)
+  assert.match(markup, /60%/)
+  assert.match(markup, /4\s*\/\s*5/)
 })

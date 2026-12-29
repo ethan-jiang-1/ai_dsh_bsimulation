@@ -196,7 +196,7 @@ The current seed map:
 |---|---|
 | `computeMetric` ↔ `computeWhatIfMetric` | [owner-pair-parity.spec.ts](../../tests/contracts/owner-pair-parity.spec.ts) across `SHARED_FORMULAS` |
 | `nextGate` ↔ `phaseGates` / structure gate line | [owner-pair-parity.spec.ts](../../tests/contracts/owner-pair-parity.spec.ts) across run types, phases, and schema versions; [on-demand.e2e.ts](../../tests/lib/run/on-demand.e2e.ts) for v8 structure |
-| `writeBrief` → `checkBrief` | [round1-artifact-grammar-gates.spec.ts](../../tests/lib/gates/round1-artifact-grammar-gates.spec.ts) |
+| `writeBrief` → `checkBrief` | [artifact-gates.spec.ts](../../tests/lib/gates/artifact-gates.spec.ts) |
 | shell guard ↔ `/bin/bash` | [bash-differential.e2e.ts](../../tests/hitl/bash-differential.e2e.ts) |
 | protocol state ←→ CURRENT/gate/derived evidence | [round1-protocol-evidence.spec.ts](../../tests/lib/run/round1-protocol-evidence.spec.ts) |
 

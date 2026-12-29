@@ -7,7 +7,7 @@ import * as gateModule from '../../../packages/bizsim-pack/src/lib/check.ts'
 import { GATES, phaseGates, runGate, runGates } from '../../../packages/bizsim-pack/src/lib/check.ts'
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts'
 import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.ts'
-import { withHome, workspaceOf, writeBasis, writePevLane, writeScenarios } from '../../helpers/run.ts'
+import { decisionReviewedViaCli, reviewedViaCli, withHome, workspaceOf, writeBasis, writePevLane, writeScenarios } from '../../helpers/run.ts'
 import { at, BP } from '../../helpers/paths.ts'
 import { mutateState, readState, type RunState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { briefBlock, ensureBrief, REGION_END, REGION_START } from '../../helpers/brief.ts'
@@ -514,4 +514,29 @@ test('checkPev fails when Lead session mutates VALIDATE.md via bash workdir or c
     const result = runPevWithCommand(input, `bug741-${tag}`)
     assert.equal(result.ok, true, `a read-only command must pass the pev gate (${tag}): ${result.errors.join('; ')}`)
   }
+})
+
+test('assessment and pev gates use the RUN_RECORD schema fallback when state.run_schema_version is absent', () => {
+  const a = reviewedViaCli('quick_review')
+  const assessmentFile = path.join(a, 'assessment/DECISIONS.md')
+  const lines = fs.readFileSync(assessmentFile, 'utf8').split('\n')
+  const idx = lines.findIndex(line => /^\|\s*D-\d+/.test(line))
+  const cells = (lines[idx] ?? '').split('|')
+  cells[2] = ' TBD '
+  lines[idx] = cells.join('|')
+  fs.writeFileSync(assessmentFile, lines.join('\n'))
+  assert.equal(runGate(a, 'assessment').ok, false)
+  const aState = JSON.parse(fs.readFileSync(path.join(a, 'state.json'), 'utf8')) as Record<string, unknown>
+  delete aState.run_schema_version
+  fs.writeFileSync(path.join(a, 'state.json'), `${JSON.stringify(aState, null, 2)}\n`)
+  assert.equal(runGate(a, 'assessment').ok, false)
+
+  const b = decisionReviewedViaCli('decision_review')
+  const validate = path.join(b, 'pev/a/iter-1/VALIDATE.md')
+  fs.writeFileSync(validate, fs.readFileSync(validate, 'utf8').replace(/^- source_basis_digest: .*$/m, `- source_basis_digest: ${'c'.repeat(64)}`))
+  assert.equal(runGate(b, 'pev').ok, false)
+  const bState = JSON.parse(fs.readFileSync(path.join(b, 'state.json'), 'utf8')) as Record<string, unknown>
+  delete bState.run_schema_version
+  fs.writeFileSync(path.join(b, 'state.json'), `${JSON.stringify(bState, null, 2)}\n`)
+  assert.equal(runGate(b, 'pev').ok, false)
 })

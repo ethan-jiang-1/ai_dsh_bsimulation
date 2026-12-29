@@ -8,13 +8,16 @@ import {
   firstFailure,
   matchesFailure,
   parseProveRedArgs,
+  patchPaths,
   proveRed,
   proveRedBatch,
   selectRunner,
   touchesClientBundle,
   vitestCounts,
+  writeProveRedMutation,
 } from '../../../tools/backlog/prove-red.ts'
 import { redGreenEvidence } from '../../../tools/backlog/card.ts'
+import { isValidProveRedNote } from '../../../tools/openspec/archive-change.ts'
 import { vendorSourcePlugin, vendorTypesToSource } from '../../../checks/test/vendor-source.ts'
 import { ROOT, write } from '../../helpers/paths.ts'
 
@@ -617,6 +620,41 @@ ${reversePatch}
       "export const label = 'fixed';\n",
       'prove-red must never overwrite the main checkout lib/client.js',
     )
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('patchPaths ignores hunk content lines resembling diff headers', () => {
+  const patch = ['--- a/guard.md', '+++ b/guard.md', '@@ -1,2 +1 @@', ' # Guard', '--- note'].join('\n')
+  assert.deepEqual(patchPaths(patch), ['guard.md'])
+})
+
+test('writeProveRedMutation rewrites only the evidence section and produces valid notes for negative-word ids', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-prove-red-write-'))
+  const card = (id: string, mutation = `- 变异: \`pnpm backlog:prove-red ${id}\``, extraRepro = 'p') => [
+    '---', 'status: 已落修', 'opened: 2026-11-14', 'severity: P2', 'fix: direct', '---',
+    '', '# Bug: sample', '', '## 症状', 's', '', '## 根因', 'r', '', '## 复现', extraRepro, '',
+    '## 修好判据', '- 永久回归: tests/guard.spec.ts :: a guard bites', '',
+    '## 红绿证据', '- 先红: x', '- 后绿: y', mutation, '', '```diff', PATCH, '```', '',
+    '## 修复关联', '`guard.mjs`', '',
+  ].join('\n')
+  try {
+    write(root, '_backlog/bugs/bug-guard.md', card('bug-guard', '* 变异: old evidence', 'p\n\n- 变异: old repro'))
+    writeProveRedMutation(root, 'bug-guard')
+    const text = fs.readFileSync(path.join(root, '_backlog/bugs/bug-guard.md'), 'utf8')
+    assert.match(text, /## 复现\np\n\n- 变异: old repro/)
+    assert.match(redGreenEvidence(text)?.mutation ?? '', /backlog:prove-red/)
+
+    write(root, '_backlog/bugs/bug-spaced.md', card('bug-spaced', '-  变异: old evidence'))
+    writeProveRedMutation(root, 'bug-spaced')
+    assert.match(redGreenEvidence(fs.readFileSync(path.join(root, '_backlog/bugs/bug-spaced.md'), 'utf8'))?.mutation ?? '', /backlog:prove-red/)
+
+    const negId = 'BUG-1102-rerun-marks-frame-confirm-pending-on-revise-row'
+    write(root, `_backlog/bugs/${negId}.md`, card(negId))
+    writeProveRedMutation(root, negId)
+    const mutation = redGreenEvidence(fs.readFileSync(path.join(root, `_backlog/bugs/${negId}.md`), 'utf8'))?.mutation ?? ''
+    assert.equal(isValidProveRedNote(mutation), true, mutation)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }

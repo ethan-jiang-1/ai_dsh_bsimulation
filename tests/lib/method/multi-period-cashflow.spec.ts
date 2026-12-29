@@ -1189,3 +1189,21 @@ test('multi-period-cashflow rejects all 5 ineligible basis states across anchors
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('evaluateCashflowModel fails closed on non-finite overflow', () => {
+  assert.throws(() => evaluateCashflowModel({
+    schema: 'bizsim-timeseries/1',
+    currency: 'EUR',
+    period_unit: 'month',
+    horizon_periods: 3,
+    opening_cash_basis_ref: 'B-1',
+    strategies: [{
+      id: 'base',
+      periods: [
+        { t: 1, revenue: 1e307, gross_margin: 0.5, fixed_opex: 100 },
+        { t: 2, revenue: 1e307, gross_margin: 0.5, fixed_opex: 100 },
+        { t: 3, revenue: 1e307, gross_margin: 0.5, fixed_opex: 100 },
+      ],
+    }],
+  }, { opening_cash: 1000, safety_buffer: 0 }), /non-finite|overflow/)
+})

@@ -246,3 +246,18 @@ test('bsim decide --call-id exposes idempotent CLI retries without duplicating D
   const ledger = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8')
   assert.equal(ledger.match(/\| DEC-\d+ \|/g)?.length ?? 0, 1)
 })
+
+test('appendDecision at validated multi-candidate set rejects adopt with candidate none or out-of-set id', () => {
+  const runDir = freshRun({ type: 'decision_review' })
+  mutateState(runDir, (s) => { s.phase = 'reviewed'; s.active_candidate = null })
+  for (const id of ['C1', 'C2']) {
+    fs.mkdirSync(path.join(runDir, 'candidates', id), { recursive: true })
+    fs.writeFileSync(path.join(runDir, 'candidates', id, 'PLAN.md'), `# ${id}\n`)
+  }
+  appendDecision(runDir, { type: 'candidate_selection', option: 'select', candidates: 'C1,C2', owner: 'operator' })
+  mutateState(runDir, (s) => { s.phase = 'validated'; s.active_candidate = null })
+  fs.mkdirSync(path.join(runDir, 'assessment'), { recursive: true })
+  fs.writeFileSync(path.join(runDir, 'assessment/DECISION.json'), `${JSON.stringify({ call: { recommendation: 'go' }, instrument: { validation: { conditions: [] } } }, null, 2)}\n`)
+  assert.throws(() => appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt', candidate: 'none', owner: 'operator' }), /confirmed set requires --candidate/)
+  assert.throws(() => appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt', candidate: 'C9', owner: 'operator' }), /not in the confirmed set/)
+})

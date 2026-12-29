@@ -4,8 +4,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { computeMetric, FORMULAS, numericBasisValues } from '../../../packages/bizsim-pack/src/lib/calc.ts'
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts'
-import { runWhatIfCalc } from '../../../packages/bizsim-pack/src/lib/methods/what-if.ts'
-import { freshRun, writeBasis, writeScenarios } from '../../helpers/run.ts'
+import { buildWhatIfStudioModel, checkWhatIfScenario, runWhatIfCalc } from '../../../packages/bizsim-pack/src/lib/methods/what-if.ts'
+import { formulaUnitError, parseUnitSpec, unitVocabularyError } from '../../../packages/bizsim-pack/src/shared/what-if.ts'
+import { defaultBasisRow, freshRun, writeBasis, writeScenarios } from '../../helpers/run.ts'
 
 test('the registered formulas compute their declared values', () => {
   assert.equal(computeMetric('calc.revenue.v1', { customers: 2, arpu: 10 }).value, 20)
@@ -606,4 +607,77 @@ test('runWhatIfCalc and scenario gate validate unit-payback formulas end-to-end'
   if (b08) b08.unit = 'CNY'
   fs.writeFileSync(basisPath, `${JSON.stringify(basis, null, 2)}\n`, 'utf8')
   assert.throws(() => runWhatIfCalc(runDir, { write: false }), /monthly/i)
+})
+
+test('formulaUnitError, parseUnitSpec, and scenario gate reject ambiguous/multi-currency/unscaled/mismatched units', () => {
+  assert.ok(formulaUnitError('calc.runway.v1', { cash: 'EUR', monthly_burn: '¥/month' }))
+  assert.ok(formulaUnitError('calc.revenue.v1', { customers: 'users', arpu: 'USDk' }))
+  assert.ok(formulaUnitError('calc.ltv.v1', { arpu: 'EUR/month', margin: '', lifetime_months: 'years' }))
+  assert.ok(formulaUnitError('calc.runway.v1', { cash: 'M EUR', monthly_burn: '' }))
+  assert.equal(formulaUnitError('calc.ltv.v1', { arpu: 'EUR/month', margin: 'ratio', lifetime_months: 'months' }), null)
+  assert.equal(formulaUnitError('calc.revenue.v1', { customers: 'users', arpu: 'EUR' }), null)
+  assert.equal(formulaUnitError('calc.runway.v1', { cash: '$100K', monthly_burn: '$10K/month' }), null)
+
+  const scenarioFor = (unit: string) => {
+    const runDir = freshRun({ type: 'quick_review' })
+    const row = defaultBasisRow('B-001')
+    row[5] = unit
+    writeBasis(runDir, [row])
+    writeScenarios(runDir)
+    return runGate(runDir, 'scenario')
+  }
+  for (const unit of ['EUR/USD', 'EUR USD', 'EUR m', 'EUR millions', 'EUR/1000', 'EUR thousands']) {
+    assert.ok(formulaUnitError('calc.runway.v1', { cash: unit, monthly_burn: unit }), unit)
+    const res = scenarioFor(unit)
+    assert.equal(res.ok, false, unit)
+    assert.match(res.errors.join('; '), /currency|scale/i, unit)
+  }
+  assert.equal(formulaUnitError('calc.runway.v1', { cash: 'EUR', monthly_burn: 'EUR/month' }), null)
+  for (const unit of ['EUR', 'kEUR', '$100K']) {
+    assert.equal(formulaUnitError('calc.runway.v1', { cash: unit, monthly_burn: unit }), null, unit)
+    assert.equal(scenarioFor(unit).ok, true, unit)
+  }
+  for (const foreign of ['澳大利亚元', '加拿大元', '新加坡元', '新西兰元', '韩国元', '台湾元']) {
+    assert.notEqual(parseUnitSpec(foreign).currency, 'CNY', foreign)
+  }
+  assert.match(unitVocabularyError('¥') ?? '', /ambiguous/i)
+  assert.equal(parseUnitSpec('人民币').currency, 'CNY')
+  assert.equal(parseUnitSpec('欧元').currency, 'EUR')
+  assert.equal(parseUnitSpec('日元').currency, 'JPY')
+  for (const perUnit of ['EUR per thousand', 'USD/thousand', 'CNY per million', 'EUR / M', 'EUR per k customers']) {
+    assert.equal(parseUnitSpec(perUnit).scale, 'base', perUnit)
+    assert.ok(unitVocabularyError(perUnit), perUnit)
+  }
+  assert.ok(formulaUnitError('calc.revenue.v1', { customers: 'USD', arpu: 'EUR' }))
+  assert.ok(formulaUnitError('calc.human_efficiency.v1', { revenue: 'CNY', headcount: 'CNY' }))
+  assert.equal(formulaUnitError('calc.runway.v1', { cash: 'USD', monthly_burn: 'USD/month' }), null)
+})
+
+test('buildWhatIfStudioModel, computeMetric, checkWhatIfScenario, and runWhatIfCalc reject prototype keys and non-B-* inputs', () => {
+  const dir = freshRun({ type: 'quick_review' })
+  fs.mkdirSync(path.join(dir, 'scenarios'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'scenarios/model.json'), JSON.stringify({
+    derived: [{ metric_id: 'rev', formula_ref: 'calc.revenue.v1', inputs: { customers: 'constructor', arpu: 'toString' } }],
+  }))
+  const studio = buildWhatIfStudioModel(dir, { 'B-1': 10 }, { 'B-1': 'people' }, [])
+  assert.equal(studio.derived.length, 0)
+  assert.deepEqual(Object.keys(studio.numericBasis), [])
+  assert.throws(() => computeMetric('calc.revenue.v1', Object.create({ customers: 10, arpu: 5 }) as Record<string, unknown>), /missing parameter/)
+
+  const dir2 = freshRun({ type: 'quick_review' })
+  const r1 = defaultBasisRow('B-1'); r1[4] = '10'; r1[5] = 'people'
+  const r2 = defaultBasisRow('B-2'); r2[4] = '50'; r2[5] = 'EUR'
+  writeBasis(dir2, [r1, r2])
+  const bp = path.join(dir2, 'basis/basis.json')
+  const bj = JSON.parse(fs.readFileSync(bp, 'utf8')) as { items: Array<Record<string, unknown>> }
+  bj.items.push({ basis_id: 'cust_raw', value: 10, unit: 'people' })
+  fs.writeFileSync(bp, JSON.stringify(bj))
+  writeScenarios(dir2)
+  for (const customers of [['B-1'], 'cust_raw']) {
+    fs.writeFileSync(path.join(dir2, 'scenarios/model.json'), JSON.stringify({
+      derived: [{ metric_id: 'rev', formula_ref: 'calc.revenue.v1', inputs: { customers, arpu: 'B-2' } }],
+    }))
+    assert.equal(checkWhatIfScenario(dir2, { run_schema_version: 12 } as never).ok, false)
+    assert.throws(() => runWhatIfCalc(dir2, { write: false }), /not a B-\* id/)
+  }
 })

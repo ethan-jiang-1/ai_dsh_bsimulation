@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { buildTar, readTar, safeArchivePath, writeTar } from '../../../packages/bizsim-pack/src/lib/case-tar.ts'
+import { buildRawTar } from '../../helpers/raw-tar.ts'
 import { tempDir } from '../../helpers/paths.ts'
 
 function tmp() {
@@ -189,4 +190,17 @@ test('tar round-trip preserves trailing spaces and buildTar rejects duplicate en
     () => buildTar([{ path: 'notes/A.md', data: '1' }, { path: 'notes/a.md', data: '2' }]),
     /duplicate tar entry/i,
   )
+})
+
+test('names the host keeps apart are not treated as a tar collision', () => {
+  const dir = tmp()
+  const archive = path.join(dir, 'dotless.tar')
+  fs.writeFileSync(archive, buildTar([{ path: 'i.md', data: 'PLAIN\n' }, { path: 'ı.md', data: 'DOTLESS\n' }]))
+  const entries = readTar(archive)
+  assert.equal(entries.get('i.md')?.toString('utf8'), 'PLAIN\n')
+  assert.equal(entries.get('ı.md')?.toString('utf8'), 'DOTLESS\n')
+  assert.equal(entries.size, 2)
+  const ascii = path.join(dir, 'ascii-case.tar')
+  fs.writeFileSync(ascii, buildRawTar([{ path: 'Notes.md', data: 'A' }, { path: 'notes.md', data: 'B' }]))
+  assert.throws(() => readTar(ascii), /duplicate/i)
 })

@@ -763,3 +763,17 @@ test('EvidenceCoverageBar expands B-* items into verified, conditional, and miss
     Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', prevAct)
   }
 })
+
+test('PanelSpectrumMatrix formats legacy 0..1 confidence as percent rather than /5', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server')
+  const matrixTxt = renderToStaticMarkup(React.createElement(PanelSpectrumMatrix, {
+    t: (k: string) => k,
+    verdicts: [
+      { lens: 'cfo', verdict: 'conditional', bucket: 'conditional', confidence: 0.6 },
+      { lens: 'ops', verdict: 'support', bucket: 'support', confidence: 4 },
+    ],
+  }))
+  assert.doesNotMatch(matrixTxt, /0\.6\s*\/\s*5/)
+  assert.match(matrixTxt, /60%/)
+  assert.match(matrixTxt, /4\/5/)
+})

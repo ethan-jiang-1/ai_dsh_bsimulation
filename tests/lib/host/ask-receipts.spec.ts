@@ -10,7 +10,12 @@ import {
   recordAskReplyEvent,
   recordAskToolResult,
 } from '../../../packages/bizsim-pack/src/host/ask-receipts.ts'
-import { readAskReceipts } from '../../../packages/bizsim-pack/src/lib/ask-receipt.ts'
+import {
+  ASK_INVALIDATED_FILE,
+  ASK_RECEIPT_FILE,
+  askEvidenceInvalidationEntries,
+  readAskReceipts,
+} from '../../../packages/bizsim-pack/src/lib/ask-receipt.ts'
 import { answersWriteDecision } from '../../../packages/bizsim-pack/src/hitl/egress.ts'
 import { BIZSIM_ERROR_CODES } from '../../../packages/bizsim-pack/src/shared/contracts.ts'
 import { freshRun } from '../../helpers/run.ts'
@@ -176,5 +181,16 @@ test('egress guard blocks agent write tools and shell mutations on logs/asks.jso
     const shellCheck = answersWriteDecision(scope, 'bash', { command: `echo "{}" >> ${rel}` })
     assert.notEqual(shellCheck, null, `${rel} shell append must be blocked`)
     assert.equal(shellCheck?.info?.code, BIZSIM_ERROR_CODES.ASK_RECEIPT_WRITE_DENIED)
+  }
+})
+
+test('askEvidenceInvalidationEntries rejects directory-swapped receipt and invalidation paths', () => {
+  const runDir = freshRun()
+  const plan = { sessionId: 's1', maxSeq: 5, iteration: 1, retiredCallIds: ['c1'] }
+  for (const rel of [ASK_RECEIPT_FILE, ASK_INVALIDATED_FILE]) {
+    const target = path.join(runDir, rel)
+    fs.mkdirSync(target, { recursive: true })
+    assert.throws(() => askEvidenceInvalidationEntries(runDir, plan), /not a regular file/)
+    fs.rmSync(target, { recursive: true, force: true })
   }
 })

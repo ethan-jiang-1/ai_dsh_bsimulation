@@ -601,3 +601,17 @@ test('review packet renders structured Attention and Dropped sections plus its m
     fs.rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('the no-git closeout fallback plan runs test instead of test:coverage', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-closeout-fallback-'))
+  try {
+    write(root, 'openspec/changes/chg-one/.openspec.yaml', 'schema: bizsim\nskip_specs: true\n')
+    write(root, 'openspec/changes/chg-one/tasks.md', '# Tasks\n\n## Delivery Record\n\n- 影响面: `tools/x.ts`\n')
+    write(root, 'openspec/changes/chg-one/proposal.md', '# Proposal\n\n## Decomposition\n\n- source_issue: none\n')
+    const commands = inspectCloseout(root, 'chg-one', { env: { ...process.env, CI: '' } }).plan.commands.map(c => c.join(' '))
+    assert.ok(commands.includes('test'))
+    assert.equal(commands.includes('test:coverage'), false)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})

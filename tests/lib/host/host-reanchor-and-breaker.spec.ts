@@ -15,6 +15,7 @@ import {
   createRetryBreakerTracker,
   installRetryCircuitBreaker,
   installRetryCircuitBreakerObserver,
+  readGateStreakHint,
 } from '../../../packages/bizsim-pack/src/host/retry-breaker.ts'
 import {
   BIZSIM_ALL_HOST_TOOL_NAMES,
@@ -729,6 +730,44 @@ test('case-anchor includes lang plus conditional method, blocked, and pending ma
     const pendingAnchor = renderCaseAnchor(runDir)
     assert.match(pendingAnchor, /\bpending=review_route\b/)
     assert.ok(Buffer.byteLength(pendingAnchor, 'utf8') <= 250)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('readGateStreakHint reports null below window, varying-edit hint at 3/5, and same-error hint on repeats', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-streak-hint-'))
+  try {
+    const runDir = path.join(tmp, 'ws', 'runs', 'case-streak')
+    initRun({ runDir, bpPath: BP, runType: 'quick_review', question: 'Streak?' })
+    const tracker = createRetryBreakerTracker()
+    const listeners: Array<(exec: unknown, result: unknown) => void> = []
+    const dispose = installRetryCircuitBreakerObserver({
+      get: (name: string) => (name === 'workingDirectory' ? { get: () => runDir } : undefined),
+      on: ((event: string, fn: (exec: unknown, result: unknown) => void) => {
+        if (event === 'tools/result') listeners.push(fn)
+        return () => {}
+      }) as never,
+    }, tracker)
+    const agent = { session: { header: { id: 'session-brk', cwd: runDir } } }
+    const emitFail = (errs: string[]) => {
+      for (const fn of listeners) {
+        fn({ name: 'bizsim_check', agent, arguments: { gate: 'basis' } }, { isError: false, content: [{ type: 'text', text: JSON.stringify({ ok: false, gate: 'basis', errors: errs }) }] })
+      }
+    }
+    try {
+      assert.equal(readGateStreakHint(tracker, 'session-brk', 'basis', ['e1']), null)
+      emitFail(['e1'])
+      emitFail(['e2'])
+      assert.match(readGateStreakHint(tracker, 'session-brk', 'basis', ['e3']) ?? '', /3\/5|blind edits/)
+      emitFail(['e3'])
+      emitFail(['e4'])
+      emitFail(['e1'])
+      emitFail(['e1'])
+      assert.match(readGateStreakHint(tracker, 'session-brk', 'basis', ['e1']) ?? '', /same errors/i)
+    } finally {
+      dispose()
+    }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }

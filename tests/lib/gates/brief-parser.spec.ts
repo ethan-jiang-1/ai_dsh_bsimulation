@@ -116,3 +116,14 @@ test('a malformed change[].refs or baseline is normalized, never a renderer Type
   assert.match(text, /\| starting cash \|/)
   assert.match(text, /not stated/)
 })
+
+test('validateBrief rejects hollow crux refs and non-array validation conditions', () => {
+  const runDir = freshRun()
+  const badRefs = sampleBrief(runDir)
+  ;(badRefs.crux as Array<{ refs: unknown[] }>)[0]!.refs = ['', 42]
+  assert.ok(validateBrief(badRefs, { runType: 'quick_review' }).errors.length > 0)
+
+  const badCond = sampleBrief(runDir)
+  ;(badCond as { instrument: { validation: { conditions: unknown } } }).instrument.validation.conditions = 'not-an-array'
+  assert.ok(validateBrief(badCond, { runType: 'quick_review' }).errors.length > 0)
+})
