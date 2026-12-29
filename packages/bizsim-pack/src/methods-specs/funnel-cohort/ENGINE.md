@@ -9,7 +9,7 @@ boss_question_zh: 投流扣完退货到底赚不赚钱？靠复购第几个月�
 boss_question_en: After returns and platform fees, is paid acquisition truly profitable and when do cohorts pay back?
 artifact_file: scenarios/funnel-cohort.json
 schema_tag: bizsim-funnel-cohort/1
-specimen_id: null
+specimen_id: douyin-apparel-funnel
 use_when:
   - 涉及抖音、小红书、美团或搜索等付费投流获客，且存在高退货率或平台扣点
   - 核心争论是“首单亏损靠后续复购或私域留存回本”是否成立，需要辨别虚胖 GMV 与真利润

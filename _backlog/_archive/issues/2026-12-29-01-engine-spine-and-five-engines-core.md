@@ -10,7 +10,7 @@ review_note: AC1: primitives.ts + NodeSimulationMethod v2 + 8 pipeline refactors
 
 # Issue: 01 — 推演引擎开闭骨架、五引擎确定性内核与审批硬锁改选（Change 1/4）
 
-> **全局推进顺序（4 Issue ↔ 4 Change 严格 1:1，减负 56%）**：**`[01 本卡]`** → [02 Lead 发现与口袋账单问数](2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → [03 UX v10 投影、5 样例与体验台](../../issues/2026-12-29-03-ux-v10-projection-and-showcase.md) → [04 UX v10 五套互动沙盘与验算回执](../../issues/2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)
+> **全局推进顺序（4 Issue ↔ 4 Change 严格 1:1，减负 56%）**：**`[01 本卡]`** → [02 Lead 发现与口袋账单问数](2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → [03 UX v10 投影、5 样例与体验台](2026-12-29-03-ux-v10-projection-and-showcase.md) → [04 UX v10 五套互动沙盘与验算回执](../../issues/2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)
 > 来源研究：[2026-12-29-simulation-engine-architecture](../../research/2026-12-29-simulation-engine-architecture/README.md)（[引擎规范与五引擎设计](../../research/2026-12-29-simulation-engine-architecture/engine-manifest-and-five-engines.md) · [三路独立对抗审计台账](../../research/2026-12-29-simulation-engine-architecture/adversarial-audit-and-hardening.md)）
 
 ## 问题与期望结果

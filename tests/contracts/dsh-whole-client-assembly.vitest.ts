@@ -541,6 +541,29 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
         ]),
       },
     })
+    const routes = new Map<string, (req: CockpitRouteRequest, res: CockpitRouteResponse) => void | Promise<void>>()
+    registerCockpitRoutes({
+      connection: { admit: () => ({ peer: {} }) },
+      webServer: { register: (spec) => { routes.set(spec.path, spec.handler); return () => {} } },
+    })
+    const baseFetch = makeBizSimFetchStub(fetchedUrls)
+    globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const rawUrl = requestUrl(input)
+      if (rawUrl.includes('specimen=') || rawUrl.includes('bizsim/methods') || rawUrl.includes('bizsim/specimens')) {
+        const parsed = new URL(rawUrl, 'http://localhost')
+        const handler = routes.get(parsed.pathname)
+        if (handler) {
+          const out = { status: 0, body: '' }
+          await handler(
+            { method: 'GET', url: `${parsed.pathname}${parsed.search}` },
+            { writeHead: (status) => { out.status = status }, end: (chunk) => { out.body = chunk ?? '' } },
+          )
+          return new Response(out.body, { status: out.status, headers: { 'content-type': 'application/json' } })
+        }
+      }
+      return baseFetch(input, init)
+    }
+    const { slotCrashes, restore: restoreError } = captureBenignSlotCrashes()
     let client: TestClient | undefined
     try {
       client = await startWholeClient({ mock })
@@ -555,12 +578,30 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       const createsBefore = mock.log.calls('session/create').length
       document.querySelector<HTMLButtonElement>(coldLink)?.click()
       await waitForCondition(() => !!page()?.textContent?.includes('44,808'), 4000, 'guide opens from cold-start link')
+      // Switch to funnel-cohort and open real specimen via root SlotFactory (zero SessionProvider)
+      const funnelTab = page()?.querySelector<HTMLButtonElement>('button[data-guide-engine="funnel-cohort"]')
+      expect(funnelTab).toBeTruthy()
+      funnelTab?.click()
+      await waitForCondition(
+        () => !!page()?.querySelector<HTMLButtonElement>('button[data-guide-open-specimen="douyin-apparel-funnel"]'),
+        4000,
+        'funnel-cohort open-specimen CTA renders with data-guide-open-specimen',
+      )
+      page()?.querySelector<HTMLButtonElement>('button[data-guide-open-specimen="douyin-apparel-funnel"]')?.click()
+      await waitForCondition(
+        () => Boolean(page()?.querySelector('[data-specimen-kpi-summary="funnel-cohort"]')),
+        4000,
+        'root SlotFactory renders SpecimenMethodKpiCard fallback without SessionProvider',
+      )
+      expect(page()?.querySelector('[data-specimen-kpi-summary="funnel-cohort"]')?.textContent ?? '').toContain('真实净CAC')
+      expect(slotCrashes).toEqual([])
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
       await waitForCondition(() => !page() && !!document.querySelector(coldLink), 4000, 'Escape returns to cold start')
       expect(mock.log.calls('session/create')).toHaveLength(createsBefore)
       expect(mock.log.calls('session/prompt')).toHaveLength(0)
       mock.assertNoUnmatched()
     } finally {
+      restoreError()
       await client?.unload('@deepseek-ai/dsh-client-ui-conversation')
       await client?.dispose()
       globalThis.fetch = prevFetch

@@ -9,7 +9,7 @@ boss_question_zh: 扩店或爬坡未来 3–60 期现金最低跌到哪？会不
 boss_question_en: Across 3–60 periods of ramp and CapEx, where is the cash trough, peak funding need, and TCO?
 artifact_file: scenarios/timeseries.json
 schema_tag: bizsim-timeseries/1
-specimen_id: null
+specimen_id: chain-expansion-cashflow
 use_when:
   - 涉及 3–60 个月或季度的营收爬坡、分期 CapEx 拓店节奏与固定开支演进
   - 存在应收/应付账期滞后（AR/AP），核心担心“账面盈利但中途现金断流”或对比多策略 TCO

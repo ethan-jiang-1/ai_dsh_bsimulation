@@ -1,13 +1,17 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
 type: Feature
+review: agent
+reviewed: 2026-12-30
+reviewer: subagent:042c1bd7-28df-4813-8b86-010de7ad6cd3
+review_note: AC1: GET /bizsim/methods & /bizsim/specimens + generalized 5-engine studio projection & conditional_refs + isomorphic hasStudioModelData in packages/bizsim-pack/src/{shared/methods/registry.ts,cockpit/routes.ts,cockpit/studio.ts,cockpit/specimen.ts,client/contract/specimen-store.ts} verified via tests/lib/cockpit/specimen.spec.ts & tests/contracts/cockpit-studio.spec.ts; AC2: 4 new 14-gate v14 SMB specimens (chain-expansion-cashflow, douyin-apparel-funnel, seasonal-goods-inventory, meituan-promo-mix) under packages/bizsim-pack/specimens/ + cafe-payback all pass SPECIMEN_GATES & zero repo-path backticks verified via tests/lib/cockpit/specimen.spec.ts & pack gate; AC3: _run-settings.json v1 simulation_method (auto + 5 engines, rejects custom) in packages/bizsim-pack/src/lib/run-settings.ts wired to scripts/bsim/commands/lifecycle.ts & src/cockpit/new-case.ts + bilingual engine selectors in SettingsTab/SettingsEntry/root settings.section verified via tests/lib/run/run-settings.spec.ts & tests/contracts/cockpit-settings-client.spec.ts; AC4: unique root SlotFactory bizsim.studio.lab.host declaring keyed bizsim.studio.lab in packages/bizsim-pack/src/client/registration.tsx + UX v10 5-engine GuidePage showcase retiring single-engine disclaimer in src/client/intake/guide.tsx verified zero-SessionProvider via tests/contracts/dsh-whole-client-assembly.vitest.ts & tests/contracts/dsh-plugin-lifecycle.spec.ts; AC5: rebuilt pack/client/catalog with 100% bilingual parity, BSIM_TEST_WORKERS=2 pnpm test:client:whole (7/7 files, 59/59 tests PASS), pnpm verify --strict-warnings (32/32 gates PASS), and 382/382 full test suite files green
 ---
 
 # Issue: 03 — UX v10 宿主投影、五大真样例、沙盘体验台与推演设置显性化（Change 3/4）
 
-> **全局推进顺序（4 Issue ↔ 4 Change 严格 1:1，减负 56%）**：[01 引擎骨架与五引擎内核](../_archive/issues/2026-12-29-01-engine-spine-and-five-engines-core.md) → [02 Lead 发现与口袋账单问数](../_archive/issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → **`[03 本卡]`** → [04 UX v10 五套互动沙盘与验算回执](2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)
-> 来源研究：[2026-12-29-simulation-engine-architecture](../research/2026-12-29-simulation-engine-architecture/README.md)（[UX v10 亲民沙盘与路线图](../research/2026-12-29-simulation-engine-architecture/smb-sandbox-ux-and-roadmap.md) · [三路独立对抗审计台账](../research/2026-12-29-simulation-engine-architecture/adversarial-audit-and-hardening.md) · [离线五页 UX v10 原型](../research/2026-12-29-simulation-engine-architecture/ux/index.html)）
+> **全局推进顺序（4 Issue ↔ 4 Change 严格 1:1，减负 56%）**：[01 引擎骨架与五引擎内核](2026-12-29-01-engine-spine-and-five-engines-core.md) → [02 Lead 发现与口袋账单问数](2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → **`[03 本卡]`** → [04 UX v10 五套互动沙盘与验算回执](../../issues/2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)
+> 来源研究：[2026-12-29-simulation-engine-architecture](../../research/2026-12-29-simulation-engine-architecture/README.md)（[UX v10 亲民沙盘与路线图](../../research/2026-12-29-simulation-engine-architecture/smb-sandbox-ux-and-roadmap.md) · [三路独立对抗审计台账](../../research/2026-12-29-simulation-engine-architecture/adversarial-audit-and-hardening.md) · [离线五页 UX v10 原型](../../research/2026-12-29-simulation-engine-architecture/ux/index.html)）
 
 ## 问题与期望结果
 
@@ -26,7 +30,7 @@ type: Feature
 
 ## 当前情况
 
-- 本卡为全局 4-Change 1:1 路线图的 **第 3 棒（Change 3/4）**，依赖 [Issue 01](../_archive/issues/2026-12-29-01-engine-spine-and-five-engines-core.md)（5 引擎内核与 `manifests.generated.ts`）与 [Issue 02](../_archive/issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md)（`ctx.bizsim` 引擎清单接口）归档完成。
+- 本卡为全局 4-Change 1:1 路线图的 **第 3 棒（Change 3/4）**，依赖 [Issue 01](2026-12-29-01-engine-spine-and-five-engines-core.md)（5 引擎内核与 `manifests.generated.ts`）与 [Issue 02](2026-12-29-02-lead-discovery-and-pocket-elicitation.md)（`ctx.bizsim` 引擎清单接口）归档完成。
 - 因为 5 套引擎的 Node 计算与门禁在 Change 1/4 已全部落地，本卡可一次性签发全部 5 份 14 门禁真样例并通过 `SPECIMEN_GATES`，避免分 3 个 Change 反复折腾 `specimen.spec.ts` 与 `pack` 门禁。
 
 ## 未决问题
@@ -37,7 +41,7 @@ type: Feature
 
 ### OpenSpec Change 推进指南（Change 3/4）
 
-- **前置依赖**：[Issue 02](../_archive/issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md)（`lead-engine-discovery-and-pocket-elicitation`）已归档。
+- **前置依赖**：[Issue 02](2026-12-29-02-lead-discovery-and-pocket-elicitation.md)（`lead-engine-discovery-and-pocket-elicitation`）已归档。
 - **建单命令**：
   `pnpm openspec:new ux-v10-engine-projection-and-showcase --issue 2026-12-29-03-ux-v10-projection-and-showcase --domain cockpit --count 1`
 - **规格预算（严格过门禁）**：
@@ -46,7 +50,7 @@ type: Feature
   - 合计：**2 capabilities (`<= 2`)、4 requirements (`<= 4`)、4 blocks (`<= 6`)**，`class: contract`，`seam: ui`。
 - **收口命令（原子归档 Change + 关闭本卡）**：
   重建 client/pack 后跑 `pnpm test:client:whole` + `pnpm verify:closeout` → `pnpm closeout -- --review-packet ux-v10-engine-projection-and-showcase` + 独立子代理双轴审查 → `pnpm closeout -- --apply ux-v10-engine-projection-and-showcase --issue 2026-12-29-03-ux-v10-projection-and-showcase --review agent --reviewer subagent:<id> --note "AC1: ...; ...; AC5: ..."`。
-- **下一棒**：[Issue 04（Change 4/4 收官）](2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)。
+- **下一棒**：[Issue 04（Change 4/4 收官）](../../issues/2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)。
 
 ## 方案与取舍
 
@@ -70,7 +74,7 @@ type: Feature
 - changes: ux-v10-engine-projection-and-showcase
 - why_this_many: 本卡严格独占 `cockpit/projection` + `cockpit/workspace-ui` 两个 capability（4 `MODIFIED` requirements，严守 `MAX_DELTA_CAPABILITIES = 2` 与 `MAX_DELTA_REQUIREMENTS = 4`），一次闭环 5 引擎投影路由、5 份真样例、设置持久化与 UX v10 首屏壳层。
 - not_split_because: 宿主投影路由、真样例与消费它们的 Guide/Settings 壳层强耦合，合为 1 个 Change 零孤立 API、零重复回归。
-- landing_order: 3/4（承接 [Issue 02](../_archive/issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md)；归档后解锁收官棒 [Issue 04](2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)）
+- landing_order: 3/4（承接 [Issue 02](2026-12-29-02-lead-discovery-and-pocket-elicitation.md)；归档后解锁收官棒 [Issue 04](../../issues/2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)）
 
 ## 验收标准
 
@@ -79,3 +83,7 @@ type: Feature
 - AC3: `_run-settings.json` 保持 `v: 1` 新增独立 `simulation_method`（仅 `'auto'` + 5 个注册引擎 ID，拒绝 `"custom"`，独立于 `SETTINGS_FIELDS`/`POSTURE_FIELDS`），双向接入 `lifecycle.ts` 与 `cockpit/new-case.ts`；在 `SettingsTab`、`conversation.input.left` 与 root 态 `settings.section` 上线双语引擎选择与目录视图。
 - AC4: 在 `registration.tsx` 注册唯一 root 作用域 `SlotFactory` `'bizsim.studio.lab.host'`（声明 keyed `bizsim.studio.lab`）；`GuidePage` 升级为 UX v10 五引擎体验台（含 4 步老板白话流程、退役“不包含多期现金流”旧文案），在无 `SessionProvider` 场景零 `SlotAssemblyError`。
 - AC5: 重建 client/pack 后全量通过双语键对齐校验、`pnpm test:client:whole` 与 `pnpm verify:closeout`。
+
+## 落地关联
+
+- change: `ux-v10-engine-projection-and-showcase` (archived 2026-12-30)

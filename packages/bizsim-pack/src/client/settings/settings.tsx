@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { DshButton, DshInput, DshMenuSurface, shouldFlipPopover, usePopoverDismiss } from '../contract/dsh-primitives.tsx'
 import { useDefaultWorkspaceName } from '../contract/format.ts'
-import { SurfaceHeader } from '../contract/primitives.tsx'
-import { heroPaceLabel, SETTINGS_PACE_VALUES, settingsEntryLabel } from '../contract/settings-labels.ts'
+import { SurfaceHeader, Tag } from '../contract/primitives.tsx'
+import { heroPaceLabel, localizedMethodCopy, SETTINGS_PACE_VALUES, settingsEntryLabel } from '../contract/settings-labels.ts'
 import {
   loadSettings,
   revertPendingCustomDrafts,
@@ -14,8 +14,9 @@ import {
   useSessionWorkspace,
 } from '../contract/settings.ts'
 import { CockpitShell } from '../contract/shell.tsx'
+import { useEngineCatalog } from '../contract/specimen-store.ts'
 import { usePassiveProjection } from '../contract/store.ts'
-import { fill, tr } from '../contract/style.ts'
+import { fill, tr, trParams } from '../contract/style.ts'
 import type {
   HubSectionViewProps,
   LocaleGetter,
@@ -23,6 +24,7 @@ import type {
   RunSettings,
   SessionSummary,
   SessionsSnapshot,
+  SimulationMethodManifest,
   Translator,
 } from '../contract/types.ts'
 
@@ -107,11 +109,95 @@ export function SettingsGroup(props: {
   )
 }
 
+/** Bilingual engine selector group (`auto` + registered deterministic engines; never `custom`). */
+export function EngineMethodSelector(props: {
+  t: Translator
+  locale: string
+  methods: readonly SimulationMethodManifest[]
+  value: string
+  onSelect: (methodId: string) => void
+  onOpenSpecimen?: ((specimenId: string) => void) | undefined
+}): ReactElement {
+  const { t, locale, methods, onSelect, onOpenSpecimen } = props
+  const current = props.value || 'auto'
+  const autoActive = current === 'auto'
+  return (
+    <div className="bsim-field" data-settings-engines="true">
+      <span className="bsim-field-title">{tr(t, 'settings.simulation_method')}</span>
+      <div role="radiogroup" aria-label={tr(t, 'settings.simulation_method')} style={{ display: 'grid', gap: 8 }}>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={autoActive}
+          data-field="simulation_method"
+          data-value="auto"
+          className={`bsim-choice bsim-choice--wide${autoActive ? ' bsim-choice--active' : ''}`}
+          onClick={() => { onSelect('auto') }}
+        >
+          <span className="bsim-choice-body">
+            <span className="bsim-choice-label">{tr(t, 'settings.simulation_method.auto')}</span>
+            <span className="bsim-choice-hint">{tr(t, 'settings.simulation_method.autoHint')}</span>
+          </span>
+          {autoActive ? <span className="bsim-choice-check" aria-hidden="true">✓</span> : null}
+        </button>
+        <div className="bsim-engine-grid">
+          {methods.map((manifest) => {
+            const active = current === manifest.id
+            const copy = localizedMethodCopy(manifest, locale)
+            const specimenId = manifest.specimen_id
+            return (
+              <div
+                key={manifest.id}
+                className={`bsim-engine-card${active ? ' bsim-engine-card--active' : ''}`}
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  data-field="simulation_method"
+                  data-value={manifest.id}
+                  className="bsim-engine-card-main"
+                  onClick={() => { onSelect(manifest.id) }}
+                >
+                  <span className="bsim-engine-card-head">
+                    <span>{copy.title}</span>
+                    {active ? <span className="bsim-choice-check" aria-hidden="true">✓</span> : null}
+                  </span>
+                  <span className="bsim-engine-card-question">{copy.question}</span>
+                </button>
+                <div className="bsim-engine-card-foot">
+                  <Tag tone="neutral">
+                    {trParams(t, 'settings.simulation_method.formulaCount', { count: String(manifest.key_formulas.length) })}
+                  </Tag>
+                  {specimenId && onOpenSpecimen
+                    ? (
+                      <DshButton
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        data-try-specimen={specimenId}
+                        onClick={() => { onOpenSpecimen(specimenId) }}
+                      >
+                        {tr(t, 'settings.simulation_method.trySpecimen')}
+                      </DshButton>
+                    )
+                    : null}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function SettingsTab(props: HubSectionViewProps): ReactElement {
   const t = props.t
   const workspace = useSessionWorkspace(props)
   const locale = useLocaleValue(props.locale, props.localeSubscribe)
   const view = useRunSettings(workspace, locale)
+  const catalog = useEngineCatalog(true)
   const settings = view.settings
 
   useEffect(() => () => {
@@ -126,13 +212,15 @@ export function SettingsTab(props: HubSectionViewProps): ReactElement {
     const next: RunSettings = { ...(settings ?? {}) }
     const baseField = field.replace(/_text$/, '')
     next[field] = value
-    if (!defer && value !== 'custom') next[`${baseField}_text`] = ''
+    if (baseField !== 'simulation_method' && !defer && value !== 'custom') next[`${baseField}_text`] = ''
     updateSettings(workspace, next)
     if (defer || value === 'custom') return
-    const patch: Partial<RunSettings> = {
-      [baseField]: value,
-      [`${baseField}_text`]: '',
-    }
+    const patch: Partial<RunSettings> = baseField === 'simulation_method'
+      ? { simulation_method: value }
+      : {
+        [baseField]: value,
+        [`${baseField}_text`]: '',
+      }
     save(next, patch)
   }
 
@@ -204,14 +292,35 @@ export function SettingsTab(props: HubSectionViewProps): ReactElement {
       }
       save(next, patch)
     }
-    const SETTING_GROUPS: readonly { field: string; values: readonly string[] }[] = [
-      { field: 'pace', values: SETTINGS_PACE_VALUES },
+    const paceGroup = { field: 'pace', values: SETTINGS_PACE_VALUES } as const
+    const tailGroups: readonly { field: string; values: readonly string[] }[] = [
       { field: 'evidence', values: ['auto', 'bp_only', 'public_research', 'internal_data', 'named_human', 'custom'] },
       { field: 'output', values: ['auto', 'brief', 'one_pager', 'board_memo', 'custom'] },
     ]
+    const currentMethod = typeof settings.simulation_method === 'string' && settings.simulation_method !== ''
+      ? settings.simulation_method
+      : 'auto'
     body = (
       <div className="bsim-form">
-        {SETTING_GROUPS.map(group => (
+        <SettingsGroup
+          key={paceGroup.field}
+          t={t}
+          field={paceGroup.field}
+          values={paceGroup.values}
+          settings={settings}
+          change={change}
+          revert={revert}
+          save={(customText) => { saveGroup(paceGroup.field, customText) }}
+        />
+        <EngineMethodSelector
+          t={t}
+          locale={locale}
+          methods={catalog.methods}
+          value={currentMethod}
+          onSelect={(methodId) => { change('simulation_method', methodId) }}
+          onOpenSpecimen={props.onOpenSpecimen}
+        />
+        {tailGroups.map(group => (
           <SettingsGroup
             key={group.field}
             t={t}
@@ -281,6 +390,7 @@ export function SettingsEntry(props: {
     })
     : false
   const [openMenu, setOpenMenu] = useState(false)
+  const catalog = useEngineCatalog(openMenu)
   const [alignMenuEnd, setAlignMenuEnd] = useState(false)
   const containerRef = useRef<HTMLSpanElement | null>(null)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
@@ -293,18 +403,20 @@ export function SettingsEntry(props: {
   }, [openMenu])
 
   if (props.session?.blank === true || hookBlank || hasBoundCase) return null
-  const choosePace = (pace: string): void => {
+  const persistPatch = (patch: Partial<RunSettings>): void => {
     setOpenMenu(false)
     if (!workspace || view.unavailable) {
       props.open?.()
       return
     }
     const loaded = view.persisted ?? view.settings
-    const patch: Partial<RunSettings> = { pace, pace_text: '' }
     const next: RunSettings = loaded ? { ...loaded, ...patch } : patch
     if (loaded) updateSettings(workspace, next)
     void saveSettingsDraft(workspace, next, loaded ? patch : null)
   }
+  const choosePace = (pace: string): void => { persistPatch({ pace, pace_text: '' }) }
+  const chooseMethod = (simulation_method: string): void => { persistPatch({ simulation_method }) }
+  const currentMethod = (view.persisted ?? view.settings)?.simulation_method ?? 'auto'
 
   return (
     <span className="bsim-entry-split" ref={containerRef}>
@@ -330,6 +442,7 @@ export function SettingsEntry(props: {
       {openMenu
         ? (
           <DshMenuSurface className={`bsim-pace-menu${alignMenuEnd ? ' bsim-pace-menu--end' : ''}`}>
+            <span className="bsim-menu-section-label">{tr(props.t, 'settings.paceMenuHeading')}</span>
             {['auto', 'fast', 'medium', 'slow'].map((pace) => {
               const active = view.settings?.pace === pace
               return (
@@ -342,6 +455,33 @@ export function SettingsEntry(props: {
                   onClick={() => { choosePace(pace) }}
                 >
                   {tr(props.t, `settings.pace.${pace}`)}
+                </DshButton>
+              )
+            })}
+            <span className="bsim-menu-section-label">{tr(props.t, 'settings.enginesMenuHeading')}</span>
+            <DshButton
+              key="method-auto"
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={currentMethod === 'auto' ? 'bsim-pace-item--active' : undefined}
+              onClick={() => { chooseMethod('auto') }}
+            >
+              {tr(props.t, 'settings.simulation_method.auto')}
+            </DshButton>
+            {catalog.methods.map((manifest) => {
+              const active = currentMethod === manifest.id
+              const copy = localizedMethodCopy(manifest, locale)
+              return (
+                <DshButton
+                  key={`method-${manifest.id}`}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className={active ? 'bsim-pace-item--active' : undefined}
+                  onClick={() => { chooseMethod(manifest.id) }}
+                >
+                  {copy.title}
                 </DshButton>
               )
             })}
@@ -358,5 +498,64 @@ export function SettingsEntry(props: {
         )
         : null}
     </span>
+  )
+}
+
+/**
+ * Root-scoped DSH `settings.section` view (`id: 'bizsim-engines'`, `scope: 'root'`).
+ * Never requires a `sessionId` or `SessionProvider`: discovers the configured workspace
+ * via `bizsim/workspace` and exposes the 5-engine catalog + workspace default selector.
+ */
+export function EngineCatalogSettingsSection(props: {
+  t: Translator
+  locale?: LocaleGetter | undefined
+  localeSubscribe?: LocaleSubscriber | undefined
+  close?: (() => void) | undefined
+  onOpenSpecimen?: ((specimenId: string) => void) | undefined
+}): ReactElement {
+  const { t, close, onOpenSpecimen } = props
+  const locale = useLocaleValue(props.locale, props.localeSubscribe)
+  const workspace = useSessionWorkspace(null)
+  const view = useRunSettings(workspace, locale)
+  const catalog = useEngineCatalog(true)
+  const settings = view.settings
+  const currentMethod = typeof settings?.simulation_method === 'string' && settings.simulation_method !== ''
+    ? settings.simulation_method
+    : 'auto'
+
+  const selectMethod = (methodId: string): void => {
+    if (!workspace || view.unavailable) return
+    const loaded = view.persisted ?? view.settings
+    const patch: Partial<RunSettings> = { simulation_method: methodId }
+    const next: RunSettings = loaded ? { ...loaded, ...patch } : patch
+    if (loaded) updateSettings(workspace, next)
+    void saveSettingsDraft(workspace, next, loaded ? patch : null)
+  }
+
+  return (
+    <section className="bsim-root-engine-section" data-engine-catalog="root" aria-label={tr(t, 'settings.enginesSectionTitle')}>
+      <div style={{ display: 'grid', gap: 4 }}>
+        <strong style={{ fontSize: 15 }}>{tr(t, 'settings.enginesSectionTitle')}</strong>
+        <p className="bsim-note" style={{ margin: 0 }}>{tr(t, 'settings.enginesSectionSubtitle')}</p>
+      </div>
+      <EngineMethodSelector
+        t={t}
+        locale={locale}
+        methods={catalog.methods}
+        value={currentMethod}
+        onSelect={selectMethod}
+        onOpenSpecimen={onOpenSpecimen
+          ? (specimenId) => {
+            close?.()
+            onOpenSpecimen(specimenId)
+          }
+          : undefined}
+      />
+      {!workspace || view.unavailable
+        ? <p className="bsim-note">{tr(t, view.unavailable === 'dsh-default-workspace' ? 'settings.dshDefaultWorkspace' : 'settings.noWorkspace')}</p>
+        : view.saveError
+          ? <p className="bsim-state bsim-state--error">{tr(t, 'settings.saveFailed')}</p>
+          : <p className="bsim-note">{view.saving ? tr(t, 'settings.saving') : view.saved ? tr(t, 'settings.saved') : tr(t, 'settings.note')}</p>}
+    </section>
   )
 }

@@ -51,6 +51,7 @@ const DSH_HOST_SLOTS = {
   'sidebar.session.row.leading': { kind: 'list' },
   'sidebar.session.row.hover': { kind: 'list' },
   'conversation.chat.turnTail': { kind: 'list' },
+  'settings.section': { kind: 'list' },
 } as const
 
 type DshHostSlotName = keyof typeof DSH_HOST_SLOTS
@@ -236,15 +237,15 @@ test('client slot contributions withdraw cleanly on host slot collapse and re-re
     const fiber = bench.ctx.plugin(bench.bizsimClient)
     await fiber.await()
     const countAll = (): number => DSH_HOST_SLOT_NAMES.reduce((acc, s) => acc + slotEntries(bench.ctx, s).length, 0)
-    assert.equal(countAll(), 29)
+    assert.equal(countAll(), 30)
 
     // Host slot tree collapses (e.g. DSH layout/sidebar HMR reload): every BizSim slot must withdraw cleanly.
     bench.collapseRootSlots()
-    assert.equal(countAll(), 0, 'all 29 slot entries must collapse when host slot declarations withdraw')
+    assert.equal(countAll(), 0, 'all 30 slot entries must collapse when host slot declarations withdraw')
 
     // Host slot tree redeclares: every ctx.slots.inject(...) contribution must automatically re-mount.
     bench.redeclareRootSlots()
-    assert.equal(countAll(), 29, 'all 29 slot entries must re-register after host slot redeclaration')
+    assert.equal(countAll(), 30, 'all 30 slot entries must re-register after host slot redeclaration')
 
     await fiber.dispose()
     assert.equal(countAll(), 0)
@@ -279,7 +280,7 @@ test('source client module mounts cleanly into real DSH SlotRegistry and removes
   }
 })
 
-test('shipped client bundle mounts all 29 entries into real DSH SlotRegistry and cleans up completely on HMR dispose + remount', async () => {
+test('shipped client bundle mounts all 30 entries into real DSH SlotRegistry and cleans up completely on HMR dispose + remount', async () => {
   const bench = await createRealDshClientBench()
   try {
     assert.ok(bench.bizsimClient)
@@ -318,7 +319,13 @@ test('shipped client bundle mounts all 29 entries into real DSH SlotRegistry and
     const fiber2 = bench.ctx.plugin(bench.bizsimClient)
     await fiber2.await()
     const totalAfterRemount = DSH_HOST_SLOT_NAMES.reduce((acc, s) => acc + slotEntries(bench.ctx, s).length, 0)
-    assert.equal(totalAfterRemount, 29, 'remount must restore exact 29 slot entries')
+    assert.equal(totalAfterRemount, 30, 'remount must restore exact 30 slot entries including settings.section')
+    // Unique root SlotFactory 'bizsim.studio.lab.host' declares keyed child slot 'bizsim.studio.lab'
+    const coreSlots = bench.ctx.slots as {
+      entries: (key: string) => readonly object[]
+      factory?: (name: string) => unknown
+    }
+    assert.deepEqual(coreSlots.entries('bizsim.studio.lab'), [], 'child slot bizsim.studio.lab must be declared by SlotFactory')
     assert.equal(bench.dom.window.document.head.querySelectorAll('#bizsim-surface').length, 1)
     assert.equal(bench.dom.window.document.head.querySelectorAll('style[data-plugin="dsh-bizsim-pack"]').length, 2)
     assert.deepEqual([...bench.tabs.keys()], ['dsh-bizsim-pack'])
@@ -328,7 +335,7 @@ test('shipped client bundle mounts all 29 entries into real DSH SlotRegistry and
   }
 })
 
-test('host plugin mounts all 9 /bizsim/* routes on a real Cordis Context and unregisters all routes and hooks on dispose', async () => {
+test('host plugin mounts all 12 /bizsim/* routes on a real Cordis Context and unregisters all routes and hooks on dispose', async () => {
   const ctx = new CordisContext()
   const routes = new Map<string, { path: string }>()
   const serviceCtx = ctx as { provide: (name: string, val: unknown) => void }
@@ -344,6 +351,8 @@ test('host plugin mounts all 9 /bizsim/* routes on a real Cordis Context and unr
 
   const expectedRoutes = [
     '/bizsim/case/accept-pack',
+    '/bizsim/methods',
+    '/bizsim/specimens',
     '/bizsim/projection',
     '/bizsim/final',
     '/bizsim/cases',
@@ -356,11 +365,11 @@ test('host plugin mounts all 9 /bizsim/* routes on a real Cordis Context and unr
   ]
   assert.deepEqual([...routes.keys()].sort(), expectedRoutes.slice().sort())
 
-  // Disposing the host fiber must cleanly remove all 10 HTTP routes (HMR/reload safety).
+  // Disposing the host fiber must cleanly remove all 12 HTTP routes (HMR/reload safety).
   await fiber.dispose()
   assert.equal(routes.size, 0, `HMR leak: host routes retained after dispose: ${[...routes.keys()].join(', ')}`)
 
-  // Remount cycle must cleanly re-register all 9 routes.
+  // Remount cycle must cleanly re-register all 12 routes.
   const fiber2 = ctx.plugin({ apply: applyHost })
   await fiber2.await()
   assert.equal(routes.size, expectedRoutes.length)

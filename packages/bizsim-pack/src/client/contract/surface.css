@@ -262,6 +262,31 @@ span:has(> [data-slot="conversation.hero.brand.mark"] [data-bizsim-hero-mark]) +
 .bsim-guide-specimen-banner span { font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .bsim-guide-specimen-state { padding: 14px 16px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); font-size: 13px; color: var(--dsw-alias-label-secondary); }
 .bsim-guide-specimen-state--fallback { border-color: var(--dsw-alias-state-warn-primary); background: var(--dsw-alias-state-warn-tertiary); color: var(--dsw-alias-label-primary); }
+.bsim-guide-engines { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-module-platform); padding: 14px 16px; display: grid; gap: 12px; }
+.bsim-guide-engines-head { display: grid; gap: 4px; }
+.bsim-guide-engines-title { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); margin: 0; }
+.bsim-guide-engines-hint { font-size: 12px; color: var(--dsw-alias-label-secondary); margin: 0; }
+.bsim-guide-engine-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.bsim-guide-engine-tab { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12.5px; padding: 6px 10px; cursor: pointer; transition: background 120ms, border-color 120ms; }
+.bsim-guide-engine-tab:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.bsim-guide-engine-tab[aria-selected="true"] { border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); color: color-mix(in srgb, var(--dsw-alias-state-business-primary) 72%, var(--dsw-alias-label-primary)); font-weight: 600; }
+.bsim-guide-engine-tab:focus-visible { outline: 1.5px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; }
+.bsim-guide-engine-spotlight { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-base); }
+.bsim-guide-engine-spotlight-copy { display: grid; gap: 4px; flex: 1 1 260px; min-width: 0; }
+.bsim-guide-engine-spotlight-copy strong { font-size: 13px; color: var(--dsw-alias-label-primary); }
+.bsim-guide-engine-spotlight-copy p { margin: 0; font-size: 12.5px; color: var(--dsw-alias-label-secondary); }
+.bsim-engine-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.bsim-engine-card { display: grid; gap: 6px; padding: 10px 12px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-base); text-align: left; min-width: 0; }
+.bsim-engine-card--active { border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }
+.bsim-engine-card-main { border: 0; padding: 0; margin: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; display: grid; gap: 4px; width: 100%; }
+.bsim-engine-card-main:focus-visible { outline: 1.5px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; border-radius: var(--dsw-radius-xs); }
+.bsim-engine-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.bsim-engine-card-question { font-size: 11.5px; line-height: 1.45; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.bsim-engine-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.bsim-menu-section-label { font-size: 10.5px; font-weight: 600; color: var(--dsw-alias-label-secondary); padding: 4px 6px 2px; border-top: 0.5px solid var(--dsw-alias-border-l1); margin-top: 2px; }
+.bsim-menu-section-label:first-child { border-top: 0; margin-top: 0; }
+.bsim-root-engine-section { display: grid; gap: 12px; padding: 12px 16px; max-width: 780px; }
+@media (max-width: 640px) { .bsim-engine-grid { grid-template-columns: 1fr; } }
 @container (max-width: 720px) {
   .bsim-guide-grid { grid-template-columns: 1fr; }
   .bsim-guide-method-grid { grid-template-columns: 1fr; }

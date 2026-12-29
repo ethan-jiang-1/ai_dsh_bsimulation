@@ -1305,6 +1305,7 @@
       "output_text": "",
       "pace": "fast",
       "pace_text": "",
+      "simulation_method": "auto",
       "updatedAt": "<TIMESTAMP>",
       "v": 1
     }

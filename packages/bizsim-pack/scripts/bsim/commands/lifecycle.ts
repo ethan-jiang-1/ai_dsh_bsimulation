@@ -13,9 +13,13 @@ import { traceSummaryDocument } from '../../../src/lib/trace.ts'
 import { describeManualDrift } from '../../../src/lib/manual.ts'
 import { publishRun } from '../../../src/lib/publish.ts'
 import { PHASES, RUN_SCHEMA_VERSION, effectiveStateSchemaVersion, isTransitionAllowed, mutateStateWithAudit, readState, withLock, writeCurrent, type RunState } from '../../../src/lib/state.ts'
-import { getSharedSimulationMethod } from '../../../src/shared/methods/registry.ts'
-import { DEFAULT_SIMULATION_METHOD } from '../../../src/shared/methods/types.ts'
-import { postureFromSettings, readRunSettingsResult, resolveDeliveryLanguage, runSettingsPath } from '../../../src/lib/run-settings.ts'
+import {
+  postureFromSettings,
+  readRunSettingsResult,
+  resolveDeliveryLanguage,
+  resolveWorkspaceSimulationMethod,
+  runSettingsPath,
+} from '../../../src/lib/run-settings.ts'
 import { phaseGates, runGates } from '../../../src/lib/check.ts'
 import { runSchemaVersion } from '../../../src/lib/gates/read-state.ts'
 import { archivedReplacementHint, packRoot } from '../../../src/lib/paths.ts'
@@ -101,7 +105,16 @@ export const init = {
         `bsim: resolved --type ${runType} from ${runSettingsPath(workspace)} (pace=${settingsRes.settings.pace})\n`,
       )
     }
-    const simulationMethod = getSharedSimulationMethod(optionalText(flags, 'method', DEFAULT_SIMULATION_METHOD)).id
+    const resolvedMethod = resolveWorkspaceSimulationMethod({
+      workspace,
+      explicit: optionalText(flags, 'method', null),
+    })
+    const simulationMethod = resolvedMethod.method
+    if (resolvedMethod.source === 'settings') {
+      process.stderr.write(
+        `bsim: resolved --method ${simulationMethod} from ${runSettingsPath(workspace)}\n`,
+      )
+    }
     // The explicit flag, then the interface locale the cockpit recorded in the
     // workspace settings, then zh. The source is recorded in the run's check log.
     const delivery = resolveDeliveryLanguage({

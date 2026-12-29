@@ -1,10 +1,25 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactElement } from 'react'
+import { DEFAULT_SIMULATION_METHOD } from '../../shared/methods/types.ts'
 import { BizSimMark } from '../contract/brand.tsx'
+import { STUDIO_LAB_HOST_FACTORY } from '../contract/constants.ts'
 import { reportClientWarn } from '../contract/diagnostics.ts'
 import { DshButton } from '../contract/dsh-primitives.tsx'
-import { DEFAULT_SPECIMEN_ID, useSpecimen } from '../contract/specimen-store.ts'
+import { localizedMethodCopy } from '../contract/settings-labels.ts'
+import { useLocaleValue } from '../contract/settings.ts'
+import { DEFAULT_SPECIMEN_ID, useEngineCatalog, useSpecimen } from '../contract/specimen-store.ts'
 import { useCases } from '../contract/store.ts'
-import type { ClientPluginContext, ProjectionData, StudioData, Translator, WorkspacesService } from '../contract/types.ts'
+import { fill, tr } from '../contract/style.ts'
+import type {
+  ClientPluginContext,
+  LocaleGetter,
+  LocaleSubscriber,
+  ProjectionData,
+  RenderFactorySlotFn,
+  SimulationMethodManifest,
+  StudioData,
+  Translator,
+  WorkspacesService,
+} from '../contract/types.ts'
 
 export const GUIDE_ID = 'bizsim-guide'
 const seenKey = 'bizsim.guide.viewed'
@@ -13,6 +28,12 @@ const methodIds = [1, 2, 3, 4] as const
 const boundaryIds = [1, 2, 3] as const
 type Step = typeof steps[number]
 
+interface GuideSnapshot {
+  readonly viewed: boolean
+  readonly result: boolean
+  readonly specimenId: string
+}
+
 /** One navigation owner per plugin activation. Never copy a composer snapshot. */
 export function createGuide(layout: () => ClientPluginContext['layout']) {
   const listeners = new Set<() => void>()
@@ -20,8 +41,11 @@ export function createGuide(layout: () => ClientPluginContext['layout']) {
   let trigger: HTMLElement | null = null
   let viewed = false
   try { viewed = window.localStorage.getItem(seenKey) === '1' } catch { /* Storage is optional in private windows. */ }
-  let state = { viewed, result: false }
-  function navigate(result: boolean, back = false): boolean {
+  let state: GuideSnapshot = { viewed, result: false, specimenId: DEFAULT_SPECIMEN_ID }
+  function navigate(result: boolean, back = false, specimenId?: string): boolean {
+    const nextSpecimenId = typeof specimenId === 'string' && specimenId.trim() !== ''
+      ? specimenId.trim()
+      : (result ? state.specimenId : DEFAULT_SPECIMEN_ID)
     let nextOrigin = origin
     let nextTrigger = trigger
     try {
@@ -29,7 +53,7 @@ export function createGuide(layout: () => ClientPluginContext['layout']) {
       if (!host?.selectPanel) return false
       const current = host.panelInfo?.getSnapshot().activePanelId ?? null
       if (back && current !== GUIDE_ID) return false
-      if (!back && current === GUIDE_ID && state.viewed && state.result === result) return true
+      if (!back && current === GUIDE_ID && state.viewed && state.result === result && state.specimenId === nextSpecimenId) return true
       if (!back && current !== GUIDE_ID) {
         nextOrigin = current
         nextTrigger = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -51,13 +75,13 @@ export function createGuide(layout: () => ClientPluginContext['layout']) {
     if (!state.viewed) {
       try { window.localStorage.setItem(seenKey, '1') } catch { /* Keep just the in-memory flag. */ }
     }
-    state = { viewed: true, result }
+    state = { viewed: true, result, specimenId: nextSpecimenId }
     for (const listener of listeners) listener()
     return true
   }
   return {
     open: () => navigate(false),
-    preview: () => navigate(true),
+    preview: (specimenId?: string) => navigate(true, false, specimenId),
     back: () => navigate(false, true),
     snapshot: () => state,
     subscribe: (listener: () => void) => {
@@ -70,6 +94,9 @@ export function createGuide(layout: () => ClientPluginContext['layout']) {
 interface GuideProps {
   guide: ReturnType<typeof createGuide>
   t: Translator
+  locale?: LocaleGetter | undefined
+  localeSubscribe?: LocaleSubscriber | undefined
+  renderFactorySlot?: RenderFactorySlotFn | undefined
   renderSpecimenDossier?: ((pair: { p: ProjectionData; studio: StudioData }) => ReactElement | null) | undefined
 }
 
@@ -98,14 +125,122 @@ export function GuideFooter({
   </div>
 }
 
-export function GuidePage({ guide, t, renderSpecimenDossier }: GuideProps): ReactElement {
-  const { result } = useSyncExternalStore(guide.subscribe, guide.snapshot)
-  const specimen = useSpecimen(DEFAULT_SPECIMEN_ID, result)
+interface SpecimenKpiRow {
+  readonly id: string
+  readonly label: string
+  readonly headline: string
+}
+
+function extractStrategyKpiRows(t: Translator, studio: StudioData): SpecimenKpiRow[] {
+  const model = studio.model
+  if (!model) return []
+  const na = tr(t, 'guide.kpi.na')
+  if (model.funnelCohort) {
+    const ccy = model.funnelCohort.currency
+    return model.funnelCohort.strategies.map(s => ({
+      id: s.id,
+      label: s.label,
+      headline: [
+        `${tr(t, 'guide.kpi.netCac')} ${s.summary.true_net_cac ?? na} ${ccy}`,
+        `${tr(t, 'guide.kpi.netRoas')} ${s.summary.first_order_net_roas ?? na}`,
+        `${tr(t, 'guide.kpi.firstProfit')} ${s.summary.first_order_net_profit} ${ccy}`,
+        `${tr(t, 'guide.kpi.payback')} ${s.summary.cac_payback_month ?? s.summary.payback_kind}`,
+      ].join(' · '),
+    }))
+  }
+  if (model.inventoryWorkingCapital) {
+    const ccy = model.inventoryWorkingCapital.currency
+    return model.inventoryWorkingCapital.strategies.map(s => ({
+      id: s.id,
+      label: s.label,
+      headline: [
+        `${tr(t, 'guide.kpi.peakNwc')} ${s.summary.peak_working_capital_tied} ${ccy}`,
+        `${tr(t, 'guide.kpi.slowMoving')} ${s.summary.ending_slow_moving_value} ${ccy}`,
+        `${tr(t, 'guide.kpi.gmroi')} ${s.summary.horizon_gmroi ?? na}`,
+        `${tr(t, 'guide.kpi.profit')} ${s.summary.net_merchandise_profit} ${ccy}`,
+      ].join(' · '),
+    }))
+  }
+  if (model.pricingChannelMix) {
+    const ccy = model.pricingChannelMix.currency
+    return model.pricingChannelMix.strategies.map(s => ({
+      id: s.id,
+      label: s.label,
+      headline: [
+        `${tr(t, 'guide.kpi.netContrib')} ${s.summary.total_net_contribution} ${ccy}`,
+        `${tr(t, 'guide.kpi.cannibalDrag')} ${s.summary.cannibalization_drag} ${ccy}`,
+        `${tr(t, 'guide.kpi.breakeven')} ${s.summary.breakeven_volume_lift_ratio !== null ? `${Math.round(s.summary.breakeven_volume_lift_ratio * 1000) / 10}%` : s.summary.breakeven_status}`,
+      ].join(' · '),
+    }))
+  }
+  return []
+}
+
+function SpecimenMethodKpiCard({ t, studio }: { t: Translator; studio: StudioData }): ReactElement | null {
+  const rows = extractStrategyKpiRows(t, studio)
+  if (rows.length === 0) return null
+  return (
+    <section className="bsim-card bsim-card--plain" data-specimen-kpi-summary={studio.method ?? ''}>
+      <div className="bsim-card-title">{tr(t, 'guide.engineKpiTitle')}</div>
+      <p className="bsim-note" style={{ marginTop: 4 }}>{tr(t, 'guide.engineKpiNote')}</p>
+      <div className="bsim-table-wrap" style={{ marginTop: 8 }}>
+        <table className="bsim-table">
+          <thead>
+            <tr>
+              <th>{tr(t, 'guide.engineKpiStrategy')}</th>
+              <th>{tr(t, 'guide.engineKpiHeadline')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(row => (
+              <tr key={row.id}>
+                <td><strong>{row.label}</strong></td>
+                <td>{row.headline}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+function resolveActiveMethod(
+  methods: readonly SimulationMethodManifest[],
+  selectedMethodId: string,
+  specimenId: string,
+  result: boolean,
+): SimulationMethodManifest | null {
+  if (result) {
+    const bySpecimen = methods.find(m => m.specimen_id === specimenId)
+    if (bySpecimen) return bySpecimen
+  }
+  return methods.find(m => m.id === selectedMethodId) ?? methods[0] ?? null
+}
+
+export function GuidePage({
+  guide,
+  t,
+  locale: localeProp,
+  localeSubscribe,
+  renderFactorySlot,
+  renderSpecimenDossier,
+}: GuideProps): ReactElement {
+  const { result, specimenId } = useSyncExternalStore(guide.subscribe, guide.snapshot)
+  const locale = useLocaleValue(localeProp, localeSubscribe)
+  const catalog = useEngineCatalog(true)
+  const [selectedMethodId, setSelectedMethodId] = useState<string>(DEFAULT_SIMULATION_METHOD)
+  const activeMethod = resolveActiveMethod(catalog.methods, selectedMethodId, specimenId, result)
+  const activeSpecimenId = result
+    ? (specimenId || activeMethod?.specimen_id || DEFAULT_SPECIMEN_ID)
+    : (activeMethod?.specimen_id || DEFAULT_SPECIMEN_ID)
+  const specimen = useSpecimen(activeSpecimenId, result)
   const [step, setStep] = useState<Step>('math')
   const [failedKey, setFailedKey] = useState<'guide.unavailable' | 'guide.backUnavailable' | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const stepRefs = useRef<Array<HTMLButtonElement | null>>([])
-  useEffect(() => { heading.current?.focus() }, [result])
+  const engineRefs = useRef<Array<HTMLButtonElement | null>>([])
+  useEffect(() => { heading.current?.focus() }, [result, activeSpecimenId])
   const back = (): void => { setFailedKey(guide.back() ? null : 'guide.backUnavailable') }
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent): void => {
@@ -128,6 +263,23 @@ export function GuidePage({ guide, t, renderSpecimenDossier }: GuideProps): Reac
     setStep(nextStep)
     stepRefs.current[nextIdx]?.focus()
   }
+  const selectEngine = (manifest: SimulationMethodManifest): void => {
+    setSelectedMethodId(manifest.id)
+    if (result && manifest.specimen_id) {
+      setFailedKey(guide.preview(manifest.specimen_id) ? null : 'guide.unavailable')
+    }
+  }
+  const onEngineKeyDown = (event: KeyboardEvent<HTMLButtonElement>, idx: number): void => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
+    event.preventDefault()
+    const len = catalog.methods.length
+    if (len === 0) return
+    const nextIdx = (idx + (event.key === 'ArrowRight' ? 1 : len - 1)) % len
+    const nextMethod = catalog.methods[nextIdx]
+    if (!nextMethod) return
+    selectEngine(nextMethod)
+    engineRefs.current[nextIdx]?.focus()
+  }
   const readyPair = result
     && specimen.status === 'ready'
     && specimen.projection !== null
@@ -137,6 +289,25 @@ export function GuidePage({ guide, t, renderSpecimenDossier }: GuideProps): Reac
     : null
   const showSpecimenLoading = result && specimen.status === 'loading' && typeof renderSpecimenDossier === 'function'
   const showSpecimenFallback = result && !readyPair && !showSpecimenLoading
+  const activeCopy = activeMethod ? localizedMethodCopy(activeMethod, locale) : null
+  const specimenNeedsKpiSummary = Boolean(
+    readyPair
+    && readyPair.studio.method
+    && readyPair.studio.method !== DEFAULT_SIMULATION_METHOD
+    && readyPair.studio.method !== 'multi-period-cashflow',
+  )
+  const methodSummaryFallback = readyPair && specimenNeedsKpiSummary
+    ? <SpecimenMethodKpiCard t={t} studio={readyPair.studio} />
+    : null
+  const factoryLabNode = readyPair && specimenNeedsKpiSummary
+    ? (typeof renderFactorySlot === 'function'
+      ? renderFactorySlot(STUDIO_LAB_HOST_FACTORY, {
+        method: readyPair.studio.method ?? DEFAULT_SIMULATION_METHOD,
+        labProps: { t, studio: readyPair.studio, runPath: readyPair.p.run?.path ?? null },
+        fallback: methodSummaryFallback,
+      })
+      : methodSummaryFallback)
+    : null
   const staticWalkthrough = <div className="bsim-guide-anatomy">
     <div className="bsim-guide-anatomy-head">
       <span className="bsim-guide-anatomy-title">{t('guide.title')}</span>
@@ -174,12 +345,65 @@ export function GuidePage({ guide, t, renderSpecimenDossier }: GuideProps): Reac
           <p>{result ? t('guide.summary') : t('guide.subtitle')}</p>
         </div>
         <div className="bsim-guide-hero-actions">
-          <DshButton variant="primary" size="sm" onClick={() => { setFailedKey((result ? guide.open() : guide.preview()) ? null : 'guide.unavailable') }}>
+          <DshButton
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              const ok = result ? guide.open() : guide.preview(activeMethod?.specimen_id ?? DEFAULT_SPECIMEN_ID)
+              setFailedKey(ok ? null : 'guide.unavailable')
+            }}
+          >
             {result ? t('guide.backToGuide') : t('intake.v7.demoTitle')}
           </DshButton>
         </div>
       </div>
       {failedKey && <p role="alert">{t(failedKey)}</p>}
+      <section className="bsim-guide-engines" aria-label={tr(t, 'guide.enginesTitle')}>
+        <div className="bsim-guide-engines-head">
+          <h2 className="bsim-guide-engines-title">{tr(t, 'guide.enginesTitle')}</h2>
+          <p className="bsim-guide-engines-hint">{tr(t, 'guide.enginesHint')}</p>
+        </div>
+        <div className="bsim-guide-engine-tabs" role="tablist" aria-label={tr(t, 'guide.enginesTitle')}>
+          {catalog.methods.map((manifest, idx) => {
+            const copy = localizedMethodCopy(manifest, locale)
+            const active = activeMethod?.id === manifest.id
+            return (
+              <button
+                key={manifest.id}
+                ref={(el) => { engineRefs.current[idx] = el }}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                data-guide-engine={manifest.id}
+                className="bsim-guide-engine-tab"
+                onClick={() => { selectEngine(manifest) }}
+                onKeyDown={(event) => { onEngineKeyDown(event, idx) }}
+              >
+                {copy.title}
+              </button>
+            )
+          })}
+        </div>
+        {activeMethod && activeCopy && (
+          <div className="bsim-guide-engine-spotlight">
+            <div className="bsim-guide-engine-spotlight-copy">
+              <strong>{activeCopy.title}</strong>
+              <p>{activeCopy.question}</p>
+            </div>
+            {!result && activeMethod.specimen_id && (
+              <DshButton
+                type="button"
+                variant="primary"
+                size="sm"
+                data-guide-open-specimen={activeMethod.specimen_id}
+                onClick={() => { setFailedKey(guide.preview(activeMethod.specimen_id ?? DEFAULT_SPECIMEN_ID) ? null : 'guide.unavailable') }}
+              >
+                {fill(tr(t, 'guide.tryEngineSpecimen'), { title: activeCopy.title })}
+              </DshButton>
+            )}
+          </div>
+        )}
+      </section>
       {result && <div className="bsim-guide-specimen-banner">
         <strong>{t('guide.specimenBanner')}</strong>
         <span>{t('guide.specimenHint')}</span>
@@ -188,6 +412,7 @@ export function GuidePage({ guide, t, renderSpecimenDossier }: GuideProps): Reac
       {showSpecimenFallback && <div className="bsim-guide-specimen-state bsim-guide-specimen-state--fallback" role="status">
         {t('guide.specimenFallback')}
       </div>}
+      {factoryLabNode}
       {readyPair && renderSpecimenDossier
         ? renderSpecimenDossier(readyPair)
         : (!showSpecimenLoading && staticWalkthrough)}

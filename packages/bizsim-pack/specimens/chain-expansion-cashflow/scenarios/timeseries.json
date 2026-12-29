@@ -1,0 +1,604 @@
+{
+  "schema": "bizsim-timeseries/1",
+  "currency": "CNY",
+  "period_unit": "month",
+  "horizon_periods": 12,
+  "opening_cash_basis_ref": "B-01",
+  "safety_buffer_basis_ref": "B-02",
+  "strategies": [
+    {
+      "id": "base",
+      "label": "一次性急扩 10 店（前 3 月集中建 7 店）",
+      "basis_refs": [
+        "B-01",
+        "B-02",
+        "B-03",
+        "B-04",
+        "B-05"
+      ],
+      "assumptions_note": "1-3 月集中投放 280 万装修设备 CapEx，45 天应收账期拖慢回款。",
+      "periods": [
+        {
+          "t": 1,
+          "revenue": 480000,
+          "gross_margin": 0.62,
+          "fixed_opex": 240000,
+          "capex": 1000000,
+          "ar_days": 45,
+          "ap_days": 15
+        },
+        {
+          "t": 2,
+          "revenue": 520000,
+          "gross_margin": 0.62,
+          "fixed_opex": 290000,
+          "capex": 1000000,
+          "ar_days": 45,
+          "ap_days": 15
+        },
+        {
+          "t": 3,
+          "revenue": 650000,
+          "gross_margin": 0.62,
+          "fixed_opex": 380000,
+          "capex": 800000,
+          "ar_days": 45,
+          "ap_days": 15
+        },
+        {
+          "t": 4,
+          "revenue": 880000,
+          "gross_margin": 0.62,
+          "fixed_opex": 490000,
+          "capex": 0,
+          "ar_days": 45,
+          "ap_days": 15
+        },
+        {
+          "t": 5,
+          "revenue": 1120000,
+          "gross_margin": 0.62,
+          "fixed_opex": 520000,
+          "capex": 0,
+          "ar_days": 45,
+          "ap_days": 15
+        },
+        {
+          "t": 6,
+          "revenue": 1320000,
+          "gross_margin": 0.62,
+          "fixed_opex": 540000,
+          "capex": 0,
+          "ar_days": 45,
+          "ap_days": 15
+        },
+        {
+          "t": 7,
+          "revenue": 1480000,
+          "gross_margin": 0.62,
+          "fixed_opex": 550000,
+          "capex": 0,
+          "ar_days": 45,
+          "ap_days": 15
+        },
+        {
+          "t": 8,
+          "revenue": 1560000,
+          "gross_margin": 0.62,
+          "fixed_opex": 550000,
+          "capex": 0,
+          "ar_days": 45,
+          "ap_days": 15
+        },
+        {
+          "t": 9,
+          "revenue": 1600000,
+          "gross_margin": 0.62,
+          "fixed_opex": 550000,
+          "capex": 0,
+          "ar_days": 45,
+          "ap_days": 15
+        },
+        {
+          "t": 10,
+          "revenue": 1600000,
+          "gross_margin": 0.62,
+          "fixed_opex": 550000,
+          "capex": 0,
+          "ar_days": 45,
+          "ap_days": 15
+        },
+        {
+          "t": 11,
+          "revenue": 1600000,
+          "gross_margin": 0.62,
+          "fixed_opex": 550000,
+          "capex": 0,
+          "ar_days": 45,
+          "ap_days": 15
+        },
+        {
+          "t": 12,
+          "revenue": 1600000,
+          "gross_margin": 0.62,
+          "fixed_opex": 550000,
+          "capex": 0,
+          "ar_days": 45,
+          "ap_days": 15
+        }
+      ],
+      "computed": {
+        "series": [
+          {
+            "t": 1,
+            "revenue": 480000,
+            "cogs": 182400,
+            "gross_profit": 297600,
+            "fixed_opex": 240000,
+            "variable_spend": 0,
+            "ebitda": 57600,
+            "capex": 1000000,
+            "working_capital_delta": 508800,
+            "net_cash_flow": -1451200,
+            "ending_cash": 348800
+          },
+          {
+            "t": 2,
+            "revenue": 520000,
+            "cogs": 197600,
+            "gross_profit": 322400,
+            "fixed_opex": 290000,
+            "variable_spend": 0,
+            "ebitda": 32400,
+            "capex": 1000000,
+            "working_capital_delta": 27400,
+            "net_cash_flow": -995000,
+            "ending_cash": -646200
+          },
+          {
+            "t": 3,
+            "revenue": 650000,
+            "cogs": 247000,
+            "gross_profit": 403000,
+            "fixed_opex": 380000,
+            "variable_spend": 0,
+            "ebitda": 23000,
+            "capex": 800000,
+            "working_capital_delta": 125300,
+            "net_cash_flow": -902300,
+            "ending_cash": -1548500
+          },
+          {
+            "t": 4,
+            "revenue": 880000,
+            "cogs": 334400,
+            "gross_profit": 545600,
+            "fixed_opex": 490000,
+            "variable_spend": 0,
+            "ebitda": 55600,
+            "capex": 0,
+            "working_capital_delta": 246300,
+            "net_cash_flow": -190700,
+            "ending_cash": -1739200
+          },
+          {
+            "t": 5,
+            "revenue": 1120000,
+            "cogs": 425600,
+            "gross_profit": 694400,
+            "fixed_opex": 520000,
+            "variable_spend": 0,
+            "ebitda": 174400,
+            "capex": 0,
+            "working_capital_delta": 299400,
+            "net_cash_flow": -125000,
+            "ending_cash": -1864200
+          },
+          {
+            "t": 6,
+            "revenue": 1320000,
+            "cogs": 501600,
+            "gross_profit": 818400,
+            "fixed_opex": 540000,
+            "variable_spend": 0,
+            "ebitda": 278400,
+            "capex": 0,
+            "working_capital_delta": 252000,
+            "net_cash_flow": 26400,
+            "ending_cash": -1837800
+          },
+          {
+            "t": 7,
+            "revenue": 1480000,
+            "cogs": 562400,
+            "gross_profit": 917600,
+            "fixed_opex": 550000,
+            "variable_spend": 0,
+            "ebitda": 367600,
+            "capex": 0,
+            "working_capital_delta": 204600,
+            "net_cash_flow": 163000,
+            "ending_cash": -1674800
+          },
+          {
+            "t": 8,
+            "revenue": 1560000,
+            "cogs": 592800,
+            "gross_profit": 967200,
+            "fixed_opex": 550000,
+            "variable_spend": 0,
+            "ebitda": 417200,
+            "capex": 0,
+            "working_capital_delta": 104800,
+            "net_cash_flow": 312400,
+            "ending_cash": -1362400
+          },
+          {
+            "t": 9,
+            "revenue": 1600000,
+            "cogs": 608000,
+            "gross_profit": 992000,
+            "fixed_opex": 550000,
+            "variable_spend": 0,
+            "ebitda": 442000,
+            "capex": 0,
+            "working_capital_delta": 52400,
+            "net_cash_flow": 389600,
+            "ending_cash": -972800
+          },
+          {
+            "t": 10,
+            "revenue": 1600000,
+            "cogs": 608000,
+            "gross_profit": 992000,
+            "fixed_opex": 550000,
+            "variable_spend": 0,
+            "ebitda": 442000,
+            "capex": 0,
+            "working_capital_delta": 0,
+            "net_cash_flow": 442000,
+            "ending_cash": -530800
+          },
+          {
+            "t": 11,
+            "revenue": 1600000,
+            "cogs": 608000,
+            "gross_profit": 992000,
+            "fixed_opex": 550000,
+            "variable_spend": 0,
+            "ebitda": 442000,
+            "capex": 0,
+            "working_capital_delta": 0,
+            "net_cash_flow": 442000,
+            "ending_cash": -88800
+          },
+          {
+            "t": 12,
+            "revenue": 1600000,
+            "cogs": 608000,
+            "gross_profit": 992000,
+            "fixed_opex": 550000,
+            "variable_spend": 0,
+            "ebitda": 442000,
+            "capex": 0,
+            "working_capital_delta": 0,
+            "net_cash_flow": 442000,
+            "ending_cash": 353200
+          }
+        ],
+        "summary": {
+          "min_cash": -1864200,
+          "cash_trough_period": 5,
+          "peak_funding_need": 2164200,
+          "cumulative_net_cash": -1446800,
+          "ending_cash": 353200,
+          "tco_total": 14035800,
+          "payback_kind": "unrecovered",
+          "payback_period": null
+        },
+        "conditional_refs": [
+          "B-04",
+          "B-05"
+        ]
+      }
+    },
+    {
+      "id": "staged_pilot",
+      "label": "分批扩店（先 3 家达标，第 6 月再扩 4 家）",
+      "basis_refs": [
+        "B-01",
+        "B-02",
+        "B-03",
+        "B-04",
+        "B-05"
+      ],
+      "assumptions_note": "首期仅投 120 万建 3 店并谈妥 20 天回款账期，靠经营正现金流滚开二期 4 店。",
+      "periods": [
+        {
+          "t": 1,
+          "revenue": 480000,
+          "gross_margin": 0.62,
+          "fixed_opex": 240000,
+          "capex": 600000,
+          "ar_days": 20,
+          "ap_days": 15
+        },
+        {
+          "t": 2,
+          "revenue": 540000,
+          "gross_margin": 0.62,
+          "fixed_opex": 280000,
+          "capex": 600000,
+          "ar_days": 20,
+          "ap_days": 15
+        },
+        {
+          "t": 3,
+          "revenue": 720000,
+          "gross_margin": 0.62,
+          "fixed_opex": 340000,
+          "capex": 0,
+          "ar_days": 20,
+          "ap_days": 15
+        },
+        {
+          "t": 4,
+          "revenue": 880000,
+          "gross_margin": 0.62,
+          "fixed_opex": 350000,
+          "capex": 0,
+          "ar_days": 20,
+          "ap_days": 15
+        },
+        {
+          "t": 5,
+          "revenue": 940000,
+          "gross_margin": 0.62,
+          "fixed_opex": 350000,
+          "capex": 0,
+          "ar_days": 20,
+          "ap_days": 15
+        },
+        {
+          "t": 6,
+          "revenue": 960000,
+          "gross_margin": 0.62,
+          "fixed_opex": 380000,
+          "capex": 600000,
+          "ar_days": 20,
+          "ap_days": 15
+        },
+        {
+          "t": 7,
+          "revenue": 1080000,
+          "gross_margin": 0.62,
+          "fixed_opex": 440000,
+          "capex": 600000,
+          "ar_days": 20,
+          "ap_days": 15
+        },
+        {
+          "t": 8,
+          "revenue": 1260000,
+          "gross_margin": 0.62,
+          "fixed_opex": 500000,
+          "capex": 400000,
+          "ar_days": 20,
+          "ap_days": 15
+        },
+        {
+          "t": 9,
+          "revenue": 1460000,
+          "gross_margin": 0.62,
+          "fixed_opex": 540000,
+          "capex": 0,
+          "ar_days": 20,
+          "ap_days": 15
+        },
+        {
+          "t": 10,
+          "revenue": 1560000,
+          "gross_margin": 0.62,
+          "fixed_opex": 550000,
+          "capex": 0,
+          "ar_days": 20,
+          "ap_days": 15
+        },
+        {
+          "t": 11,
+          "revenue": 1600000,
+          "gross_margin": 0.62,
+          "fixed_opex": 550000,
+          "capex": 0,
+          "ar_days": 20,
+          "ap_days": 15
+        },
+        {
+          "t": 12,
+          "revenue": 1600000,
+          "gross_margin": 0.62,
+          "fixed_opex": 550000,
+          "capex": 0,
+          "ar_days": 20,
+          "ap_days": 15
+        }
+      ],
+      "computed": {
+        "series": [
+          {
+            "t": 1,
+            "revenue": 480000,
+            "cogs": 182400,
+            "gross_profit": 297600,
+            "fixed_opex": 240000,
+            "variable_spend": 0,
+            "ebitda": 57600,
+            "capex": 600000,
+            "working_capital_delta": 108800,
+            "net_cash_flow": -651200,
+            "ending_cash": 1148800
+          },
+          {
+            "t": 2,
+            "revenue": 540000,
+            "cogs": 205200,
+            "gross_profit": 334800,
+            "fixed_opex": 280000,
+            "variable_spend": 0,
+            "ebitda": 54800,
+            "capex": 600000,
+            "working_capital_delta": 8600,
+            "net_cash_flow": -553800,
+            "ending_cash": 595000
+          },
+          {
+            "t": 3,
+            "revenue": 720000,
+            "cogs": 273600,
+            "gross_profit": 446400,
+            "fixed_opex": 340000,
+            "variable_spend": 0,
+            "ebitda": 106400,
+            "capex": 0,
+            "working_capital_delta": 55800,
+            "net_cash_flow": 50600,
+            "ending_cash": 645600
+          },
+          {
+            "t": 4,
+            "revenue": 880000,
+            "cogs": 334400,
+            "gross_profit": 545600,
+            "fixed_opex": 350000,
+            "variable_spend": 0,
+            "ebitda": 195600,
+            "capex": 0,
+            "working_capital_delta": 71266.67,
+            "net_cash_flow": 124333.33,
+            "ending_cash": 769933.33
+          },
+          {
+            "t": 5,
+            "revenue": 940000,
+            "cogs": 357200,
+            "gross_profit": 582800,
+            "fixed_opex": 350000,
+            "variable_spend": 0,
+            "ebitda": 232800,
+            "capex": 0,
+            "working_capital_delta": 28600,
+            "net_cash_flow": 204200,
+            "ending_cash": 974133.33
+          },
+          {
+            "t": 6,
+            "revenue": 960000,
+            "cogs": 364800,
+            "gross_profit": 595200,
+            "fixed_opex": 380000,
+            "variable_spend": 0,
+            "ebitda": 215200,
+            "capex": 600000,
+            "working_capital_delta": -5466.67,
+            "net_cash_flow": -379333.33,
+            "ending_cash": 594800
+          },
+          {
+            "t": 7,
+            "revenue": 1080000,
+            "cogs": 410400,
+            "gross_profit": 669600,
+            "fixed_opex": 440000,
+            "variable_spend": 0,
+            "ebitda": 229600,
+            "capex": 600000,
+            "working_capital_delta": 27200,
+            "net_cash_flow": -397600,
+            "ending_cash": 197200
+          },
+          {
+            "t": 8,
+            "revenue": 1260000,
+            "cogs": 478800,
+            "gross_profit": 781200,
+            "fixed_opex": 500000,
+            "variable_spend": 0,
+            "ebitda": 281200,
+            "capex": 400000,
+            "working_capital_delta": 55800,
+            "net_cash_flow": -174600,
+            "ending_cash": 22600
+          },
+          {
+            "t": 9,
+            "revenue": 1460000,
+            "cogs": 554800,
+            "gross_profit": 905200,
+            "fixed_opex": 540000,
+            "variable_spend": 0,
+            "ebitda": 365200,
+            "capex": 0,
+            "working_capital_delta": 75333.33,
+            "net_cash_flow": 289866.67,
+            "ending_cash": 312466.67
+          },
+          {
+            "t": 10,
+            "revenue": 1560000,
+            "cogs": 592800,
+            "gross_profit": 967200,
+            "fixed_opex": 550000,
+            "variable_spend": 0,
+            "ebitda": 417200,
+            "capex": 0,
+            "working_capital_delta": 42666.67,
+            "net_cash_flow": 374533.33,
+            "ending_cash": 687000
+          },
+          {
+            "t": 11,
+            "revenue": 1600000,
+            "cogs": 608000,
+            "gross_profit": 992000,
+            "fixed_opex": 550000,
+            "variable_spend": 0,
+            "ebitda": 442000,
+            "capex": 0,
+            "working_capital_delta": 19066.67,
+            "net_cash_flow": 422933.33,
+            "ending_cash": 1109933.33
+          },
+          {
+            "t": 12,
+            "revenue": 1600000,
+            "cogs": 608000,
+            "gross_profit": 992000,
+            "fixed_opex": 550000,
+            "variable_spend": 0,
+            "ebitda": 442000,
+            "capex": 0,
+            "working_capital_delta": 0,
+            "net_cash_flow": 442000,
+            "ending_cash": 1551933.33
+          }
+        ],
+        "summary": {
+          "min_cash": 22600,
+          "cash_trough_period": 8,
+          "peak_funding_need": 277400,
+          "cumulative_net_cash": -248066.67,
+          "ending_cash": 1551933.33,
+          "tco_total": 12840400,
+          "payback_kind": "unrecovered",
+          "payback_period": null
+        },
+        "conditional_refs": [
+          "B-04",
+          "B-05"
+        ]
+      }
+    }
+  ],
+  "opening_cash": 1800000,
+  "safety_buffer": 300000
+}

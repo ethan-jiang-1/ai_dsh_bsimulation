@@ -1,3 +1,5 @@
+import type { ReactElement } from 'react'
+import { DEFAULT_SIMULATION_METHOD } from '../shared/methods/types.ts'
 import { CaseProgressDock, DeliverableTurnCard, SessionHeaderChip, SessionRowHover, SessionRowMark } from './ambient/ambient.tsx'
 import { Cases, CasesNavIcon } from './cases/cases.tsx'
 import {
@@ -13,7 +15,7 @@ import {
 import { BizSimMark, BizSimName } from './contract/brand.tsx'
 import { reportClientWarn, resetClientWarnings } from './contract/diagnostics.ts'
 import { CockpitHub, type CockpitHubProps } from './contract/cockpit-hub.tsx'
-import { CASES_ID, ID, KIND, NS, VIEW_ID } from './contract/constants.ts'
+import { CASES_ID, ID, KIND, NS, STUDIO_LAB_HOST_FACTORY, STUDIO_LAB_SLOT, VIEW_ID } from './contract/constants.ts'
 import { EN } from './contract/dictionaries-en.ts'
 import { ZH } from './contract/dictionaries-zh.ts'
 import { openCaseDocument } from './contract/dsh-primitives.tsx'
@@ -33,7 +35,7 @@ import { resetSettings } from './contract/settings.ts'
 import { injectSurfaceStyles } from './contract/shell.tsx'
 import { cwdKey, onStoreData, resetStore, store } from './contract/store.ts'
 import { subscribeViewSessions } from './contract/viewer-lock.ts'
-import type { ClientPluginContext } from './contract/types.ts'
+import type { ClientPluginContext, RenderFactorySlotFn, RenderSlotFn, StudioLabProps } from './contract/types.ts'
 import { Brief } from './decision/brief.tsx'
 import { briefNotReady, isUnreadableBrief } from './decision/brief-not-ready.tsx'
 import { DecisionView } from './decision/decision-studio.tsx'
@@ -43,7 +45,24 @@ import { registerExpertToolViews, registerTypedToolViews } from './expert/tool-v
 import { ComposerPlaceholder, HeroOptionsEntry, QuickstartDock, resetQuickstartState } from './intake/quickstart.tsx'
 import { createGuide, GuideFooter, GuidePage, GUIDE_ID } from './intake/guide.tsx'
 import { ProcessTab } from './process/process.tsx'
-import { SettingsEntry, SettingsTab } from './settings/settings.tsx'
+import { EngineCatalogSettingsSection, SettingsEntry, SettingsTab } from './settings/settings.tsx'
+
+/** Unique root-scoped SlotFactory host dispatching keyed `bizsim.studio.lab` entries. */
+function StudioLabHost(props: {
+  method?: string | undefined
+  labProps?: StudioLabProps | undefined
+  fallback?: ReactElement | null | undefined
+  renderSlot?: RenderSlotFn | undefined
+}): ReactElement | null {
+  const method = typeof props.method === 'string' && props.method.trim() !== ''
+    ? props.method.trim()
+    : DEFAULT_SIMULATION_METHOD
+  if (typeof props.renderSlot !== 'function' || !props.labProps) return props.fallback ?? null
+  return props.renderSlot(STUDIO_LAB_SLOT, props.labProps, {
+    entryKey: method,
+    fallback: props.fallback ?? null,
+  })
+}
 
 export function apply(ctx: ClientPluginContext): void {
   const t = ctx.locale.bind(NS)
@@ -156,6 +175,34 @@ export function apply(ctx: ClientPluginContext): void {
     })
   )
 
+  if (typeof ctx.slots.registerFactory === 'function') {
+    ctx.effect(() => ctx.slots.registerFactory?.({
+      name: STUDIO_LAB_HOST_FACTORY,
+      scope: 'root',
+      children: {
+        [STUDIO_LAB_SLOT]: { kind: 'keyed', scope: 'root' },
+      },
+    }, StudioLabHost) ?? (() => {}), 'bizsim: studio lab factory')
+  }
+
+  ctx.effect(() => ctx.slots.inject('settings.section', () => (
+    ctx.slots.register({
+      name: 'settings.section',
+      id: 'bizsim-engines',
+      order: 40,
+      label: () => t('settings.enginesSectionTitle'),
+      locale: NS,
+    }, (props: { close?: (() => void) | undefined }) => (
+      <EngineCatalogSettingsSection
+        t={t}
+        locale={localeId}
+        localeSubscribe={localeSubscribe}
+        close={props.close}
+        onOpenSpecimen={(specimenId) => { guide.preview(specimenId) }}
+      />
+    ))
+  )), 'bizsim: settings engines section')
+
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => (
     ctx.slots.register({ name: 'sidebar.right.pane.tab', key: ID }, (props: Partial<CockpitHubProps>) => (
       <CockpitHub
@@ -168,6 +215,7 @@ export function apply(ctx: ClientPluginContext): void {
         onUseDefaultWorkspace={switchToDefaultWorkspace}
         onResumePendingCase={resumePendingInChat}
         onOpenCases={openCasesHub}
+        onOpenSpecimen={(specimenId) => { guide.preview(specimenId) }}
         BriefComponent={Brief}
         ProcessComponent={ProcessTab}
         SettingsComponent={SettingsTab}
@@ -262,10 +310,13 @@ export function apply(ctx: ClientPluginContext): void {
     ))
   )), 'bizsim: guide footer')
   ctx.effect(() => ctx.slots.inject('main', () => (
-    ctx.slots.register({ name: 'main', key: GUIDE_ID, locale: NS }, () => (
+    ctx.slots.register({ name: 'main', key: GUIDE_ID, locale: NS }, (props: { renderFactorySlot?: RenderFactorySlotFn | undefined }) => (
       <GuidePage
         t={t}
         guide={guide}
+        locale={localeId}
+        localeSubscribe={localeSubscribe}
+        renderFactorySlot={props.renderFactorySlot}
         renderSpecimenDossier={({ p, studio }) => renderFullDossier({
           t,
           p,

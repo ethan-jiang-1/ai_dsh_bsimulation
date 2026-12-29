@@ -8,7 +8,7 @@ Define the host-side read-only HTTP projection surface for BizSim Cockpit: unifi
 
 ### Requirement: Single host projection store stays read-only and race-safe
 
-The `/bizsim/*` read routes SHALL be read-only (`405` on other verbs), accept only absolute local run bundles or workspaces on `run`, degrade unreadable `runs` batches per row, and keep unbound sessions empty without polling after unsubscribe. `/bizsim/projection` and `/bizsim/final` SHALL also serve validated, redacted bundled `?specimen=<id>` runs without listing them in `Cases`. `detail` SHALL be `process`, `studio`, or absent; any other value SHALL answer `400 {code: 'invalid-detail'}`.
+The `/bizsim/*` read routes SHALL be read-only (`405` on other verbs), accept only absolute local run bundles or workspaces, degrade unreadable `runs` batches per row, and keep unbound sessions empty. `GET /bizsim/methods` and `GET /bizsim/specimens` SHALL serve engine manifests and 5 validated 14-gate specimens via `hasStudioModelData(studio)` without listing them in `Cases`. Invalid `detail` SHALL answer `400 {code: 'invalid-detail'}`.
 
 #### Scenario: Empty session, unrelated single run, unsubscribe, and file-change invalidation
 
@@ -40,6 +40,11 @@ The `/bizsim/*` read routes SHALL be read-only (`405` on other verbs), accept on
 - **WHEN** `GET /bizsim/projection?detail=bogus` names a `detail` value other than absent, `process`, or `studio`
 - **THEN** the route answers `400` with `{code: 'invalid-detail'}` and builds no projection, while absent, `process`, and `studio` detail keep their documented responses
 
+#### Scenario: Read-only methods and specimens routes expose all five engines and validated 14-gate specimens
+
+- **WHEN** `GET /bizsim/methods`, `GET /bizsim/specimens`, and `GET /bizsim/projection?specimen=<id>&detail=studio` are requested across `cafe-payback`, `chain-expansion-cashflow`, `douyin-apparel-funnel`, `seasonal-goods-inventory`, and `meituan-promo-mix` versus non-GET verbs or symlinked/tampered specimens
+- **THEN** `GET /bizsim/methods` returns all 5 registered manifests, `GET /bizsim/specimens` returns all 5 validated specimens with redacted paths and `readonly: true`, every specimen passes 14 `SPECIMEN_GATES` and `hasStudioModelData(studio)` without leaking host paths or entering `/bizsim/cases`, and non-GET requests return `405`
+
 ### Requirement: Process projection narrates phases, gate state, and child subagents read-only
 
 `detail=process` SHALL return a bounded read-only process document over eight phases, clearing `check:trace` on `advance:closed PASS`, keeping historical closed delivered runs as `done`, exempting terminal `pev` fail exceptions, degrading unreadable artifacts without throwing, counting `owner: 'human'` alongside `'user'` in `scopeOf`, and preferring live `ctx.sessionQuery.traceSession`.
@@ -66,7 +71,7 @@ The `/bizsim/*` read routes SHALL be read-only (`405` on other verbs), accept on
 
 ### Requirement: Run settings validate, serialize, persist per workspace, and resolve to posture
 
-Workspace run settings SHALL persist in one `_run-settings.json` file per workspace, validate POST payloads before normalizing (refusing unknown enums without mutating disk), reject symlinks or non-object JSON as `settings-unreadable`, serialize concurrent read-modify-write updates under a workspace-level lock (delayed locale writes cannot overwrite later user saves), preserve locale, and resolve every option to one canonical posture vocabulary surfaced in the Composer pace entry.
+Workspace run settings SHALL persist in `v: 1` `_run-settings.json`, validate POST payloads before normalizing (refusing unknown enums and `simulation_method: 'custom'`), refuse symlinks or non-objects as `settings-unreadable`, serialize concurrent writes under a workspace lock, preserve locale, resolve posture from `SETTINGS_FIELDS`, and feed optional `simulation_method` (`'auto'` or a registered ID) to `bsim init` and `createCase`.
 
 #### Scenario: Strict POST validation, symlink/non-object refusal, and serialized saves
 
@@ -82,6 +87,11 @@ Workspace run settings SHALL persist in one `_run-settings.json` file per worksp
 
 - **WHEN** one writer holds the workspace settings lock while another holds a run lock
 - **THEN** the workspace settings write proceeds independently of the run lock and a run write is not blocked by the settings lock
+
+#### Scenario: Workspace simulation_method persists cleanly, rejects custom, and wires into init and createCase
+
+- **WHEN** `_run-settings.json` stores `simulation_method` set to `'auto'` or any registered engine ID versus `'custom'` or an unknown ID, and `bsim init` or `createCase` runs with or without an explicit method override
+- **THEN** valid values persist without touching `SETTINGS_FIELDS` or `POSTURE_MAP`, `'custom'` and unknown IDs fail closed with `invalid-settings-value` leaving disk untouched, and `bsim init` / `createCase` inherit non-`'auto'` workspace `simulation_method` unless explicitly overridden
 
 ### Requirement: FINAL route and native document previews stay contained and consistent
 
@@ -103,7 +113,7 @@ The configured default BizSim workspace (`default-bsim-workspace` or profile-con
 
 ### Requirement: Studio projection serves bounded read-only visuals with readable labels
 
-`/bizsim/projection` SHALL stay bounded and read-only exposing `run.question` and `run.phase`; `detail=studio` SHALL return readable Basis/`model.derived` labels, validated `model.drivers`, `sources[].readiness`, `conditional_refs`, bounded `model.scenarios[]`, unique `verdicts[].subagent_session_id` (`null` offline/specimen/ambiguous), `iterationDiff`, and effective `posture`.
+`/bizsim/projection` SHALL stay bounded and read-only exposing `run.question` and `run.phase`; `detail=studio` SHALL return readable Basis/`model.derived` labels, validated `model.drivers`, bounded 5-engine `model` payloads, `sources[].readiness`, cross-engine `conditional_refs`, `model.scenarios[]`, unique `verdicts[].subagent_session_id` (`null` offline/specimen/ambiguous), `iterationDiff`, and effective `posture`.
 
 #### Scenario: Studio projection bounds payload and cleans basis/scenario labels
 
@@ -129,6 +139,11 @@ The configured default BizSim workspace (`default-bsim-workspace` or profile-con
 
 - **WHEN** `detail=studio` inspects a case with `model.scenarios[]`, conditional Basis refs, a matched panelist child session, `iteration >= 2` history, and `frame/GOAL.md` posture versus bundled `cafe-payback`
 - **THEN** all five read-only fields populate cleanly without mutating disk, while `cafe-payback` returns `session_id: null` and `subagent_session_id: null`
+
+#### Scenario: Studio projection forwards all five engine payloads and enriches cross-engine conditional refs
+
+- **WHEN** `buildStudioDetail` inspects runs using `funnel-cohort`, `inventory-working-capital`, or `pricing-channel-mix` whose strategies cite `conditional` Basis items
+- **THEN** `studio.model` carries the corresponding bounded method payload (`funnelCohort`, `inventoryWorkingCapital`, or `pricingChannelMix`), `hasStudioModelData(studio)` returns `true`, and `studio.conditional_refs` includes every referenced conditional `B-*` ID
 
 ### Requirement: The pending decision a projection reports is one the writer accepts
 

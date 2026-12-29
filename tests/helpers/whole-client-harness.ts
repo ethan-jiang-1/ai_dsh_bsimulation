@@ -17,6 +17,7 @@ import {
 import { SessionInputShell } from '../../vendor/dsh/packages/client/ui-conversation/lib/types/client/input/facade.js'
 import { RemoteMock, ok, openStream } from '../../vendor/dsh/packages/test-support/remote-mock/lib/types/index.js'
 import { apply as applyBizSim, inject as bizsimInject } from '../../packages/bizsim-pack/src/client/index.ts'
+import { listSimulationMethodManifests } from '../../packages/bizsim-pack/src/shared/methods/manifests.generated.ts'
 import { resetAmbientState } from '../../packages/bizsim-pack/src/client/ambient/ambient.tsx'
 import { setDshPrimitives, setStrictPrimitivesCheck } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx'
 import { resetIntakeState } from '../../packages/bizsim-pack/src/client/contract/intake-actions.tsx'
@@ -212,6 +213,30 @@ export function makeBizSimFetchStub(fetchedUrls: string[]): typeof fetch {
   const stub = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = requestUrl(input)
     fetchedUrls.push(url)
+    if (url.includes('bizsim/methods')) {
+      return Promise.resolve(new Response(
+        JSON.stringify({ methods: listSimulationMethodManifests() }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ))
+    }
+    if (url.includes('bizsim/specimens')) {
+      return Promise.resolve(new Response(
+        JSON.stringify({
+          specimens: listSimulationMethodManifests()
+            .filter(m => typeof m.specimen_id === 'string' && m.specimen_id.length > 0)
+            .map(m => ({
+              id: m.specimen_id,
+              method: m.id,
+              method_version: m.version,
+              question: m.boss_question_en,
+              phase: 'closed',
+              recommendation: 'conditional_go',
+              readonly: true,
+            })),
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ))
+    }
     if (url.includes('bizsim/workspace')) {
       return Promise.resolve(new Response(
         JSON.stringify({ workspace: '/ws', defaultWorkspaceName: 'default-bsim-workspace' }),

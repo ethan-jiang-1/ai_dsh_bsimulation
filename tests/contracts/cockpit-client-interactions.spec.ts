@@ -770,7 +770,7 @@ test('Optional commandUi, shortcuts, quick-pace menu, file-change invalidation, 
       assert.ok(entryView.container.querySelector('.bsim-pace-menu'), 'quick-pace menu opens')
     })
     const menuBtns1 = entryView.container.querySelectorAll<HTMLButtonElement>('.bsim-pace-menu button')
-    assert.equal(menuBtns1.length, 5, 'quick-pace menu lists 4 paces + full settings')
+    assert.equal(menuBtns1.length, 11, 'quick-pace menu lists 4 paces + 6 engine choices + full settings')
     await React.act(async () => {
       menuBtns1[2]!.click()
       await flushMicro()
@@ -780,7 +780,7 @@ test('Optional commandUi, shortcuts, quick-pace menu, file-change invalidation, 
       assert.ok(entryView.container.querySelector('.bsim-pace-menu'))
     })
     const menuBtns2 = entryView.container.querySelectorAll<HTMLButtonElement>('.bsim-pace-menu button')
-    await React.act(async () => { menuBtns2[4]!.click() })
+    await React.act(async () => { menuBtns2[menuBtns2.length - 1]!.click() })
 
     // Subscribe a projection, then emit connection/reset + workspaceFiles.changes to prove immediate invalidation
     const dock = regs.find(r => r.name === 'conversation.input.dock')

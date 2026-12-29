@@ -128,7 +128,10 @@ import type {
   MaterialReadabilityLevel,
   ProjectionMaterialsReadability,
 } from './ingest-contract.ts'
+import type { StudioFunnelCohortData } from './methods/funnel-cohort.ts'
+import type { StudioInventoryWorkingCapitalData } from './methods/inventory-working-capital.ts'
 import type { StudioCashflowData } from './methods/multi-period-cashflow.ts'
+import type { StudioPricingChannelMixData } from './methods/pricing-channel-mix.ts'
 
 export type { ProjectionMaterialsReadability }
 
@@ -774,6 +777,9 @@ export interface StudioData {
     drivers?: readonly StudioDriverSpec[] | undefined
     scenarios?: readonly StudioModelScenario[] | undefined
     cashflow?: StudioCashflowData | undefined
+    funnelCohort?: StudioFunnelCohortData | undefined
+    inventoryWorkingCapital?: StudioInventoryWorkingCapitalData | undefined
+    pricingChannelMix?: StudioPricingChannelMixData | undefined
   } | undefined
   verdicts?: readonly StudioVerdictRow[] | undefined
   scenarios?: readonly StudioScenarioRow[] | undefined
@@ -847,6 +853,17 @@ export type WorkspaceCasesRow =
     readonly workspace?: undefined
   }
 
+/** Metadata summary for one validated bundled specimen returned by `GET /bizsim/specimens`. */
+export interface BundledSpecimenSummary {
+  readonly id: string
+  readonly method: string
+  readonly method_version: number
+  readonly question: string | null
+  readonly phase: string | null
+  readonly recommendation: string | null
+  readonly readonly: true
+}
+
 /** Workspace-level run settings (`_run-settings.json`), the one declaration. */
 export interface RunSettings {
   readonly v?: number | undefined
@@ -856,6 +873,7 @@ export interface RunSettings {
   evidence_text?: string | undefined
   output?: string | undefined
   output_text?: string | undefined
+  simulation_method?: string | undefined
   locale?: string | null | undefined
   updatedAt?: string | null | undefined
   [key: string]: string | number | null | undefined

@@ -185,6 +185,7 @@ test('the client registers one unified BizSim tab, left-sidebar Cases hub, and c
     'sidebar.brand.mark',
     'sidebar.brand.name',
     'conversation.hero.brand.mark',
+    'settings.section',
     'sidebar.right.pane.tab',
     'sidebar.right.pane.tab.title',
     'sidebar.panellist',
@@ -739,7 +740,20 @@ test('the cases page posts only bounded workspace paths and never scans a runs r
   const source = fs.readFileSync(BUNDLE, 'utf8')
   assert.match(source, /MAX_CASE_PATHS = 50|paths\.length === 50/)
   const fetches = [...source.matchAll(/fetch\((['"`])([^'"`$]+?)(?:\$\{|\1)/g)].map(match => match[2])
-  assert.deepEqual([...new Set(fetches)].sort(), ['bizsim/case/accept-pack', 'bizsim/cases', 'bizsim/final?run=', 'bizsim/intake/import', 'bizsim/projection?specimen=', 'bizsim/run-settings', 'bizsim/run-settings?workspace=', 'bizsim/session/enter', 'bizsim/workspace', 'bizsim/workspace/default'])
+  assert.deepEqual([...new Set(fetches)].sort(), [
+    'bizsim/case/accept-pack',
+    'bizsim/cases',
+    'bizsim/final?run=',
+    'bizsim/intake/import',
+    'bizsim/methods',
+    'bizsim/projection?specimen=',
+    'bizsim/run-settings',
+    'bizsim/run-settings?workspace=',
+    'bizsim/session/enter',
+    'bizsim/specimens',
+    'bizsim/workspace',
+    'bizsim/workspace/default',
+  ])
   assert.doesNotMatch(source, /\/?bizsim\/cases\/new|\bonCreate\b|\bcreateNewCase\b/, 'the shipped UI bundle must not expose bizsim/cases/new, dead onCreate, or createNewCase')
   assert.match(source, /['"`]bizsim\/projection\?run=/, 'the projection helper still builds the document-relative run form')
   assert.match(source, /['"`]bizsim\/projection\?session=/, 'and the document-relative session form')
@@ -1641,4 +1655,42 @@ test('askWithRecorded resolves numeric recommended indices before filtering opti
     },
   }, proj)
   assert.equal(askOptions(merged2, true).recommended, null)
+})
+
+test('UX v10 GuidePage renders 5-engine showcase tabs, retires outdated cashflow disclaimer, and stays root-safe without SessionProvider', async () => {
+  const prevFetch = globalThis.fetch
+  try {
+    assert.doesNotMatch(ZH['guide.bound3.desc'] ?? '', /不包含多期现金流/)
+    assert.doesNotMatch(EN['guide.bound3.desc'] ?? '', /not multi-period cash flow/i)
+    let activePanel: string | null = GUIDE_ID
+    const guide = createGuide(() => ({
+      panelInfo: { getSnapshot: () => ({ activePanelId: activePanel }) },
+      selectPanel: (id) => { activePanel = id },
+    }))
+    globalThis.fetch = async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url.includes('bizsim/methods')) {
+        const { listSimulationMethodManifests } = await import('../../packages/bizsim-pack/src/shared/methods/manifests.generated.ts')
+        return new Response(JSON.stringify({ methods: listSimulationMethodManifests() }), { status: 200 })
+      }
+      if (url.includes('bizsim/specimens')) {
+        return new Response(JSON.stringify({ specimens: [] }), { status: 200 })
+      }
+      return new Response('{}', { status: 404 })
+    }
+    const tZh: Translator = key => ZH[key] ?? key
+    const mounted = await mountReal(React.createElement(GuidePage, { guide, t: tZh, locale: () => 'zh' }))
+    try {
+      const engineTabs = [...mounted.container.querySelectorAll<HTMLButtonElement>('[data-guide-engine]')]
+      assert.equal(engineTabs.length, 5, 'UX v10 GuidePage must render 5 engine showcase tabs')
+      assert.deepEqual(
+        engineTabs.map(el => el.getAttribute('data-guide-engine')).sort(),
+        ['funnel-cohort', 'inventory-working-capital', 'multi-period-cashflow', 'pricing-channel-mix', 'what-if'],
+      )
+    } finally {
+      await mounted.unmount()
+    }
+  } finally {
+    globalThis.fetch = prevFetch
+  }
 })

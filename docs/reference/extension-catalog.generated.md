@@ -104,6 +104,7 @@
 | `slot` | `conversation.session.header.utilities` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `conversation.view` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `main` | `packages/bizsim-pack/src/client/registration.tsx` |
+| `slot` | `settings.section` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `sidebar.brand.mark` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `sidebar.brand.name` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `sidebar.footer.action` | `packages/bizsim-pack/src/client/registration.tsx` |

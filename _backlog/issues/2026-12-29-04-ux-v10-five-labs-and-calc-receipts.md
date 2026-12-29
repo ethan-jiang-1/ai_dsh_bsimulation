@@ -6,7 +6,7 @@ type: Feature
 
 # Issue: 04 — UX v10 零依赖图表原语、五套互动沙盘与对话验算回执卡（Change 4/4 收官）
 
-> **全局推进顺序（4 Issue ↔ 4 Change 严格 1:1，减负 56%）**：[01 引擎骨架与五引擎内核](../_archive/issues/2026-12-29-01-engine-spine-and-five-engines-core.md) → [02 Lead 发现与口袋账单问数](../_archive/issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → [03 UX v10 投影、5 样例与体验台](2026-12-29-03-ux-v10-projection-and-showcase.md) → **`[04 本卡 · 收官]`**
+> **全局推进顺序（4 Issue ↔ 4 Change 严格 1:1，减负 56%）**：[01 引擎骨架与五引擎内核](../_archive/issues/2026-12-29-01-engine-spine-and-five-engines-core.md) → [02 Lead 发现与口袋账单问数](../_archive/issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → [03 UX v10 投影、5 样例与体验台](../_archive/issues/2026-12-29-03-ux-v10-projection-and-showcase.md) → **`[04 本卡 · 收官]`**
 > 来源研究：[2026-12-29-simulation-engine-architecture](../research/2026-12-29-simulation-engine-architecture/README.md)（[UX v10 亲民沙盘与路线图](../research/2026-12-29-simulation-engine-architecture/smb-sandbox-ux-and-roadmap.md) · [三路独立对抗审计台账](../research/2026-12-29-simulation-engine-architecture/adversarial-audit-and-hardening.md) · [离线五页 UX v10 原型](../research/2026-12-29-simulation-engine-architecture/ux/index.html)）
 
 ## 问题与期望结果
@@ -31,7 +31,7 @@ type: Feature
 
 ## 当前情况
 
-- 本卡为全局 4-Change 1:1 路线图的 **收官棒（Change 4/4）**，依赖 [Issue 03](2026-12-29-03-ux-v10-projection-and-showcase.md) 已交付 5 份真样例、`SlotFactory` `'bizsim.studio.lab.host'` 与 UX v10 体验台壳层。
+- 本卡为全局 4-Change 1:1 路线图的 **收官棒（Change 4/4）**，依赖 [Issue 03](../_archive/issues/2026-12-29-03-ux-v10-projection-and-showcase.md) 已交付 5 份真样例、`SlotFactory` `'bizsim.studio.lab.host'` 与 UX v10 体验台壳层。
 - 5 套沙盘的全部前端重算逻辑与视觉结构已在离线原型 `ux/app.js` / `ux/frontend.html` / `ux/controls.html` 验证就绪。
 
 ## 未决问题
@@ -42,7 +42,7 @@ type: Feature
 
 ### OpenSpec Change 推进指南（Change 4/4 收官）
 
-- **前置依赖**：[Issue 03](2026-12-29-03-ux-v10-projection-and-showcase.md)（`ux-v10-engine-projection-and-showcase`）已归档。
+- **前置依赖**：[Issue 03](../_archive/issues/2026-12-29-03-ux-v10-projection-and-showcase.md)（`ux-v10-engine-projection-and-showcase`）已归档。
 - **建单命令**：
   `pnpm openspec:new ux-v10-five-labs-and-calc-receipts --issue 2026-12-29-04-ux-v10-five-labs-and-calc-receipts --domain cockpit --count 1`
 - **规格预算（严格过门禁）**：
@@ -80,7 +80,7 @@ type: Feature
 - changes: ux-v10-five-labs-and-calc-receipts
 - why_this_many: 本卡严格独占 `cockpit/decision-ui` + `cockpit/live-ui` 两个 capability（2 `MODIFIED` requirements，严守 `MAX_DELTA_CAPABILITIES = 2` 与 `MAX_DELTA_REQUIREMENTS = 4`），一次落地共享图表原语、5 套互动沙盘全量入驻 `bizsim.studio.lab` 与对话验算回执卡，收官全盘 UX v10。
 - not_split_because: 5 套 Lab 共用同一 `chart-kit.tsx` 与 `bizsim.studio.lab` 槽位契约，合入 1 个 Change 可一次完成三层 5:5 一致性锁定与单轮 `probe:ui-sweep` 视觉验收，省去 3 轮重复视觉复验与归档开销。
-- landing_order: 4/4（全局收官棒，承接 [Issue 03](2026-12-29-03-ux-v10-projection-and-showcase.md)；关闭本卡后立即 `pnpm research:archive 2026-12-29-simulation-engine-architecture`）
+- landing_order: 4/4（全局收官棒，承接 [Issue 03](../_archive/issues/2026-12-29-03-ux-v10-projection-and-showcase.md)；关闭本卡后立即 `pnpm research:archive 2026-12-29-simulation-engine-architecture`）
 
 ## 验收标准
 

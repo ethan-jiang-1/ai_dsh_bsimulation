@@ -107,7 +107,7 @@ The store SHALL keep prior projections under `syncStale: true` (freezing actions
 
 ### Requirement: Blank Lead Quickstart dock and case document actions stay scoped and draft-only
 
-Blank Lead sessions SHALL preserve the native composer, workspace, pace, shortcuts, headless locale sync, three responsive intake cards, and a bilingual folder-import readability receipt, keep the composer empty via DSH's `conversation.input.placeholder` slot (declining with `null` on non-Lead, non-blank, bound, or viewer sessions), and keep the guide and example read-only.
+Blank Lead sessions SHALL keep the native composer, workspace, pace, shortcuts, headless locale sync, intake cards, and folder receipt, declining `conversation.input.placeholder` outside blank Lead runs. `registration.tsx` SHALL register root `SlotFactory` `'bizsim.studio.lab.host'` (keyed `bizsim.studio.lab`) and root `settings.section`, while `GuidePage` delivers the 5-engine showcase and Settings surfaces bilingual engine choice.
 
 #### Scenario: Quickstart dock enforces 4-guard isolation and only populates draft
 
@@ -141,3 +141,8 @@ Blank Lead sessions SHALL preserve the native composer, workspace, pace, shortcu
 
 - **WHEN** a folder import completes in `zh` or `en` with a clean summary versus `rawOnly`, `scannedPdf`, `skipped`, `bpTruncated`, or partial file notices
 - **THEN** clean imports show `bsim-intake-cue--ready` with the all-clear confirmation and no warning drawer, while imports with gaps show `bsim-intake-cue--warn`, categorized counts, and an expandable `<details>` list naming affected files and localized notices without rendering any `input/materials/raw/` link
+
+#### Scenario: UX v10 Guide showcase, SlotFactory host, and bilingual engine settings stay read-only and root-safe
+
+- **WHEN** the user opens `GuidePage` (without a `SessionProvider`) to switch across the five bundled SMB engines, or configures `simulation_method` in `SettingsTab`, `SettingsEntry`, or root `settings.section` (`bizsim-engines`)
+- **THEN** `bizsim.studio.lab.host` mounts as one root `SlotFactory` declaring keyed `bizsim.studio.lab` with zero `SlotAssemblyError` or duplicate-slot errors, `GuidePage` displays all 5 engine tabs and 4-step plain-language flow without the retired single-engine disclaimer (rendering interactive labs or honest read-only KPI summary cards without mutating drafts or `Cases`), and engine selection persists bilingually across `SettingsTab`, `SettingsEntry`, and root `settings.section`

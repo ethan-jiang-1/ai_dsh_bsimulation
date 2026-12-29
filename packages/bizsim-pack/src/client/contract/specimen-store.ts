@@ -1,12 +1,27 @@
 import { useEffect, useState } from 'react'
+import { listSimulationMethodManifests } from '../../shared/methods/manifests.generated.ts'
+import { DEFAULT_SIMULATION_METHOD } from '../../shared/methods/types.ts'
 import { begin, bump, createGeneration, isCurrent, type CounterRef } from './async-guard.ts'
 import { reportClientWarn } from './diagnostics.ts'
 import { onStoreReset } from './store.ts'
-import { isArrayOf, type ProjectionData, type StudioData } from './types.ts'
+import {
+  hasStudioModelData,
+  isArrayOf,
+  type BundledSpecimenSummary,
+  type ProjectionData,
+  type SimulationMethodManifest,
+  type StudioData,
+} from './types.ts'
 import { extractWhatIfDrivers } from './what-if-calc.ts'
-import { decodeProjection, decodeStudioData } from './wire.ts'
+import { decodeMethodsResponse, decodeProjection, decodeSpecimensResponse, decodeStudioData } from './wire.ts'
 
 export const DEFAULT_SPECIMEN_ID = 'cafe-payback'
+
+export interface EngineCatalogState {
+  readonly loading: boolean
+  readonly methods: readonly SimulationMethodManifest[]
+  readonly specimens: readonly BundledSpecimenSummary[]
+}
 
 export type SpecimenViewStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -36,7 +51,14 @@ function isValidSpecimenStudio(data: unknown): data is StudioData {
   const studio = data as StudioData & { schema?: unknown }
   if (studio.schema !== 'bizsim-studio/1') return false
   if (isArrayOf(studio.errors) && studio.errors.length > 0) return false
-  return extractWhatIfDrivers(studio).length > 0
+  if (!hasStudioModelData(studio)) return false
+  const method = typeof studio.method === 'string' && studio.method.trim() !== ''
+    ? studio.method.trim()
+    : DEFAULT_SIMULATION_METHOD
+  if (method === DEFAULT_SIMULATION_METHOD) {
+    return extractWhatIfDrivers(studio).length > 0
+  }
+  return true
 }
 
 /** Read-only bundled specimen loader. Always fetches fresh and fails closed to `error` on any failure. */
@@ -100,6 +122,63 @@ export function useSpecimen(id: string = DEFAULT_SPECIMEN_ID, enabled: boolean =
       controller.abort()
     }
   }, [id, enabled])
+
+  return state
+}
+
+/**
+ * Read-only catalog of registered simulation methods (`bizsim/methods`) and
+ * validated bundled specimens (`bizsim/specimens`), seeded immediately with
+ * isomorphic generated manifests so root-scoped Guide and Settings views render
+ * deterministically without layout flash or network-unavailable crashes.
+ */
+export function useEngineCatalog(enabled: boolean = true): EngineCatalogState {
+  const [state, setState] = useState<EngineCatalogState>(() => ({
+    loading: enabled && typeof fetch === 'function',
+    methods: listSimulationMethodManifests(),
+    specimens: [],
+  }))
+
+  useEffect(() => {
+    if (!enabled || typeof fetch !== 'function') {
+      setState(prev => (prev.loading ? { ...prev, loading: false } : prev))
+      return undefined
+    }
+    let alive = true
+    const controller = new AbortController()
+    const seq: CounterRef = { value: 0 }
+    const token = begin(seq, specimenGeneration)
+    Promise.all([
+      fetch('bizsim/methods', { cache: 'no-store', signal: controller.signal })
+        .then(async res => (res.ok ? decodeMethodsResponse(await res.json()).methods : null))
+        .catch((err: unknown) => {
+          if (!controller.signal.aborted) reportClientWarn('engine methods fetch failed', err)
+          return null
+        }),
+      fetch('bizsim/specimens', { cache: 'no-store', signal: controller.signal })
+        .then(async res => (res.ok ? decodeSpecimensResponse(await res.json()).specimens : null))
+        .catch((err: unknown) => {
+          if (!controller.signal.aborted) reportClientWarn('engine specimens fetch failed', err)
+          return null
+        }),
+    ])
+      .then(([methods, specimens]) => {
+        if (!alive || !isCurrent(seq, specimenGeneration, token)) return
+        setState({
+          loading: false,
+          methods: methods && methods.length > 0 ? methods : listSimulationMethodManifests(),
+          specimens: specimens ?? [],
+        })
+      })
+      .catch(() => {
+        if (!alive || !isCurrent(seq, specimenGeneration, token)) return
+        setState(prev => ({ ...prev, loading: false }))
+      })
+    return () => {
+      alive = false
+      controller.abort()
+    }
+  }, [enabled])
 
   return state
 }

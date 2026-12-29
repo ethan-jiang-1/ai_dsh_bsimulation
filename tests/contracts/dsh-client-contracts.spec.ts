@@ -578,20 +578,79 @@ function findClientSlotViolations(
   return { violations, registered }
 }
 
+/** Discover child slots declared via `slots.registerFactory({ children: { ... } })` inside BizSim client source. */
+function collectPluginFactoryChildSlots(clientDir: string): Map<string, SlotMapEntry> {
+  const out = new Map<string, SlotMapEntry>()
+  const constants = new Map<string, string>()
+  for (const file of walkClientCode(clientDir)) {
+    const sf = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, scriptKindFor(file))
+    const scanConsts = (node: ts.Node): void => {
+      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && ts.isStringLiteral(node.initializer)) {
+        constants.set(node.name.text, node.initializer.text)
+      }
+      ts.forEachChild(node, scanConsts)
+    }
+    scanConsts(sf)
+  }
+  const keyText = (name: ts.PropertyName): string | null => {
+    if (ts.isStringLiteral(name) || ts.isIdentifier(name)) return name.text
+    if (ts.isComputedPropertyName(name)) {
+      if (ts.isStringLiteral(name.expression)) return name.expression.text
+      if (ts.isIdentifier(name.expression)) return constants.get(name.expression.text) ?? null
+    }
+    return null
+  }
+  for (const file of walkClientCode(clientDir)) {
+    const rel = path.relative(ROOT, file).replaceAll('\\', '/')
+    const sf = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, scriptKindFor(file))
+    const visit = (node: ts.Node): void => {
+      if (
+        ts.isCallExpression(node)
+        && ts.isPropertyAccessExpression(node.expression)
+        && node.expression.name.text === 'registerFactory'
+      ) {
+        const arg0 = node.arguments[0]
+        if (arg0 && ts.isObjectLiteralExpression(arg0)) {
+          for (const prop of arg0.properties) {
+            if (!ts.isPropertyAssignment(prop)) continue
+            const pKey = ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name) ? prop.name.text : null
+            if (pKey !== 'children' || !ts.isObjectLiteralExpression(prop.initializer)) continue
+            for (const child of prop.initializer.properties) {
+              if (!ts.isPropertyAssignment(child)) continue
+              const childName = keyText(child.name)
+              if (!childName) continue
+              const bodyText = child.initializer.getText(sf)
+              const kind = bodyText.match(/\bkind\s*:\s*['"]([^'"]+)['"]/)?.[1] ?? null
+              const scope = bodyText.match(/\bscope\s*:\s*['"]([^'"]+)['"]/)?.[1] ?? null
+              out.set(childName, { kind, scope, file: rel })
+            }
+          }
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(sf)
+  }
+  return out
+}
+
 test('recursive vendor/dsh SlotMap walk validates every client slot registration and catches unknown or mis-keyed slots', () => {
   const slotMap = collectDshSlotMap()
   assert.ok(slotMap.size >= 100, `expected >= 100 merged SlotMap entries in compiled vendor/dsh types, got ${slotMap.size}`)
+  const factoryChildren = collectPluginFactoryChildSlots(CLIENT_SRC_DIR)
+  assert.ok(factoryChildren.has('bizsim.studio.lab'), 'expected root SlotFactory to declare keyed child slot bizsim.studio.lab')
+  const mergedSlotMap = new Map<string, SlotMapEntry>([...slotMap, ...factoryChildren])
 
   const allViolations: string[] = []
   const seenSlots = new Set<string>()
   for (const file of walkClientCode(CLIENT_SRC_DIR)) {
     const rel = path.relative(ROOT, file).replaceAll('\\', '/')
-    const res = findClientSlotViolations(rel, fs.readFileSync(file, 'utf8'), slotMap)
+    const res = findClientSlotViolations(rel, fs.readFileSync(file, 'utf8'), mergedSlotMap)
     allViolations.push(...res.violations)
     for (const item of res.registered) seenSlots.add(item.name)
   }
   assert.deepEqual(allViolations, [], `DSH SlotMap violations:\n${allViolations.join('\n')}`)
-  assert.ok(seenSlots.size >= 15, `expected >= 15 distinct registered client slots across src/client/, got ${seenSlots.size}`)
+  assert.ok(seenSlots.size >= 16, `expected >= 16 distinct registered client slots across src/client/, got ${seenSlots.size}`)
 
   const negUnknown = findClientSlotViolations('synthetic/bad-slot.mjs', `
     export function apply(ctx) {

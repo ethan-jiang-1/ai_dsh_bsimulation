@@ -93,6 +93,8 @@ export interface DshButtonProps {
   'aria-haspopup'?: boolean | 'menu' | 'listbox' | 'tree' | 'grid' | 'dialog' | undefined
   'data-reveal-question'?: string | undefined
   'data-bsim-action'?: string | undefined
+  'data-try-specimen'?: string | undefined
+  'data-guide-open-specimen'?: string | undefined
   onClick?: ((event?: { stopPropagation?: () => void }) => void) | undefined
   onKeyDown?: KeyboardEventHandler<HTMLButtonElement> | undefined
   children?: ReactNode | undefined
@@ -104,6 +106,8 @@ function applyOptionalButtonProps(target: Record<string, unknown>, props: DshBut
   if (props.onKeyDown !== undefined) target.onKeyDown = props.onKeyDown
   if (props['data-reveal-question'] !== undefined) target['data-reveal-question'] = props['data-reveal-question']
   if (props['data-bsim-action'] !== undefined) target['data-bsim-action'] = props['data-bsim-action']
+  if (props['data-try-specimen'] !== undefined) target['data-try-specimen'] = props['data-try-specimen']
+  if (props['data-guide-open-specimen'] !== undefined) target['data-guide-open-specimen'] = props['data-guide-open-specimen']
   return target
 }
 
@@ -145,6 +149,8 @@ export function DshButton(props: DshButtonProps): ReactElement {
       aria-haspopup={props['aria-haspopup']}
       data-reveal-question={props['data-reveal-question']}
       data-bsim-action={props['data-bsim-action']}
+      data-try-specimen={props['data-try-specimen']}
+      data-guide-open-specimen={props['data-guide-open-specimen']}
       className={fallbackClass}
       onClick={props.onClick}
       onKeyDown={props.onKeyDown}

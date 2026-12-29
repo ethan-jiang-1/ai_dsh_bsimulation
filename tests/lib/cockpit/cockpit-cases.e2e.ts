@@ -98,7 +98,7 @@ function runRow(result: { body: CaseBody }, runDir: string) {
 function caseHandler(extras: Record<string, unknown> = {}) {
   const routes = new Map<string, RouteHandler>()
   registerCockpitRoutes({ connection: { admit: () => ({ peer: {} }) }, webServer: { register: (route: { kind?: 'exact' | 'prefix'; path: string; handler: RouteHandler }) => { routes.set(route.path, route.handler); return () => {} } }, ...extras })
-  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new', '/bizsim/run-settings', '/bizsim/workspace', '/bizsim/workspace/default', '/bizsim/session/enter', '/bizsim/intake/import', '/bizsim/case/accept-pack'])
+  assert.deepEqual([...routes.keys()], ['/bizsim/methods', '/bizsim/specimens', '/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new', '/bizsim/run-settings', '/bizsim/workspace', '/bizsim/workspace/default', '/bizsim/session/enter', '/bizsim/intake/import', '/bizsim/case/accept-pack'])
   return routes.get('/bizsim/cases')!
 }
 

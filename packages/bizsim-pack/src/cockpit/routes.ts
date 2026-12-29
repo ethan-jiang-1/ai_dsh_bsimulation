@@ -28,12 +28,14 @@ import type { ChildSubagentSummary } from '../lib/session-log.ts'
 import { readState } from '../lib/state.ts'
 import { MAX_CASE_PATHS, readCases } from './cases.ts'
 import {
+  listBundledSpecimens,
   projectBundledSpecimen,
   projectBundledSpecimenProcess,
   projectBundledSpecimenStudio,
   resolveBundledSpecimen,
   type ResolvedSpecimen,
 } from './specimen.ts'
+import { listSimulationMethodManifests } from '../shared/methods/manifests.generated.ts'
 import { booleanField, enumOf, finiteNumber, nonEmptyString, ownProp, plainObject, strictString } from '../lib/decode.ts'
 import { canonicalPath, packRoot } from '../lib/paths.ts'
 import { caseFiles, finalFile, isArtifactReadError, parseJsonObject } from '../lib/read.ts'
@@ -765,6 +767,7 @@ function newCaseRoute(
         slug: body.slug,
         bpText: body.bpText,
         runType: body.runType,
+        simulationMethod: body.simulationMethod,
         language: body.language,
         workspace: body.workspace,
         home,
@@ -1103,7 +1106,35 @@ function observeRouteErrors(
   }
 }
 
-/** Register the pack's ten routes (four read-only, five write, one settings pair) on the host webserver. */
+/** Read-only engine manifest catalog served directly from generated manifests (or `ctx.bizsim`). */
+function methodsRoute(ctx: CockpitRouteContext): RouteHandler {
+  return function methodsHandler(req, res) {
+    const method = asText(req.method ?? 'GET', 'GET').toUpperCase()
+    if (method !== 'GET' && method !== 'HEAD') {
+      send(res, 405, { error: 'methods is a read-only route; use GET', code: 'method-not-allowed' })
+      return
+    }
+    const service = getHostService(ctx, 'bizsim')
+    const methods = typeof service?.listMethodManifests === 'function'
+      ? service.listMethodManifests()
+      : listSimulationMethodManifests()
+    send(res, 200, { methods })
+  }
+}
+
+/** Read-only catalog of validated bundled specimens (never listed in `/bizsim/cases`). */
+function specimensRoute(specimensRoot?: string): RouteHandler {
+  return function specimensHandler(req, res) {
+    const method = asText(req.method ?? 'GET', 'GET').toUpperCase()
+    if (method !== 'GET' && method !== 'HEAD') {
+      send(res, 405, { error: 'specimens is a read-only route; use GET', code: 'method-not-allowed' })
+      return
+    }
+    send(res, 200, { specimens: listBundledSpecimens({ specimensRoot }) })
+  }
+}
+
+/** Register the pack's twelve routes (six read-only, five write, one settings pair) on the host webserver. */
 export function registerCockpitRoutes(
   ctx: CockpitRouteContext,
   options: RegisterCockpitRoutesOptions = {},
@@ -1113,6 +1144,18 @@ export function registerCockpitRoutes(
   }
   const defaultWorkspaceConfig = options.defaultWorkspace
   const disposers = [
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/bizsim/methods',
+      handler: observeRouteErrors(ctx, '/bizsim/methods', methodsRoute(ctx)),
+      auth: 'anonymous',
+    }),
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/bizsim/specimens',
+      handler: observeRouteErrors(ctx, '/bizsim/specimens', specimensRoute(options.specimensRoot)),
+      auth: 'anonymous',
+    }),
     ctx.webServer.register({
       kind: 'exact',
       path: '/bizsim/projection',

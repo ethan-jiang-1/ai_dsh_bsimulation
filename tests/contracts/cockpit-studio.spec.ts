@@ -1881,3 +1881,63 @@ test('Wave 4 studio fixes: unavailable subagents skipped, seat normalization + o
   }, { opening_cash: 100 }, { arDaysDelta: 30, arDaysDeltaStrategyId: 'pilot' })
   assert.notEqual(arRes.strategies[0]?.summary.ending_cash, arRes.strategies[1]?.summary.ending_cash)
 })
+
+test('buildStudioDetail generalizes all 5 method payloads, cross-engine conditional_refs, and shared hasStudioModelData', async () => {
+  const { hasStudioModelData } = await import('../../packages/bizsim-pack/src/shared/methods/registry.ts')
+  const { FUNNEL_COHORT_NODE_METHOD } = await import('../../packages/bizsim-pack/src/lib/methods/funnel-cohort.ts')
+  const { INVENTORY_WC_NODE_METHOD } = await import('../../packages/bizsim-pack/src/lib/methods/inventory-working-capital.ts')
+  const { PRICING_MIX_NODE_METHOD } = await import('../../packages/bizsim-pack/src/lib/methods/pricing-channel-mix.ts')
+
+  assert.equal(hasStudioModelData(null), false)
+  assert.equal(hasStudioModelData({ method: 'what-if', model: { derived: [], numericBasis: {} } }), false)
+
+  const cases: ReadonlyArray<{
+    readonly method: 'funnel-cohort' | 'inventory-working-capital' | 'pricing-channel-mix'
+    readonly artifactFile: string
+    readonly payloadKey: 'funnelCohort' | 'inventoryWorkingCapital' | 'pricingChannelMix'
+    readonly example: Record<string, unknown>
+  }> = [
+    {
+      method: 'funnel-cohort',
+      artifactFile: FUNNEL_COHORT_NODE_METHOD.artifactFile,
+      payloadKey: 'funnelCohort',
+      example: FUNNEL_COHORT_NODE_METHOD.minimalExampleJson(),
+    },
+    {
+      method: 'inventory-working-capital',
+      artifactFile: INVENTORY_WC_NODE_METHOD.artifactFile,
+      payloadKey: 'inventoryWorkingCapital',
+      example: INVENTORY_WC_NODE_METHOD.minimalExampleJson(),
+    },
+    {
+      method: 'pricing-channel-mix',
+      artifactFile: PRICING_MIX_NODE_METHOD.artifactFile,
+      payloadKey: 'pricingChannelMix',
+      example: PRICING_MIX_NODE_METHOD.minimalExampleJson(),
+    },
+  ]
+
+  for (const spec of cases) {
+    const root = tempDir(`bsim-studio-${spec.method}-`)
+    const ws = path.join(root, 'ws')
+    const runDir = path.join(ws, 'runs', `case-${spec.method}`)
+    fs.mkdirSync(path.join(ws, 'runs'), { recursive: true })
+    writeRunSetMarker(path.join(ws, 'runs'))
+    initRun({ runDir, bpPath: BP, runType: 'quick_review', simulationMethod: spec.method })
+    fs.writeFileSync(path.join(runDir, 'basis/sources.json'), JSON.stringify({
+      sources: [{ source_id: 'SRC-1', kind: 'bp', locator: 'input/BP.md', readiness: 'evidence_ready', sensitivity: 'internal' }],
+    }), 'utf8')
+    fs.writeFileSync(path.join(runDir, 'basis/basis.json'), JSON.stringify({
+      items: [
+        { basis_id: 'B-01', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'base', status: 'conditional', route_or_revisit: 'human_now', value: '100', unit: 'CNY' },
+      ],
+    }), 'utf8')
+    fs.writeFileSync(path.join(runDir, spec.artifactFile), `${JSON.stringify(spec.example, null, 2)}\n`, 'utf8')
+    const studio = buildStudioDetail(runDir, readState(runDir))
+    assert.deepEqual(studio.errors, [], `${spec.method} studio errors: ${studio.errors.join('; ')}`)
+    assert.equal(studio.method, spec.method)
+    assert.ok(studio.model[spec.payloadKey], `${spec.method} must populate studio.model.${spec.payloadKey}`)
+    assert.equal(hasStudioModelData(studio), true, `hasStudioModelData must be true for ${spec.method}`)
+    assert.ok(studio.conditional_refs.includes('B-01'), `${spec.method} must forward conditional_refs B-01`)
+  }
+})

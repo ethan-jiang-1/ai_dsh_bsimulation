@@ -1,0 +1,347 @@
+{
+  "schema": "bizsim-pricing-mix/1",
+  "currency": "CNY",
+  "period_label": "month",
+  "mode": "mix_forward",
+  "strategies": [
+    {
+      "id": "base",
+      "label": "堂食原价基准（无团购抽佣与洗客）",
+      "basis_refs": [
+        "B-01",
+        "B-02",
+        "B-03"
+      ],
+      "assumptions_note": "月销 2000 份 100 元双人餐，无平台抽佣。",
+      "cells": [
+        {
+          "sku_id": "combo_duo",
+          "channel_id": "dine_in",
+          "base_units": 2000,
+          "volume_lift_ratio": 0,
+          "list_price": 100,
+          "discount_ratio": 0,
+          "merchant_coupon_per_unit": 0,
+          "platform_subsidy_per_unit": 0,
+          "commission_ratio": 0,
+          "min_commission_per_order": 0,
+          "commission_base": "pocket",
+          "payment_fee_ratio": 0.01,
+          "fulfillment_per_unit": 0,
+          "unit_cogs": 38
+        },
+        {
+          "sku_id": "combo_duo",
+          "channel_id": "meituan_group",
+          "base_units": 0,
+          "volume_lift_ratio": 0,
+          "list_price": 100,
+          "discount_ratio": 0.25,
+          "merchant_coupon_per_unit": 0,
+          "platform_subsidy_per_unit": 0,
+          "commission_ratio": 0.18,
+          "min_commission_per_order": 0,
+          "commission_base": "pocket",
+          "payment_fee_ratio": 0,
+          "fulfillment_per_unit": 2,
+          "unit_cogs": 38
+        }
+      ],
+      "migrations": [],
+      "computed": {
+        "cells": [
+          {
+            "sku_id": "combo_duo",
+            "channel_id": "dine_in",
+            "base_units": 2000,
+            "migrated_in": 0,
+            "migrated_out": 0,
+            "incremental_units": 0,
+            "units": 2000,
+            "pocket_price": 100,
+            "commission_per_unit": 0,
+            "payment_fee_per_unit": 1,
+            "channel_fee_per_unit": 1,
+            "unit_net_contribution": 61,
+            "gross_list_rev": 200000,
+            "discount_leakage": 0,
+            "pocket_rev": 200000,
+            "channel_fees": 2000,
+            "cogs_total": 76000,
+            "net_contribution": 122000
+          },
+          {
+            "sku_id": "combo_duo",
+            "channel_id": "meituan_group",
+            "base_units": 0,
+            "migrated_in": 0,
+            "migrated_out": 0,
+            "incremental_units": 0,
+            "units": 0,
+            "pocket_price": 75,
+            "commission_per_unit": 13.5,
+            "payment_fee_per_unit": 0,
+            "channel_fee_per_unit": 15.5,
+            "unit_net_contribution": 21.5,
+            "gross_list_rev": 0,
+            "discount_leakage": 0,
+            "pocket_rev": 0,
+            "channel_fees": 0,
+            "cogs_total": 0,
+            "net_contribution": 0
+          }
+        ],
+        "summary": {
+          "total_units": 2000,
+          "gross_list_rev": 200000,
+          "discount_leakage": 0,
+          "pocket_rev": 200000,
+          "channel_fees": 2000,
+          "cogs_total": 76000,
+          "total_net_contribution": 122000,
+          "blended_net_margin": 0.61,
+          "channel_fee_ratio": 0.01,
+          "cannibalization_drag": 0,
+          "breakeven_status": "already_accretive",
+          "breakeven_volume_lift_ratio": 0,
+          "contribution_delta_vs_base": 0,
+          "negative_margin_cell_count": 0
+        }
+      }
+    },
+    {
+      "id": "meituan_75",
+      "label": "美团 75 折通兑券（18% 抽佣 + 45% 老客洗客）",
+      "basis_refs": [
+        "B-01",
+        "B-02",
+        "B-03",
+        "B-04"
+      ],
+      "assumptions_note": "45% 原价堂食老客（900 份）当场转买 75 折团购券，即便拉来 600 份新单仍大幅倒贴。",
+      "cells": [
+        {
+          "sku_id": "combo_duo",
+          "channel_id": "dine_in",
+          "base_units": 2000,
+          "volume_lift_ratio": 0,
+          "list_price": 100,
+          "discount_ratio": 0,
+          "merchant_coupon_per_unit": 0,
+          "platform_subsidy_per_unit": 0,
+          "commission_ratio": 0,
+          "min_commission_per_order": 0,
+          "commission_base": "pocket",
+          "payment_fee_ratio": 0.01,
+          "fulfillment_per_unit": 0,
+          "unit_cogs": 38
+        },
+        {
+          "sku_id": "combo_duo",
+          "channel_id": "meituan_group",
+          "base_units": 600,
+          "volume_lift_ratio": 0,
+          "list_price": 100,
+          "discount_ratio": 0.25,
+          "merchant_coupon_per_unit": 0,
+          "platform_subsidy_per_unit": 0,
+          "commission_ratio": 0.18,
+          "min_commission_per_order": 0,
+          "commission_base": "pocket",
+          "payment_fee_ratio": 0,
+          "fulfillment_per_unit": 2,
+          "unit_cogs": 38
+        }
+      ],
+      "migrations": [
+        {
+          "from_sku": "combo_duo",
+          "from_channel": "dine_in",
+          "to_sku": "combo_duo",
+          "to_channel": "meituan_group",
+          "units": 900
+        }
+      ],
+      "computed": {
+        "cells": [
+          {
+            "sku_id": "combo_duo",
+            "channel_id": "dine_in",
+            "base_units": 2000,
+            "migrated_in": 0,
+            "migrated_out": 900,
+            "incremental_units": 0,
+            "units": 1100,
+            "pocket_price": 100,
+            "commission_per_unit": 0,
+            "payment_fee_per_unit": 1,
+            "channel_fee_per_unit": 1,
+            "unit_net_contribution": 61,
+            "gross_list_rev": 110000,
+            "discount_leakage": 0,
+            "pocket_rev": 110000,
+            "channel_fees": 1100,
+            "cogs_total": 41800,
+            "net_contribution": 67100
+          },
+          {
+            "sku_id": "combo_duo",
+            "channel_id": "meituan_group",
+            "base_units": 600,
+            "migrated_in": 900,
+            "migrated_out": 0,
+            "incremental_units": 0,
+            "units": 1500,
+            "pocket_price": 75,
+            "commission_per_unit": 13.5,
+            "payment_fee_per_unit": 0,
+            "channel_fee_per_unit": 15.5,
+            "unit_net_contribution": 21.5,
+            "gross_list_rev": 150000,
+            "discount_leakage": 37500,
+            "pocket_rev": 112500,
+            "channel_fees": 23250,
+            "cogs_total": 57000,
+            "net_contribution": 32250
+          }
+        ],
+        "summary": {
+          "total_units": 2600,
+          "gross_list_rev": 260000,
+          "discount_leakage": 37500,
+          "pocket_rev": 222500,
+          "channel_fees": 24350,
+          "cogs_total": 98800,
+          "total_net_contribution": 99350,
+          "blended_net_margin": 0.4465,
+          "channel_fee_ratio": 0.1094,
+          "cannibalization_drag": 35550,
+          "breakeven_status": "achievable",
+          "breakeven_volume_lift_ratio": 0.5267,
+          "contribution_delta_vs_base": -22650,
+          "negative_margin_cell_count": 0
+        },
+        "conditional_refs": [
+          "B-04"
+        ]
+      }
+    },
+    {
+      "id": "combo_fenced",
+      "label": "85 折午市专属套餐（隔离老客分流 <= 15%）",
+      "basis_refs": [
+        "B-01",
+        "B-02",
+        "B-03",
+        "B-04"
+      ],
+      "assumptions_note": "仅限工作日午市且差异化菜品，折扣收窄至 85 折、老客分流压至 15%，叠加 500 份午市增量单实现净增益。",
+      "cells": [
+        {
+          "sku_id": "combo_duo",
+          "channel_id": "dine_in",
+          "base_units": 2000,
+          "volume_lift_ratio": 0,
+          "list_price": 100,
+          "discount_ratio": 0,
+          "merchant_coupon_per_unit": 0,
+          "platform_subsidy_per_unit": 0,
+          "commission_ratio": 0,
+          "min_commission_per_order": 0,
+          "commission_base": "pocket",
+          "payment_fee_ratio": 0.01,
+          "fulfillment_per_unit": 0,
+          "unit_cogs": 38
+        },
+        {
+          "sku_id": "combo_duo",
+          "channel_id": "meituan_group",
+          "base_units": 500,
+          "volume_lift_ratio": 0,
+          "list_price": 100,
+          "discount_ratio": 0.15,
+          "merchant_coupon_per_unit": 0,
+          "platform_subsidy_per_unit": 0,
+          "commission_ratio": 0.14,
+          "min_commission_per_order": 0,
+          "commission_base": "pocket",
+          "payment_fee_ratio": 0,
+          "fulfillment_per_unit": 1.5,
+          "unit_cogs": 38
+        }
+      ],
+      "migrations": [
+        {
+          "from_sku": "combo_duo",
+          "from_channel": "dine_in",
+          "to_sku": "combo_duo",
+          "to_channel": "meituan_group",
+          "units": 300
+        }
+      ],
+      "computed": {
+        "cells": [
+          {
+            "sku_id": "combo_duo",
+            "channel_id": "dine_in",
+            "base_units": 2000,
+            "migrated_in": 0,
+            "migrated_out": 300,
+            "incremental_units": 0,
+            "units": 1700,
+            "pocket_price": 100,
+            "commission_per_unit": 0,
+            "payment_fee_per_unit": 1,
+            "channel_fee_per_unit": 1,
+            "unit_net_contribution": 61,
+            "gross_list_rev": 170000,
+            "discount_leakage": 0,
+            "pocket_rev": 170000,
+            "channel_fees": 1700,
+            "cogs_total": 64600,
+            "net_contribution": 103700
+          },
+          {
+            "sku_id": "combo_duo",
+            "channel_id": "meituan_group",
+            "base_units": 500,
+            "migrated_in": 300,
+            "migrated_out": 0,
+            "incremental_units": 0,
+            "units": 800,
+            "pocket_price": 85,
+            "commission_per_unit": 11.9,
+            "payment_fee_per_unit": 0,
+            "channel_fee_per_unit": 13.4,
+            "unit_net_contribution": 33.6,
+            "gross_list_rev": 80000,
+            "discount_leakage": 12000,
+            "pocket_rev": 68000,
+            "channel_fees": 10720,
+            "cogs_total": 30400,
+            "net_contribution": 26880
+          }
+        ],
+        "summary": {
+          "total_units": 2500,
+          "gross_list_rev": 250000,
+          "discount_leakage": 12000,
+          "pocket_rev": 238000,
+          "channel_fees": 12420,
+          "cogs_total": 95000,
+          "total_net_contribution": 130580,
+          "blended_net_margin": 0.5487,
+          "channel_fee_ratio": 0.0522,
+          "cannibalization_drag": 8220,
+          "breakeven_status": "already_accretive",
+          "breakeven_volume_lift_ratio": 0,
+          "contribution_delta_vs_base": 8580,
+          "negative_margin_cell_count": 0
+        },
+        "conditional_refs": [
+          "B-04"
+        ]
+      }
+    }
+  ]
+}

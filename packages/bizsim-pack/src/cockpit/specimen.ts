@@ -7,7 +7,10 @@ import { assertNoSymlinks, lstatOrNull } from '../lib/case-ops.ts'
 import { runGates } from '../lib/check.ts'
 import { packIdentity } from '../lib/pack-id.ts'
 import { assertRealPath, packRoot } from '../lib/paths.ts'
-import { readState, type RunState } from '../lib/state.ts'
+import { caseFiles, isArtifactReadError } from '../lib/read.ts'
+import { readState, simulationMethodOf, type RunState } from '../lib/state.ts'
+import type { BundledSpecimenSummary } from '../shared/contracts.ts'
+import { hasStudioModelData } from '../shared/methods/registry.ts'
 import { buildProcessDetail, type ProcessDetail } from './process.ts'
 import { buildProjection, isRunDir, type RunProjection } from './projection.ts'
 import { buildStudioDetail, type StudioDetail } from './studio.ts'
@@ -147,7 +150,7 @@ export function projectBundledSpecimenStudio(
   resolved: ResolvedSpecimen,
 ): { readonly ok: true; readonly data: StudioDetail } | SpecimenFailure {
   const studio = buildStudioDetail(resolved.dir, resolved.state)
-  if (studio.errors.length > 0 || studio.model.derived.length === 0) {
+  if (studio.errors.length > 0 || !hasStudioModelData(studio)) {
     return { ok: false, status: 400, code: 'invalid-specimen', error: 'bundled specimen studio model failed validation' }
   }
   return { ok: true, data: studio }
@@ -161,4 +164,54 @@ export function projectBundledSpecimenProcess(
     return { ok: false, status: 400, code: 'invalid-specimen', error: 'bundled specimen process detail failed validation' }
   }
   return { ok: true, data: detail }
+}
+
+/**
+ * Enumerate every validated bundled specimen under `specimensRoot` read-only.
+ * Symlinked roots, non-regular entries, or invalid specimens are refused fail-closed
+ * and omitted without exposing host filesystem paths.
+ */
+export function listBundledSpecimens(options: ResolveSpecimenOptions = {}): BundledSpecimenSummary[] {
+  const root = options.specimensRoot ? path.resolve(options.specimensRoot) : path.join(packRoot(), 'specimens')
+  let rootStat = null
+  try {
+    rootStat = lstatOrNull(root)
+  } catch (error: unknown) {
+    if (isArtifactReadError(error) || (error instanceof Error && 'code' in error && Boolean((error as NodeJS.ErrnoException).code))) {
+      return []
+    }
+    throw error
+  }
+  if (!rootStat || rootStat.isSymbolicLink() || !rootStat.isDirectory()) return []
+  let entries: string[]
+  try {
+    entries = caseFiles(path.dirname(root))
+      .dirents(path.basename(root))
+      .filter(entry => !entry.name.startsWith('.') && entry.isDirectory() && !entry.isSymbolicLink())
+      .map(entry => entry.name)
+      .sort((a, b) => a.localeCompare(b))
+  } catch (error: unknown) {
+    if (isArtifactReadError(error) || (error instanceof Error && 'code' in error && Boolean((error as NodeJS.ErrnoException).code))) {
+      return []
+    }
+    throw error
+  }
+  const out: BundledSpecimenSummary[] = []
+  for (const id of entries) {
+    const resolved = resolveBundledSpecimen(id, { specimensRoot: root })
+    if (!resolved.ok) continue
+    const projected = projectBundledSpecimen(resolved)
+    if (!projected.ok) continue
+    const sim = simulationMethodOf(resolved.state)
+    out.push({
+      id: resolved.id,
+      method: sim.method,
+      method_version: sim.method_version,
+      question: projected.data.run.question ?? null,
+      phase: projected.data.run.phase || null,
+      recommendation: projected.data.brief?.call?.recommendation ?? null,
+      readonly: true,
+    })
+  }
+  return out
 }

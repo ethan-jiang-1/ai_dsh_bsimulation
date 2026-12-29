@@ -79,6 +79,7 @@
 | [2026-12-29-zero-dep-boundary-decode-codec](2026-12-29-zero-dep-boundary-decode-codec/proposal.md) | 2026-12-29 | — | 0 | 0 | 0 | Git fix-churn forensics falsified the hypothesis that file length drives bug rate (`600–999 LOC` had the lowest rate at `11.61 fix/KLOC`). The real n… | — |
 | [2026-12-30-engine-spine-and-five-engines-core](2026-12-30-engine-spine-and-five-engines-core/proposal.md) | 2026-12-30 | artifacts/scenarios, run/protocol | 2 | 2 | 0 | BizSim currently ships only two simulation methods (`what-if` and `multi-period-cashflow`), yet two-method hardcoding leaks across core Node/CLI/proj… | — |
 | [2026-12-30-lead-engine-discovery-and-pocket-elicitation](2026-12-30-lead-engine-discovery-and-pocket-elicitation/proposal.md) | 2026-12-30 | agent/orchestration, platform/host-runtime | 0 | 4 | 0 | Issue 01 landed the open-closed 5-engine deterministic kernel (`what-if`, `multi-period-cashflow`, `funnel-cohort`, `inventory-working-capital`, `pri… | — |
+| [2026-12-30-ux-v10-engine-projection-and-showcase](2026-12-30-ux-v10-engine-projection-and-showcase/proposal.md) | 2026-12-30 | cockpit/projection, cockpit/workspace-ui | 0 | 4 | 0 | Mainline Cockpit remains on UX v9: `SettingsTab` hides BizSim's five simulation engines behind three abstract posture controls, `GuidePage` presents … | — |
 
 ## Sealed epochs
 

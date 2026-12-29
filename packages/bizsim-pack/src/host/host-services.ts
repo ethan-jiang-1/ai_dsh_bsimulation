@@ -35,9 +35,14 @@ export interface HostConnectionService {
   readonly admit?: ((request: unknown) => unknown) | undefined
 }
 
+export interface HostBizSimService {
+  readonly listMethodManifests?: (() => readonly unknown[]) | undefined
+}
+
 /** The host services the pack reads, keyed by their `ctx.get(name)` name. */
 export interface HostServiceMap {
   agents: HostAgentsService
+  bizsim: HostBizSimService
   workingDirectory: HostWorkingDirectoryService
   workspaceRegistry: HostWorkspaceRegistryService
   sessionQuery: HostSessionQueryService

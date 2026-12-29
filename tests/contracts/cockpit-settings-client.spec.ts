@@ -2362,3 +2362,100 @@ test('syncSettingsLocale retry preserves concurrent remote pace updates', async 
     globalThis.fetch = prevFetch
   }
 })
+
+test('UX v10 SettingsTab, SettingsEntry, and root EngineCatalogSettingsSection expose bilingual 5-engine selection without custom', async () => {
+  const { EngineCatalogSettingsSection } = await import('../../packages/bizsim-pack/src/client/settings/settings.tsx')
+  resetSettings()
+  const prevFetch = globalThis.fetch
+  let disk = runSettings({ pace: 'fast', simulation_method: 'auto' })
+  const posted: Array<Record<string, unknown>> = []
+  globalThis.fetch = async (url, init = {}) => {
+    const u = normalizedPath(url)
+    const method = (init.method ?? 'GET').toUpperCase()
+    if (u.includes('bizsim/methods')) {
+      const { listSimulationMethodManifests } = await import('../../packages/bizsim-pack/src/shared/methods/manifests.generated.ts')
+      return jsonRes({ methods: listSimulationMethodManifests() })
+    }
+    if (u.includes('bizsim/workspace')) {
+      return jsonRes({ workspace: '/ws-v10', exists: true, defaultWorkspaceName: 'default-bsim-workspace' })
+    }
+    if (u.includes('bizsim/run-settings') && method === 'POST') {
+      const body = parseBodyRecord(init)
+      const s = recordProp(body, 'settings') ?? {}
+      posted.push(s)
+      const nextDisk: RunSettings = { ...disk }
+      for (const [k, v] of Object.entries(s)) {
+        if (typeof v === 'string' || v === null) nextDisk[k] = v
+      }
+      disk = nextDisk
+      return jsonRes({ settings: disk })
+    }
+    if (u.includes('bizsim/run-settings')) {
+      return jsonRes({ settings: disk })
+    }
+    return jsonRes({}, 404)
+  }
+  const openedSpecimens: string[] = []
+  let mounted: Awaited<ReturnType<typeof mountReal>> | null = await mountReal(
+    React.createElement(SettingsTab, {
+      t: zhT,
+      cwd: '/ws-v10',
+      sessionId: 'sess-v10',
+      locale: () => 'zh',
+      onOpenSpecimen: (id: string) => { openedSpecimens.push(id) },
+    }),
+  )
+  try {
+    await vi.waitFor(() => {
+      assert.ok(mounted?.container.querySelector('button[data-field="simulation_method"][data-value="auto"]'))
+      assert.ok(mounted?.container.querySelector('button[data-field="simulation_method"][data-value="funnel-cohort"]'))
+    })
+    assert.equal(
+      mounted.container.querySelector('button[data-field="simulation_method"][data-value="custom"]'),
+      null,
+      'simulation_method must never offer a custom option',
+    )
+    const funnelBtn = mounted.container.querySelector<HTMLButtonElement>('button[data-field="simulation_method"][data-value="funnel-cohort"]')
+    assert.ok(funnelBtn)
+    await React.act(async () => { funnelBtn.click() })
+    await vi.waitFor(() => {
+      assert.equal(disk.simulation_method, 'funnel-cohort')
+    })
+    const tryBtn = mounted.container.querySelector<HTMLButtonElement>('button[data-try-specimen="douyin-apparel-funnel"]')
+    assert.ok(tryBtn, 'engine card must offer a Try real case button')
+    await React.act(async () => { tryBtn.click() })
+    assert.deepEqual(openedSpecimens, ['douyin-apparel-funnel'])
+
+    // SettingsEntry label surfaces non-auto engine cleanly
+    const labelWithEngine = settingsEntryLabel(zhT, makeSettingsView({
+      settings: { pace: 'fast', simulation_method: 'funnel-cohort' },
+      persisted: { pace: 'fast', simulation_method: 'funnel-cohort' },
+    }))
+    assert.match(labelWithEngine, /快/)
+    assert.match(labelWithEngine, /投流获客与复购留存/)
+
+    // Unmount zh SettingsTab before mounting root en section so locale syncs do not collide on the same workspace
+    await mounted.unmount()
+    mounted = null
+
+    // Root-scoped EngineCatalogSettingsSection mounts cleanly without sessionId or SessionProvider
+    const rootMounted = await mountReal(
+      React.createElement(EngineCatalogSettingsSection, {
+        t: enT,
+        locale: () => 'en',
+        onOpenSpecimen: (id: string) => { openedSpecimens.push(id) },
+      }),
+    )
+    try {
+      await vi.waitFor(() => {
+        assert.ok(rootMounted.container.querySelector('[data-engine-catalog="root"]'))
+      })
+    } finally {
+      await rootMounted.unmount()
+    }
+  } finally {
+    if (mounted) await mounted.unmount()
+    resetSettings()
+    globalThis.fetch = prevFetch
+  }
+})

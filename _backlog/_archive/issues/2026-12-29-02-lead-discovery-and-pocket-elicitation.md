@@ -10,7 +10,7 @@ review_note: AC1: packages/bizsim-pack/src/host/bizsim-service.ts + packages/biz
 
 # Issue: 02 — Lead 五引擎自说明发现、第 8 工具与少数据口袋账单问数（Change 2/4）
 
-> **全局推进顺序（4 Issue ↔ 4 Change 严格 1:1，减负 56%）**：[01 引擎骨架与五引擎内核](2026-12-29-01-engine-spine-and-five-engines-core.md) → **`[02 本卡]`** → [03 UX v10 投影、5 样例与体验台](../../issues/2026-12-29-03-ux-v10-projection-and-showcase.md) → [04 UX v10 五套互动沙盘与验算回执](../../issues/2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)
+> **全局推进顺序（4 Issue ↔ 4 Change 严格 1:1，减负 56%）**：[01 引擎骨架与五引擎内核](2026-12-29-01-engine-spine-and-five-engines-core.md) → **`[02 本卡]`** → [03 UX v10 投影、5 样例与体验台](2026-12-29-03-ux-v10-projection-and-showcase.md) → [04 UX v10 五套互动沙盘与验算回执](../../issues/2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md)
 > 来源研究：[2026-12-29-simulation-engine-architecture](../../research/2026-12-29-simulation-engine-architecture/README.md)（[引擎规范与五引擎设计](../../research/2026-12-29-simulation-engine-architecture/engine-manifest-and-five-engines.md) · [少数据口袋账单问数与降级](../../research/2026-12-29-simulation-engine-architecture/missing-data-elicitation.md) · [三路独立对抗审计台账](../../research/2026-12-29-simulation-engine-architecture/adversarial-audit-and-hardening.md)）
 
 ## 问题与期望结果
@@ -52,7 +52,7 @@ review_note: AC1: packages/bizsim-pack/src/host/bizsim-service.ts + packages/biz
   - 合计：**2 capabilities (`<= 2`)、4 requirements (`<= 4`)、4 blocks (`<= 6`)**，`class: contract`，`seam: protocol`（或 `skill`，走独立 `reviewer: subagent:<id>` 双轴审查）。
 - **收口命令（原子归档 Change + 关闭本卡）**：
   跑 `tests/contracts/carrier-consistency.spec.ts`、`tests/contracts/preset-instruction-truth.spec.ts`、`tests/contracts/tool-parity.spec.ts`、`tests/lib/host/host-typed-tools.spec.ts` + `pnpm verify:closeout` → `pnpm closeout -- --review-packet lead-engine-discovery-and-pocket-elicitation` + 独立子代理双轴审查 → `pnpm closeout -- --apply lead-engine-discovery-and-pocket-elicitation --issue 2026-12-29-02-lead-discovery-and-pocket-elicitation --review agent --reviewer subagent:<id> --note "AC1: ...; ...; AC5: ..."`。
-- **下一棒**：[Issue 03（Change 3/4）](../../issues/2026-12-29-03-ux-v10-projection-and-showcase.md)。
+- **下一棒**：[Issue 03（Change 3/4）](2026-12-29-03-ux-v10-projection-and-showcase.md)。
 
 ## 方案与取舍
 
@@ -76,7 +76,7 @@ review_note: AC1: packages/bizsim-pack/src/host/bizsim-service.ts + packages/biz
 - changes: lead-engine-discovery-and-pocket-elicitation
 - why_this_many: 本卡严格独占 `platform/host-runtime` + `agent/orchestration` 两个 capability（4 `MODIFIED` requirements，严守 `MAX_DELTA_CAPABILITIES = 2` 与 `MAX_DELTA_REQUIREMENTS = 4`），一次改完宿主发现工具、静态 `sim-engines` Skill 与 `start`/`basis`/`simulate` 口袋账单问数，彻底消灭对同一批 Skill 的二次开关 Change。
 - not_split_because: 宿主发现工具与消费它的 Lead Skill 指引共属同一套模型可见面契约，合为 1 个 Change 避免出现“工具落地但 Skill 没用”或反复改 `start/SKILL.md` 的双重开销。
-- landing_order: 2/4（承接 [Issue 01](2026-12-29-01-engine-spine-and-five-engines-core.md)；归档后解锁 [Issue 03](../../issues/2026-12-29-03-ux-v10-projection-and-showcase.md)）
+- landing_order: 2/4（承接 [Issue 01](2026-12-29-01-engine-spine-and-five-engines-core.md)；归档后解锁 [Issue 03](2026-12-29-03-ux-v10-projection-and-showcase.md)）
 
 ## 验收标准
 

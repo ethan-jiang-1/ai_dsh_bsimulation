@@ -1,9 +1,10 @@
-import type { ComponentType, ReactElement, RefObject } from 'react'
+import type { ComponentType, ReactElement, ReactNode, RefObject } from 'react'
 import type {
   AskOptionItem,
   AskSpec,
   BriefCruxItem,
   BriefGapItem,
+  BundledSpecimenSummary,
   CaseRunRow,
   DissentRow,
   HitlSpec,
@@ -42,9 +43,17 @@ import type {
   WorkspaceCasesRow,
 } from '../../shared/contracts.ts'
 
+import type { StudioFunnelCohortData, StudioFunnelCohortStrategy } from '../../shared/methods/funnel-cohort.ts'
+import type { StudioInventoryStrategy, StudioInventoryWorkingCapitalData } from '../../shared/methods/inventory-working-capital.ts'
 import type { StudioCashflowData, StudioCashflowStrategy } from '../../shared/methods/multi-period-cashflow.ts'
+import type { StudioPricingChannelMixData, StudioPricingMixStrategy } from '../../shared/methods/pricing-channel-mix.ts'
+import { hasStudioModelData } from '../../shared/methods/registry.ts'
+import type { SimulationMethodManifest } from '../../shared/methods/types.ts'
+
+export { hasStudioModelData }
 
 export type {
+  BundledSpecimenSummary,
   CaseRunRow,
   IterationDiffReport,
   ProcessCheckRow,
@@ -56,6 +65,7 @@ export type {
   ProcessSummaryRecipe,
   ProcessVerdictRow,
   RunSettings,
+  SimulationMethodManifest,
   StudioBasisItem,
   StudioCriterionItem,
   StudioCashflowData,
@@ -63,8 +73,14 @@ export type {
   StudioData,
   StudioDerivedEntry,
   StudioDriverSpec,
+  StudioFunnelCohortData,
+  StudioFunnelCohortStrategy,
+  StudioInventoryStrategy,
+  StudioInventoryWorkingCapitalData,
   StudioModelScenario,
   StudioPosture,
+  StudioPricingChannelMixData,
+  StudioPricingMixStrategy,
   StudioScenarioRow,
   StudioSourceItem,
   StudioVerdictRow,
@@ -372,6 +388,7 @@ export interface HubSectionViewProps {
   onUseDefaultWorkspace?: (() => Promise<unknown> | void) | undefined
   onResumePendingCase?: ResumePendingCaseFn | undefined
   onOpenCases?: (() => void) | undefined
+  onOpenSpecimen?: ((specimenId: string) => void) | undefined
 }
 
 /** In-panel acknowledgement that a draft was handed to the composer (no view jump). */
@@ -403,6 +420,23 @@ export interface BriefPreviewRenderProps {
   onRevealQuestion?: ((sessionId: string, callId?: string) => boolean) | undefined
 }
 
+/** Slot renderer function provided by DSH's `SlotRenderer` to factory/slot components. */
+export type RenderSlotFn = (
+  name: string,
+  ownerProps: Record<string, unknown> | StudioLabProps,
+  options?: {
+    readonly entryKey?: string | undefined
+    readonly only?: string | undefined
+    readonly fallback?: ReactNode | undefined
+  },
+) => ReactElement | null
+
+/** Factory slot renderer function provided by DSH's `SlotRenderer` to slot occupants. */
+export type RenderFactorySlotFn = (
+  name: string,
+  inputProps: Record<string, unknown>,
+) => ReactElement | null
+
 export interface ClientPluginContext {
   locale: {
     bind: (ns: string) => Translator
@@ -414,6 +448,7 @@ export interface ClientPluginContext {
   slots: {
     inject: (name: string, fn: () => () => void) => () => void
     register: (meta: Record<string, unknown>, comp: unknown) => () => void
+    registerFactory?: ((meta: Record<string, unknown>, comp: unknown) => () => void) | undefined
   }
   sidebarRightTabs: {
     register: (tab: Record<string, unknown>) => () => void

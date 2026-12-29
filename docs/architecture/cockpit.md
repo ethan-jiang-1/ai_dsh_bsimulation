@@ -51,7 +51,9 @@ The process detail document (`buildProcessDetail`) adds `stage`
 (`done|current|pending|skipped|n/a|blocked`) stays for compatibility; the client
 renders `stage`, and the raw gate attempts stay under `gates[]`.
 
-`src/cockpit/routes.ts` registers ten routes: four read-only —
+`src/cockpit/routes.ts` registers twelve routes: six read-only —
+`GET /bizsim/methods` (registered simulation method manifests),
+`GET /bizsim/specimens` (validated read-only bundled specimens catalog),
 `/bizsim/projection?run=<path>` (plus `&detail=process` and `&detail=studio` for
 bounded `bizsim-studio/1` visual data via `src/cockpit/studio.ts`), `/bizsim/final?run=<path>` (markdown),
 `POST /bizsim/cases` (JSON, at most 50 posted **project** paths; returns each

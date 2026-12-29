@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "sources": [
+    {
+      "source_id": "SRC-1",
+      "kind": "bp",
+      "locator": "input/BP.md",
+      "owner": "lead",
+      "sha256": "0f0c16f235cc846cb5fc5ce7921a982bf1548401fa15c3bb0a36ce83b0544846",
+      "readiness": "evidence_ready",
+      "sensitivity": "internal",
+      "note": "只读预置示例计划书账本"
+    }
+  ]
+}

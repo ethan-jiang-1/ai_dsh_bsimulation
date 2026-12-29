@@ -92,7 +92,7 @@ test('bundled cafe-payback specimen passes all 14 content/protocol gates and mat
 
 test('existing projection and final routes serve cafe-payback read-only with redacted path and zero Cases registration', async () => {
   const { routes, call } = mountRoutes()
-  assert.equal(routes.size, 10, 'must not add a new HTTP endpoint')
+  assert.equal(routes.size, 12, 'cockpit registers 12 routes including /bizsim/methods and /bizsim/specimens')
 
   const proj = await call('/bizsim/projection', '/bizsim/projection?specimen=cafe-payback')
   assert.equal(proj.status, 200, proj.body)
@@ -349,4 +349,72 @@ test('specimen routes fail closed on traversal, bad slug, combined params, symli
   assert.equal(badDriversStudio.status, 400)
   assert.equal(badDriversStudio.json?.code, 'invalid-specimen')
   assertNoPathOrErrno(badDriversStudio, 'badDriversStudio')
+})
+
+test('GET /bizsim/methods and GET /bizsim/specimens serve all 5 engines and 5 validated 14-gate SMB specimens read-only', async () => {
+  const { call } = mountRoutes()
+  const methodsPost = await call('/bizsim/methods', '/bizsim/methods', { method: 'POST' })
+  assert.equal(methodsPost.status, 405)
+  const specimensPost = await call('/bizsim/specimens', '/bizsim/specimens', { method: 'POST' })
+  assert.equal(specimensPost.status, 405)
+
+  const methodsRes = await call('/bizsim/methods', '/bizsim/methods')
+  assert.equal(methodsRes.status, 200, methodsRes.body)
+  const methods = (methodsRes.json?.methods ?? []) as Array<{ id: string; specimen_id: string | null }>
+  assert.deepEqual(
+    methods.map(m => m.id).sort(),
+    ['funnel-cohort', 'inventory-working-capital', 'multi-period-cashflow', 'pricing-channel-mix', 'what-if'],
+  )
+  assert.ok(methods.every(m => typeof m.specimen_id === 'string' && m.specimen_id.length > 0))
+
+  const specimensRes = await call('/bizsim/specimens', '/bizsim/specimens')
+  assert.equal(specimensRes.status, 200, specimensRes.body)
+  const specimens = (specimensRes.json?.specimens ?? []) as Array<{
+    id: string
+    method: string
+    question: string | null
+    readonly: boolean
+  }>
+  const expectedIds = [
+    'cafe-payback',
+    'chain-expansion-cashflow',
+    'douyin-apparel-funnel',
+    'meituan-promo-mix',
+    'seasonal-goods-inventory',
+  ]
+  assert.deepEqual(specimens.map(s => s.id).sort(), expectedIds)
+  assert.ok(specimens.every(s => s.readonly))
+
+  for (const id of expectedIds) {
+    const dir = path.join(ROOT, 'packages/bizsim-pack/specimens', id)
+    assert.equal(fs.existsSync(dir), true, `missing specimen dir ${id}`)
+    const gate = runGates(dir, SPECIMEN_GATES)
+    assert.equal(gate.ok, true, `specimen ${id} failed gates:\n${gate.errors.join('\n')}`)
+    assert.equal(readState(dir).run_schema_version, RUN_SCHEMA_VERSION, `${id} must track RUN_SCHEMA_VERSION`)
+    assert.equal(readState(dir).session_id, null, `${id} must keep session_id: null`)
+
+    const proj = await call('/bizsim/projection', `/bizsim/projection?specimen=${id}`)
+    assert.equal(proj.status, 200, `${id} projection failed: ${proj.body}`)
+    assert.equal((proj.json?.run as Record<string, unknown>)?.path, `specimen:${id}`)
+    assert.deepEqual(proj.json?.errors, [])
+
+    const studio = await call('/bizsim/projection', `/bizsim/projection?specimen=${id}&detail=studio`)
+    assert.equal(studio.status, 200, `${id} studio failed: ${studio.body}`)
+    assert.deepEqual(studio.json?.errors, [])
+  }
+
+  // GET /bizsim/specimens omits symlinked and tampered specimen directories fail-closed
+  const customRoot = tempDir('bsim-specimens-filter-')
+  const validDir = path.join(customRoot, 'douyin-apparel-funnel')
+  const tamperedDir = path.join(customRoot, 'tampered-specimen')
+  fs.cpSync(path.join(ROOT, 'packages/bizsim-pack/specimens/douyin-apparel-funnel'), validDir, { recursive: true })
+  fs.cpSync(path.join(ROOT, 'packages/bizsim-pack/specimens/douyin-apparel-funnel'), tamperedDir, { recursive: true })
+  fs.writeFileSync(path.join(tamperedDir, 'state.json'), '{not-json\n', 'utf8')
+  fs.symlinkSync(validDir, path.join(customRoot, 'symlink-specimen'))
+
+  const filtered = mountRoutes({ specimensRoot: customRoot })
+  const filteredRes = await filtered.call('/bizsim/specimens', '/bizsim/specimens')
+  assert.equal(filteredRes.status, 200, filteredRes.body)
+  const filteredIds = ((filteredRes.json?.specimens ?? []) as Array<{ id: string }>).map(s => s.id)
+  assert.deepEqual(filteredIds, ['douyin-apparel-funnel'])
 })

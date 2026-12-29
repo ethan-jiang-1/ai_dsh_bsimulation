@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "operatorSupplied": true,
+  "answers": {
+    "h0-frame": {
+      "selected": ["Confirm"],
+      "custom": ""
+    }
+  }
+}

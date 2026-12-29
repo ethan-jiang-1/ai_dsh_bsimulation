@@ -79,7 +79,7 @@ test('the install signs name the labels the client renders', () => {
 test('the cockpit route count in the architecture doc matches the registered paths', () => {
   const routes = read('packages/bizsim-pack/src/cockpit/routes.ts')
   const paths = new Set([...routes.matchAll(/path:\s*'(\/bizsim\/[^']+)'/g)].map(match => match[1]))
-  assert.equal(paths.size, 10)
-  assert.match(read('docs/architecture/cockpit.md'), /registers ten routes: four read-only/)
-  assert.match(routes, /ten routes \(four read-only, five write, one settings pair\)/)
+  assert.equal(paths.size, 12)
+  assert.match(read('docs/architecture/cockpit.md'), /registers twelve routes: six read-only/)
+  assert.match(routes, /twelve routes \(six read-only, five write, one settings pair\)/)
 })

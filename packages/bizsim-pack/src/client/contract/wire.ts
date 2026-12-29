@@ -8,6 +8,7 @@
  * and optional fields stay optional.
  */
 import type {
+  BundledSpecimenSummary,
   CaseRunRow,
   ProcessDetail,
   ProjectionData,
@@ -15,6 +16,7 @@ import type {
   StudioData,
   WorkspaceCasesRow,
 } from '../../shared/contracts.ts'
+import type { SimulationMethodManifest } from '../../shared/methods/types.ts'
 import type { IngestFileRecord, IngestSummary } from '../../shared/ingest-contract.ts'
 
 export class WireShapeError extends Error {
@@ -305,4 +307,49 @@ function isSessionEnterResponse(
 /** `POST /bizsim/session/enter` answer: the sessions it retired (optional). */
 export function decodeSessionEnterResponse(value: unknown): SessionEnterResponse {
   return decodeWire(value, 'session enter', isSessionEnterResponse)
+}
+
+export interface MethodsResponse {
+  readonly methods: readonly SimulationMethodManifest[]
+}
+
+function isMethodManifestSummary(value: unknown): value is SimulationMethodManifest {
+  return isWireRecord(value)
+    && typeof value.id === 'string'
+    && typeof value.version === 'number'
+    && typeof value.title_zh === 'string'
+    && typeof value.title_en === 'string'
+}
+
+function isMethodsResponse(
+  record: Record<string, unknown>,
+): record is Record<string, unknown> & MethodsResponse {
+  return Array.isArray(record.methods) && record.methods.every(isMethodManifestSummary)
+}
+
+/** `GET /bizsim/methods` answer: registered simulation method manifests. */
+export function decodeMethodsResponse(value: unknown): MethodsResponse {
+  return decodeWire(value, 'methods', isMethodsResponse)
+}
+
+export interface SpecimensResponse {
+  readonly specimens: readonly BundledSpecimenSummary[]
+}
+
+function isBundledSpecimenSummary(value: unknown): value is BundledSpecimenSummary {
+  return isWireRecord(value)
+    && typeof value.id === 'string'
+    && typeof value.method === 'string'
+    && value.readonly === true
+}
+
+function isSpecimensResponse(
+  record: Record<string, unknown>,
+): record is Record<string, unknown> & SpecimensResponse {
+  return Array.isArray(record.specimens) && record.specimens.every(isBundledSpecimenSummary)
+}
+
+/** `GET /bizsim/specimens` answer: validated bundled specimens catalog. */
+export function decodeSpecimensResponse(value: unknown): SpecimensResponse {
+  return decodeWire(value, 'specimens', isSpecimensResponse)
 }

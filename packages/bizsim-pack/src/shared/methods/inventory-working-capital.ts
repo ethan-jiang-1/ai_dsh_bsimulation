@@ -167,6 +167,27 @@ export interface InventoryWorkingCapitalEvaluatedModel {
   readonly strategies: readonly InventoryComputedStrategy[]
 }
 
+/** Studio-projected `inventory-working-capital` strategy entry with optional conditional basis tags. */
+export interface StudioInventoryStrategy {
+  readonly id: string
+  readonly label: string
+  readonly basis_refs: readonly string[]
+  readonly assumptions_note?: string | undefined
+  readonly conditional_refs?: readonly string[] | undefined
+  readonly series: readonly InventoryPeriodRow[]
+  readonly summary: InventoryStrategySummary
+}
+
+/** Bounded read-only Decision Studio payload projected for `inventory-working-capital`. */
+export interface StudioInventoryWorkingCapitalData {
+  readonly schema: typeof INVENTORY_WC_SCHEMA
+  readonly currency: IsoCurrencyCode
+  readonly period_unit: InventoryPeriodUnit
+  readonly horizon_periods: number
+  readonly strategies: readonly StudioInventoryStrategy[]
+  readonly rawInput?: InventoryWorkingCapitalInput | undefined
+}
+
 /** Interactive browser-side adjustment levers for `inventory-working-capital`. */
 export interface InventoryWorkingCapitalLevers {
   readonly demandMultiplier?: number | undefined

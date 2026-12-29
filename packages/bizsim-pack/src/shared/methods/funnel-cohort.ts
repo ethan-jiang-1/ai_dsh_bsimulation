@@ -198,6 +198,22 @@ export interface FunnelCohortEvaluatedModel {
   readonly strategies: readonly FunnelCohortComputedStrategy[]
 }
 
+/** Studio-projected `funnel-cohort` strategy entry with optional conditional basis tags. */
+export interface StudioFunnelCohortStrategy extends FunnelCohortComputedStrategy {
+  readonly conditional_refs?: readonly string[] | undefined
+}
+
+/** Bounded read-only Decision Studio payload projected for `funnel-cohort`. */
+export interface StudioFunnelCohortData {
+  readonly schema: typeof FUNNEL_COHORT_SCHEMA
+  readonly currency: IsoCurrencyCode
+  readonly horizon_months: number
+  readonly mode: FunnelCohortMode
+  readonly solved_for_basis_ref?: string | undefined
+  readonly strategies: readonly StudioFunnelCohortStrategy[]
+  readonly rawInput?: FunnelCohortInput | undefined
+}
+
 /** Interactive adjustment levers for browser-side `funnel-cohort` what-if exploration. */
 export interface FunnelCohortLevers {
   readonly returnRateDeltaPp?: number | undefined

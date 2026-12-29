@@ -11,6 +11,8 @@ import {
   PACE_VALUES,
   type RunSettings as SharedRunSettings,
 } from '../shared/contracts.ts'
+import { getSharedSimulationMethod, listSharedSimulationMethods } from '../shared/methods/registry.ts'
+import { DEFAULT_SIMULATION_METHOD } from '../shared/methods/types.ts'
 import { runSetDir } from './workspace.ts'
 
 export { EVIDENCE_VALUES, LOCALE_VALUES, OUTPUT_VALUES, PACE_VALUES }
@@ -18,8 +20,15 @@ export { EVIDENCE_VALUES, LOCALE_VALUES, OUTPUT_VALUES, PACE_VALUES }
 /** The workspace default settings file; `_*` is run-set meta. */
 export const RUN_SETTINGS_FILE = '_run-settings.json'
 export const SETTINGS_FIELDS = ['pace', 'evidence', 'output'] as const
+/** Default simulation-method setting (`auto` lets H0 pick the best registered engine). */
+export const DEFAULT_SIMULATION_METHOD_SETTING = 'auto' as const
 /** Values H0 derives instead of copying into a posture column. */
 export const DERIVED_SETTINGS_VALUES = ['auto', 'custom'] as const
+
+/** Allowed values for `_run-settings.json#simulation_method` (`auto` plus registered engine IDs; never `custom`). */
+export function allowedSimulationMethodSettings(): readonly string[] {
+  return [DEFAULT_SIMULATION_METHOD_SETTING, ...listSharedSimulationMethods().map(m => m.id)]
+}
 
 export type SettingsField = (typeof SETTINGS_FIELDS)[number]
 
@@ -63,6 +72,7 @@ export interface RunSettings extends SharedRunSettings {
   evidence_text: string
   output: string
   output_text: string
+  simulation_method: string
   locale: string | null
   updatedAt: string | null
 }
@@ -81,6 +91,12 @@ export type ReadRunSettingsResult =
 
 export interface DeliveryLanguageResult {
   readonly language: RunLanguage
+  readonly source: 'explicit' | 'settings' | 'default'
+}
+
+/** Resolved simulation method for new case initialization (`init` / `createCase`). */
+export interface ResolvedSimulationMethodResult {
+  readonly method: string
   readonly source: 'explicit' | 'settings' | 'default'
 }
 
@@ -110,6 +126,7 @@ export function defaultRunSettings(): RunSettings {
     evidence_text: '',
     output: 'auto',
     output_text: '',
+    simulation_method: DEFAULT_SIMULATION_METHOD_SETTING,
     locale: null,
     updatedAt: null,
   }
@@ -149,6 +166,7 @@ export function validateRunSettingsInput(input: unknown): true {
     pace: PACE_VALUES,
     evidence: EVIDENCE_VALUES,
     output: OUTPUT_VALUES,
+    simulation_method: allowedSimulationMethodSettings(),
   }
   for (const [field, allowed] of Object.entries(enums)) {
     if (!(field in record)) continue
@@ -187,6 +205,12 @@ export function normalizeRunSettings(input: unknown): RunSettings {
     evidence_text: textOf(record, 'evidence_text'),
     output: valueOf(record, 'output', OUTPUT_VALUES, base.output),
     output_text: textOf(record, 'output_text'),
+    simulation_method: valueOf(
+      record,
+      'simulation_method',
+      allowedSimulationMethodSettings(),
+      base.simulation_method,
+    ),
     locale: localeOf(record),
     updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : null,
   }
@@ -377,4 +401,30 @@ export function resolveDeliveryLanguage({
   const recorded = settings?.ok ? settings.settings.locale : null
   if (recorded) return { language: assertLanguage(recorded), source: 'settings' }
   return { language: DEFAULT_LANGUAGE, source: 'default' }
+}
+
+/**
+ * Resolve the simulation method for a new case: explicit flag/option wins,
+ * then a non-`auto` workspace `_run-settings.json#simulation_method`, then the
+ * default registered method (`what-if`).
+ */
+export function resolveWorkspaceSimulationMethod({
+  workspace = null,
+  explicit = null,
+}: {
+  readonly workspace?: string | null | undefined
+  readonly explicit?: string | null | undefined
+} = {}): ResolvedSimulationMethodResult {
+  if (typeof explicit === 'string' && explicit.trim() !== '') {
+    return { method: getSharedSimulationMethod(explicit.trim()).id, source: 'explicit' }
+  }
+  if (typeof workspace === 'string' && workspace.trim() !== '') {
+    const settingsRes = readRunSettingsResult(workspace)
+    if (!settingsRes.ok) throw new Error(settingsRes.error)
+    const configured = settingsRes.settings.simulation_method
+    if (configured && configured !== DEFAULT_SIMULATION_METHOD_SETTING) {
+      return { method: getSharedSimulationMethod(configured).id, source: 'settings' }
+    }
+  }
+  return { method: DEFAULT_SIMULATION_METHOD, source: 'default' }
 }

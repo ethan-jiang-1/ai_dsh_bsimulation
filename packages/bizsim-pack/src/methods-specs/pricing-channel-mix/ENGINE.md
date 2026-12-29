@@ -9,7 +9,7 @@ boss_question_zh: 上团购抽佣加满减还被洗走老客，销量得涨多�
 boss_question_en: After discounts, channel commissions, and cannibalization, how much incremental lift is needed to break even?
 artifact_file: scenarios/pricing-mix.json
 schema_tag: bizsim-pricing-mix/1
-specimen_id: null
+specimen_id: meituan-promo-mix
 use_when:
   - 餐饮、美业或零售门店评估美团、抖音团购、满减券与多渠道多 SKU 抽佣阶梯
   - 核心担心“正价老客被低毛利团购洗走（分流侵蚀）”或保底抽佣导致卖得越多亏得越多

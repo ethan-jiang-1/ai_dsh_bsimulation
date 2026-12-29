@@ -266,3 +266,76 @@ test('partial writeRunSettings preserves existing evidence and output fields ins
     fs.rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('workspace simulation_method persists cleanly, rejects custom/unknown, keeps SETTINGS_FIELDS/POSTURE_MAP untouched, and wires into init and createCase', async () => {
+  const { root, workspace } = tempWorkspace()
+  try {
+    fs.mkdirSync(workspace, { recursive: true })
+    assert.equal(readRunSettings(workspace).simulation_method, 'auto')
+    assert.throws(
+      () => validateRunSettingsInput({ simulation_method: 'custom' }),
+      error => error instanceof RunSettingsError
+        && error.code === 'invalid-settings-value'
+        && error.field === 'simulation_method',
+      'simulation_method must reject custom',
+    )
+    assert.throws(
+      () => writeRunSettings(workspace, { simulation_method: 'nonexistent-engine' }),
+      error => error instanceof RunSettingsError
+        && error.code === 'invalid-settings-value'
+        && error.field === 'simulation_method',
+    )
+    assert.equal(fs.existsSync(runSettingsPath(workspace)), false, 'refused simulation_method must not create settings file')
+
+    const saved = writeRunSettings(workspace, { pace: 'fast', simulation_method: 'funnel-cohort' })
+    assert.equal(saved.v, 1)
+    assert.equal(saved.simulation_method, 'funnel-cohort')
+    assert.equal(readRunSettings(workspace).simulation_method, 'funnel-cohort')
+    // Partial pace update preserves simulation_method
+    const updated = writeRunSettings(workspace, { pace: 'medium' })
+    assert.equal(updated.simulation_method, 'funnel-cohort')
+    assert.deepEqual(Object.keys(POSTURE_MAP).sort(), ['evidence', 'output', 'pace'])
+
+    // Wire into createCase (inherits workspace simulation_method unless explicit override)
+    const { createCase } = await import('../../../packages/bizsim-pack/src/cockpit/new-case.ts')
+    const { readState } = await import('../../../packages/bizsim-pack/src/lib/state.ts')
+    const createdAuto = createCase({
+      question: 'Should we scale paid acquisition?',
+      slug: 'ws-method-inherit',
+      bpText: '# BP\nPaid ads scaling plan with 40% return rate.',
+      runType: 'quick_review',
+      workspace,
+    })
+    assert.equal(readState(createdAuto.casePath).simulation?.method, 'funnel-cohort')
+
+    const createdOverride = createCase({
+      question: 'Should we run a promo?',
+      slug: 'ws-method-override',
+      bpText: '# BP\nMeituan promo campaign test.',
+      runType: 'quick_review',
+      simulationMethod: 'pricing-channel-mix',
+      workspace,
+    })
+    assert.equal(readState(createdOverride.casePath).simulation?.method, 'pricing-channel-mix')
+
+    // Wire into CLI `bsim init` when `--method` is omitted vs explicitly provided
+    const { init } = await import('../../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts')
+    const bpPath = path.join(root, 'bp.md')
+    fs.writeFileSync(bpPath, '# BP\nPaid acquisition budget plan.\n', 'utf8')
+    const exitInherit = init.run({
+      positional: [],
+      flags: { workspace, bp: bpPath, slug: 'cli-method-inherit', type: 'quick_review' },
+    })
+    assert.equal(exitInherit, 0)
+    assert.equal(readState(path.join(workspace, 'runs', 'case-cli-method-inherit')).simulation?.method, 'funnel-cohort')
+
+    const exitExplicit = init.run({
+      positional: [],
+      flags: { workspace, bp: bpPath, slug: 'cli-method-explicit', type: 'quick_review', method: 'inventory-working-capital' },
+    })
+    assert.equal(exitExplicit, 0)
+    assert.equal(readState(path.join(workspace, 'runs', 'case-cli-method-explicit')).simulation?.method, 'inventory-working-capital')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})

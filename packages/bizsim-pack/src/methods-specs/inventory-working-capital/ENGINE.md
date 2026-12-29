@@ -9,7 +9,7 @@ boss_question_zh: 旺季备货加上 MOQ、预付和交期，最多压死多少�
 boss_question_en: With MOQ, prepayments, lead times, and clearance risk, what is peak working capital tied and horizon GMROI?
 artifact_file: scenarios/inventory-wc.json
 schema_tag: bizsim-inventory-wc/1
-specimen_id: null
+specimen_id: seasonal-goods-inventory
 use_when:
   - 贸易、批零、电商备货或小厂生产，存在起订量 MOQ、采购提前期与供应商预付/账期
   - 核心担心“账面盈利但钱全压在库存和预付款里”或旺季滞销清仓蚀穿全年利润

@@ -170,6 +170,22 @@ export interface PricingChannelMixEvaluatedModel {
   readonly strategies: readonly PricingMixComputedStrategy[]
 }
 
+/** Studio-projected `pricing-channel-mix` strategy entry with optional conditional basis tags. */
+export interface StudioPricingMixStrategy extends PricingMixComputedStrategy {
+  readonly conditional_refs?: readonly string[] | undefined
+}
+
+/** Bounded read-only Decision Studio payload projected for `pricing-channel-mix`. */
+export interface StudioPricingChannelMixData {
+  readonly schema: typeof PRICING_MIX_SCHEMA
+  readonly currency: IsoCurrencyCode
+  readonly period_label: MethodRatePeriod
+  readonly mode: PricingMixMode
+  readonly solved_for_basis_ref?: string | undefined
+  readonly strategies: readonly StudioPricingMixStrategy[]
+  readonly rawInput?: PricingChannelMixInput | undefined
+}
+
 /** Interactive browser-side adjustment levers for `pricing-channel-mix`. */
 export interface PricingChannelMixLevers {
   readonly discountDeltaPp?: number | undefined

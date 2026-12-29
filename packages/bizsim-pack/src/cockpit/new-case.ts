@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { initRun, validateRunMdQuestion, type InitRunOptions } from '../lib/init.ts'
-import { resolveDeliveryLanguage } from '../lib/run-settings.ts'
+import { resolveDeliveryLanguage, resolveWorkspaceSimulationMethod } from '../lib/run-settings.ts'
 import { isDshDefaultWorkspace } from '../host/default-workspace.ts'
 import { assertWorkspace } from '../lib/workspace.ts'
 import { packRoot } from '../lib/paths.ts'
@@ -26,6 +26,7 @@ export interface CreateCaseOptions {
   readonly slug?: unknown
   readonly bpText?: unknown
   readonly runType?: unknown
+  readonly simulationMethod?: unknown
   readonly language?: unknown
   readonly workspace?: unknown
   readonly home?: unknown
@@ -54,6 +55,7 @@ export function createCase(
     slug,
     bpText,
     runType = 'decision_review',
+    simulationMethod,
     language,
     workspace = null,
     home,
@@ -104,12 +106,15 @@ export function createCase(
   // the cockpit recorded, then zh; no model-supplied guess.
   const explicitLanguage = language === undefined || language === null ? null : asText(language)
   const delivery = resolveDeliveryLanguage({ workspace: resolved, explicit: explicitLanguage })
+  const explicitMethod = simulationMethod === undefined || simulationMethod === null ? null : asText(simulationMethod)
+  const resolvedMethod = resolveWorkspaceSimulationMethod({ workspace: resolved, explicit: explicitMethod })
   const root = ensureRunsDir(resolved)
   const runDir = runWithNewCaseReservation(root, finalSlug, bpText, ({ runDir: reservedDir, bpPath }) => {
     initRunFn({
       runDir: reservedDir,
       bpPath,
       runType: normalizedRunType,
+      simulationMethod: resolvedMethod.method,
       language: delivery.language,
       languageSource: delivery.source,
       question,

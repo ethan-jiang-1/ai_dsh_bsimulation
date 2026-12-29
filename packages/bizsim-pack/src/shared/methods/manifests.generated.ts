@@ -20,7 +20,7 @@ export const SIMULATION_METHOD_MANIFESTS: Readonly<Record<string, SimulationMeth
     boss_question_en: 'After returns and platform fees, is paid acquisition truly profitable and when do cohorts pay back?',
     artifact_file: 'scenarios/funnel-cohort.json',
     schema_tag: 'bizsim-funnel-cohort/1',
-    specimen_id: null,
+    specimen_id: 'douyin-apparel-funnel',
     use_when: [
       '涉及抖音、小红书、美团或搜索等付费投流获客，且存在高退货率或平台扣点',
       '核心争论是“首单亏损靠后续复购或私域留存回本”是否成立，需要辨别虚胖 GMV 与真利润',
@@ -61,7 +61,7 @@ export const SIMULATION_METHOD_MANIFESTS: Readonly<Record<string, SimulationMeth
     boss_question_en: 'With MOQ, prepayments, lead times, and clearance risk, what is peak working capital tied and horizon GMROI?',
     artifact_file: 'scenarios/inventory-wc.json',
     schema_tag: 'bizsim-inventory-wc/1',
-    specimen_id: null,
+    specimen_id: 'seasonal-goods-inventory',
     use_when: [
       '贸易、批零、电商备货或小厂生产，存在起订量 MOQ、采购提前期与供应商预付/账期',
       '核心担心“账面盈利但钱全压在库存和预付款里”或旺季滞销清仓蚀穿全年利润',
@@ -101,7 +101,7 @@ export const SIMULATION_METHOD_MANIFESTS: Readonly<Record<string, SimulationMeth
     boss_question_en: 'Across 3–60 periods of ramp and CapEx, where is the cash trough, peak funding need, and TCO?',
     artifact_file: 'scenarios/timeseries.json',
     schema_tag: 'bizsim-timeseries/1',
-    specimen_id: null,
+    specimen_id: 'chain-expansion-cashflow',
     use_when: [
       '涉及 3–60 个月或季度的营收爬坡、分期 CapEx 拓店节奏与固定开支演进',
       '存在应收/应付账期滞后（AR/AP），核心担心“账面盈利但中途现金断流”或对比多策略 TCO',
@@ -140,7 +140,7 @@ export const SIMULATION_METHOD_MANIFESTS: Readonly<Record<string, SimulationMeth
     boss_question_en: 'After discounts, channel commissions, and cannibalization, how much incremental lift is needed to break even?',
     artifact_file: 'scenarios/pricing-mix.json',
     schema_tag: 'bizsim-pricing-mix/1',
-    specimen_id: null,
+    specimen_id: 'meituan-promo-mix',
     use_when: [
       '餐饮、美业或零售门店评估美团、抖音团购、满减券与多渠道多 SKU 抽佣阶梯',
       '核心担心“正价老客被低毛利团购洗走（分流侵蚀）”或保底抽佣导致卖得越多亏得越多',
