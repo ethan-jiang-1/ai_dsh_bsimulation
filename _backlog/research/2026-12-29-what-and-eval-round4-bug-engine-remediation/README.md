@@ -11,7 +11,7 @@ review_note: 完成四轴一手取证、三项源码纠偏（保留 frontmatter 
 
 > 问题：在前三轮（Wave 1–4、Phase A1、Round 3 pending-ask + public-seam）之后，1,195 个历史 Bug 暴露出的硬功夫、流程、下笔改码思路与智能体质量思路的深层结构性生成器是什么？如何中肯取舍既有二轮评估交接建议，并制定可证伪、不重复前三轮的根本改观蓝图（待 Frontier 拍板后晋升待落地 issue 并交由 `/goal` 推进）？
 > 消费者：用户委托（2026-12-29，第四轮剥洋葱与根本改观规划）
-> 产出的卡：[2026-12-29-round4-dev-yaml-and-real-escalation](../../_archive/issues/2026-12-29-round4-dev-yaml-and-real-escalation.md)、[2026-12-29-round4-boundary-decode-codec](../../_archive/issues/2026-12-29-round4-boundary-decode-codec.md)、[2026-12-29-round4-lead-deep-typed-tools](../../issues/2026-12-29-round4-lead-deep-typed-tools.md)、[2026-12-29-round4-governance-and-test-subtraction](../../issues/2026-12-29-round4-governance-and-test-subtraction.md)
+> 产出的卡：[2026-12-29-round4-dev-yaml-and-real-escalation](../../_archive/issues/2026-12-29-round4-dev-yaml-and-real-escalation.md)、[2026-12-29-round4-boundary-decode-codec](../../_archive/issues/2026-12-29-round4-boundary-decode-codec.md)、[2026-12-29-round4-lead-deep-typed-tools](../../_archive/issues/2026-12-29-round4-lead-deep-typed-tools.md)、[2026-12-29-round4-governance-and-test-subtraction](../../issues/2026-12-29-round4-governance-and-test-subtraction.md)
 > 结论：1,195 个历史 Bug 由四重结构发动机持续生产（`defect-class.ts` 伪升格漏洞、`preset-lead` 裸 `tool-bash`、两处 dev 侧真 YAML 影子解析器 + 缺失零依赖字段解码模块 + `R-003` 手写 PDF/OOXML 解析器、以及叠层 `roundN-*` 脆测）；经三项源码纠偏（保留 `tools/backlog/frontmatter.ts` 扁平方言、复用 `src/lib/read.ts` 的 `ReadResult`、借 `shell: false` `execFile` 委派 `bsim` CLI 守住 `R-019`）后，已按 Track 1 → Track 2 → Track 3a → Track 4 晋升为 4 张串行 `待落地` Issue（Track 3b 卸载 `tool-bash` 挂在 `T-037` 与真模型 `repeat >= 3` 实测门控之后）。
 > 归档：—
 

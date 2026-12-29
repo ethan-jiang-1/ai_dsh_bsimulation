@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
 type: Feature
+review: agent
+reviewed: 2026-12-29
+reviewer: subagent:344beb0a-29d4-4b07-b85d-45e34dfa282c
+review_note: Dual-axis review approved (Spec subagent:344beb0a-29d4-4b07-b85d-45e34dfa282c, Standards subagent:3f39f91d-d776-47df-8139-34643ac86190). AC1: probes/eval/cases-organic/organic-neg-control-plain-summary/case.json + tests/checks/eval/eval-organic-and-explain.test.ts (archived in eval-plain-summary-fixture-truth). AC2: packages/bizsim-pack/src/host/{deep-tools,typed-tools}.ts (bizsim_case, bizsim_project, bizsim_transition via execFile shell:false, timeout 60s, signal, zero deps R-003, bsim sole writer R-019). AC3: typed-tools.ts + role-guard.ts:48 + tests/lib/host/host-typed-tools.spec.ts (empty-workspace, 4 workers, spoofed subagent, viewer deferral -> BIZSIM_TOOL_ROLE_DENIED, BUG-771 refusal). AC4: retry-breaker/tool-trace-rules/trajectory-diagnose/probes/eval/oracle.ts + eval-oracle.test.ts + trajectory-diagnose.spec.ts + mutants 9/9 killed (M50,M53,M70-M75,M83). AC5: tests/lib/host/host-typed-tools.spec.ts :: Lead completes full BizSim lifecycle via the 7 typed tools with zero bash calls (bashCalls=0, status=accepted_working_view). AC6: presets/lead/preset.patch.yml (totals.patchBytes=16436/16500), docs/architecture/roles-and-pev.md, openspec/triggers.md (T-037), snapshots/surface + extension-catalog + lead-short sidecars refreshed, docs/reference/spec-trace.md synced post-archive, verify:closeout 32/32 + 400/400 (3827/3827) + test:page PASS; live model eval BLOCKED per R-054.
 ---
 
 # Issue: Round 4 Track 3a：Lead 深 Typed Host Tools、零 Bash 全生命周期离线闭环与 plain-summary 夹具真值
 
-> 来源研究：[2026-12-29-what-and-eval-round4-bug-engine-remediation](../research/2026-12-29-what-and-eval-round4-bug-engine-remediation/README.md)
+> 来源研究：[2026-12-29-what-and-eval-round4-bug-engine-remediation](../../research/2026-12-29-what-and-eval-round4-bug-engine-remediation/README.md)
 
 ## 问题与期望结果
 
@@ -63,5 +67,5 @@ type: Feature
 
 ## 落地关联
 
-- change: `eval-plain-summary-fixture-truth` (proposed)
-- change: `lead-deep-typed-tools-zero-bash-loop` (proposed)
+- change: `eval-plain-summary-fixture-truth` (archived 2026-12-29)
+- change: `lead-deep-typed-tools-zero-bash-loop` (archived 2026-12-29)
