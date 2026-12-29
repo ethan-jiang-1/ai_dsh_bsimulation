@@ -490,6 +490,12 @@ export function Cases(props: CasesProps): ReactElement {
   }
   const anyOpening = opening.id !== null
   const showWorkspace = joined.workspaceCount > 1
+  const questionCounts = new Map<string, number>()
+  for (const item of filtered) {
+    if (item.row.error) continue
+    const q = caseQuestion(t, item.row.question)
+    questionCounts.set(q, (questionCounts.get(q) ?? 0) + 1)
+  }
   const renderGroup = (key: string, label: string, groupItems: readonly JoinedCaseItem[]): ReactElement | null => {
     if (!groupItems.length) return null
     return (
@@ -503,6 +509,7 @@ export function Cases(props: CasesProps): ReactElement {
               workspace={item.workspace}
               row={item.row}
               showWorkspace={showWorkspace}
+              showSlug={!item.row.error && (questionCounts.get(caseQuestion(t, item.row.question)) ?? 0) > 1}
               sessionLiveness={sessionLivenessOf(item.row, sessionSnapshot, snapshot)}
               selected={Boolean(selectedItem && normalizePath(item.row.path) === normalizePath(selectedItem.row.path))}
               current={Boolean(boundRun) && normalizePath(item.row.path) === normalizePath(boundRun)}
@@ -583,6 +590,7 @@ export function Cases(props: CasesProps): ReactElement {
   return (
     <section
       className={`bsim-cases-page${selectedItem ? ' bsim-cases-page--detail' : ''}`}
+      data-bsim-surface="cases"
       aria-label={tr(t, 'cases.title')}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented && !hasHostOverlay() && selectedItem) setSelectedPath(null)

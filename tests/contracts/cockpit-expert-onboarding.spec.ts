@@ -289,7 +289,18 @@ test('registration wires expert toolviews, quickstart dock, and case doc actions
 
   plugin.apply(ctx)
   const toolKeys = registered.filter(r => r.name === 'tool.call.toolview').map(r => r.key).sort()
-  assert.deepEqual(toolKeys, ['analyst', 'bizsim_calc', 'bizsim_check', 'bizsim_state', 'critic', 'panelist', 'validator'])
+  assert.deepEqual(toolKeys, [
+    'analyst',
+    'bizsim_calc',
+    'bizsim_case',
+    'bizsim_check',
+    'bizsim_project',
+    'bizsim_state',
+    'bizsim_transition',
+    'critic',
+    'panelist',
+    'validator',
+  ])
   assert.equal(registered.some(r => r.name === 'sidebar.toggle.badge'), false)
   assert.ok(registered.some(r => r.name === 'conversation.input.dock' && r.id === 'bizsim-quickstart'))
   assert.ok(registered.some(r => r.name === 'sidebar.right.tab.document.actions' && r.id === 'bizsim-doc-actions'))
@@ -1523,15 +1534,22 @@ test('ExpertToolCard reactively reveals artifact open button and panelist verdic
   }
 })
 
-test('registerTypedToolViews and BizSimToolCard render bizsim_calc, bizsim_state, and bizsim_check with fault-safe JSON parsing', async () => {
+test('registerTypedToolViews and BizSimToolCard render all six host tools with fault-safe JSON parsing', async () => {
   const { ZH } = await import('../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts')
+  const { EN } = await import('../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts')
+  const { BIZSIM_DEEP_TOOL_NAMES } = await import('../../packages/bizsim-pack/src/host/deep-tools.ts')
   createClient({
     Button: mockButton,
     Tag: mockTag,
     StateDot: mockStateDot,
     TextShimmer: mockShimmer,
   })
-  assert.deepEqual(BIZSIM_TYPED_TOOL_NAMES, ['bizsim_calc', 'bizsim_state', 'bizsim_check'])
+  assert.deepEqual(BIZSIM_TYPED_TOOL_NAMES, [
+    'bizsim_calc',
+    'bizsim_state',
+    'bizsim_check',
+    ...BIZSIM_DEEP_TOOL_NAMES,
+  ])
 
   const slotsReg: Array<{ opts: Record<string, unknown>; comp: unknown }> = []
   const regCtx: ClientPluginContext = {
@@ -1542,7 +1560,73 @@ test('registerTypedToolViews and BizSimToolCard render bizsim_calc, bizsim_state
     slots: { inject: (_n, cb) => cb(), register: (opts, comp) => { slotsReg.push({ opts, comp }); return () => {} } },
   }
   registerTypedToolViews(regCtx, { ns: 'bizsim', t: k => ZH[k] ?? k })
-  assert.equal(slotsReg.length, 3)
+  assert.equal(slotsReg.length, 6)
+
+  for (const deepTool of BIZSIM_DEEP_TOOL_NAMES) {
+    assert.ok(ZH[`tool.typed.${deepTool}`], `zh missing tool.typed.${deepTool}`)
+    assert.ok(EN[`tool.typed.${deepTool}`], `en missing tool.typed.${deepTool}`)
+  }
+  const caseCardHtml = renderHtml(createElement(BizSimToolCard, {
+    t: k => ZH[k] ?? k,
+    toolName: 'bizsim_case',
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      args: { action: 'init', slug: 'case-cafe' },
+      content: [{ type: 'text', text: JSON.stringify({ ok: true, action: 'init', data: { run_id: 'case-cafe' }, text: '' }) }],
+    },
+  }))
+  assert.match(caseCardHtml, /案件管理/)
+  assert.match(caseCardHtml, /新建案件/)
+  assert.match(caseCardHtml, /case-cafe/)
+  const caseListHtml = renderHtml(createElement(BizSimToolCard, {
+    t: k => ZH[k] ?? k,
+    toolName: 'bizsim_case',
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      args: { action: 'list' },
+      content: [{ type: 'text', text: JSON.stringify({ ok: true, action: 'list', data: [{ run_id: 'a' }, { run_id: 'b' }], text: '' }) }],
+    },
+  }))
+  assert.match(caseListHtml, /2 个案件/)
+  assert.doesNotMatch(caseListHtml, /测算输出/)
+  const projectCardHtml = renderHtml(createElement(BizSimToolCard, {
+    t: k => ZH[k] ?? k,
+    toolName: 'bizsim_project',
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      args: { action: 'brief_write' },
+      content: [{ type: 'text', text: JSON.stringify({ ok: true, action: 'brief_write', data: {}, text: '' }) }],
+    },
+  }))
+  assert.match(projectCardHtml, /内容编制/)
+  assert.match(projectCardHtml, /写入决策简报/)
+  assert.equal((projectCardHtml.match(/写入决策简报/g) ?? []).length, 1, 'project card must not duplicate action label in tag and detail')
+  const transitionCardHtml = renderHtml(createElement(BizSimToolCard, {
+    t: k => ZH[k] ?? k,
+    toolName: 'bizsim_transition',
+    phase: 'start',
+    block: {
+      phase: 'start',
+      args: { action: 'advance', to: 'reviewed' },
+    },
+  }))
+  assert.match(transitionCardHtml, /流程推进/)
+  assert.match(transitionCardHtml, /已评审/)
+  const transitionErrHtml = renderHtml(createElement(BizSimToolCard, {
+    t: k => ZH[k] ?? k,
+    toolName: 'bizsim_transition',
+    phase: 'result',
+    block: {
+      kind: 'tool-result',
+      isError: true,
+      args: { action: 'advance', to: 'closed' },
+      content: [{ type: 'text', text: 'BSIM_ERR: gate failed' }],
+    },
+  }))
+  assert.match(transitionErrHtml, /BSIM_ERR: gate failed/)
 
   const calcText = renderHtml(createElement(BizSimToolCard, {
     t: k => ZH[k] ?? k,

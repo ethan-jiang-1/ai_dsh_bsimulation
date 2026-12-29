@@ -128,11 +128,13 @@ function BriefPulse(props: {
 
         <div className="bsim-pulse-stage" data-pulse-stage="check">
           <div className="bsim-pulse-stage-head">
-            <span className="bsim-pulse-stage-label">{tr(t, 'brief.pulseStageCheck')}</span>
+            <span className="bsim-pulse-stage-label">
+              {hookTag ? `${tr(t, 'brief.pulseStageCheck')} · ${hookTag}` : tr(t, 'brief.pulseStageCheck')}
+            </span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              <Tag tone={sit.owner === 'human' ? 'warn' : 'info'}>{tr(t, `situation.stage.${sit.stage}`, sit.stage)}</Tag>
-              <Tag tone={sit.owner === 'human' ? 'warn' : 'neutral'}>{tr(t, `situation.owner.${sit.owner}`, sit.owner)}</Tag>
-              {hookTag ? <Tag tone="info">{hookTag}</Tag> : null}
+              <Tag tone={sit.owner === 'human' ? 'warn' : 'info'}>
+                {`${tr(t, `situation.stage.${sit.stage}`, sit.stage)} · ${tr(t, `situation.owner.${sit.owner}`, sit.owner)}`}
+              </Tag>
               {sit.fault !== 'none'
                 ? (
                   <Tag tone={sit.fault === 'corrupt' || sit.fault === 'blocked' ? 'danger' : 'warn'}>

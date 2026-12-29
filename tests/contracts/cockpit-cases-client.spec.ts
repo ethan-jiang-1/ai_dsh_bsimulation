@@ -1542,6 +1542,30 @@ test('UX v8 (3/3): CaseCard declutters to 4 commercial cues, keeps slug on title
   assert.match(multiWsMarkup, /华东项目/)
   assert.match(multiWsMarkup, /会话未挂接/, 'unlinked abnormal card still surfaces unlinked badge')
 
+  // UI-05: superseded rows show a distinct neutral badge and suppress pending action tags;
+  // duplicate titles receive a quiet visible slug disambiguator via showSlug.
+  const supersededMarkup = renderMarkup(React.createElement(CaseCard, {
+    t: tZh,
+    locale: 'zh',
+    workspace: { workspaceId: 'w1', title: 'BizSim' },
+    row: { ...row, status: 'superseded', pending: 'review_route', slug: 'case-coffee-old' },
+    showWorkspace: false,
+    showSlug: true,
+    sessionLiveness: 'live',
+    open: () => {},
+  }))
+  assert.match(supersededMarkup, /已被新案替代|已替代/, 'superseded card renders distinct superseded badge')
+  assert.doesNotMatch(supersededMarkup, /待处理|人工复核|阻塞/, 'superseded card suppresses pending action badges')
+  assert.match(supersededMarkup, /bsim-case-slug/, 'duplicate-title card renders visible slug disambiguator')
+  assert.match(supersededMarkup, /case-coffee-old/)
+
+  const { rowNeedsHuman, groupCases } = await import('../../packages/bizsim-pack/src/client/contract/cases.ts')
+  const staleSuperseded: CaseRunRow = { ...row, status: 'superseded', pending: 'review_route', slug: 'case-sup-pending' }
+  assert.equal(rowNeedsHuman(staleSuperseded), false, 'superseded rows with stale pending never classify as needsHuman')
+  const grouped = groupCases([{ workspace: { workspaceId: 'w1', title: 'BizSim' }, row: staleSuperseded }])
+  assert.equal(grouped.needsYou.length, 0)
+  assert.equal(grouped.closed.length, 1)
+
   const { caseReadiness, joinCases } = await import('../../packages/bizsim-pack/src/client/contract/cases.ts')
   assert.equal(caseReadiness(tZh, true), zhDict['readiness.ready'])
   assert.equal(caseReadiness(tZh, false), zhDict['readiness.not_ready'])

@@ -40,7 +40,7 @@ export const EN_INTAKE: Record<string, string> = {
   'intake.v7.ideaTitle': 'Just a business idea',
   'intake.v7.ideaDesc': '3 quick questions to structure your idea',
   'intake.v7.demoTitle': 'Preview a sample brief',
-  'intake.v7.demoDesc': 'Open ten cafés at once? Check the payback for one store first.',
+  'intake.v7.demoDesc': 'Open ten cafés at once? Check the payback for one store first',
   'guide.unavailable': 'The example is unavailable. Try again later. Your draft was not sent.',
   'guide.backUnavailable': 'Unable to return right now. Please try again.',
   'guide.specimenDisclosure': 'Café expansion · Bundled read-only specimen, no case created',

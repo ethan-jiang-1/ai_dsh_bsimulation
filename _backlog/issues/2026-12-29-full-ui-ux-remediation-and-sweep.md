@@ -50,7 +50,7 @@ type: Task
 - 入口: BizSim Web 驾驶舱（Landing / Guide / Specimen / Cases / Chat Dock / Brief / Process / Decision Desk / Settings）、`POST/GET /bizsim/projection`、`pnpm probe:ui-sweep`
 - 看到: 零低级裁切/挤压/重影、全 6 个宿主工具渲染类型化卡片、终态无假漂移、高管语言净化与洁净简报直达、亮暗主题对比度达标、`v15-future` 与 `process` 统计准确、`probe:ui-sweep` 生成前后对比与六合一审计报告
 - 反例: 任一 `.bsim-tag` 挤压 `< 24px`、终态仍报 `pack_drift`、`blocked` 被漂移覆盖、工具卡片未覆盖 `BIZSIM_DEEP_TOOL_NAMES`、CSS 出现十六进制色、字典缺键、`v15-future` `detail=studio` 返回 400 或 `scopeOf` 漏计 `human`
-- 证据面: `tests/contracts/situation-engine.spec.ts`、`tests/contracts/cockpit-expert-toolviews.spec.ts`、`tests/contracts/cockpit-client-interactions.spec.ts`、`tests/contracts/cockpit-charts-whatif.spec.ts`、`tests/contracts/cockpit-doc-actions.spec.ts`、`tests/lib/run/schema-corpus.spec.ts`、`tests/lib/cockpit/cockpit-process.spec.ts`、`tests/lib/cockpit/specimen.spec.ts`、`pnpm test:client:whole`、`pnpm test:page`、`pnpm verify:closeout`、`pnpm probe:ui-sweep`
+- 证据面: `tests/contracts/situation-engine.spec.ts`、`tests/contracts/cockpit-expert-onboarding.spec.ts`、`tests/contracts/cockpit-client-interactions.spec.ts`、`tests/contracts/cockpit-charts-whatif.spec.ts`、`tests/contracts/dsh-whole-client-decision.vitest.ts`、`tests/lib/run/schema-corpus.spec.ts`、`tests/lib/cockpit/cockpit-process.spec.ts`、`tests/lib/cockpit/specimen.spec.ts`、`pnpm test:client:whole`、`pnpm test:page`、`pnpm verify:closeout`、`pnpm probe:ui-sweep`
 - 明确不做: 不修改 `vendor/dsh/`；不处理 `HOST-01`、`HOST-02`、`HOST-03`；不提交任何 `.png` 截图文件
 
 ## Change map
@@ -72,3 +72,7 @@ type: Task
 - AC8: 离线 Specimen 与 Decision Studio 打磨——`IterationDiffCard` 本地化指标名与席位名并在离线示例隐藏空 `0→1` 差异卡；`PanelSpectrumMatrix` 仅底部显示一次 `studio.panelSpecimenNote`；离线示例隐藏 `暂无活跃问题卡` 并显示 `预置只读示例`（`UI-09`、`UX-03`）；`SensitivityTornado` 去重 `(B-02)` 与 `CNY/month / monthly`、格式化千分位并补指标名，`WhatIfLab` 格式化千分位（`UI-10`）。
 - AC9: 去重与导航可达性——`Cases` 预览移除重复 `决策台 · <question>` 顶栏（`UX-01`）；`CockpitHub` 顶栏新增次级设置入口图标同时保留 `SettingsEntry` 隐藏契约（`UI-13`、`UX-04`）；`Decision Desk` 增大底部留白避开 `composerSeat`（`UX-04`）。
 - AC10: 端到端实测闭环——重建 `client` + `pack`、重启隔离 dev GUI 后实跑 `pnpm probe:ui-sweep -- --live` 与 `--matrix` 并人工目检复验截图无 P0/P1 回归，完成双轴审查与 `pnpm research:archive 2026-12-29-full-ui-ux-surface-scan`。
+
+## 落地关联
+
+- change: `cockpit-ui-ux-layout-states-and-toolviews` (archived 2026-12-29)

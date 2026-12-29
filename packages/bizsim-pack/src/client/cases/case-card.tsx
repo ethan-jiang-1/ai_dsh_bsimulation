@@ -20,6 +20,7 @@ export interface CaseCardProps {
   selected?: boolean | undefined
   current?: boolean | undefined
   showWorkspace?: boolean | undefined
+  showSlug?: boolean | undefined
   sessionLiveness?: 'live' | 'stale' | 'unlinked' | undefined
   disableOpen?: boolean | undefined
   locale?: LocaleGetter | undefined
@@ -75,8 +76,11 @@ export function CaseCard(props: CaseCardProps): ReactElement {
   }
 
   const recLabel = row.recommendation ? tr(t, `recommendation.${row.recommendation}`, row.recommendation) : null
+  const isSuperseded = row.status === 'superseded'
   const liveness = props.sessionLiveness ?? (row.session === 'linked' ? 'live' : 'unlinked')
-  const abnormalKey = liveness === 'stale' ? 'cases.sessionStale' : (liveness === 'unlinked' ? 'cases.unlinked' : null)
+  const abnormalKey = !isSuperseded
+    ? (liveness === 'stale' ? 'cases.sessionStale' : (liveness === 'unlinked' ? 'cases.unlinked' : null))
+    : null
   const situation = deriveCaseSituation({
     projection: {
       run: { id: row.slug, path: row.path, phase: row.phase ?? undefined, status: row.status ?? undefined },
@@ -87,6 +91,7 @@ export function CaseCard(props: CaseCardProps): ReactElement {
   return (
     <div
       className={cls}
+      data-bsim-case={text(row.slug, '') || undefined}
       role={select ? 'button' : undefined}
       tabIndex={select ? 0 : undefined}
       aria-pressed={select ? Boolean(props.selected) : undefined}
@@ -99,16 +104,20 @@ export function CaseCard(props: CaseCardProps): ReactElement {
             {caseQuestion(t, row.question)}
           </p>
           <div className="bsim-case-meta">
+            {isSuperseded ? <Tag tone="neutral">{tr(t, 'dossier.publishStatus.superseded')}</Tag> : null}
             {recLabel ? <Tag tone={toneForRecommendation(row.recommendation)}>{recLabel}</Tag> : null}
-            {row.pending === 'blocked' || situation.fault === 'blocked'
+            {!isSuperseded && (row.pending === 'blocked' || situation.fault === 'blocked')
               ? <Tag tone="warn">{tr(t, 'cases.blocked')}</Tag>
-              : row.pending === 'human_review' || (!row.pending && rowNeedsHuman(row))
+              : !isSuperseded && (row.pending === 'human_review' || (!row.pending && rowNeedsHuman(row)))
                 ? <Tag tone="warn">{tr(t, 'cases.humanReview')}</Tag>
-                : row.pending ? <Tag tone="warn">{tr(t, 'cases.pending')}</Tag> : null}
+                : !isSuperseded && row.pending ? <Tag tone="warn">{tr(t, 'cases.pending')}</Tag> : null}
             {props.current ? <Tag tone="success">{tr(t, 'cases.current')}</Tag> : null}
             {abnormalKey ? <Tag tone="warn">{tr(t, abnormalKey)}</Tag> : null}
             {props.showWorkspace
               ? <span className="bsim-case-ws-pill">{text(workspace.title, text(workspace.workspaceId, ''))}</span>
+              : null}
+            {props.showSlug && row.slug
+              ? <span className="bsim-case-slug">{text(row.slug, '')}</span>
               : null}
             <span>{phase}</span>
             <time className="bsim-time" dateTime={text(row.updatedAt, '')} title={text(row.updatedAt, '')}>

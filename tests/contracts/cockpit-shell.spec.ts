@@ -148,3 +148,52 @@ test('narrow composer toolbar wraps conversation.input.left controls cleanly wit
     'bsim-entry-split must bound max-width so narrow viewports cannot overflow composer card',
   )
 })
+
+test('layout anti-crush, mobile detail padding, hero keep-all wrap, and token-only WCAG AA contrast rules stay intact', () => {
+  const studioCss = fs.readFileSync(at('packages/bizsim-pack/src/client/contract/studio.css'), 'utf8')
+  assert.match(
+    SOURCE_SURFACE_CSS,
+    /\.bsim-header-id\s+\.bsim-tag\s*\{[^}]*flex-shrink:\s*0/s,
+    'SurfaceHeader status tag must not crush in split panes (UI-02)',
+  )
+  assert.match(
+    SOURCE_SURFACE_CSS,
+    /\.bsim-dock-title\s*\{[^}]*flex-wrap:\s*wrap/s,
+    'CaseProgressDock title row must wrap cleanly instead of clipping badges (UI-01)',
+  )
+  assert.match(
+    SOURCE_SURFACE_CSS,
+    /\.bsim-turn-meta\s*>\s*svg\s*\{[^}]*flex-shrink:\s*0/s,
+    'DeliverableTurnCard brand mark must not crush (UI-14)',
+  )
+  assert.match(
+    SOURCE_SURFACE_CSS,
+    /@media\s*\(max-width:\s*820px\)\s*\{[\s\S]*?\.bsim-cases-detail\s*\{[^}]*padding:\s*12px/,
+    'Mobile Cases detail pane must retain breathing padding (UI-15)',
+  )
+  assert.match(
+    SOURCE_SURFACE_CSS,
+    /\.bsim-hero-brand-subtitle\s*\{[^}]*word-break:\s*keep-all/s,
+    'Hero subtitle must avoid mid-word splits (UI-15)',
+  )
+  assert.doesNotMatch(
+    SOURCE_SURFACE_CSS,
+    /#[0-9a-fA-F]{3,8}\b/,
+    'surface.css must contain zero hardcoded hex colors (R-042)',
+  )
+  assert.doesNotMatch(
+    studioCss,
+    /#[0-9a-fA-F]{3,8}\b/,
+    'studio.css must contain zero hardcoded hex colors (R-042)',
+  )
+  assert.match(
+    SOURCE_SURFACE_CSS,
+    /\.bsim-tag--success\s*\{[^}]*color-mix\(/s,
+    'success tag text uses color-mix with label-primary for WCAG AA contrast (UI-16)',
+  )
+  assert.match(
+    studioCss,
+    /\.bsim-kpi-status--warn\s*\{[^}]*--dsw-alias-state-warn-label/s,
+    'warn KPI status uses warn-label token for readable contrast (UI-16)',
+  )
+})

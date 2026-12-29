@@ -127,7 +127,8 @@ export function unreadableRowHint(t: Translator | undefined | null, row?: CaseRu
 }
 
 export function rowNeedsHuman(row?: CaseRunRow | null): boolean {
-  return Boolean(row && (row.pending || (!isClosedCaseRow(row) && row.status === 'human_review_needed')))
+  if (!row || row.status === 'superseded') return false
+  return Boolean(row.pending || (!isClosedCaseRow(row) && row.status === 'human_review_needed'))
 }
 
 export interface GroupedCases {

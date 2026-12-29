@@ -46,6 +46,7 @@ function resolveStage(p: ProjectionData | null | undefined): CaseLifecycleStage 
 }
 
 function resolveFault(
+  stage: CaseLifecycleStage,
   p: ProjectionData | null | undefined,
   wsConnected: boolean | undefined,
   syncStale: boolean | undefined,
@@ -61,7 +62,7 @@ function resolveFault(
   if (syncStale === true) return 'sync_stale'
   if (p?.breaker?.active) return 'breaker_tripped'
   const compat = p?.pack_compat?.status
-  if (compat === 'compatible_drift' || compat === 'incompatible') return 'pack_drift'
+  if (compat === 'incompatible') return 'pack_drift'
   if (
     statusClassOf(p) === 'blocked'
     || p?.ask?.hitl?.type === 'blocked'
@@ -70,6 +71,8 @@ function resolveFault(
   ) {
     return 'blocked'
   }
+  const isTerminal = stage === 'closed' || stage === 'published' || statusClassOf(p) === 'superseded'
+  if (!isTerminal && compat === 'compatible_drift') return 'pack_drift'
   if (userQuestions?.timedOut) return 'pending_timeout'
   return 'none'
 }
@@ -124,7 +127,7 @@ function toneForSituation(stage: CaseLifecycleStage, fault: FaultKind, owner: Ac
 export function deriveCaseSituation(input: DeriveCaseSituationInput = {}): CaseSituation {
   const p = input.projection ?? null
   const stage = resolveStage(p)
-  const fault = resolveFault(p, input.wsConnected, input.syncStale, input.userQuestions)
+  const fault = resolveFault(stage, p, input.wsConnected, input.syncStale, input.userQuestions)
   const owner = resolveOwner(stage, p, fault)
   const incompatible = p?.pack_compat?.status === 'incompatible'
   const canAct = fault !== 'disconnected' && fault !== 'sync_stale' && fault !== 'corrupt' && !incompatible

@@ -257,7 +257,7 @@ export function CaseProgressDock(props: {
       }
       : null
     return (
-      <div className="bsim-dock bsim-dock--readonly">
+      <div className="bsim-dock bsim-dock--readonly" data-bsim-surface="progress-dock">
         <div className="bsim-dock-head">
           <span className="bsim-dock-title bsim-dock-title--nowrap">
             <BizSimMark size={14} />
@@ -316,7 +316,7 @@ export function CaseProgressDock(props: {
     ? trParams(t, 'ambient.needYou', { label: tr(t, `hitl.${p.ask.hitl.type}`, p.ask.hitl.type) })
     : spine.need === 'you' ? tr(t, 'ambient.needYouAny') : null
   return (
-    <div className="bsim-dock">
+    <div className="bsim-dock" data-bsim-surface="progress-dock">
       <div className="bsim-dock-head">
         <span className="bsim-dock-title">
           <BizSimMark size={14} />

@@ -40,7 +40,7 @@ export const ZH_INTAKE: Record<string, string> = {
   'intake.v7.ideaTitle': '只有一个商业想法',
   'intake.v7.ideaDesc': '3 个问题帮您整理成完整商业方案',
   'intake.v7.demoTitle': '先看推演成品示例',
-  'intake.v7.demoDesc': '咖啡店要不要一次开 10 家？先核对单店回本账。',
+  'intake.v7.demoDesc': '咖啡店要不要一次开 10 家？先核对单店回本账',
   'guide.unavailable': '暂时无法打开示例，请稍后重试。草稿未发送。',
   'guide.backUnavailable': '暂时无法返回原页面，请重试。',
   'guide.specimenDisclosure': '社区咖啡店扩张计划 · 预置只读示例，不创建案件',

@@ -37,6 +37,7 @@
     "probe:eval": "tsx probes/eval/run.ts",
     "probe:surface-audit": "tsx probes/analyze/surface-audit.ts",
     "probe:consistency": "tsx probes/e2e/consistency.ts",
+    "probe:ui-sweep": "tsx probes/e2e/ui-sweep.ts",
     "probe:trajectory": "tsx probes/analyze/trajectory.ts",
     "probe:closeout": "tsx probes/analyze/closeout.ts",
     "backlog:new": "tsx tools/backlog/new.ts",

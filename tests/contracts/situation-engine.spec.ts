@@ -133,6 +133,39 @@ test('deriveCaseSituation maps every stage, owner, and fault axis deterministica
     deriveCaseSituation({ projection: { ...candProj, pack_compat: { status: 'compatible_drift' } }, wsConnected: true }).fault,
     'pack_drift',
   )
+  // Terminal cases suppress compatible_drift; live blocked beats compatible_drift; incompatible always flags
+  const terminalCases: ProjectionData[] = [
+    { run: { id: 'c-closed', phase: 'closed', status: 'closed_unpublished' }, pack_compat: { status: 'compatible_drift' } },
+    { run: { id: 'c-sup', phase: 'reviewed', status: 'superseded' }, pack_compat: { status: 'compatible_drift' } },
+    {
+      run: { id: 'c-pub', phase: 'closed', status: 'accepted_working_view' },
+      publish: { published: true, verified: true, finalExists: true, receiptCount: 1, closedUnpublished: false, acceptedWorkingView: true },
+      pack_compat: { status: 'compatible_drift' },
+    },
+  ]
+  for (const termProj of terminalCases) {
+    assert.equal(
+      deriveCaseSituation({ projection: termProj, wsConnected: true }).fault,
+      'none',
+      `${termProj.run?.id} terminal case must suppress compatible_drift`,
+    )
+  }
+  const blockedDrift = deriveCaseSituation({
+    projection: {
+      run: { id: 'c-blk-drift', phase: 'basis', status: 'blocked' },
+      ask: { hitl: { type: 'blocked' } },
+      pack_compat: { status: 'compatible_drift' },
+    },
+    wsConnected: true,
+  })
+  assert.equal(blockedDrift.fault, 'blocked', 'active blocked fault must take precedence over compatible_drift')
+  assert.equal(blockedDrift.owner, 'human')
+  const incompatClosed = deriveCaseSituation({
+    projection: { run: { id: 'c-incompat', phase: 'closed', status: 'closed_unpublished' }, pack_compat: { status: 'incompatible' } },
+    wsConnected: true,
+  })
+  assert.equal(incompatClosed.fault, 'pack_drift', 'incompatible schema remains flagged even when phase is closed')
+  assert.equal(incompatClosed.canAct, false)
   assert.equal(
     deriveCaseSituation({ projection: { run: { id: 'case-blk', phase: 'basis', status: 'blocked' }, ask: { hitl: { type: 'blocked' } } }, wsConnected: true }).fault,
     'blocked',

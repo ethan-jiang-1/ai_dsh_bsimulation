@@ -20,12 +20,22 @@ import {
 } from '../contract/types.ts'
 
 export const EXPERT_TOOL_NAMES = ['analyst', 'critic', 'panelist', 'validator'] as const
-export const BIZSIM_TYPED_TOOL_NAMES = ['bizsim_calc', 'bizsim_state', 'bizsim_check'] as const
+export const BIZSIM_TYPED_TOOL_NAMES = [
+  'bizsim_calc',
+  'bizsim_state',
+  'bizsim_check',
+  'bizsim_case',
+  'bizsim_project',
+  'bizsim_transition',
+] as const
 
 const TYPED_TOOL_ICONS: Readonly<Record<string, string>> = {
   bizsim_calc: 'IconDataOutlineRegular',
   bizsim_state: 'IconDatabaseOutlineRegular',
   bizsim_check: 'IconChecklistOutlineRegular',
+  bizsim_case: 'IconFolderOpenOutlineRegular',
+  bizsim_project: 'IconLayersOutlineRegular',
+  bizsim_transition: 'IconCheckCircleOutlineRegular',
 }
 
 const ROLE_ICONS: Readonly<Record<string, string>> = {
@@ -618,12 +628,58 @@ function hintCategoriesOf(
   return { labels, files }
 }
 
+function summarizeDeepTool(
+  t: Translator,
+  toolName: string,
+  args: Record<string, unknown>,
+  data: Record<string, unknown> | null,
+): { detail: string | null; tag: { tone: TagTone; label: string } | null } {
+  const actionRaw = text(args.action, text(data?.action, ''))
+  const actionLabel = actionRaw ? tr(t, `tool.typed.action.${actionRaw}`, actionRaw) : ''
+  const payload = asPlainRecord(data?.data)
+  const ok = typeof data?.ok === 'boolean' ? data.ok : null
+  const tag: { tone: TagTone; label: string } | null = actionLabel
+    ? { tone: ok === false ? 'danger' : (ok === true ? 'success' : 'info'), label: actionLabel }
+    : (ok !== null ? { tone: ok ? 'success' : 'danger', label: tr(t, ok ? 'tool.typed.pass' : 'tool.typed.fail') } : null)
+  const parts: string[] = []
+  if (toolName === 'bizsim_case') {
+    const runId = text(payload?.run_id, text(args.slug, ''))
+    if (runId) parts.push(runId)
+    else if (actionRaw === 'list' && Array.isArray(data?.data)) {
+      parts.push(trParams(t, 'tool.typed.casesCount', { count: String(data.data.length) }))
+    } else if (actionRaw === 'scaffold' && text(args.kind, '')) {
+      parts.push(text(args.kind, ''))
+    } else if (actionRaw === 'ingest' && text(args.source, '')) {
+      parts.push(text(args.source, ''))
+    }
+  } else if (toolName === 'bizsim_transition') {
+    const phaseRaw = text(payload?.phase, text(args.to, ''))
+    if (phaseRaw) parts.push(tr(t, `phase.${phaseRaw}`, phaseRaw))
+    const decisionType = text(args.type, '')
+    const decisionOpt = text(args.option, '')
+    if (decisionType) parts.push(tr(t, `hitl.${decisionType}`, decisionType))
+    if (decisionOpt) parts.push(tr(t, `hitl.option.${decisionOpt}`, decisionOpt))
+    const reason = text(args.reason, '')
+    if (reason) parts.push(reason)
+  } else if (toolName === 'bizsim_project') {
+    const subcommand = text(args.subcommand, '')
+    if (subcommand) parts.push(subcommand)
+  }
+  return {
+    detail: parts.length > 0 ? parts.join(' · ') : null,
+    tag,
+  }
+}
+
 function summarizeTypedTool(
   t: Translator,
   toolName: string,
   args: Record<string, unknown>,
   data: Record<string, unknown> | null,
 ): { detail: string | null; detailTitle?: string | undefined; tag: { tone: TagTone; label: string } | null } {
+  if (toolName === 'bizsim_case' || toolName === 'bizsim_project' || toolName === 'bizsim_transition') {
+    return summarizeDeepTool(t, toolName, args, data)
+  }
   if (toolName === 'bizsim_state') {
     const phaseRaw = text(data?.phase, '')
     const phaseLabel = phaseRaw ? tr(t, `phase.${phaseRaw}`, phaseRaw) : ''
