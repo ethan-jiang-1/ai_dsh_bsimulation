@@ -6,12 +6,12 @@ type: Feature
 
 # Issue: 02 — 3 份探索型 BP 旗舰样例、因果投影与 WhatIfLab 内芯升级（Change 2/3）
 
-> **全局推进顺序（3 Issue ↔ 3 Change 严格 1:1，Option B 极致纯净 1:1:1 `what-if` 单核心）**：[01 宪章锁 + 统一引擎 + Agent Skill](2026-12-30-01-bp-lock-engine-and-skills.md) → **`[02 本卡 · 旗舰样例、投影与 WhatIfLab 内芯升级]`** → [03 彻底清退 4 个旧引擎 Noise 与体验台科普延伸](2026-12-30-03-retire-legacy-engines-and-guide-extension.md)
+> **全局推进顺序（3 Issue ↔ 3 Change 严格 1:1，Option B 极致纯净 1:1:1 `what-if` 单核心）**：[01 宪章锁 + 统一引擎 + Agent Skill](../_archive/issues/2026-12-30-01-bp-lock-engine-and-skills.md) → **`[02 本卡 · 旗舰样例、投影与 WhatIfLab 内芯升级]`** → [03 彻底清退 4 个旧引擎 Noise 与体验台科普延伸](2026-12-30-03-retire-legacy-engines-and-guide-extension.md)
 > 来源研究：[2026-12-30-universal-bp-what-if-architecture](../research/2026-12-30-universal-bp-what-if-architecture/README.md)（[说服力 UX 呈现](../research/2026-12-30-universal-bp-what-if-architecture/persuasion-ux-and-migration-options.md) · [零黑话交互原型](../research/2026-12-30-universal-bp-what-if-architecture/ux/index.html)）
 
 ## 问题与期望结果
 
-V10 的大框架（`FullLifecycleDossier`、`chart-kit.tsx`、`Ambient`、`Cases`、`Quickstart`、`Process`、`Brief`、`tool-views.tsx` 回执卡）已具备高度柔韧的插槽设计，无需推倒重来。在 [Issue 01](2026-12-30-01-bp-lock-engine-and-skills.md) 落地 `what-if` v2 引擎后，只需打通 **3 份旗舰探索型 BP 样例 + `model.causal` 5 处链路 + 仅升级 `WhatIfLab` 插槽内芯**，即可在不碰 `cockpit/live-ui` 与 V10 大框的前提下完成端到端闭环：
+V10 的大框架（`FullLifecycleDossier`、`chart-kit.tsx`、`Ambient`、`Cases`、`Quickstart`、`Process`、`Brief`、`tool-views.tsx` 回执卡）已具备高度柔韧的插槽设计，无需推倒重来。在 [Issue 01](../_archive/issues/2026-12-30-01-bp-lock-engine-and-skills.md) 落地 `what-if` v2 引擎后，只需打通 **3 份旗舰探索型 BP 样例 + `model.causal` 5 处链路 + 仅升级 `WhatIfLab` 插槽内芯**，即可在不碰 `cockpit/live-ui` 与 V10 大框的前提下完成端到端闭环：
 
 **期望结果（`cockpit/projection` + `cockpit/decision-ui`）**：
 1. **3 份干净旗舰探索型 BP 样例（过全量 14 道 `SPECIMEN_GATES`）**：
@@ -27,7 +27,7 @@ V10 的大框架（`FullLifecycleDossier`、`chart-kit.tsx`、`Ambient`、`Cases
 
 ## 当前情况
 
-- 依赖 [Issue 01](2026-12-30-01-bp-lock-engine-and-skills.md) 归档后启动。
+- 依赖 [Issue 01](../_archive/issues/2026-12-30-01-bp-lock-engine-and-skills.md) 归档后启动。
 - 实查 `tool-views.tsx` 回执卡已自带 `programVerified` 绿标、KPI 药丸与跳简报/场景按钮，无需改动 `cockpit/live-ui`。
 
 ## 未决问题
@@ -36,7 +36,7 @@ V10 的大框架（`FullLifecycleDossier`、`chart-kit.tsx`、`Ambient`、`Cases
 
 ## 下一步
 
-待 [Issue 01](2026-12-30-01-bp-lock-engine-and-skills.md) 归档后，将本卡转为 `待落地` 并开立 `exploratory-bp-specimens-and-whatif-lab`。
+待 [Issue 01](../_archive/issues/2026-12-30-01-bp-lock-engine-and-skills.md) 归档后，将本卡转为 `待落地` 并开立 `exploratory-bp-specimens-and-whatif-lab`。
 
 ## 方案与取舍
 
@@ -58,7 +58,7 @@ V10 的大框架（`FullLifecycleDossier`、`chart-kit.tsx`、`Ambient`、`Cases
 - changes: exploratory-bp-specimens-and-whatif-lab
 - why_this_many: 恰好覆盖 `cockpit/projection` + `cockpit/decision-ui`（2/2 capability），跑通这里即完成「新引擎 + Skill + 3 份旗舰样例 + V10 决策台因果互动沙盘」全链路闭环。
 - not_split_because: `model.causal` 投影契约、3 份样例与 `WhatIfLab` v2 内芯互相依赖且共验证。
-- landing_order: 2/3（待 [Issue 01](2026-12-30-01-bp-lock-engine-and-skills.md) 归档后执行）
+- landing_order: 2/3（待 [Issue 01](../_archive/issues/2026-12-30-01-bp-lock-engine-and-skills.md) 归档后执行）
 
 ## 验收标准
 

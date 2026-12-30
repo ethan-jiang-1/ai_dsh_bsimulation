@@ -11,7 +11,7 @@ review_note: Approved Change 1/3 (Option B pure what-if v2 core); AC1: openspec/
 # Issue: 01 — 探索型 BP 宪章锁、统一 What-If v2 因果引擎与 Agent 审图 Skill（Change 1/3）
 
 > **全局推进顺序（3 Issue ↔ 3 Change 严格 1:1，Option B 极致纯净 1:1:1 `what-if` 单核心）**：**`[01 本卡 · 宪章锁 + 统一引擎 + Agent Skill]`** → [02 旗舰样例、投影与 WhatIfLab 内芯升级](2026-12-30-02-exploratory-bp-specimens-and-whatif-lab.md) → [03 彻底清退 4 个旧引擎 Noise 与体验台科普延伸](2026-12-30-03-retire-legacy-engines-and-guide-extension.md)
-> 来源研究：[2026-12-30-universal-bp-what-if-architecture](../research/2026-12-30-universal-bp-what-if-architecture/README.md)（[核心验证与防晃动锁](../research/2026-12-30-universal-bp-what-if-architecture/core-thesis-validation-and-anti-drift-lock.md) · [引擎技术设计草案](../research/2026-12-30-universal-bp-what-if-architecture/unified-what-if-engine-design.md) · [北极星重校准](../research/2026-12-30-universal-bp-what-if-architecture/north-star-and-recalibration.md) · [原型验真报告](../research/2026-12-30-universal-bp-what-if-architecture/2026-12-30-prototype-verification.md)）
+> 来源研究：[2026-12-30-universal-bp-what-if-architecture](../../research/2026-12-30-universal-bp-what-if-architecture/README.md)（[核心验证与防晃动锁](../../research/2026-12-30-universal-bp-what-if-architecture/core-thesis-validation-and-anti-drift-lock.md) · [引擎技术设计草案](../../research/2026-12-30-universal-bp-what-if-architecture/unified-what-if-engine-design.md) · [北极星重校准](../../research/2026-12-30-universal-bp-what-if-architecture/north-star-and-recalibration.md) · [原型验真报告](../../research/2026-12-30-universal-bp-what-if-architecture/2026-12-30-prototype-verification.md)）
 
 ## 问题与期望结果
 
@@ -37,7 +37,7 @@ review_note: Approved Change 1/3 (Option B pure what-if v2 core); AC1: openspec/
 
 ## 当前情况
 
-- 来源研究已完成外部五大体系交叉验证、3 份跨行业探索型 BP 确定性原型实跑与 10/10 故障注入验证（单次求值 `0.13–0.40ms`，见 [2026-12-30-prototype-verification.md](../research/2026-12-30-universal-bp-what-if-architecture/2026-12-30-prototype-verification.md)）。
+- 来源研究已完成外部五大体系交叉验证、3 份跨行业探索型 BP 确定性原型实跑与 10/10 故障注入验证（单次求值 `0.13–0.40ms`，见 [2026-12-30-prototype-verification.md](../../research/2026-12-30-universal-bp-what-if-architecture/2026-12-30-prototype-verification.md)）。
 - 人类已拍板 Option B（仅留 `what-if` v2 单一核心引擎，Change 3 连根删净 `multi-period-cashflow` 等 4 个旧引擎）并签批启动 Change 1/3（`approver: human: user`, `2026-12-30`）。
 
 ## 未决问题

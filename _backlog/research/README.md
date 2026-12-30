@@ -91,7 +91,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-30-universal-bp-what-if-architecture/](2026-12-30-universal-bp-what-if-architecture/README.md) | 如何将 BizSim 回调至辅助探索型 Business Plan、以透明因果赢得说服力的通用推演助手，用单一极强的统一 What-If 因果引擎（整合单期/多期递推、敏感性、反向求解与不确定性区间）替代多套垂类日常算账器，并清晰界定蓝图模板、UX 呈现与既有资产转轨？ | [01](../issues/2026-12-30-01-bp-lock-engine-and-skills.md) → [02](../issues/2026-12-30-02-exploratory-bp-specimens-and-whatif-lab.md) → [03](../issues/2026-12-30-03-retire-legacy-engines-and-guide-extension.md) | `north-star-and-recalibration.md` · `unified-what-if-engine-design.md` · `persuasion-ux-and-migration-options.md` · `core-thesis-validation-and-anti-drift-lock.md` · `2026-12-30-prototype-verification.md` · `ux/` |
+| [2026-12-30-universal-bp-what-if-architecture/](2026-12-30-universal-bp-what-if-architecture/README.md) | 如何将 BizSim 回调至辅助探索型 Business Plan、以透明因果赢得说服力的通用推演助手，用单一极强的统一 What-If 因果引擎（整合单期/多期递推、敏感性、反向求解与不确定性区间）替代多套垂类日常算账器，并清晰界定蓝图模板、UX 呈现与既有资产转轨？ | [01](../_archive/issues/2026-12-30-01-bp-lock-engine-and-skills.md) → [02](../issues/2026-12-30-02-exploratory-bp-specimens-and-whatif-lab.md) → [03](../issues/2026-12-30-03-retire-legacy-engines-and-guide-extension.md) | `north-star-and-recalibration.md` · `unified-what-if-engine-design.md` · `persuasion-ux-and-migration-options.md` · `core-thesis-validation-and-anti-drift-lock.md` · `2026-12-30-prototype-verification.md` · `ux/` |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 

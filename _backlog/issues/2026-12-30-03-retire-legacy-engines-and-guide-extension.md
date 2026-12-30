@@ -6,7 +6,7 @@ type: Feature
 
 # Issue: 03 — 彻底清退 4 个旧引擎噪声、设置页瘦身与体验台科普延伸（Change 3/3）
 
-> **全局推进顺序（3 Issue ↔ 3 Change 严格 1:1，Option B 极致纯净 1:1:1 `what-if` 单核心）**：[01 宪章锁 + 统一引擎 + Agent Skill](2026-12-30-01-bp-lock-engine-and-skills.md) → [02 旗舰样例、投影与 WhatIfLab 内芯升级](2026-12-30-02-exploratory-bp-specimens-and-whatif-lab.md) → **`[03 本卡 · 彻底除噪与体验台科普延伸]`**
+> **全局推进顺序（3 Issue ↔ 3 Change 严格 1:1，Option B 极致纯净 1:1:1 `what-if` 单核心）**：[01 宪章锁 + 统一引擎 + Agent Skill](../_archive/issues/2026-12-30-01-bp-lock-engine-and-skills.md) → [02 旗舰样例、投影与 WhatIfLab 内芯升级](2026-12-30-02-exploratory-bp-specimens-and-whatif-lab.md) → **`[03 本卡 · 彻底除噪与体验台科普延伸]`**
 > 来源研究：[2026-12-30-universal-bp-what-if-architecture](../research/2026-12-30-universal-bp-what-if-architecture/README.md)（[说服力 UX 呈现](../research/2026-12-30-universal-bp-what-if-architecture/persuasion-ux-and-migration-options.md) · [零黑话交互原型](../research/2026-12-30-universal-bp-what-if-architecture/ux/index.html)）
 
 ## 问题与期望结果

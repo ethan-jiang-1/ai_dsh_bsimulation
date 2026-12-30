@@ -48,7 +48,7 @@ intent: 记录统一受治理 What-If 因果引擎最小原型在 3 份跨行业
 1. **复合无量纲速率单位**：真实 SaaS 流失率写为 `ratio/month`，量纲解析器须将 `ratio` / `scalar` 视为无量纲因子参与乘除（例如 `customer * (ratio/month) = customer/month`）。
 2. **`schedule` 排期输入与 `if_period_gte` 不可或缺**：跨期分批 CapEx、分批开店、前 N 月纯研发零收入、产线调试延迟全靠 `schedule` + `if_period_gte` 自然表达，无需写死任何行业代码。
 3. **`prev()` / `lag()` 无环拆解必须显式纳入契约**：允许跨期读取 `stock` 上期值与任意节点滞后值，并把它们排除出当期拓扑排序边，但**保留**在 `basis_refs` / `conditional_refs` 血缘闭包里，确保暂估标记永不丢失。
-4. **未实测项诚实声明**：本报告为**确定性原型与故障注入证据**，**未运行带模型凭证的真实大模型轨迹实测**（LLM 编写因果图的一次成功率与零读源码率归入 [Issue 01](../../issues/2026-12-30-01-bp-lock-engine-and-skills.md) / [Issue 03](../../issues/2026-12-30-03-retire-legacy-engines-and-guide-extension.md) 的 `probe:trajectory` 验收门）。
+4. **未实测项诚实声明**：本报告为**确定性原型与故障注入证据**，**未运行带模型凭证的真实大模型轨迹实测**（LLM 编写因果图的一次成功率与零读源码率归入 [Issue 01](../../_archive/issues/2026-12-30-01-bp-lock-engine-and-skills.md) / [Issue 03](../../issues/2026-12-30-03-retire-legacy-engines-and-guide-extension.md) 的 `probe:trajectory` 验收门）。
 
 ## 4. 零黑话交互体验原型
 
