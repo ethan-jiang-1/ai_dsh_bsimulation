@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { listSimulationMethodManifests } from '../../shared/methods/manifests.generated.ts'
 import { DEFAULT_SIMULATION_METHOD } from '../../shared/methods/types.ts'
+import { isCausalWhatIfStudioPayload } from '../../shared/methods/what-if-causal.ts'
 import { begin, bump, createGeneration, isCurrent, type CounterRef } from './async-guard.ts'
 import { reportClientWarn } from './diagnostics.ts'
 import { onStoreReset } from './store.ts'
@@ -56,6 +57,7 @@ function isValidSpecimenStudio(data: unknown): data is StudioData {
     ? studio.method.trim()
     : DEFAULT_SIMULATION_METHOD
   if (method === DEFAULT_SIMULATION_METHOD) {
+    if (isCausalWhatIfStudioPayload(studio.model?.causal)) return true
     return extractWhatIfDrivers(studio).length > 0
   }
   return true

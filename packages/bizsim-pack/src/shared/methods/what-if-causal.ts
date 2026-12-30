@@ -275,7 +275,8 @@ export interface CausalComputedBlock {
   readonly omission_audit?: CausalOmissionAuditResult | undefined
 }
 
-export interface CausalWhatIfDocument {
+/** Common structural header fields shared by `CausalWhatIfDocument` and `StudioCausalData`. */
+interface CausalDocumentHeader {
   readonly schema: typeof CAUSAL_WHAT_IF_SCHEMA
   readonly blueprint?: string | undefined
   readonly title_zh: string
@@ -286,6 +287,26 @@ export interface CausalWhatIfDocument {
   readonly horizon: number
   readonly nodes: readonly CausalNode[]
   readonly scenarios: readonly CausalScenario[]
+}
+
+/** Projected read-only `studio.model.causal` payload (`bizsim-causal-what-if/2`). */
+export interface StudioCausalData extends CausalDocumentHeader {
+  readonly tornado_config?: CausalTornadoConfig | undefined
+  readonly goal_seeks_config?: readonly CausalGoalSeekSpec[] | undefined
+  readonly monte_carlo_config?: CausalMonteCarloSpec | undefined
+  readonly summaries: Readonly<Record<string, number | null>>
+  readonly series: Readonly<Record<string, readonly number[]>>
+  readonly payback_meta?: Readonly<Record<string, CausalPaybackInfo>> | undefined
+  readonly node_basis_refs?: Readonly<Record<string, readonly string[]>> | undefined
+  readonly node_conditional_refs?: Readonly<Record<string, readonly string[]>> | undefined
+  readonly conditional_refs?: readonly string[] | undefined
+  readonly tornado?: readonly CausalTornadoRow[] | undefined
+  readonly goal_seeks?: readonly CausalGoalSeekResult[] | undefined
+  readonly monte_carlo?: CausalMonteCarloResult | undefined
+  readonly omission_audit?: CausalOmissionAuditResult | undefined
+}
+
+export interface CausalWhatIfDocument extends CausalDocumentHeader {
   readonly tornado?: CausalTornadoConfig | undefined
   readonly goal_seeks?: readonly CausalGoalSeekSpec[] | undefined
   readonly monte_carlo?: CausalMonteCarloSpec | undefined
@@ -405,13 +426,30 @@ export function isCausalWhatIfDocument(value: unknown): value is CausalWhatIfDoc
     && Array.isArray(value.scenarios)
 }
 
+const VALID_PERIOD_UNITS = new Set<string>(['week', 'month', 'quarter', 'year'])
+
 /** Validate a projected Studio causal payload shape fail-closed (shared by wire & client stores). */
-export function isCausalWhatIfStudioPayload(value: unknown): boolean {
+export function isCausalWhatIfStudioPayload(value: unknown): value is StudioCausalData {
   return isObj(value)
     && value.schema === CAUSAL_WHAT_IF_SCHEMA
+    && typeof value.title_zh === 'string'
+    && value.title_zh.trim() !== ''
+    && typeof value.period_unit === 'string'
+    && VALID_PERIOD_UNITS.has(value.period_unit)
+    && typeof value.horizon === 'number'
+    && Number.isInteger(value.horizon)
+    && value.horizon >= 1
+    && value.horizon <= CAUSAL_MAX_HORIZON
     && Array.isArray(value.nodes)
     && value.nodes.length > 0
+    && Array.isArray(value.scenarios)
+    && value.scenarios.length > 0
     && isObj(value.summaries)
+    && isObj(value.series)
+    && (value.payback_meta === undefined || isObj(value.payback_meta))
+    && (value.node_basis_refs === undefined || isObj(value.node_basis_refs))
+    && (value.node_conditional_refs === undefined || isObj(value.node_conditional_refs))
+    && (value.conditional_refs === undefined || Array.isArray(value.conditional_refs))
 }
 
 function cleanCounts(counts: Record<string, number>): Record<string, number> {
@@ -1319,35 +1357,67 @@ export function runCausalMonteCarlo(compiled: CausalCompiledModel, spec: CausalM
   return trajCols ? { ...baseOut, ...buildTrajectoryBands(trajCols) } : baseOut
 }
 
-function readableCausalExpr(node: CausalNode, map: ReadonlyMap<string, CausalNode>): string {
-  const lbl = (id: string | undefined): string => (id ? (map.get(id)?.label_zh ?? id) : '?')
-  if (node.kind === 'input') return node.schedule ? '分期排期输入' : `输入(${node.basis_ref})`
+/** Format a causal node formula as human-readable Chinese (`'zh'`, default) or plain English (`'en'`). */
+export function readableCausalExpr(
+  node: CausalNode,
+  map: ReadonlyMap<string, CausalNode>,
+  locale: 'zh' | 'en' = 'zh',
+): string {
+  const isEn = locale === 'en'
+  const lbl = (id: string | undefined): string => {
+    if (!id) return '?'
+    const found = map.get(id)
+    if (!found) return id
+    return isEn ? (found.label_en || found.label_zh) : found.label_zh
+  }
+  if (node.kind === 'input') {
+    if (node.schedule) return isEn ? 'Period schedule input' : '分期排期输入'
+    return isEn ? `Input (${node.basis_ref})` : `输入(${node.basis_ref})`
+  }
   if (node.kind === 'stock') {
     const init = node.init_input ? lbl(node.init_input) : String(node.init_value ?? 0)
-    return `上期值(初始=${init}) + ${lbl(node.delta)}`
+    return isEn ? `Prev (init=${init}) + ${lbl(node.delta)}` : `上期值(初始=${init}) + ${lbl(node.delta)}`
   }
   if (node.kind === 'summary') return `${node.agg}(${lbl(node.target)})`
   const a = node.args ?? []
+  const minus = isEn ? '-' : '−'
+  const binaryOps: Partial<Record<CausalFormulaOp, string>> = {
+    add: `${lbl(a[0])} + ${lbl(a[1])}`,
+    sub: `${lbl(a[0])} ${minus} ${lbl(a[1])}`,
+    mul: `${lbl(a[0])} × ${lbl(a[1])}`,
+    div: `${lbl(a[0])} ÷ ${lbl(a[1])}`,
+    min: `min(${lbl(a[0])}, ${lbl(a[1])})`,
+    max: `max(${lbl(a[0])}, ${lbl(a[1])})`,
+    clamp: `clamp(${lbl(a[0])}, ${lbl(a[1])}, ${lbl(a[2])})`,
+  }
+  const simple = binaryOps[node.op]
+  if (simple) return simple
   switch (node.op) {
-    case 'add': return `${lbl(a[0])} + ${lbl(a[1])}`
-    case 'sub': return `${lbl(a[0])} − ${lbl(a[1])}`
-    case 'mul': return `${lbl(a[0])} × ${lbl(a[1])}`
-    case 'div': return `${lbl(a[0])} ÷ ${lbl(a[1])}`
-    case 'min': return `min(${lbl(a[0])}, ${lbl(a[1])})`
-    case 'max': return `max(${lbl(a[0])}, ${lbl(a[1])})`
-    case 'clamp': return `clamp(${lbl(a[0])}, ${lbl(a[1])}, ${lbl(a[2])})`
-    case 'ceil': return `向上取整(${lbl(a[0])})`
-    case 'floor': return `向下取整(${lbl(a[0])})`
-    case 'if_gt': return `若 ${lbl(a[0])} > ${lbl(a[1])} 则 ${lbl(a[2])} 否则 ${lbl(a[3])}`
-    case 'if_period_gte': return `第 ${String(node.period_threshold)} 期起取 ${lbl(a[0])}，此前取 ${lbl(a[1])}`
+    case 'ceil': return isEn ? `ceil(${lbl(a[0])})` : `向上取整(${lbl(a[0])})`
+    case 'floor': return isEn ? `floor(${lbl(a[0])})` : `向下取整(${lbl(a[0])})`
+    case 'if_gt':
+      return isEn
+        ? `if ${lbl(a[0])} > ${lbl(a[1])} then ${lbl(a[2])} else ${lbl(a[3])}`
+        : `若 ${lbl(a[0])} > ${lbl(a[1])} 则 ${lbl(a[2])} 否则 ${lbl(a[3])}`
+    case 'if_period_gte':
+      return isEn
+        ? `starting period ${String(node.period_threshold)}: ${lbl(a[0])}, before: ${lbl(a[1])}`
+        : `第 ${String(node.period_threshold)} 期起取 ${lbl(a[0])}，此前取 ${lbl(a[1])}`
     case 'step_tier': {
+      const above = isEn ? 'above' : '以上'
+      const le = isEn ? '<=' : '≤'
+      const sep = isEn ? ': ' : ':'
       const tiers = (node.tiers ?? [])
-        .map(t => `${t.up_to === null ? '以上' : `≤${String(t.up_to)}`}:${lbl(t.value)}`)
+        .map(t => `${t.up_to === null ? above : `${le}${String(t.up_to)}`}${sep}${lbl(t.value)}`)
         .join(' / ')
-      return `按 ${lbl(node.selector)} 分档(${tiers})`
+      return isEn ? `tiered by ${lbl(node.selector)} (${tiers})` : `按 ${lbl(node.selector)} 分档(${tiers})`
     }
-    case 'prev': return `上期 ${lbl(node.target)}`
-    case 'lag': return `${String(node.lag_periods)} 期前的 ${lbl(node.target)}`
+    case 'prev': return isEn ? `prev period's ${lbl(node.target)}` : `上期 ${lbl(node.target)}`
+    case 'lag':
+      return isEn
+        ? `${lbl(node.target)} delayed by ${String(node.lag_periods)} periods`
+        : `${String(node.lag_periods)} 期前的 ${lbl(node.target)}`
+    default: return ''
   }
 }
 

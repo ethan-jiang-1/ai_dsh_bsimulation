@@ -13,6 +13,7 @@ import { readBrief } from '../../../packages/bizsim-pack/src/lib/brief.ts'
 import { runWhatIfCalc } from '../../../packages/bizsim-pack/src/lib/methods/what-if.ts'
 import { packRoot } from '../../../packages/bizsim-pack/src/lib/paths.ts'
 import { readState, RUN_SCHEMA_VERSION } from '../../../packages/bizsim-pack/src/lib/state.ts'
+import { isCausalWhatIfStudioPayload } from '../../../packages/bizsim-pack/src/shared/methods/what-if-causal.ts'
 import { isRecord } from '../../../packages/bizsim-pack/src/lib/value.ts'
 import { ROOT, tempDir } from '../../helpers/paths.ts'
 
@@ -351,7 +352,7 @@ test('specimen routes fail closed on traversal, bad slug, combined params, symli
   assertNoPathOrErrno(badDriversStudio, 'badDriversStudio')
 })
 
-test('GET /bizsim/methods and GET /bizsim/specimens serve all 5 engines and 5 validated 14-gate SMB specimens read-only', async () => {
+test('GET /bizsim/methods and GET /bizsim/specimens serve all 5 engines and 8 validated 14-gate specimens read-only', async () => {
   const { call } = mountRoutes()
   const methodsPost = await call('/bizsim/methods', '/bizsim/methods', { method: 'POST' })
   assert.equal(methodsPost.status, 405)
@@ -375,13 +376,15 @@ test('GET /bizsim/methods and GET /bizsim/specimens serve all 5 engines and 5 va
     question: string | null
     readonly: boolean
   }>
+  const causalIds = ['bp-ai-saas-launch', 'bp-chain-expansion', 'bp-hardtech-mfg']
   const expectedIds = [
+    ...causalIds,
     'cafe-payback',
     'chain-expansion-cashflow',
     'douyin-apparel-funnel',
     'meituan-promo-mix',
     'seasonal-goods-inventory',
-  ]
+  ].sort()
   assert.deepEqual(specimens.map(s => s.id).sort(), expectedIds)
   assert.ok(specimens.every(s => s.readonly))
 
@@ -401,6 +404,33 @@ test('GET /bizsim/methods and GET /bizsim/specimens serve all 5 engines and 5 va
     const studio = await call('/bizsim/projection', `/bizsim/projection?specimen=${id}&detail=studio`)
     assert.equal(studio.status, 200, `${id} studio failed: ${studio.body}`)
     assert.deepEqual(studio.json?.errors, [])
+    if (causalIds.includes(id)) {
+      const model = studio.json?.model as Record<string, unknown> | undefined
+      assert.equal(isCausalWhatIfStudioPayload(model?.causal), true, `${id} must expose valid model.causal`)
+      const proc = await call('/bizsim/projection', `/bizsim/projection?specimen=${id}&detail=process`)
+      assert.equal(proc.status, 200, `${id} process failed: ${proc.body}`)
+      const loadedBrief = readBrief(dir)
+      assert.ok(loadedBrief.brief, `${id} brief must parse`)
+      const xc = crossCheckBrief(dir, loadedBrief.brief, readState(dir))
+      assert.equal(xc.ok, true, `${id} crossCheckBrief failed: ${xc.errors.join('; ')}`)
+      const files: string[] = []
+      const walkDir = (cur: string): void => {
+        for (const entry of fs.readdirSync(cur, { withFileTypes: true })) {
+          const full = path.join(cur, entry.name)
+          if (entry.isDirectory()) walkDir(full)
+          else files.push(full)
+        }
+      }
+      walkDir(dir)
+      assert.ok(files.length <= 36, `${id} must stay compact (<=36 files, got ${files.length})`)
+      assert.equal(fs.statSync(dir).mode & 0o777, 0o755, `${id} dir mode must be 0755`)
+      const stubLines = fs.readFileSync(path.join(dir, 'bin/bsim'), 'utf8').trim().split('\n')
+      assert.ok(stubLines.length <= 3, `${id} bin/bsim must be a minimal read-only stub`)
+      for (const f of files) {
+        const text = fs.readFileSync(f, 'utf8')
+        assert.equal(text.includes('packages/bizsim-pack'), false, `${id} leaks repo path in ${path.relative(dir, f)}`)
+      }
+    }
   }
 
   // GET /bizsim/specimens omits symlinked and tampered specimen directories fail-closed

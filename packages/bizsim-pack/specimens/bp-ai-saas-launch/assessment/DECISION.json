@@ -1,0 +1,175 @@
+{
+  "schema": "decision-brief/1",
+  "call": {
+    "recommendation": "conditional_go",
+    "confidence": "medium",
+    "confidence_reason": "PLG 自助路线单点即跌至 -111.7 万元且 24 个月内单月未转正（不断流把握仅 24.0%）；大客户路线可将现金谷底稳在 +224.3 万元，建议先签种子大客户验证后再定编制扩张。",
+    "owner": "创始人",
+    "clock": "启动第 7 个月市场投放与扩招前",
+    "reversibility": "two_way",
+    "review_date": "内测上线后 90 天",
+    "trigger": "签约至少 5 家年付种子大客户（月均折算客单 >= 8,000 元，月流失 <= 3%）"
+  },
+  "criteria": {
+    "opposite_branch": "若内测自然转化带动月新增稳定 >= 22 家付费客户且客单 >= 4,000 元，可保留 PLG 主干。",
+    "used": [
+      "FC-1",
+      "DP-1"
+    ],
+    "risk_posture": "balanced"
+  },
+  "crux": [
+    {
+      "id": "CRUX-1",
+      "claim": "PLG 路线最低现金 -111.7 万元，不断流把握 23.9%",
+      "why": "客户跨过 40/120 阶梯后团队固定成本跃升，吞噬新增毛利。",
+      "falsifier": "上线后月新增付费客户稳定突破 21.1 家/月。",
+      "status": "verified",
+      "refs": [
+        "B-01",
+        "B-03",
+        "B-07",
+        "B-08"
+      ],
+      "formula_ref": "calc.causal_mc.v2",
+      "owner": "财务负责人",
+      "route": "追踪上线首季付费转化与招聘节奏"
+    },
+    {
+      "id": "CRUX-2",
+      "claim": "大客户路线最低现金 224.3 万元，PLG 保底需月增 21.1 家",
+      "why": "高客单低流失显著降低获客规模需求与阶梯扩容冲击。",
+      "falsifier": "大客户采购周期超过 9 个月无法年内回款。",
+      "status": "verified",
+      "refs": [
+        "B-04",
+        "B-05",
+        "B-06"
+      ],
+      "formula_ref": "calc.causal_goalseek.v2",
+      "owner": "创始人",
+      "route": "通过种子大客户签约实测"
+    }
+  ],
+  "against": {
+    "dissent": [
+      {
+        "lens": "cfo",
+        "claim": "反对在未验证自然转化率前按 PLG 预期提前扩招至增长期团队费档位。",
+        "what_would_resolve": "改以大客户种子签约验证作为扩招门槛，冻结非关键岗位。",
+        "resolved_by": "CFO"
+      }
+    ],
+    "red_team": [
+      {
+        "failure_mode": "早期 AI 工具尝鲜流失偏高叠加 40/120 客台阶跃升团队费，MRR 上涨却持续亏现金。",
+        "kill_criterion": "上线 90 天内月流失率 > 7% 或付费转化率不支持月增 >= 15 家时立即转向高客单定制试点。"
+      }
+    ]
+  },
+  "gaps": [
+    {
+      "gap": "缺少真实付费转化率试点数据（B-11）",
+      "basis_ref": "B-11",
+      "impact": "直接决定上线后月新增能否触达 21.1 家保底线。",
+      "why": "尚在研发期无真实漏斗记录，标缺失不静默假设。",
+      "route": "开放内测付费候补并记录真实转化率",
+      "route_kind": "evidence",
+      "owner": "产品负责人",
+      "due": "上线前 30 天",
+      "critical": true
+    },
+    {
+      "gap": "缺少大客户年度签约周期实测（B-12）",
+      "basis_ref": "B-12",
+      "impact": "若采购审批过长将拉长研发后零现金流窗口。",
+      "why": "未完成目标客户访谈前不能套用行业经验值。",
+      "route": "访谈 10 家目标客户核实立项与付款流程",
+      "route_kind": "evidence",
+      "owner": "创始人",
+      "due": "第 5 个月前",
+      "critical": true
+    }
+  ],
+  "change": [
+    {
+      "variable": "PLG 方案最低现金水位",
+      "metric_id": "min_cash",
+      "formula_ref": "calc.causal_eval.v2",
+      "current": "6000000",
+      "threshold": ">= 0 CNY",
+      "effect": "-1116712.0924",
+      "effect_kind": "level",
+      "unit": "CNY",
+      "period": "24 month",
+      "source": "B-01"
+    },
+    {
+      "variable": "PLG 方案不断流把握",
+      "metric_id": "success_rate",
+      "formula_ref": "calc.causal_mc.v2",
+      "current": "2000 trials",
+      "threshold": ">= 0.6",
+      "effect": "0.2395",
+      "effect_kind": "ratio",
+      "unit": "ratio",
+      "period": "24 month",
+      "source": "B-05"
+    },
+    {
+      "variable": "PLG 不断流月新增保底",
+      "metric_id": "new_cust_per_mo",
+      "formula_ref": "calc.causal_goalseek.v2",
+      "current": "16",
+      "threshold": ">= 21.1",
+      "effect": "21.1171",
+      "effect_kind": "level",
+      "unit": "customer/month",
+      "period": "monthly",
+      "source": "B-03"
+    }
+  ],
+  "instrument": {
+    "inputs": "探索型计划书示意数据 1 份（B-01..B-12，含 2 项显式缺失）",
+    "analysis": "统一因果 what-if v2 确定性验算（含多期递推、敏感排行、保底反算与固定种子波动区间）+ 3 席独立专家评审（分歧保留）",
+    "not_done": "未计入年付预收款现金优势、融资金额稀释及私有化驻场实施人力差异。",
+    "panel": {
+      "nature": "illustrative",
+      "confidence": 3,
+      "scale": "1-5"
+    },
+    "validation": {
+      "assessment": "pass",
+      "candidate": "not_run",
+      "conditions": []
+    }
+  },
+  "ask": {
+    "question": "是否暂缓 PLG 扩招节奏，先用研发后期 90 天验证 5 家高客单种子客户再敲定主路线？",
+    "options": [
+      {
+        "label": "先验证高客单种子路线",
+        "protocol_option": "revise",
+        "consequence": "守住 600 万现金安全垫（基准最低 +224.3 万元），避开阶梯人力陷阱。"
+      },
+      {
+        "label": "按原 PLG 路线满编推进",
+        "protocol_option": "adopt",
+        "consequence": "承担 24.0% 不断流把握与 24 个月未转正风险。"
+      }
+    ],
+    "recommended": "先验证高客单种子路线"
+  },
+  "provenance": {
+    "as_of": "2026-12-30T00:00:00.000Z",
+    "decisions_recorded": [
+      "DEC-001",
+      "DEC-002",
+      "DEC-003",
+      "DEC-004"
+    ],
+    "source_iteration": 1,
+    "source_basis_digest": "356f4f1f737a38590246e9e0f6a92c3796cf4d1317a3393d480c2a6e02c512b1",
+    "brief_digest": "771abf3a9908cae9e6c2f4faaf14073db2cd1b3e00dc53706fd4bf026e918149"
+  }
+}

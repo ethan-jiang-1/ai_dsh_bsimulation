@@ -1,0 +1,23 @@
+{
+  "lens": "ops",
+  "verdict": "conditional",
+  "confidence": 3,
+  "top_strengths": [
+    "阶梯成本明确提示 40/120 客组织扩容风险"
+  ],
+  "top_risks": [
+    "大客户交付与私有化部署可能推高隐藏人力开销"
+  ],
+  "must_answer": [
+    "单客户月算力成本随并发上升是否仍守住 1,100 元？"
+  ],
+  "kill_criteria": [
+    "大客户实施交付工时超过 2 周/家"
+  ],
+  "basis_refs": [
+    "B-06",
+    "B-08",
+    "B-09"
+  ],
+  "dissent_note": "同意切大客户方向，但需先锁定标准化交付边界。"
+}

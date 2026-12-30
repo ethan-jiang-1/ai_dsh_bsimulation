@@ -1,0 +1,23 @@
+{
+  "lens": "ops",
+  "verdict": "conditional",
+  "confidence": 4,
+  "top_strengths": [
+    "先外包试产把存活率拉升至 99%+ 并避免 3 个月停机调试"
+  ],
+  "top_risks": [
+    "代工厂排产优先级与保密工艺可能存在风险"
+  ],
+  "must_answer": [
+    "代工厂产能锁定报价是否高于 225 元/件？"
+  ],
+  "kill_criteria": [
+    "外包交期波动超过 15 天影响大客户验收"
+  ],
+  "basis_refs": [
+    "B-05",
+    "B-08",
+    "B-12"
+  ],
+  "dissent_note": "赞成先外包试产，但需同步签订双厂备选协议。"
+}

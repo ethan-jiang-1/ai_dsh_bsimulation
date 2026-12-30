@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "sources": [
+    {
+      "source_id": "SRC-1",
+      "kind": "bp",
+      "locator": "input/BP.md",
+      "owner": "lead",
+      "sha256": "ccb8bd4651f106b9a2eb9aefa559d835385b2d9b4c07c29725664bf031eb88b7",
+      "readiness": "evidence_ready",
+      "sensitivity": "internal",
+      "note": "示意探索型计划书（新消费连锁跨城扩张（3 店 → 10 店））"
+    }
+  ]
+}

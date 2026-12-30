@@ -634,9 +634,11 @@ function DossierConclusionSection(props: DossierRenderProps & { vm: CaseViewMode
   const runPath = vm.runPath
   const basisMap = indexById(studio?.basis?.items)
   const sourceMap = indexById(studio?.sources)
-  const studioLab = resolveStudioLab(studio?.method ?? p.simulation?.method)
-  const hasLab = Boolean(studioLab?.hasData(studio))
+  const resolvedMethod = studio?.method ?? p.simulation?.method ?? DEFAULT_SIMULATION_METHOD
+  const studioLab = resolveStudioLab(resolvedMethod)
+  const hasDirectLab = Boolean(studioLab?.hasData(studio))
   const LabComponent = studioLab?.component ?? null
+  const canRenderLab = hasDirectLab || (studioLab === null && typeof props.renderFactorySlot === 'function' && Boolean(studio?.model))
   const recommendation = vm.recommendation ? tr(t, `recommendation.${vm.recommendation}`, vm.recommendation) : null
   const confidence = vm.confidence ? tr(t, `confidence.${vm.confidence}`, vm.confidence) : null
   const heroTone = call.recommendation ? ` bsim-studio-hero--${call.recommendation.replace(/[^a-z_]/gi, '')}` : ''
@@ -706,55 +708,48 @@ function DossierConclusionSection(props: DossierRenderProps & { vm: CaseViewMode
         )
         : <div className="bsim-state">{tr(t, 'dossier.recommendationLocked')}</div>}
 
-      {(isArrayOf(b.change) && b.change.length > 0) || (hasLab && LabComponent)
+      {isArrayOf(b.change) && b.change.length > 0
         ? (
-          <div className={hasLab && isArrayOf(b.change) && b.change.length > 0 ? 'bsim-studio-grid-2' : undefined}>
-            {isArrayOf(b.change) && b.change.length > 0
-              ? (
-                <section className="bsim-card">
-                  <div className="bsim-card-head">
-                    <div className="bsim-card-title">{tr(t, 'view.change')}</div>
-                  </div>
-                  <SensitivityTornado
-                    t={t}
-                    change={b.change}
-                    basisMap={basisMap}
-                    sourceMap={sourceMap}
-                    sessionId={props.sessionId}
-                    runPath={runPath}
-                    openDocument={props.openDocument}
-                  />
-                </section>
-              )
-              : null}
-            {hasLab && LabComponent
-              ? (() => {
-                const resolvedMethod = studio?.method ?? p.simulation?.method ?? DEFAULT_SIMULATION_METHOD
-                const labProps: StudioLabProps = {
-                  t,
-                  studio: studio ?? {},
-                  basisMap,
-                  sourceMap,
-                  sessionId: props.sessionId,
-                  runPath,
-                  openDocument: props.openDocument,
-                  openResource: props.openResource,
-                  inputActions: props.readonly || !vm.situation.canAct ? null : props.inputActions,
-                  openView: props.stayInDesk ? undefined : props.openView,
-                  draftAck: props.draftAck,
-                }
-                const directLab = <LabComponent key={runPath || resolvedMethod} {...labProps} />
-                return typeof props.renderFactorySlot === 'function'
-                  ? props.renderFactorySlot(STUDIO_LAB_HOST_FACTORY, {
-                    method: resolvedMethod,
-                    labProps,
-                    fallback: directLab,
-                  })
-                  : directLab
-              })()
-              : null}
-          </div>
+          <section className="bsim-card">
+            <div className="bsim-card-head">
+              <div className="bsim-card-title">{tr(t, 'view.change')}</div>
+            </div>
+            <SensitivityTornado
+              t={t}
+              change={b.change}
+              basisMap={basisMap}
+              sourceMap={sourceMap}
+              sessionId={props.sessionId}
+              runPath={runPath}
+              openDocument={props.openDocument}
+            />
+          </section>
         )
+        : null}
+      {canRenderLab
+        ? (() => {
+          const labProps: StudioLabProps = {
+            t,
+            studio: studio ?? {},
+            basisMap,
+            sourceMap,
+            sessionId: props.sessionId,
+            runPath,
+            openDocument: props.openDocument,
+            openResource: props.openResource,
+            inputActions: props.readonly || !vm.situation.canAct ? null : props.inputActions,
+            openView: props.stayInDesk ? undefined : props.openView,
+            draftAck: props.draftAck,
+          }
+          const directLab = hasDirectLab && LabComponent ? <LabComponent key={runPath || resolvedMethod} {...labProps} /> : null
+          return typeof props.renderFactorySlot === 'function'
+            ? props.renderFactorySlot(STUDIO_LAB_HOST_FACTORY, {
+              method: resolvedMethod,
+              labProps,
+              fallback: directLab,
+            })
+            : directLab
+        })()
         : null}
     </div>
   )

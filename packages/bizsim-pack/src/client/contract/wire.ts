@@ -17,6 +17,7 @@ import type {
   WorkspaceCasesRow,
 } from '../../shared/contracts.ts'
 import type { SimulationMethodManifest } from '../../shared/methods/types.ts'
+import { isCausalWhatIfStudioPayload } from '../../shared/methods/what-if-causal.ts'
 import type { IngestFileRecord, IngestSummary } from '../../shared/ingest-contract.ts'
 
 export class WireShapeError extends Error {
@@ -97,6 +98,12 @@ export function isStudioDataShape(
     if (key in record && !Array.isArray(record[key])) return false
   }
   if ('model' in record && !isNullableRecord(record.model)) return false
+  if (
+    isWireRecord(record.model)
+    && 'causal' in record.model
+    && record.model.causal !== undefined
+    && !isCausalWhatIfStudioPayload(record.model.causal)
+  ) return false
   if ('posture' in record && !isNullableRecord(record.posture)) return false
   if ('iterationDiff' in record && !isNullableRecord(record.iterationDiff)) return false
   if ('errors' in record && !isStringArray(record.errors)) return false

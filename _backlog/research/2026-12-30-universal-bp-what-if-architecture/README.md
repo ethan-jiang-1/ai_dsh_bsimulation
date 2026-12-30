@@ -10,8 +10,8 @@ review_note: 用户审阅外部五大体系交叉验证与三件套防晃动锁�
 # 探索型 BP 定调与统一 What-If 因果推演架构：如何将 BizSim 回调至辅助探索型 Business Plan、以透明因果赢得说服力的通用推演助手，用单一极强的统一 What-If 因果引擎（整合单期/多期递推、敏感性、反向求解与不确定性区间）替代多套垂类日常算账器，并清晰界定蓝图模板、UX 呈现与既有资产转轨？
 
 > 问题：如何将 BizSim 回调至辅助探索型 Business Plan、以透明因果赢得说服力的通用推演助手，用单一极强的统一 What-If 因果引擎（整合单期/多期递推、敏感性、反向求解与不确定性区间）替代多套垂类日常算账器，并清晰界定蓝图模板、UX 呈现与既有资产转轨？
-> 消费者：[01 宪章锁 + 统一引擎 + Agent Skill](../../_archive/issues/2026-12-30-01-bp-lock-engine-and-skills.md) → [02 旗舰样例、投影与 WhatIfLab 内芯升级](../../issues/2026-12-30-02-exploratory-bp-specimens-and-whatif-lab.md) → [03 彻底清退 4 个旧引擎噪声与体验台科普延伸](../../issues/2026-12-30-03-retire-legacy-engines-and-guide-extension.md)
-> 产出的卡：[2026-12-30-01-bp-lock-engine-and-skills](../../_archive/issues/2026-12-30-01-bp-lock-engine-and-skills.md) · [2026-12-30-02-exploratory-bp-specimens-and-whatif-lab](../../issues/2026-12-30-02-exploratory-bp-specimens-and-whatif-lab.md) · [2026-12-30-03-retire-legacy-engines-and-guide-extension](../../issues/2026-12-30-03-retire-legacy-engines-and-guide-extension.md)
+> 消费者：[01 宪章锁 + 统一引擎 + Agent Skill](../../_archive/issues/2026-12-30-01-bp-lock-engine-and-skills.md) → [02 旗舰样例、投影与 WhatIfLab 内芯升级](../../_archive/issues/2026-12-30-02-exploratory-bp-specimens-and-whatif-lab.md) → [03 彻底清退 4 个旧引擎噪声与体验台科普延伸](../../issues/2026-12-30-03-retire-legacy-engines-and-guide-extension.md)
+> 产出的卡：[2026-12-30-01-bp-lock-engine-and-skills](../../_archive/issues/2026-12-30-01-bp-lock-engine-and-skills.md) · [2026-12-30-02-exploratory-bp-specimens-and-whatif-lab](../../_archive/issues/2026-12-30-02-exploratory-bp-specimens-and-whatif-lab.md) · [2026-12-30-03-retire-legacy-engines-and-guide-extension](../../issues/2026-12-30-03-retire-legacy-engines-and-guide-extension.md)
 > 结论：定案「探索型 BP + 双面架构（专业复杂留后台，零黑话留前台）+ 单一统一 What-If 因果核（含单期/多期递推、敏感排行、反向保底红线、固定种子区间把握）+ 宪章级防晃动三件套锁」；3 份跨行业探索型 BP 确定性原型与 10/10 故障注入实测全绿（0.13–0.40ms），按门禁下界晋升为 3 张严格串行 1:1 Issue（01 待落地，02–03 推敲中）。
 > 归档：—
 

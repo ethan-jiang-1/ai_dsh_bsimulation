@@ -493,10 +493,10 @@ export function SvgCartesianFrame(props: {
         <svg
           viewBox={`0 0 ${width} ${height}`}
           width="100%"
-          height={height}
+          preserveAspectRatio="xMidYMid meet"
           role="img"
           aria-label={props.ariaLabel}
-          style={{ display: 'block', overflow: 'visible' }}
+          style={{ display: 'block', width: '100%', height: 'auto', maxWidth: '100%', overflow: 'hidden' }}
         >
           {props.yAxis
             ? (

@@ -29,6 +29,7 @@ import { FUNNEL_COHORT_SCHEMA, type StudioFunnelCohortData } from '../shared/met
 import { INVENTORY_WC_SCHEMA, type StudioInventoryWorkingCapitalData } from '../shared/methods/inventory-working-capital.ts'
 import { CASHFLOW_SCHEMA, type StudioCashflowData } from '../shared/methods/multi-period-cashflow.ts'
 import { PRICING_MIX_SCHEMA, type StudioPricingChannelMixData } from '../shared/methods/pricing-channel-mix.ts'
+import { isCausalWhatIfStudioPayload, type StudioCausalData } from '../shared/methods/what-if-causal.ts'
 import type { StudioDriverSpec, StudioDerivedMetric } from '../lib/methods/types.ts'
 import { columnIndex } from '../lib/md.ts'
 import { caseFiles, isArtifactReadError, readJsonObject } from '../lib/read.ts'
@@ -51,6 +52,7 @@ const INELIGIBLE_STATUS_SET = new Set<string>(INELIGIBLE_BASIS_STATUSES)
 export type {
   IterationDiffReport,
   StudioCashflowData,
+  StudioCausalData,
   StudioDerivedMetric,
   StudioDriverSpec,
   StudioFunnelCohortData,
@@ -153,6 +155,7 @@ export interface StudioDetail extends StudioData {
     readonly numericBasis: Record<string, number>
     readonly drivers?: StudioDriverSpec[] | undefined
     readonly scenarios?: StudioModelScenario[] | undefined
+    readonly causal?: StudioCausalData | undefined
     readonly cashflow?: StudioCashflowData | undefined
     readonly funnelCohort?: StudioFunnelCohortData | undefined
     readonly inventoryWorkingCapital?: StudioInventoryWorkingCapitalData | undefined
@@ -766,6 +769,9 @@ export function buildStudioDetail(
     { normalizeText: stripInlineMarkdown },
   )
   const derived = enrichDerivedConditionalRefs(modelResult.derived, conditionalIds)
+  const causal = isCausalWhatIfStudioPayload(modelResult.extra?.causal)
+    ? modelResult.extra.causal
+    : undefined
   const cashflowExtra = modelResult.extra?.cashflow
   const cashflow = isStudioCashflowData(cashflowExtra)
     ? enrichStrategyConditionalRefs(cashflowExtra, conditionalIds, [
@@ -793,7 +799,10 @@ export function buildStudioDetail(
     derived,
     modelScenarios,
     [cashflow, funnelCohort, inventoryWorkingCapital, pricingChannelMix],
-    cashflow ? [cashflow.opening_cash_basis_ref, cashflow.safety_buffer_basis_ref] : [],
+    [
+      ...(causal?.conditional_refs ? causal.conditional_refs : []),
+      ...(cashflow ? [cashflow.opening_cash_basis_ref, cashflow.safety_buffer_basis_ref] : []),
+    ],
   )
   const scenarios = readScenarios(runDir, errors)
   const subagents = collectKnownSubagents(resolvedState, options)
@@ -812,6 +821,7 @@ export function buildStudioDetail(
       numericBasis: modelResult.numericBasis,
       ...(modelResult.drivers && modelResult.drivers.length > 0 ? { drivers: modelResult.drivers } : {}),
       ...(modelScenarios ? { scenarios: modelScenarios } : {}),
+      ...(causal ? { causal } : {}),
       ...(cashflow ? { cashflow } : {}),
       ...(funnelCohort ? { funnelCohort } : {}),
       ...(inventoryWorkingCapital ? { inventoryWorkingCapital } : {}),

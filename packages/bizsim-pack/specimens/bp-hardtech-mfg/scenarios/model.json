@@ -1,0 +1,586 @@
+{
+  "schema": "bizsim-causal-what-if/2",
+  "blueprint": "rd-milestone-runway",
+  "title_zh": "硬科技制造转型（自建智能产线 vs 先外包试产 · 18 个月）",
+  "title_en": "Hardtech Manufacturing Pivot (Self-Build vs Outsource · 18 Months)",
+  "subtitle_zh": "800 万资本金，良率未稳就重投 550 万建线，还是先轻资产代工跑通订单？",
+  "subtitle_en": "With 8M CNY capital, spend 5.5M upfront on a line or outsource the pilot first?",
+  "period_unit": "month",
+  "horizon": 18,
+  "nodes": [
+    {
+      "id": "opening_cash",
+      "kind": "input",
+      "label_zh": "项目可用资本金",
+      "label_en": "Available capital",
+      "basis_ref": "B-01",
+      "unit": "CNY",
+      "status": "usable",
+      "value": 8000000
+    },
+    {
+      "id": "capex_schedule",
+      "kind": "input",
+      "label_zh": "分期设备建线投入",
+      "label_en": "Line CapEx schedule",
+      "basis_ref": "B-02",
+      "unit": "CNY/month",
+      "status": "usable",
+      "schedule": {
+        "1": 3000000,
+        "2": 2500000
+      },
+      "default_value": 0
+    },
+    {
+      "id": "monthly_demand",
+      "kind": "input",
+      "label_zh": "稳态月订单需求量",
+      "label_en": "Monthly order demand",
+      "basis_ref": "B-03",
+      "unit": "unit/month",
+      "status": "conditional",
+      "value": 6200,
+      "vital_lever": true,
+      "range": {
+        "min": 3000,
+        "max": 9500,
+        "step": 200
+      },
+      "dist": {
+        "kind": "triangular",
+        "low": 3400,
+        "mode": 6000,
+        "high": 9000
+      },
+      "red_team_note": "大客户意向订单落地常延误或砍单 25%–40%。"
+    },
+    {
+      "id": "zero_demand",
+      "kind": "input",
+      "label_zh": "调试停机零产出",
+      "label_en": "Zero output during setup",
+      "basis_ref": "B-04",
+      "unit": "unit/month",
+      "status": "usable",
+      "value": 0
+    },
+    {
+      "id": "yield_rate",
+      "kind": "input",
+      "label_zh": "产线良品率",
+      "label_en": "Production yield rate",
+      "basis_ref": "B-05",
+      "unit": "ratio",
+      "status": "conditional",
+      "value": 0.86,
+      "vital_lever": true,
+      "range": {
+        "min": 0.62,
+        "max": 0.97,
+        "step": 0.01
+      },
+      "dist": {
+        "kind": "triangular",
+        "low": 0.66,
+        "mode": 0.85,
+        "high": 0.95
+      },
+      "red_team_note": "新产线前半年极易卡在 70%–82% 爬坡区间。"
+    },
+    {
+      "id": "unit_price",
+      "kind": "input",
+      "label_zh": "含税出厂结算单价",
+      "label_en": "Unit settlement price",
+      "basis_ref": "B-06",
+      "unit": "CNY/unit",
+      "status": "usable",
+      "value": 340,
+      "vital_lever": true,
+      "range": {
+        "min": 280,
+        "max": 390,
+        "step": 10
+      },
+      "dist": {
+        "kind": "triangular",
+        "low": 295,
+        "mode": 340,
+        "high": 380
+      }
+    },
+    {
+      "id": "bom_low_vol",
+      "kind": "input",
+      "label_zh": "小批量物料单价",
+      "label_en": "Small-batch BOM cost",
+      "basis_ref": "B-07",
+      "unit": "CNY/unit",
+      "status": "usable",
+      "value": 215
+    },
+    {
+      "id": "bom_mid_vol",
+      "kind": "input",
+      "label_zh": "中批量物料单价",
+      "label_en": "Mid-batch BOM cost",
+      "basis_ref": "B-08",
+      "unit": "CNY/unit",
+      "status": "usable",
+      "value": 185
+    },
+    {
+      "id": "bom_hi_vol",
+      "kind": "input",
+      "label_zh": "大批量物料单价",
+      "label_en": "Large-batch BOM cost",
+      "basis_ref": "B-09",
+      "unit": "CNY/unit",
+      "status": "usable",
+      "value": 165
+    },
+    {
+      "id": "line_fixed_opex",
+      "kind": "input",
+      "label_zh": "厂房折旧与固定人工",
+      "label_en": "Plant fixed opex",
+      "basis_ref": "B-10",
+      "unit": "CNY/month",
+      "status": "usable",
+      "value": 260000,
+      "vital_lever": true,
+      "range": {
+        "min": 180000,
+        "max": 340000,
+        "step": 10000
+      },
+      "dist": {
+        "kind": "triangular",
+        "low": 210000,
+        "mode": 260000,
+        "high": 330000
+      }
+    },
+    {
+      "id": "active_input_units",
+      "kind": "formula",
+      "label_zh": "调试后月投产原料件数",
+      "label_en": "Active input units",
+      "unit": "unit/month",
+      "op": "if_period_gte",
+      "period_threshold": 4,
+      "args": [
+        "monthly_demand",
+        "zero_demand"
+      ]
+    },
+    {
+      "id": "good_units",
+      "kind": "formula",
+      "label_zh": "当月合格交付件数",
+      "label_en": "Good units delivered",
+      "unit": "unit/month",
+      "op": "mul",
+      "args": [
+        "active_input_units",
+        "yield_rate"
+      ]
+    },
+    {
+      "id": "billed_rev",
+      "kind": "formula",
+      "label_zh": "当月开票应收营收",
+      "label_en": "Billed revenue",
+      "unit": "CNY/month",
+      "op": "mul",
+      "args": [
+        "good_units",
+        "unit_price"
+      ]
+    },
+    {
+      "id": "collected_rev",
+      "kind": "formula",
+      "label_zh": "2个月账期实际回款",
+      "label_en": "Collected revenue (2-mo lag)",
+      "unit": "CNY/month",
+      "op": "lag",
+      "target": "billed_rev",
+      "lag_periods": 2,
+      "init_value": 0,
+      "red_team_note": "现金滞后 2 个月是制造重投入最大的隐形杀手。"
+    },
+    {
+      "id": "unit_bom_cost",
+      "kind": "formula",
+      "label_zh": "阶梯物料单位成本",
+      "label_en": "Tiered unit BOM cost",
+      "unit": "CNY/unit",
+      "op": "step_tier",
+      "selector": "active_input_units",
+      "tiers": [
+        {
+          "up_to": 4000,
+          "value": "bom_low_vol"
+        },
+        {
+          "up_to": 8000,
+          "value": "bom_mid_vol"
+        },
+        {
+          "up_to": null,
+          "value": "bom_hi_vol"
+        }
+      ]
+    },
+    {
+      "id": "bom_total",
+      "kind": "formula",
+      "label_zh": "当月原料投产支出",
+      "label_en": "Total BOM spend",
+      "unit": "CNY/month",
+      "op": "mul",
+      "args": [
+        "active_input_units",
+        "unit_bom_cost"
+      ]
+    },
+    {
+      "id": "gross_cash_margin",
+      "kind": "formula",
+      "label_zh": "当月回款扣原料差额",
+      "label_en": "Cash margin before fixed opex",
+      "unit": "CNY/month",
+      "op": "sub",
+      "args": [
+        "collected_rev",
+        "bom_total"
+      ]
+    },
+    {
+      "id": "op_net",
+      "kind": "formula",
+      "label_zh": "当月经营净现金",
+      "label_en": "Operating net cash flow",
+      "unit": "CNY/month",
+      "op": "sub",
+      "args": [
+        "gross_cash_margin",
+        "line_fixed_opex"
+      ]
+    },
+    {
+      "id": "net_cash_flow",
+      "kind": "formula",
+      "label_zh": "当月总净现金变动",
+      "label_en": "Total net cash change",
+      "unit": "CNY/month",
+      "op": "sub",
+      "args": [
+        "op_net",
+        "capex_schedule"
+      ]
+    },
+    {
+      "id": "ending_cash",
+      "kind": "stock",
+      "label_zh": "月末账上现金",
+      "label_en": "Ending cash balance",
+      "unit": "CNY",
+      "init_input": "opening_cash",
+      "delta": "net_cash_flow",
+      "floor": null
+    },
+    {
+      "id": "min_cash",
+      "kind": "summary",
+      "label_zh": "18个月最低现金水位",
+      "label_en": "18-month cash trough",
+      "unit": "CNY",
+      "agg": "min",
+      "target": "ending_cash",
+      "is_headline": true
+    },
+    {
+      "id": "total_good_units",
+      "kind": "summary",
+      "label_zh": "18个月累计合格产量",
+      "label_en": "Total good units (18 mo)",
+      "unit": "unit",
+      "agg": "sum",
+      "target": "good_units",
+      "is_headline": true
+    },
+    {
+      "id": "ending_cash_18m",
+      "kind": "summary",
+      "label_zh": "第18个月期末现金",
+      "label_en": "Month-18 ending cash",
+      "unit": "CNY",
+      "agg": "ending",
+      "target": "ending_cash",
+      "is_headline": true
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "base",
+      "label_zh": "一步自建产线（重投入）",
+      "label_en": "Self-build smart line upfront",
+      "overrides": {}
+    },
+    {
+      "id": "outsource_first",
+      "label_zh": "先外包试产（保现金验证订单）",
+      "label_en": "Outsource pilot first",
+      "overrides": {
+        "capex_schedule": {
+          "1": 0,
+          "2": 0
+        },
+        "bom_mid_vol": 225,
+        "bom_low_vol": 245,
+        "line_fixed_opex": 110000,
+        "yield_rate": 0.92
+      }
+    }
+  ],
+  "tornado": {
+    "summary_id": "min_cash",
+    "perturbation_pct": 0.2
+  },
+  "goal_seeks": [
+    {
+      "input_id": "yield_rate",
+      "summary_id": "min_cash",
+      "comparator": "gte",
+      "target_value": 0,
+      "lo": 0.5,
+      "hi": 1
+    }
+  ],
+  "monte_carlo": {
+    "seed": 20261230,
+    "trials": 2000,
+    "headline_id": "min_cash",
+    "success_comparator": "gte",
+    "success_threshold": 0,
+    "trajectory_node_id": "ending_cash"
+  },
+  "computed": {
+    "summaries": {
+      "min_cash": -1094000,
+      "total_good_units": 79980,
+      "ending_cash_18m": 4182440
+    },
+    "payback_meta": {},
+    "scenarios": [
+      {
+        "id": "base",
+        "label_zh": "一步自建产线（重投入）",
+        "outputs": {
+          "min_cash": -1094000,
+          "total_good_units": 79980,
+          "ending_cash_18m": 4182440
+        },
+        "conditional_refs": [
+          "B-03",
+          "B-05"
+        ]
+      },
+      {
+        "id": "outsource_first",
+        "label_zh": "先外包试产（保现金验证订单）",
+        "outputs": {
+          "min_cash": 4660000,
+          "total_good_units": 85560,
+          "ending_cash_18m": 10306680
+        },
+        "deltas": {
+          "min_cash": 5754000,
+          "total_good_units": 5580,
+          "ending_cash_18m": 6124240
+        },
+        "conditional_refs": [
+          "B-03",
+          "B-05"
+        ]
+      }
+    ],
+    "conditional_refs": [
+      "B-03",
+      "B-05"
+    ],
+    "tornado": [
+      {
+        "input_id": "monthly_demand",
+        "label_zh": "稳态月订单需求量",
+        "basis_ref": "B-03",
+        "unit": "unit/month",
+        "base_input": 6200,
+        "low_input": 3000,
+        "high_input": 9500,
+        "kpi_at_low": -451400,
+        "kpi_base": -1094000,
+        "kpi_at_high": -1935000,
+        "swing": 1483600
+      },
+      {
+        "input_id": "yield_rate",
+        "label_zh": "产线良品率",
+        "basis_ref": "B-05",
+        "unit": "ratio",
+        "base_input": 0.86,
+        "low_input": 0.62,
+        "high_input": 0.97,
+        "kpi_at_low": -2394520,
+        "kpi_base": -1094000,
+        "kpi_at_high": -1094000,
+        "swing": 1300520
+      },
+      {
+        "input_id": "line_fixed_opex",
+        "label_zh": "厂房折旧与固定人工",
+        "basis_ref": "B-10",
+        "unit": "CNY/month",
+        "base_input": 260000,
+        "low_input": 180000,
+        "high_input": 340000,
+        "kpi_at_low": -694000,
+        "kpi_base": -1094000,
+        "kpi_at_high": -1494000,
+        "swing": 800000
+      },
+      {
+        "input_id": "unit_price",
+        "label_zh": "含税出厂结算单价",
+        "basis_ref": "B-06",
+        "unit": "CNY/unit",
+        "base_input": 340,
+        "low_input": 280,
+        "high_input": 390,
+        "kpi_at_low": -1094000,
+        "kpi_base": -1094000,
+        "kpi_at_high": -1094000,
+        "swing": 0
+      }
+    ],
+    "goal_seeks": [
+      {
+        "status": "unachievable_in_bounds",
+        "input_id": "yield_rate",
+        "summary_id": "min_cash",
+        "solved_value": null,
+        "achieved_value": -1094000,
+        "target_value": 0,
+        "unit": "ratio",
+        "iterations": 0
+      }
+    ],
+    "monte_carlo": {
+      "seed": 20261230,
+      "trials": 2000,
+      "success_rate": 0,
+      "p10": -1659871.66,
+      "p50": -1158842,
+      "p90": -585810.8,
+      "variance_contributions": [
+        {
+          "input_id": "monthly_demand",
+          "label_zh": "稳态月订单需求量",
+          "spearman_r": -0.835,
+          "contribution_pct": 85.5
+        },
+        {
+          "input_id": "line_fixed_opex",
+          "label_zh": "厂房折旧与固定人工",
+          "spearman_r": -0.315,
+          "contribution_pct": 12.2
+        },
+        {
+          "input_id": "yield_rate",
+          "label_zh": "产线良品率",
+          "spearman_r": 0.105,
+          "contribution_pct": 1.4
+        },
+        {
+          "input_id": "unit_price",
+          "label_zh": "含税出厂结算单价",
+          "spearman_r": 0.088,
+          "contribution_pct": 0.9
+        }
+      ],
+      "band_p10": [
+        4698995.8608,
+        1897991.7217,
+        1596987.5825,
+        22446.3502,
+        -1625661.3493,
+        -1239703.5601,
+        -1012665.7525,
+        -864799.1949,
+        -756352.9917,
+        -670948.1438,
+        -580891.5942,
+        -518818.373,
+        -434434.3393,
+        -358276.171,
+        -308016.9139,
+        -254597.6929,
+        -194103.9703,
+        -121269.5843
+      ],
+      "band_p50": [
+        4733858.4853,
+        1967716.9705,
+        1701575.4558,
+        293604.1797,
+        -1117863.707,
+        -788517.6959,
+        -472531.6339,
+        -179688.8327,
+        109072.5968,
+        394146.6137,
+        694339.6234,
+        973530.3281,
+        1268956.3137,
+        1553904.1302,
+        1824731.219,
+        2128171.964,
+        2422110.5862,
+        2708501.5588
+      ],
+      "band_p90": [
+        4764203.0932,
+        2028406.1865,
+        1792609.2797,
+        583104.466,
+        -549526.9208,
+        -355434.2069,
+        14551.5849,
+        483875.1969,
+        998652.1544,
+        1533497.2935,
+        2106530.9938,
+        2695585.7494,
+        3254128.9034,
+        3811652.1063,
+        4359955.5158,
+        4938297.4627,
+        5496564.5021,
+        6069599.9619
+      ]
+    },
+    "omission_audit": {
+      "ok": true,
+      "missing": [],
+      "matched": [
+        "pre_rev",
+        "lag_cash",
+        "fixed_cost",
+        "cash_trough"
+      ]
+    }
+  }
+}

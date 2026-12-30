@@ -132,6 +132,7 @@ import type { StudioFunnelCohortData } from './methods/funnel-cohort.ts'
 import type { StudioInventoryWorkingCapitalData } from './methods/inventory-working-capital.ts'
 import type { StudioCashflowData } from './methods/multi-period-cashflow.ts'
 import type { StudioPricingChannelMixData } from './methods/pricing-channel-mix.ts'
+import type { StudioCausalData } from './methods/what-if-causal.ts'
 
 export type { ProjectionMaterialsReadability }
 
@@ -776,6 +777,7 @@ export interface StudioData {
     numericBasis?: Readonly<Record<string, number>> | undefined
     drivers?: readonly StudioDriverSpec[] | undefined
     scenarios?: readonly StudioModelScenario[] | undefined
+    causal?: StudioCausalData | undefined
     cashflow?: StudioCashflowData | undefined
     funnelCohort?: StudioFunnelCohortData | undefined
     inventoryWorkingCapital?: StudioInventoryWorkingCapitalData | undefined

@@ -14,6 +14,7 @@ import {
   type CausalComputedBlock,
   type CausalFormulaId,
   type CausalWhatIfDocument,
+  type StudioCausalData,
 } from '../../shared/methods/what-if-causal.ts'
 import { DEFAULT_SIMULATION_METHOD } from '../../shared/methods/types.ts'
 import { SHARED_FORMULAS, parseStrictNumeric } from '../../shared/what-if.ts'
@@ -285,6 +286,31 @@ export function buildCausalStudioModel(
       })
     }
   }
+  const causal: StudioCausalData = {
+    schema: CAUSAL_WHAT_IF_SCHEMA,
+    ...(doc.blueprint ? { blueprint: doc.blueprint } : {}),
+    title_zh: doc.title_zh,
+    ...(doc.title_en ? { title_en: doc.title_en } : {}),
+    ...(doc.subtitle_zh ? { subtitle_zh: doc.subtitle_zh } : {}),
+    ...(doc.subtitle_en ? { subtitle_en: doc.subtitle_en } : {}),
+    period_unit: doc.period_unit,
+    horizon: doc.horizon,
+    nodes: compiled.doc.nodes,
+    scenarios: doc.scenarios,
+    ...(doc.tornado ? { tornado_config: doc.tornado } : {}),
+    ...(doc.goal_seeks ? { goal_seeks_config: doc.goal_seeks } : {}),
+    ...(doc.monte_carlo ? { monte_carlo_config: doc.monte_carlo } : {}),
+    summaries: computed.summaries,
+    series: baseEval.series,
+    payback_meta: computed.payback_meta,
+    node_basis_refs: baseEval.node_basis_refs,
+    node_conditional_refs: baseEval.node_conditional_refs,
+    conditional_refs: computed.conditional_refs,
+    ...(computed.tornado ? { tornado: computed.tornado } : {}),
+    ...(computed.goal_seeks ? { goal_seeks: computed.goal_seeks } : {}),
+    ...(computed.monte_carlo ? { monte_carlo: computed.monte_carlo } : {}),
+    ...(computed.omission_audit ? { omission_audit: computed.omission_audit } : {}),
+  }
   return {
     method: DEFAULT_SIMULATION_METHOD,
     derived,
@@ -297,33 +323,7 @@ export function buildCausalStudioModel(
       ...(s.deltas ? { deltas: s.deltas } : {}),
       ...(s.conditional_refs && s.conditional_refs.length > 0 ? { conditional_refs: s.conditional_refs } : {}),
     })),
-    extra: {
-      causal: {
-        schema: CAUSAL_WHAT_IF_SCHEMA,
-        ...(doc.blueprint ? { blueprint: doc.blueprint } : {}),
-        title_zh: doc.title_zh,
-        ...(doc.title_en ? { title_en: doc.title_en } : {}),
-        ...(doc.subtitle_zh ? { subtitle_zh: doc.subtitle_zh } : {}),
-        ...(doc.subtitle_en ? { subtitle_en: doc.subtitle_en } : {}),
-        period_unit: doc.period_unit,
-        horizon: doc.horizon,
-        nodes: doc.nodes,
-        scenarios: doc.scenarios,
-        ...(doc.tornado ? { tornado_config: doc.tornado } : {}),
-        ...(doc.goal_seeks ? { goal_seeks: doc.goal_seeks } : {}),
-        ...(doc.monte_carlo ? { monte_carlo_config: doc.monte_carlo } : {}),
-        summaries: computed.summaries,
-        series: baseEval.series,
-        payback_meta: computed.payback_meta,
-        node_basis_refs: baseEval.node_basis_refs,
-        node_conditional_refs: baseEval.node_conditional_refs,
-        conditional_refs: computed.conditional_refs,
-        ...(computed.tornado ? { tornado: computed.tornado } : {}),
-        ...(computed.goal_seeks ? { goal_seeks: computed.goal_seeks } : {}),
-        ...(computed.monte_carlo ? { monte_carlo: computed.monte_carlo } : {}),
-        ...(computed.omission_audit ? { omission_audit: computed.omission_audit } : {}),
-      },
-    },
+    extra: { causal },
   }
 }
 

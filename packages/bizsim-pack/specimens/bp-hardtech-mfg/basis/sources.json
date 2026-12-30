@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "sources": [
+    {
+      "source_id": "SRC-1",
+      "kind": "bp",
+      "locator": "input/BP.md",
+      "owner": "lead",
+      "sha256": "bc8eaad9aa27fc1681a7eab8c67e889b2b05d7a7554ac9dff5b03400cc0ec530",
+      "readiness": "evidence_ready",
+      "sensitivity": "internal",
+      "note": "示意探索型计划书（硬科技制造转型（自建智能产线 vs 外包试产））"
+    }
+  ]
+}

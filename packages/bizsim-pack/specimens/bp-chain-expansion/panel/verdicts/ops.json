@@ -1,0 +1,23 @@
+{
+  "lens": "ops",
+  "verdict": "conditional",
+  "confidence": 4,
+  "top_strengths": [
+    "滞后 2 个月的爬坡模型显式暴露了开店空窗期的租金压力"
+  ],
+  "top_risks": [
+    "新城市店长与供应链培训可能使爬坡期拉长到 3 个月"
+  ],
+  "must_answer": [
+    "异地店长储备能否支撑前 4 个月连开 7 店？"
+  ],
+  "kill_criteria": [
+    "单店筹建延期超过 30 天则冻结后续租约"
+  ],
+  "basis_refs": [
+    "B-03",
+    "B-07",
+    "B-09"
+  ],
+  "dissent_note": "仅在先开 3 家试点跑稳且门店管理达标前提下支持扩张。"
+}

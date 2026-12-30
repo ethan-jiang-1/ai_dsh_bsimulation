@@ -1,0 +1,644 @@
+{
+  "schema": "bizsim-causal-what-if/2",
+  "blueprint": "growth-ramp-cashflow",
+  "title_zh": "新消费连锁跨城扩张（3 店 → 10 店 · 24 个月）",
+  "title_en": "Chain Store Cross-City Expansion (3 to 10 Stores · 24 Months)",
+  "subtitle_zh": "同样 450 万家底，4 个月铺满 10 店，还是先试 3 家跑稳再开后 4 家？",
+  "subtitle_en": "With 4.5M CNY cash, roll out all 7 new stores in 4 months or pilot 3 first?",
+  "period_unit": "month",
+  "horizon": 24,
+  "nodes": [
+    {
+      "id": "opening_cash",
+      "kind": "input",
+      "label_zh": "期初账上可用资金",
+      "label_en": "Opening cash",
+      "basis_ref": "B-01",
+      "unit": "CNY",
+      "status": "usable",
+      "value": 4500000
+    },
+    {
+      "id": "init_stores",
+      "kind": "input",
+      "label_zh": "现有成熟门店数",
+      "label_en": "Existing mature stores",
+      "basis_ref": "B-02",
+      "unit": "store",
+      "status": "usable",
+      "value": 3
+    },
+    {
+      "id": "open_schedule",
+      "kind": "input",
+      "label_zh": "每月新开门店排期",
+      "label_en": "New store rollout schedule",
+      "basis_ref": "B-03",
+      "unit": "store/month",
+      "status": "usable",
+      "schedule": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 1
+      },
+      "default_value": 0
+    },
+    {
+      "id": "capex_per_store",
+      "kind": "input",
+      "label_zh": "单店装修与设备投入",
+      "label_en": "CapEx per new store",
+      "basis_ref": "B-04",
+      "unit": "CNY/store",
+      "status": "usable",
+      "value": 680000,
+      "vital_lever": true,
+      "range": {
+        "min": 520000,
+        "max": 880000,
+        "step": 20000
+      },
+      "dist": {
+        "kind": "triangular",
+        "low": 560000,
+        "mode": 680000,
+        "high": 880000
+      },
+      "red_team_note": "跨城异地装修往往比样板店超支 15%–25%。"
+    },
+    {
+      "id": "mature_rev_per_store",
+      "kind": "input",
+      "label_zh": "成熟单店月营收",
+      "label_en": "Mature monthly revenue per store",
+      "basis_ref": "B-05",
+      "unit": "CNY/(store*month)",
+      "status": "conditional",
+      "value": 200000,
+      "vital_lever": true,
+      "range": {
+        "min": 130000,
+        "max": 260000,
+        "step": 5000
+      },
+      "dist": {
+        "kind": "triangular",
+        "low": 140000,
+        "mode": 195000,
+        "high": 250000
+      },
+      "red_team_note": "当前暂估自本地老店，新城市首年客流常打 75–85 折。"
+    },
+    {
+      "id": "gross_margin",
+      "kind": "input",
+      "label_zh": "门店综合毛利率",
+      "label_en": "Gross margin",
+      "basis_ref": "B-06",
+      "unit": "ratio",
+      "status": "usable",
+      "value": 0.62,
+      "vital_lever": true,
+      "range": {
+        "min": 0.52,
+        "max": 0.68,
+        "step": 0.01
+      },
+      "dist": {
+        "kind": "triangular",
+        "low": 0.54,
+        "mode": 0.62,
+        "high": 0.67
+      },
+      "red_team_note": "异地供应链冷链运费可能吃掉 3–5 个点毛利。"
+    },
+    {
+      "id": "store_opex",
+      "kind": "input",
+      "label_zh": "单店月固定房租人工",
+      "label_en": "Fixed opex per store",
+      "basis_ref": "B-07",
+      "unit": "CNY/(store*month)",
+      "status": "usable",
+      "value": 82000,
+      "vital_lever": true,
+      "range": {
+        "min": 68000,
+        "max": 100000,
+        "step": 2000
+      },
+      "dist": {
+        "kind": "triangular",
+        "low": 72000,
+        "mode": 82000,
+        "high": 98000
+      }
+    },
+    {
+      "id": "hq_opex",
+      "kind": "input",
+      "label_zh": "总部督导月开销",
+      "label_en": "Monthly HQ overhead",
+      "basis_ref": "B-08",
+      "unit": "CNY/month",
+      "status": "usable",
+      "value": 90000
+    },
+    {
+      "id": "ramp_factor",
+      "kind": "input",
+      "label_zh": "爬坡期门店折算系数",
+      "label_en": "Ramp-up revenue factor",
+      "basis_ref": "B-09",
+      "unit": "ratio",
+      "status": "conditional",
+      "value": 0.45,
+      "red_team_note": "新店头两个月通常达不到稳态一半销量。"
+    },
+    {
+      "id": "total_stores",
+      "kind": "stock",
+      "label_zh": "在营总门店数",
+      "label_en": "Total operating stores",
+      "unit": "store",
+      "init_input": "init_stores",
+      "delta": "open_schedule",
+      "floor": 0
+    },
+    {
+      "id": "newly_mature",
+      "kind": "formula",
+      "label_zh": "爬坡2个月转成熟店数",
+      "label_en": "Stores graduating after 2 mo",
+      "unit": "store/month",
+      "op": "lag",
+      "target": "open_schedule",
+      "lag_periods": 2,
+      "init_value": 0
+    },
+    {
+      "id": "mature_stores",
+      "kind": "stock",
+      "label_zh": "已成熟门店数",
+      "label_en": "Mature stores",
+      "unit": "store",
+      "init_input": "init_stores",
+      "delta": "newly_mature",
+      "floor": 0
+    },
+    {
+      "id": "ramping_stores",
+      "kind": "formula",
+      "label_zh": "爬坡期门店数",
+      "label_en": "Ramping stores",
+      "unit": "store",
+      "op": "sub",
+      "args": [
+        "total_stores",
+        "mature_stores"
+      ]
+    },
+    {
+      "id": "ramping_equiv",
+      "kind": "formula",
+      "label_zh": "爬坡折算有效店数",
+      "label_en": "Ramp-adjusted equivalent stores",
+      "unit": "store",
+      "op": "mul",
+      "args": [
+        "ramping_stores",
+        "ramp_factor"
+      ]
+    },
+    {
+      "id": "effective_stores",
+      "kind": "formula",
+      "label_zh": "折算总产出店数",
+      "label_en": "Effective producing stores",
+      "unit": "store",
+      "op": "add",
+      "args": [
+        "mature_stores",
+        "ramping_equiv"
+      ]
+    },
+    {
+      "id": "monthly_rev",
+      "kind": "formula",
+      "label_zh": "月总营业额",
+      "label_en": "Total monthly revenue",
+      "unit": "CNY/month",
+      "op": "mul",
+      "args": [
+        "effective_stores",
+        "mature_rev_per_store"
+      ]
+    },
+    {
+      "id": "monthly_gp",
+      "kind": "formula",
+      "label_zh": "月毛利额",
+      "label_en": "Monthly gross profit",
+      "unit": "CNY/month",
+      "op": "mul",
+      "args": [
+        "monthly_rev",
+        "gross_margin"
+      ]
+    },
+    {
+      "id": "total_store_opex",
+      "kind": "formula",
+      "label_zh": "全店月房租人工",
+      "label_en": "Total store fixed opex",
+      "unit": "CNY/month",
+      "op": "mul",
+      "args": [
+        "total_stores",
+        "store_opex"
+      ]
+    },
+    {
+      "id": "operating_cf",
+      "kind": "formula",
+      "label_zh": "月经营现金流",
+      "label_en": "Store operating cash flow",
+      "unit": "CNY/month",
+      "op": "sub",
+      "args": [
+        "monthly_gp",
+        "total_store_opex"
+      ]
+    },
+    {
+      "id": "operating_net",
+      "kind": "formula",
+      "label_zh": "扣总部后月经营净额",
+      "label_en": "Net operating cash flow",
+      "unit": "CNY/month",
+      "op": "sub",
+      "args": [
+        "operating_cf",
+        "hq_opex"
+      ]
+    },
+    {
+      "id": "store_capex",
+      "kind": "formula",
+      "label_zh": "当月开店建店投入",
+      "label_en": "Monthly rollout CapEx",
+      "unit": "CNY/month",
+      "op": "mul",
+      "args": [
+        "open_schedule",
+        "capex_per_store"
+      ]
+    },
+    {
+      "id": "net_cash_flow",
+      "kind": "formula",
+      "label_zh": "当月净现金变动",
+      "label_en": "Monthly net cash change",
+      "unit": "CNY/month",
+      "op": "sub",
+      "args": [
+        "operating_net",
+        "store_capex"
+      ]
+    },
+    {
+      "id": "ending_cash",
+      "kind": "stock",
+      "label_zh": "月末可用现金余额",
+      "label_en": "Ending cash balance",
+      "unit": "CNY",
+      "init_input": "opening_cash",
+      "delta": "net_cash_flow",
+      "floor": null
+    },
+    {
+      "id": "min_cash",
+      "kind": "summary",
+      "label_zh": "24个月最低现金水位",
+      "label_en": "24-month cash trough",
+      "unit": "CNY",
+      "agg": "min",
+      "target": "ending_cash",
+      "is_headline": true
+    },
+    {
+      "id": "ending_cash_24m",
+      "kind": "summary",
+      "label_zh": "第24个月期末现金",
+      "label_en": "Month-24 ending cash",
+      "unit": "CNY",
+      "agg": "ending",
+      "target": "ending_cash",
+      "is_headline": true
+    },
+    {
+      "id": "payback_months",
+      "kind": "summary",
+      "label_zh": "扩店累计净流回本月",
+      "label_en": "Rollout payback month",
+      "unit": "months",
+      "agg": "payback",
+      "target": "net_cash_flow",
+      "is_headline": true
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "base",
+      "label_zh": "激进铺开（4个月扩满10店）",
+      "label_en": "Aggressive 10-store rollout (4 mo)",
+      "overrides": {}
+    },
+    {
+      "id": "staged_pilot",
+      "label_zh": "先试点再扩（先3店稳住再开4店）",
+      "label_en": "Staged pilot (3 stores first, then 4)",
+      "overrides": {
+        "open_schedule": {
+          "1": 2,
+          "2": 1,
+          "10": 2,
+          "11": 2
+        }
+      }
+    }
+  ],
+  "tornado": {
+    "summary_id": "min_cash",
+    "perturbation_pct": 0.2
+  },
+  "goal_seeks": [
+    {
+      "input_id": "mature_rev_per_store",
+      "summary_id": "min_cash",
+      "comparator": "gte",
+      "target_value": 0,
+      "lo": 100000,
+      "hi": 350000
+    }
+  ],
+  "monte_carlo": {
+    "seed": 20261230,
+    "trials": 2000,
+    "headline_id": "min_cash",
+    "success_comparator": "gte",
+    "success_threshold": 0,
+    "trajectory_node_id": "ending_cash"
+  },
+  "computed": {
+    "summaries": {
+      "min_cash": -204600,
+      "ending_cash_24m": 6327200,
+      "payback_months": 19
+    },
+    "payback_meta": {
+      "payback_months": {
+        "payback_kind": "recovered",
+        "payback_period": 19
+      }
+    },
+    "scenarios": [
+      {
+        "id": "base",
+        "label_zh": "激进铺开（4个月扩满10店）",
+        "outputs": {
+          "min_cash": -204600,
+          "ending_cash_24m": 6327200,
+          "payback_months": 19
+        },
+        "payback_meta": {
+          "payback_months": {
+            "payback_kind": "recovered",
+            "payback_period": 19
+          }
+        },
+        "conditional_refs": [
+          "B-05",
+          "B-09"
+        ]
+      },
+      {
+        "id": "staged_pilot",
+        "label_zh": "先试点再扩（先3店稳住再开4店）",
+        "outputs": {
+          "min_cash": 913600,
+          "ending_cash_24m": 5067200,
+          "payback_months": 23
+        },
+        "deltas": {
+          "min_cash": 1118200,
+          "ending_cash_24m": -1260000,
+          "payback_months": 4
+        },
+        "payback_meta": {
+          "payback_months": {
+            "payback_kind": "recovered",
+            "payback_period": 23
+          }
+        },
+        "conditional_refs": [
+          "B-05",
+          "B-09"
+        ]
+      }
+    ],
+    "conditional_refs": [
+      "B-05",
+      "B-09"
+    ],
+    "tornado": [
+      {
+        "input_id": "mature_rev_per_store",
+        "label_zh": "成熟单店月营收",
+        "basis_ref": "B-05",
+        "unit": "CNY/(store*month)",
+        "base_input": 200000,
+        "low_input": 130000,
+        "high_input": 260000,
+        "kpi_at_low": -3364020,
+        "kpi_base": -204600,
+        "kpi_at_high": 682620,
+        "swing": 4046640
+      },
+      {
+        "input_id": "capex_per_store",
+        "label_zh": "单店装修与设备投入",
+        "basis_ref": "B-04",
+        "unit": "CNY/store",
+        "base_input": 680000,
+        "low_input": 520000,
+        "high_input": 880000,
+        "kpi_at_low": 915400,
+        "kpi_base": -204600,
+        "kpi_at_high": -1604600,
+        "swing": 2520000
+      },
+      {
+        "input_id": "store_opex",
+        "label_zh": "单店月固定房租人工",
+        "basis_ref": "B-07",
+        "unit": "CNY/(store*month)",
+        "base_input": 82000,
+        "low_input": 68000,
+        "high_input": 100000,
+        "kpi_at_low": 229400,
+        "kpi_base": -204600,
+        "kpi_at_high": -762600,
+        "swing": 992000
+      },
+      {
+        "input_id": "gross_margin",
+        "label_zh": "门店综合毛利率",
+        "basis_ref": "B-06",
+        "unit": "ratio",
+        "base_input": 0.62,
+        "low_input": 0.52,
+        "high_input": 0.68,
+        "kpi_at_low": -681600,
+        "kpi_base": -204600,
+        "kpi_at_high": 81600,
+        "swing": 763200
+      }
+    ],
+    "goal_seeks": [
+      {
+        "status": "solved",
+        "input_id": "mature_rev_per_store",
+        "summary_id": "min_cash",
+        "solved_value": 213836.478,
+        "achieved_value": 0.0001859995536506176,
+        "target_value": 0,
+        "unit": "CNY/(store*month)",
+        "iterations": 32
+      }
+    ],
+    "monte_carlo": {
+      "seed": 20261230,
+      "trials": 2000,
+      "success_rate": 0.167,
+      "p10": -1463452.73,
+      "p50": -590137.4,
+      "p90": 173522.05,
+      "variance_contributions": [
+        {
+          "input_id": "capex_per_store",
+          "label_zh": "单店装修与设备投入",
+          "spearman_r": -0.722,
+          "contribution_pct": 55.1
+        },
+        {
+          "input_id": "mature_rev_per_store",
+          "label_zh": "成熟单店月营收",
+          "spearman_r": 0.557,
+          "contribution_pct": 32.8
+        },
+        {
+          "input_id": "store_opex",
+          "label_zh": "单店月固定房租人工",
+          "spearman_r": -0.266,
+          "contribution_pct": 7.5
+        },
+        {
+          "input_id": "gross_margin",
+          "label_zh": "门店综合毛利率",
+          "spearman_r": 0.208,
+          "contribution_pct": 4.6
+        }
+      ],
+      "band_p10": [
+        2838307.5317,
+        1103929.4676,
+        -583092.7889,
+        -1393651.8476,
+        -1336000.5957,
+        -1224754.2802,
+        -1137452.9903,
+        -1036801.7997,
+        -963596.6803,
+        -897865.5643,
+        -850407.4477,
+        -790574.4356,
+        -723611.8468,
+        -686130.483,
+        -638127.8528,
+        -575265.7081,
+        -504651.7997,
+        -443833.5514,
+        -379679.2933,
+        -325832.6442,
+        -271916.3368,
+        -199769.0063,
+        -170670.536,
+        -83388.2742
+      ],
+      "band_p50": [
+        3041736.0717,
+        1519720.3774,
+        67843.8983,
+        -584549.9288,
+        -394992.6439,
+        -152208.1997,
+        105101.8438,
+        363514.2855,
+        612729.5206,
+        873649.072,
+        1140314.636,
+        1392705.6125,
+        1651847.7735,
+        1917132.8378,
+        2198325.324,
+        2455661.4455,
+        2727307.325,
+        2986758.1629,
+        3231749.6461,
+        3496833.2247,
+        3745704.1853,
+        4001069.438,
+        4283817.7643,
+        4543008.6232
+      ],
+      "band_p90": [
+        3221710.6491,
+        1892520.2621,
+        648728.1092,
+        173522.0526,
+        521178.6707,
+        947574.8083,
+        1393300.7337,
+        1858197.6329,
+        2314339.6974,
+        2747147.3132,
+        3205094.4078,
+        3665287.1621,
+        4119171.9486,
+        4591281.4622,
+        5053554.2061,
+        5513808.0902,
+        5984913.1931,
+        6443256.867,
+        6898309.8415,
+        7355672.6098,
+        7813083.6279,
+        8259974.5051,
+        8719939.2632,
+        9206477.9588
+      ]
+    },
+    "omission_audit": {
+      "ok": true,
+      "missing": [],
+      "matched": [
+        "capex",
+        "ramp",
+        "fixed_opex",
+        "cash_trough"
+      ]
+    }
+  }
+}

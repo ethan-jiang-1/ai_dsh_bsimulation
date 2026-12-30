@@ -29,6 +29,7 @@ import {
   type SimulationMethodDeclaration,
 } from './types.ts'
 import { WHAT_IF_SHARED_METHOD } from './what-if.ts'
+import { isCausalWhatIfStudioPayload } from './what-if-causal.ts'
 
 const METHOD_ID_RE = /^[a-z][a-z0-9-]*$/
 
@@ -198,6 +199,7 @@ export function hasStudioModelData(studio: unknown): boolean {
     ? studio.method.trim()
     : DEFAULT_SIMULATION_METHOD
   if (rawMethod === DEFAULT_SIMULATION_METHOD) {
+    if (isCausalWhatIfStudioPayload(model.causal)) return true
     const derived = Array.isArray(model.derived) ? model.derived : []
     if (derived.length === 0) return false
     const drivers = Array.isArray(model.drivers) ? model.drivers : []

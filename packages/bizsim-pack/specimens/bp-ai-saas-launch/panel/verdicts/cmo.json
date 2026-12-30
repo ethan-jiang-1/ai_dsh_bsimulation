@@ -1,0 +1,24 @@
+{
+  "lens": "cmo",
+  "verdict": "support",
+  "confidence": 3,
+  "top_strengths": [
+    "大客户高 ACV + 低流失模型无需庞大烧钱漏斗即可转正"
+  ],
+  "top_risks": [
+    "大客户采购审批周期可能拖长至 6–9 个月"
+  ],
+  "must_answer": [
+    "目标大客户年度签约周期到底几个月（B-12）？"
+  ],
+  "kill_criteria": [
+    "20 次决策层拜访无 3 家以上付费意向单"
+  ],
+  "basis_refs": [
+    "B-03",
+    "B-04",
+    "B-11",
+    "B-12"
+  ],
+  "dissent_note": "支持优先切入高客单试点以缩短自造血路径。"
+}

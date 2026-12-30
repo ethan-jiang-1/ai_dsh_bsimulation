@@ -1,0 +1,23 @@
+{
+  "lens": "cmo",
+  "verdict": "support",
+  "confidence": 4,
+  "top_strengths": [
+    "先轻资产交付可尽快拿到头部客户真实 PO 与回款记录"
+  ],
+  "top_risks": [
+    "客户若坚持“验厂自有产线”才下单需重新谈判"
+  ],
+  "must_answer": [
+    "关键客户是否强制要求自有产线资质？"
+  ],
+  "kill_criteria": [
+    "核心客户拒绝外包代工交付"
+  ],
+  "basis_refs": [
+    "B-03",
+    "B-06",
+    "B-11"
+  ],
+  "dissent_note": "支持先外包验证订单，避免在需求未落袋前重投固定资产。"
+}

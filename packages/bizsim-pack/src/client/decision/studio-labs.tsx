@@ -4,6 +4,7 @@ import { INVENTORY_WC_METHOD_ID } from '../../shared/methods/inventory-working-c
 import { MULTI_PERIOD_CASHFLOW_METHOD_ID } from '../../shared/methods/multi-period-cashflow.ts'
 import { PRICING_MIX_METHOD_ID } from '../../shared/methods/pricing-channel-mix.ts'
 import { DEFAULT_SIMULATION_METHOD } from '../../shared/methods/types.ts'
+import { isCausalWhatIfStudioPayload } from '../../shared/methods/what-if-causal.ts'
 import { Tag } from '../contract/primitives.tsx'
 import { tr, trParams } from '../contract/style.ts'
 import {
@@ -28,6 +29,7 @@ import { DualControlSlider, renderLabProvenanceRefs } from './chart-kit.tsx'
 import { FunnelCohortLab, hasFunnelCohortLabData } from './funnel-cohort-lab.tsx'
 import { InventoryWorkingCapitalLab, hasInventoryWcLabData } from './inventory-wc-lab.tsx'
 import { PricingChannelMixLab, hasPricingMixLabData } from './pricing-mix-lab.tsx'
+import { WhatIfCausalLab } from './what-if-causal-lab.tsx'
 import studioStyles from './decision-studio.module.css'
 
 export { CashflowLab, FunnelCohortLab, InventoryWorkingCapitalLab, PricingChannelMixLab }
@@ -89,8 +91,7 @@ function renderNonSliderOverrideBadges(props: {
   )
 }
 
-/** Read-only interactive What-If sensitivity lab rendered inside Decision Studio. */
-export function WhatIfLab(props: StudioLabProps): ReactElement | null {
+function WhatIfLegacyLab(props: StudioLabProps): ReactElement | null {
   const t = props.t
   const studio = props.studio
   const drivers = extractWhatIfDrivers(studio)
@@ -229,11 +230,21 @@ export function WhatIfLab(props: StudioLabProps): ReactElement | null {
   )
 }
 
-/** Layer-1 Cockpit Studio lab registry keyed by all 5 registered `SimulationMethod` IDs. */
+/** Read-only interactive What-If lab dispatching causal v2 or legacy v1 inside Decision Studio. */
+export function WhatIfLab(props: StudioLabProps): ReactElement | null {
+  const causal = props.studio?.model?.causal
+  if (isCausalWhatIfStudioPayload(causal)) {
+    return <WhatIfCausalLab {...props} causal={causal} />
+  }
+  return <WhatIfLegacyLab {...props} />
+}
+
+/** Layer-1 Cockpit Studio lab registry keyed by registered `SimulationMethod` IDs. */
 export const STUDIO_LABS: Readonly<Record<string, StudioLabEntry>> = {
   [DEFAULT_SIMULATION_METHOD]: {
     component: WhatIfLab,
-    hasData: (studio?: StudioData | null): boolean => extractWhatIfDrivers(studio).length > 0,
+    hasData: (studio?: StudioData | null): boolean =>
+      isCausalWhatIfStudioPayload(studio?.model?.causal) || extractWhatIfDrivers(studio).length > 0,
   },
   [MULTI_PERIOD_CASHFLOW_METHOD_ID]: {
     component: CashflowLab,

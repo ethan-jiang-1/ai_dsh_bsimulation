@@ -108,7 +108,7 @@ offending artifacts in `brief.gateErrors`.
 
 ### Requirement: Decision Studio renders evidence visuals, provenance hover, and read-only What-If
 
-Decision Studio SHALL render provenance hover cards, an honest `SensitivityTornado`, an upgraded `PanelSpectrumMatrix` (normalized bilingual seat names, `other` count included, unavailable subagents filtered, live links hidden on specimen), `WhatIfLab` presets, `IterationDiffCard` from `iteration >= 1` with localized basis-unavailable text, and strategy-scoped `arDaysDelta` in `CashflowLab` without mutating disk.
+Decision Studio SHALL render provenance hover cards, an honest `SensitivityTornado`, an upgraded `PanelSpectrumMatrix`, full-width `WhatIfLab` (legacy v1 sliders/presets plus `bizsim-causal-what-if/2` zero-jargon verdict card, `?` guide strip, vital levers, live sensitivity/goal-seek redlines, `--dsw-*` SVG risk band, and plain-language formula ledger), `IterationDiffCard`, and responsive 390px SVG/table framing without mutating disk or adding a second `.module.css`.
 
 #### Scenario: Decision Studio renders visuals, provenance hover, and draft-only What-If
 
@@ -130,16 +130,26 @@ Decision Studio SHALL render provenance hover cards, an honest `SensitivityTorna
 - **WHEN** `studio.ts` matches an unavailable subagent, `PanelSpectrumMatrix` renders `customer-ceo` or `other` verdict bucket, or `CashflowLab` adjusts `arDaysDelta` on a selected strategy
 - **THEN** dead subagent links are omitted, normalized bilingual seat labels and `other` counts render cleanly, and non-selected strategies remain unchanged
 
+#### Scenario: WhatIfLab renders unified causal v2 view full-width with zero jargon and responsive framing
+
+- **WHEN** `DecisionView` or `WhatIfLab` mounts a `bizsim-causal-what-if/2` specimen (`bp-chain-expansion`, `bp-ai-saas-launch`, or `bp-hardtech-mfg`) in `zh` or `en`
+- **THEN** the lab renders full-width inside `.dossierBandGrid` (no `.bsim-studio-grid-2` squeeze) with three-tone verdict, collapsible `?` guide strip, scenario pills, sliders/stress/reset, sensitivity and breakeven redlines, `--dsw-*` SVG risk band (`height: auto`, `overflow: hidden`), wrapped formula ledger with red-team notes, zero `#hex`, and zero jargon
+
 ### Requirement: Decision Studio renders a read-only multi-period cashflow lab via STUDIO_LABS
 
-Keyed `bizsim.studio.lab` slots (and `STUDIO_LABS`) SHALL register all 5 read-only labs (`what-if`, `multi-period-cashflow`, `funnel-cohort`, `inventory-working-capital`, `pricing-channel-mix`) in 5:5 parity with `SharedMethodRegistry`/`NodeMethodRegistry`, built on zero-dep `--dsw-*` `chart-kit.tsx` primitives with dual slider+number inputs, stress provocation, `conditional_refs`, and shared `renderFactorySlot('bizsim.studio.lab.host', ...)` reuse across Decision Desk and Guide.
+Keyed `bizsim.studio.lab` slots (and `STUDIO_LABS`) SHALL register read-only labs in dynamic N:N parity with `SharedMethodRegistry`/`NodeMethodRegistry`, built on zero-dep `--dsw-*` `chart-kit.tsx` primitives with dual slider+number inputs, stress provocation, `conditional_refs`, and open `renderFactorySlot('bizsim.studio.lab.host', ...)` dispatch (no closed `STUDIO_LABS` pre-block) reused across Decision Desk and Guide.
 
 #### Scenario: Multi-period Studio view renders accessible bilingual cashflow visuals and draft-only controls
 
-- **WHEN** Decision Desk or Guide renders any of the 5 registered methods in `zh` or `en` and the user adjusts sliders, numeric inputs, or one-click stress provocation, or clicks Reset or Ask
+- **WHEN** Decision Desk or Guide renders any registered method in `zh` or `en` and the user adjusts sliders, numeric inputs, or one-click stress provocation, or clicks Reset or Ask
 - **THEN** the keyed `bizsim.studio.lab` entry renders pure `--dsw-*` SVG charts (`SvgWaterfallChart`, `SvgStackedAreaBand`, or cashflow trajectories), recomputes deterministically via shared engines with zero disk writes, and preserves `what-if` and `multi-period-cashflow` behavior
 
 #### Scenario: CashflowLab renders risk badges, interactive readouts, honest payback_kind, and conditional AR slider
 
 - **WHEN** `CashflowLab` renders a `positive_from_start` or buffer-breaching strategy, or `FunnelCohortLab`, `InventoryWorkingCapitalLab`, or `PricingChannelMixLab` renders return drag, NWC redlines, negative-margin cells, or `reverse_breakeven`
-- **THEN** each lab displays matching risk/status badges, `basis_refs`/`conditional_refs` provenance chips, honest `payback_kind`/`breakeven_status` wording, and 3-way 5:5 parity with `SharedMethodRegistry` and `NodeMethodRegistry`
+- **THEN** each lab displays matching risk/status badges, `basis_refs`/`conditional_refs` provenance chips, honest `payback_kind`/`breakeven_status` wording, and dynamic N:N parity across `STUDIO_LABS`, `SharedMethodRegistry`, and `NodeMethodRegistry`
+
+#### Scenario: Multi-period Studio view renders registered labs in dynamic N:N parity via open factory slot
+
+- **WHEN** Decision Desk or Guide renders any registered method, or a host supplies a factory entry outside `STUDIO_LABS`
+- **THEN** `STUDIO_LABS`, `SharedMethodRegistry`, and `NodeMethodRegistry` stay in dynamic N:N parity, `dossier-sections.tsx` delegates through `STUDIO_LAB_HOST_FACTORY` without a closed pre-block, recomputation stays deterministic in memory, and `style[data-plugin]` count stays `2`

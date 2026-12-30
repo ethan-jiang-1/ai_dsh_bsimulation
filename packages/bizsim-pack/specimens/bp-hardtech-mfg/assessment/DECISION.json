@@ -1,0 +1,162 @@
+{
+  "schema": "decision-brief/1",
+  "call": {
+    "recommendation": "no_go",
+    "confidence": "high",
+    "confidence_reason": "反向保底求解直接揭穿了“靠抓良率就能自建”的幻觉：就算良率做到 100%，550 万设备 + 2 个月回款账期仍会在第 5 月断流（存活把握 0.0%）。建议否决立即自建，改为先外包试产。",
+    "owner": "创始人",
+    "clock": "支付 300 万元首批设备定金前",
+    "reversibility": "two_way",
+    "review_date": "外包试产满 6 个月",
+    "trigger": "获得书面客户约束性 PO 订单 >= 6,000 件/月且补足 200 万以上流动资金缓冲"
+  },
+  "criteria": {
+    "opposite_branch": "若客户提前支付 50% 设备定金或完成新一轮融资使资本金 >= 1,050 万元，可重评自建。",
+    "used": [
+      "FC-1",
+      "DP-1"
+    ],
+    "risk_posture": "balanced"
+  },
+  "crux": [
+    {
+      "id": "CRUX-1",
+      "claim": "自建产线最低现金 -109.4 万元，存活把握 0.0% 且良率反算无解",
+      "why": "设备重投发生在调试停机期，加上 2 个月账期滞后导致第 5 月结构性穿底。",
+      "falsifier": "客户书面同意预付 50% 货款或资本金补充 200 万以上。",
+      "status": "verified",
+      "refs": [
+        "B-01",
+        "B-02",
+        "B-05"
+      ],
+      "formula_ref": "calc.causal_mc.v2",
+      "owner": "财务负责人",
+      "route": "重谈客户付款节点或融资过桥"
+    },
+    {
+      "id": "CRUX-2",
+      "claim": "先外包试产将最低现金抬升至 466.0 万元",
+      "why": "省去 550 万前期重资产投入并用成熟代工良率加速首单现金回笼。",
+      "falsifier": "代工厂实际报价远高于 225 元/件且拒绝排产。",
+      "status": "verified",
+      "refs": [
+        "B-08",
+        "B-10",
+        "B-12"
+      ],
+      "formula_ref": "calc.causal_eval.v2",
+      "owner": "运营负责人",
+      "route": "核实代工厂正式书面报价"
+    }
+  ],
+  "against": {
+    "dissent": [
+      {
+        "lens": "cfo",
+        "claim": "坚决反对在 800 万元资本金且 2 个月账期未缩短前支付 550 万元自建线款项。",
+        "what_would_resolve": "改为先外包试产验证客户 PO 与代工报价，待现金缓冲达标再启动自建。",
+        "resolved_by": "CFO"
+      }
+    ],
+    "red_team": [
+      {
+        "failure_mode": "前期 3 个月零产出 + 2 个月回款滞后 + 550 万重投三重叠加，良率做到 100% 仍会断流。",
+        "kill_criterion": "一旦未获得预付款书面条款就启动设备签约，立即亮红灯叫停。"
+      }
+    ]
+  },
+  "gaps": [
+    {
+      "gap": "缺少头部客户验收付款书面条款（B-11）",
+      "basis_ref": "B-11",
+      "impact": "账期哪怕延长 1 个月都会进一步放大现金缺口。",
+      "why": "未见书面合同，按规则标缺失不静默缩短账期。",
+      "route": "推进关键客户确认验收标准与付款周期",
+      "route_kind": "evidence",
+      "owner": "销售负责人",
+      "due": "签约前",
+      "critical": true
+    },
+    {
+      "gap": "缺少外包代工厂产能锁定报价（B-12）",
+      "basis_ref": "B-12",
+      "impact": "决定外包试产阶段的真实毛利与交付节奏。",
+      "why": "需两家比价以防单厂卡脖子。",
+      "route": "获取两家成熟代工厂书面加工报价",
+      "route_kind": "evidence",
+      "owner": "采购负责人",
+      "due": "30 天内",
+      "critical": true
+    }
+  ],
+  "change": [
+    {
+      "variable": "自建产线最低现金水位",
+      "metric_id": "min_cash",
+      "formula_ref": "calc.causal_eval.v2",
+      "current": "8000000",
+      "threshold": ">= 0 CNY",
+      "effect": "-1094000",
+      "effect_kind": "level",
+      "unit": "CNY",
+      "period": "18 month",
+      "source": "B-01"
+    },
+    {
+      "variable": "自建产线不断流把握",
+      "metric_id": "success_rate",
+      "formula_ref": "calc.causal_mc.v2",
+      "current": "2000 trials",
+      "threshold": ">= 0.6",
+      "effect": "0",
+      "effect_kind": "ratio",
+      "unit": "ratio",
+      "period": "18 month",
+      "source": "B-05"
+    }
+  ],
+  "instrument": {
+    "inputs": "探索型计划书示意数据 1 份（B-01..B-12，含 2 项显式缺失）",
+    "analysis": "统一因果 what-if v2 确定性验算（含多期递推、敏感排行、保底反算与固定种子波动区间）+ 3 席独立专家评审（分歧保留）",
+    "not_done": "未计入设备折旧抵税、政府技改补贴及代工知识产权保护法律成本。",
+    "panel": {
+      "nature": "illustrative",
+      "confidence": 3,
+      "scale": "1-5"
+    },
+    "validation": {
+      "assessment": "pass",
+      "candidate": "not_run",
+      "conditions": []
+    }
+  },
+  "ask": {
+    "question": "是否否决当前立即自建 550 万智能产线方案，改为先轻资产外包试产跑通订单？",
+    "options": [
+      {
+        "label": "先外包试产保现金",
+        "protocol_option": "revise",
+        "consequence": "最低现金升至 +466.0 万元，存活把握超 99%。"
+      },
+      {
+        "label": "强行启动自建产线",
+        "protocol_option": "reject",
+        "consequence": "结构性资金穿底（存活把握 0.0%）。"
+      }
+    ],
+    "recommended": "先外包试产保现金"
+  },
+  "provenance": {
+    "as_of": "2026-12-30T00:00:00.000Z",
+    "decisions_recorded": [
+      "DEC-001",
+      "DEC-002",
+      "DEC-003",
+      "DEC-004"
+    ],
+    "source_iteration": 1,
+    "source_basis_digest": "f8e30234b25d2dfa3ad1c1b89a2dbd36947b8e1daa78ec8941a2ff371dc78237",
+    "brief_digest": "9311c3b4c8c9d797b9879fd6c740218e9c87e6f7af9628d0e15cd886697ac1eb"
+  }
+}

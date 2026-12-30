@@ -39,6 +39,22 @@ test('client wire guards accept their documented JSON shapes and fail closed on 
   assert.equal(decodeProjection({ code: 'no-run', run: null }).code, 'no-run')
   assert.equal(decodeProcessDetail({ phases: [], errors: [] }).phases?.length, 0)
   assert.equal(decodeStudioData({ basis: { items: [], counts: { total: 0 } }, errors: [] }).basis?.counts?.total, 0)
+  assert.equal(decodeStudioData({
+    basis: { items: [], counts: { total: 0 } },
+    model: {
+      causal: {
+        schema: 'bizsim-causal-what-if/2',
+        title_zh: 'Demo',
+        period_unit: 'month',
+        horizon: 12,
+        nodes: [{ id: 'cash', kind: 'input', label_zh: 'Cash', basis_ref: 'B-01', unit: 'CNY', value: 100 }],
+        scenarios: [{ id: 'base', label_zh: 'Base', overrides: {} }],
+        summaries: {},
+        series: { cash: [100] },
+      },
+    },
+    errors: [],
+  }).model?.causal?.horizon, 12)
   assert.deepEqual(decodeSettingsResponse({ settings: null }).settings, null)
   assert.equal(decodeSettingsResponse({ settings: { pace: 'fast' }, code: 'dsh-default-workspace' }).code, 'dsh-default-workspace')
   assert.equal(decodeSettingsWriteResponse({ settings: { pace: 'fast' } }).settings?.pace, 'fast')
@@ -63,6 +79,18 @@ test('client wire guards accept their documented JSON shapes and fail closed on 
     ['process detail non-array gates', () => decodeProcessDetail({ phases: [], gates: {} })],
     ['studio detail without basis', () => decodeStudioData({ verdicts: [] })],
     ['studio detail non-object basis', () => decodeStudioData({ basis: [] })],
+    ['studio detail malformed causal empty nodes', () => decodeStudioData({
+      basis: {},
+      model: { causal: { schema: 'bizsim-causal-what-if/2', title_zh: 'x', period_unit: 'month', horizon: 12, nodes: [], scenarios: [{ id: 'base', label_zh: 'b', overrides: {} }], summaries: {}, series: {} } },
+    })],
+    ['studio detail malformed causal bad schema', () => decodeStudioData({
+      basis: {},
+      model: { causal: { schema: 'bad', title_zh: 'x', period_unit: 'month', horizon: 12, nodes: [{}], scenarios: [{}], summaries: {}, series: {} } },
+    })],
+    ['studio detail malformed causal missing series', () => decodeStudioData({
+      basis: {},
+      model: { causal: { schema: 'bizsim-causal-what-if/2', title_zh: 'x', period_unit: 'month', horizon: 12, nodes: [{}], scenarios: [{}], summaries: {} } },
+    })],
     ['settings missing settings', () => decodeSettingsResponse({})],
     ['settings non-object settings', () => decodeSettingsResponse({ settings: 'fast' })],
     ['settings write missing settings', () => decodeSettingsWriteResponse({})],

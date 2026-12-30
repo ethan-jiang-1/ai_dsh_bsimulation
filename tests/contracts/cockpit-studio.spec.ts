@@ -2138,3 +2138,153 @@ test('UX v10 all 5 interactive labs pass 3-way 5:5 parity, SVG charts, dual inpu
     await cfMounted.unmount()
   }
 })
+
+test('WhatIfLab v2 renders 3 exploratory BPs zero-jargon, full-width in dossier, with open factory slot dispatch', async () => {
+  const { listSharedSimulationMethods } = await import('../../packages/bizsim-pack/src/shared/methods/registry.ts')
+  const { listNodeSimulationMethods } = await import('../../packages/bizsim-pack/src/lib/methods/registry.ts')
+  const { STUDIO_LABS } = await import('../../packages/bizsim-pack/src/client/decision/studio-labs.tsx')
+  assert.deepEqual(Object.keys(STUDIO_LABS).sort(), listSharedSimulationMethods().map(m => m.id).sort())
+  assert.deepEqual(Object.keys(STUDIO_LABS).sort(), listNodeSimulationMethods().map(m => m.id).sort())
+  const { resolveBundledSpecimen, projectBundledSpecimenStudio } = await import('../../packages/bizsim-pack/src/cockpit/specimen.ts')
+  const { isCausalWhatIfStudioPayload } = await import('../../packages/bizsim-pack/src/shared/methods/what-if-causal.ts')
+  const tZh: Translator = key => ZH[key] ?? key
+  const tEn: Translator = key => EN[key] ?? key
+  const bannedJargon = /\b(DAG|Spearman|Triangular|Monte Carlo|Stochastic)\b/i
+  const loadCausal = (id: string): StudioData => {
+    const res = resolveBundledSpecimen(id)
+    if (!res.ok) throw new Error(`specimen ${id} failed: ${res.error}`)
+    const st = projectBundledSpecimenStudio(res)
+    if (!st.ok) throw new Error(`specimen ${id} studio failed: ${st.error}`)
+    assert.equal(isCausalWhatIfStudioPayload(st.data.model.causal), true)
+    return toClientStudio(st.data)
+  }
+
+  const bpSpecs: Array<readonly [string, string, string]> = [
+    ['bp-chain-expansion', 'staged_pilot', 'danger'],
+    ['bp-ai-saas-launch', 'enterprise_pivot', 'danger'],
+    ['bp-hardtech-mfg', 'outsource_first', 'danger'],
+  ]
+  for (const [id, altPreset, expectedTone] of bpSpecs) {
+    const studio = loadCausal(id)
+    for (const [lang, trFn] of [['zh', tZh], ['en', tEn]] as const) {
+      const mounted = await mountReal(createElement(WhatIfLab, {
+        t: trFn,
+        studio,
+        runPath: `specimen:${id}`,
+        basisMap: {},
+        sourceMap: {},
+      }))
+      try {
+        const html = mounted.container.innerHTML
+        const text = domText(mounted.container)
+        assert.doesNotMatch(html, /#[0-9a-fA-F]{3,6}\b/, `${id}/${lang} must contain zero #hex`)
+        assert.doesNotMatch(text, bannedJargon, `${id}/${lang} leaked technical jargon: ${text}`)
+        assert.ok(mounted.container.querySelector('[data-causal-guide="true"]'), `${id}/${lang} needs ? guide strip`)
+        assert.equal(
+          mounted.container.querySelector('[data-causal-verdict]')?.getAttribute('data-causal-verdict'),
+          expectedTone,
+        )
+        if (id === 'bp-hardtech-mfg') {
+          assert.ok(mounted.container.querySelector('.bsim-causal-redline--danger'), 'bp-hardtech-mfg must flag unachievable yield')
+        }
+        const chanceTab = mounted.container.querySelector<HTMLButtonElement>('[data-causal-tab="chance"]')
+        assert.ok(chanceTab)
+        await React.act(async () => { chanceTab.click() })
+        assert.ok(mounted.container.querySelector('[data-causal-fan-chart="true"]'))
+        assert.ok(mounted.container.querySelector('[data-causal-variance="true"]'))
+        assert.match(mounted.container.innerHTML, /height:\s*auto/)
+        assert.match(mounted.container.innerHTML, /overflow:\s*hidden/)
+        assert.doesNotMatch(mounted.container.innerHTML, /#[0-9a-fA-F]{3,6}\b/)
+        assert.doesNotMatch(domText(mounted.container), bannedJargon)
+
+        const ledgerTab = mounted.container.querySelector<HTMLButtonElement>('[data-causal-tab="ledger"]')
+        assert.ok(ledgerTab)
+        await React.act(async () => { ledgerTab.click() })
+        assert.ok(mounted.container.querySelector('.bsim-table-wrap[data-causal-ledger="true"]'))
+        assert.doesNotMatch(domText(mounted.container), bannedJargon)
+
+        const altBtn = mounted.container.querySelector<HTMLButtonElement>(`[data-scenario-preset="${altPreset}"]`)
+        assert.ok(altBtn, `${id} must expose scenario preset ${altPreset}`)
+        await React.act(async () => { altBtn.click() })
+        assert.notEqual(
+          mounted.container.querySelector('[data-causal-verdict]')?.getAttribute('data-causal-verdict'),
+          'danger',
+          `${id}/${lang} alternative scenario ${altPreset} must recover from danger`,
+        )
+      } finally {
+        await mounted.unmount()
+      }
+    }
+  }
+
+  // Switching runPath resets active scenario, tab, and slider overrides; stress toggle works
+  const chainStudio = loadCausal('bp-chain-expansion')
+  const saasStudio = loadCausal('bp-ai-saas-launch')
+  const switchMount = await mountReal(createElement(WhatIfLab, {
+    t: tZh,
+    studio: chainStudio,
+    runPath: 'specimen:bp-chain-expansion',
+    basisMap: {},
+    sourceMap: {},
+  }))
+  try {
+    const stressBtn = switchMount.container.querySelector<HTMLButtonElement>('[data-lab-stress="what-if"]')
+    assert.ok(stressBtn)
+    await React.act(async () => { stressBtn.click() })
+    assert.equal(stressBtn.getAttribute('aria-pressed'), 'true')
+    const ledgerBtn = switchMount.container.querySelector<HTMLButtonElement>('[data-causal-tab="ledger"]')
+    await React.act(async () => { ledgerBtn?.click() })
+    await switchMount.rerender(createElement(WhatIfLab, {
+      t: tZh,
+      studio: saasStudio,
+      runPath: 'specimen:bp-ai-saas-launch',
+      basisMap: {},
+      sourceMap: {},
+    }))
+    assert.equal(switchMount.container.querySelector('[data-causal-tab="sliders"]')?.getAttribute('aria-selected'), 'true')
+    assert.equal(switchMount.container.querySelector('[data-lab-stress="what-if"]')?.getAttribute('aria-pressed'), 'false')
+  } finally {
+    await switchMount.unmount()
+  }
+
+  // Dossier renders Lab full-width (no .bsim-studio-grid-2 wrapper) and delegates unknown methods via STUDIO_LAB_HOST_FACTORY
+  const factoryCalls: Array<{ name: string; method?: unknown }> = []
+  const deskDom = renderDom(createElement(decisionDocument, {
+    t: tZh,
+    studio: chainStudio,
+    cwd: 'specimen:bp-chain-expansion',
+    p: {
+      run: { id: 'bp-chain-expansion', path: 'specimen:bp-chain-expansion', phase: 'closed', question: 'Q?' },
+      brief: {
+        call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'ok' },
+        change: [{ variable: 'rev', current: '200000', threshold: '213836', effect: '-204600', unit: 'CNY', period: '24m', source: 'B-05' }],
+        crux: [], against: { dissent: [], red_team: [] }, gaps: [], ask: { question: 'Q?', options: [] },
+      },
+      process: { steps: [] }, provenance: { sources: [] }, audit: {}, final: { exists: false }, errors: [],
+    },
+    renderFactorySlot: (name, input) => {
+      factoryCalls.push({ name, method: input.method })
+      return createElement('div', { 'data-factory-test': String(input.method) })
+    },
+  }))
+  assert.equal(deskDom.querySelector('.bsim-studio-grid-2 [data-factory-test]'), null, 'Lab must not sit inside .bsim-studio-grid-2')
+  assert.equal(deskDom.querySelector('[data-factory-test="what-if"]') !== null, true)
+  assert.equal(factoryCalls[0]?.name, 'bizsim.studio.lab.host')
+
+  const extCalls: Array<unknown> = []
+  const extDom = renderDom(createElement(decisionDocument, {
+    t: tZh,
+    studio: { method: 'future-plugin-engine', model: { derived: [] } },
+    p: {
+      run: { id: 'ext', path: '/tmp/ext', phase: 'reviewed' },
+      simulation: { method: 'future-plugin-engine' },
+      brief: { call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'ok' }, change: [], ask: {} },
+    },
+    renderFactorySlot: (name, input) => {
+      extCalls.push({ name, method: input.method })
+      return createElement('div', { 'data-ext-lab': String(input.method) })
+    },
+  }))
+  assert.ok(extDom.querySelector('[data-ext-lab="future-plugin-engine"]'), 'factory slot must be open to non-STUDIO_LABS method keys')
+  assert.equal(extCalls.length, 1)
+})

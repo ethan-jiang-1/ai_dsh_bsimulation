@@ -10,7 +10,7 @@ review_note: Approved Change 1/3 (Option B pure what-if v2 core); AC1: openspec/
 
 # Issue: 01 — 探索型 BP 宪章锁、统一 What-If v2 因果引擎与 Agent 审图 Skill（Change 1/3）
 
-> **全局推进顺序（3 Issue ↔ 3 Change 严格 1:1，Option B 极致纯净 1:1:1 `what-if` 单核心）**：**`[01 本卡 · 宪章锁 + 统一引擎 + Agent Skill]`** → [02 旗舰样例、投影与 WhatIfLab 内芯升级](2026-12-30-02-exploratory-bp-specimens-and-whatif-lab.md) → [03 彻底清退 4 个旧引擎 Noise 与体验台科普延伸](2026-12-30-03-retire-legacy-engines-and-guide-extension.md)
+> **全局推进顺序（3 Issue ↔ 3 Change 严格 1:1，Option B 极致纯净 1:1:1 `what-if` 单核心）**：**`[01 本卡 · 宪章锁 + 统一引擎 + Agent Skill]`** → [02 旗舰样例、投影与 WhatIfLab 内芯升级](2026-12-30-02-exploratory-bp-specimens-and-whatif-lab.md) → [03 彻底清退 4 个旧引擎 Noise 与体验台科普延伸](../../issues/2026-12-30-03-retire-legacy-engines-and-guide-extension.md)
 > 来源研究：[2026-12-30-universal-bp-what-if-architecture](../../research/2026-12-30-universal-bp-what-if-architecture/README.md)（[核心验证与防晃动锁](../../research/2026-12-30-universal-bp-what-if-architecture/core-thesis-validation-and-anti-drift-lock.md) · [引擎技术设计草案](../../research/2026-12-30-universal-bp-what-if-architecture/unified-what-if-engine-design.md) · [北极星重校准](../../research/2026-12-30-universal-bp-what-if-architecture/north-star-and-recalibration.md) · [原型验真报告](../../research/2026-12-30-universal-bp-what-if-architecture/2026-12-30-prototype-verification.md)）
 
 ## 问题与期望结果
@@ -63,7 +63,7 @@ review_note: Approved Change 1/3 (Option B pure what-if v2 core); AC1: openspec/
 - 看到: `openspec/policies/` 新增 `exploratory-bp-simulation.md` 且被 `CHARTER.md` §18 索引；`R-032` 澄清 + `R-064` 入表 + `T-003`/`T-039`/`T-040` 落盘；`bizsim-causal-what-if/2` 表达单期与 `1..60` 期 BP 模型并输出 4 大视角、中文算式表与蓝图漏项检查；Skill 增量指向统一 What-If v2 与红队审算式表
 - 反例: `R-064` 缺字段/重号/引用 `_backlog/`、`CHARTER.md` 破预算；循环引用/混币种/缩放单位/速率加存量/`missing` 漏入正向计算/`vital_lever > 12` 未 fail-closed 拒绝；固定种子蒙特卡洛不可复现；`patchBytes` 或 `skillCatalogBytes` 破上限；误改 `M1..M93` 锚点
 - 证据面: `tests/lib/method/what-if-causal.spec.ts`、`tests/lib/method/simulation-methods.spec.ts`、`tests/contracts/doc-contract.spec.ts`、`tests/contracts/preset-instruction-truth.spec.ts`、`tests/contracts/extension-catalog.spec.ts`、`pnpm test:mutants`、`pnpm openspec:check`、`pnpm verify:closeout`
-- 明确不做: 不在本卡替换打包样例、不改写 `studio.ts` 或任何 React UI 组件（归 [Issue 02](2026-12-30-02-exploratory-bp-specimens-and-whatif-lab.md)）、不在本卡删除 4 个旧引擎（归 [Issue 03](2026-12-30-03-retire-legacy-engines-and-guide-extension.md)）；不触碰 `vendor/dsh/`、`preset.patch.yml` 或 `basis/SKILL.md`
+- 明确不做: 不在本卡替换打包样例、不改写 `studio.ts` 或任何 React UI 组件（归 [Issue 02](2026-12-30-02-exploratory-bp-specimens-and-whatif-lab.md)）、不在本卡删除 4 个旧引擎（归 [Issue 03](../../issues/2026-12-30-03-retire-legacy-engines-and-guide-extension.md)）；不触碰 `vendor/dsh/`、`preset.patch.yml` 或 `basis/SKILL.md`
 
 ## Change map
 

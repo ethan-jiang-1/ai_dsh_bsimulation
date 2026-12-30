@@ -286,8 +286,21 @@ test('three cross-industry exploratory BPs run deterministically on the exact sa
   assert.match(ledger, /\| 成熟单店月营收 \| 输入\(B-05\) \| CNY\/\(store\*month\) \| 200000 \| B-05 \| B-05 \|/)
   assert.equal(isCausalWhatIfDocument(BP1_CHAIN), true)
   assert.equal(
-    isCausalWhatIfStudioPayload({ schema: CAUSAL_WHAT_IF_SCHEMA, nodes: BP1_CHAIN.nodes, summaries: bp1.computed.summaries }),
+    isCausalWhatIfStudioPayload({
+      schema: CAUSAL_WHAT_IF_SCHEMA,
+      title_zh: BP1_CHAIN.title_zh,
+      period_unit: BP1_CHAIN.period_unit,
+      horizon: BP1_CHAIN.horizon,
+      nodes: BP1_CHAIN.nodes,
+      scenarios: BP1_CHAIN.scenarios,
+      summaries: bp1.computed.summaries,
+      series: bp1.baseEval.series,
+    }),
     true,
+  )
+  assert.equal(
+    isCausalWhatIfStudioPayload({ schema: CAUSAL_WHAT_IF_SCHEMA, nodes: BP1_CHAIN.nodes, summaries: bp1.computed.summaries }),
+    false,
   )
   assert.equal(isCausalWhatIfStudioPayload({ schema: 'what-if/1', nodes: [], summaries: {} }), false)
 })

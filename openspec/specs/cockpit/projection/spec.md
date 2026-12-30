@@ -8,7 +8,7 @@ Define the host-side read-only HTTP projection surface for BizSim Cockpit: unifi
 
 ### Requirement: Single host projection store stays read-only and race-safe
 
-The `/bizsim/*` read routes SHALL be read-only (`405` on other verbs), accept only absolute local run bundles or workspaces, degrade unreadable `runs` batches per row, and keep unbound sessions empty. `GET /bizsim/methods` and `GET /bizsim/specimens` SHALL serve engine manifests and 5 validated 14-gate specimens via `hasStudioModelData(studio)` without listing them in `Cases`. Invalid `detail` SHALL answer `400 {code: 'invalid-detail'}`.
+The `/bizsim/*` read routes SHALL be read-only (`405` on other verbs), accept only absolute local run bundles or workspaces, degrade unreadable `runs` batches per row, and keep unbound sessions empty. `GET /bizsim/methods` and `GET /bizsim/specimens` SHALL serve every registered engine manifest and every validated 14-gate bundled specimen via `hasStudioModelData(studio)` without listing them in `Cases`. Invalid `detail` SHALL answer `400 {code: 'invalid-detail'}`.
 
 #### Scenario: Empty session, unrelated single run, unsubscribe, and file-change invalidation
 
@@ -42,8 +42,8 @@ The `/bizsim/*` read routes SHALL be read-only (`405` on other verbs), accept on
 
 #### Scenario: Read-only methods and specimens routes expose all five engines and validated 14-gate specimens
 
-- **WHEN** `GET /bizsim/methods`, `GET /bizsim/specimens`, and `GET /bizsim/projection?specimen=<id>&detail=studio` are requested across `cafe-payback`, `chain-expansion-cashflow`, `douyin-apparel-funnel`, `seasonal-goods-inventory`, and `meituan-promo-mix` versus non-GET verbs or symlinked/tampered specimens
-- **THEN** `GET /bizsim/methods` returns all 5 registered manifests, `GET /bizsim/specimens` returns all 5 validated specimens with redacted paths and `readonly: true`, every specimen passes 14 `SPECIMEN_GATES` and `hasStudioModelData(studio)` without leaking host paths or entering `/bizsim/cases`, and non-GET requests return `405`
+- **WHEN** `GET /bizsim/methods`, `GET /bizsim/specimens`, and `GET /bizsim/projection?specimen=<id>&detail=studio` are requested across registered methods and validated bundled specimens (including `bp-chain-expansion`, `bp-ai-saas-launch`, and `bp-hardtech-mfg`) versus non-GET verbs or symlinked/tampered specimens
+- **THEN** `GET /bizsim/methods` returns all registered manifests, `GET /bizsim/specimens` returns every validated specimen with redacted paths and `readonly: true`, every specimen passes 14 `SPECIMEN_GATES` and `hasStudioModelData(studio)` without leaking host paths or entering `/bizsim/cases`, and non-GET requests return `405`
 
 ### Requirement: Process projection narrates phases, gate state, and child subagents read-only
 
@@ -113,7 +113,7 @@ The configured default BizSim workspace (`default-bsim-workspace` or profile-con
 
 ### Requirement: Studio projection serves bounded read-only visuals with readable labels
 
-`/bizsim/projection` SHALL stay bounded and read-only exposing `run.question` and `run.phase`; `detail=studio` SHALL return readable Basis/`model.derived` labels, validated `model.drivers`, bounded 5-engine `model` payloads, `sources[].readiness`, cross-engine `conditional_refs`, `model.scenarios[]`, unique `verdicts[].subagent_session_id` (`null` offline/specimen/ambiguous), `iterationDiff`, and effective `posture`.
+`/bizsim/projection` SHALL stay bounded and read-only exposing `run.question` and `run.phase`; `detail=studio` SHALL return readable Basis/`model.derived` labels, validated `model.drivers`, bounded registered-method `model` payloads (including optional `model.causal` for `bizsim-causal-what-if/2`), `sources[].readiness`, `conditional_refs`, `model.scenarios[]`, unique `verdicts[].subagent_session_id`, `iterationDiff`, and effective `posture`.
 
 #### Scenario: Studio projection bounds payload and cleans basis/scenario labels
 
@@ -144,6 +144,11 @@ The configured default BizSim workspace (`default-bsim-workspace` or profile-con
 
 - **WHEN** `buildStudioDetail` inspects runs using `funnel-cohort`, `inventory-working-capital`, or `pricing-channel-mix` whose strategies cite `conditional` Basis items
 - **THEN** `studio.model` carries the corresponding bounded method payload (`funnelCohort`, `inventoryWorkingCapital`, or `pricingChannelMix`), `hasStudioModelData(studio)` returns `true`, and `studio.conditional_refs` includes every referenced conditional `B-*` ID
+
+#### Scenario: Studio projection forwards causal what-if v2 payloads without altering legacy v1 wire snapshots
+
+- **WHEN** `buildStudioDetail` inspects a `bizsim-causal-what-if/2` case versus a legacy v1 `what-if` case, and `decodeStudioData` narrows `model.causal`
+- **THEN** v2 emits hydrated `model.causal` (`goal_seeks_config` separate from `goal_seeks`) with propagated `conditional_refs` and `hasStudioModelData(studio) === true`, v1 omits `causal` completely keeping wire snapshots byte-identical, and malformed `model.causal` fails closed at `wire.ts`
 
 ### Requirement: The pending decision a projection reports is one the writer accepts
 

@@ -49,6 +49,7 @@ import type { StudioCashflowData, StudioCashflowStrategy } from '../../shared/me
 import type { StudioPricingChannelMixData, StudioPricingMixStrategy } from '../../shared/methods/pricing-channel-mix.ts'
 import { hasStudioModelData } from '../../shared/methods/registry.ts'
 import type { SimulationMethodManifest } from '../../shared/methods/types.ts'
+import type { StudioCausalData } from '../../shared/methods/what-if-causal.ts'
 
 export { hasStudioModelData }
 
@@ -67,6 +68,7 @@ export type {
   RunSettings,
   SimulationMethodManifest,
   StudioBasisItem,
+  StudioCausalData,
   StudioCriterionItem,
   StudioCashflowData,
   StudioCashflowStrategy,

@@ -1,0 +1,23 @@
+{
+  "lens": "cfo",
+  "verdict": "oppose",
+  "confidence": 5,
+  "top_strengths": [
+    "反算直接证实自建线在现有资本金下结构性无解"
+  ],
+  "top_risks": [
+    "自建线不断流把握 0.0%，最低跌穿至 -109.4 万元"
+  ],
+  "must_answer": [
+    "回款账期能否压缩到预付款 50%？"
+  ],
+  "kill_criteria": [
+    "未获额外过桥资金前支付任何设备首付款"
+  ],
+  "basis_refs": [
+    "B-01",
+    "B-02",
+    "B-11"
+  ],
+  "dissent_note": "坚决反对当前资本金下直接自建产线。"
+}

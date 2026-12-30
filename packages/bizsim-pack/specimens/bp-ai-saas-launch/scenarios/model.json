@@ -1,0 +1,610 @@
+{
+  "schema": "bizsim-causal-what-if/2",
+  "blueprint": "subscription-cohort",
+  "title_zh": "AI / B2B SaaS 0→1 新产品立项（24 个月）",
+  "title_en": "AI / B2B SaaS 0-to-1 Launch (24 Months)",
+  "subtitle_zh": "600 万预算，前 6 个月零收入纯研发，走自助获客还是高客单大客户路线？",
+  "subtitle_en": "With 6M CNY and 6 months pre-revenue R&D, self-serve PLG or enterprise pivot?",
+  "period_unit": "month",
+  "horizon": 24,
+  "nodes": [
+    {
+      "id": "seed_cash",
+      "kind": "input",
+      "label_zh": "立项可用预算资金",
+      "label_en": "Launch budget",
+      "basis_ref": "B-01",
+      "unit": "CNY",
+      "status": "usable",
+      "value": 6000000
+    },
+    {
+      "id": "zero_cust",
+      "kind": "input",
+      "label_zh": "初始付费客户数",
+      "label_en": "Initial customers",
+      "basis_ref": "B-02",
+      "unit": "customer",
+      "status": "usable",
+      "value": 0
+    },
+    {
+      "id": "new_cust_per_mo",
+      "kind": "input",
+      "label_zh": "上线后月新增付费客户",
+      "label_en": "Monthly new paid customers",
+      "basis_ref": "B-03",
+      "unit": "customer/month",
+      "status": "conditional",
+      "value": 16,
+      "vital_lever": true,
+      "range": {
+        "min": 6,
+        "max": 28,
+        "step": 1
+      },
+      "dist": {
+        "kind": "triangular",
+        "low": 7,
+        "mode": 15,
+        "high": 26
+      },
+      "red_team_note": "0→1 新产品尚无自然漏斗，首季获客极易腰斩。"
+    },
+    {
+      "id": "churn_rate",
+      "kind": "input",
+      "label_zh": "月客户流失率",
+      "label_en": "Monthly churn rate",
+      "basis_ref": "B-04",
+      "unit": "ratio/month",
+      "status": "conditional",
+      "value": 0.05,
+      "vital_lever": true,
+      "range": {
+        "min": 0.015,
+        "max": 0.12,
+        "step": 0.005
+      },
+      "dist": {
+        "kind": "triangular",
+        "low": 0.02,
+        "mode": 0.05,
+        "high": 0.11
+      },
+      "red_team_note": "早期 AI 工具尝鲜流失普遍高于成熟 SaaS。"
+    },
+    {
+      "id": "arpu",
+      "kind": "input",
+      "label_zh": "单客户月订阅客单价",
+      "label_en": "Monthly ARPU",
+      "basis_ref": "B-05",
+      "unit": "CNY/(customer*month)",
+      "status": "conditional",
+      "value": 3600,
+      "vital_lever": true,
+      "range": {
+        "min": 1800,
+        "max": 6000,
+        "step": 200
+      },
+      "dist": {
+        "kind": "triangular",
+        "low": 2200,
+        "mode": 3600,
+        "high": 5400
+      },
+      "red_team_note": "定价未经过真实付费签约验证，切忌按理想档测算。"
+    },
+    {
+      "id": "ai_token_cost",
+      "kind": "input",
+      "label_zh": "单客户月算力成本",
+      "label_en": "Monthly AI compute cost/cust",
+      "basis_ref": "B-06",
+      "unit": "CNY/(customer*month)",
+      "status": "usable",
+      "value": 620,
+      "vital_lever": true,
+      "range": {
+        "min": 300,
+        "max": 1200,
+        "step": 50
+      },
+      "dist": {
+        "kind": "triangular",
+        "low": 400,
+        "mode": 620,
+        "high": 1100
+      }
+    },
+    {
+      "id": "opex_tier_small",
+      "kind": "input",
+      "label_zh": "精简期团队费(<=40客)",
+      "label_en": "Lean team opex (<=40 cust)",
+      "basis_ref": "B-07",
+      "unit": "CNY/month",
+      "status": "usable",
+      "value": 360000
+    },
+    {
+      "id": "opex_tier_mid",
+      "kind": "input",
+      "label_zh": "增长期团队费(<=120客)",
+      "label_en": "Growth team opex (<=120 cust)",
+      "basis_ref": "B-08",
+      "unit": "CNY/month",
+      "status": "usable",
+      "value": 520000
+    },
+    {
+      "id": "opex_tier_large",
+      "kind": "input",
+      "label_zh": "规模化团队费(>120客)",
+      "label_en": "Scale team opex (>120 cust)",
+      "basis_ref": "B-09",
+      "unit": "CNY/month",
+      "status": "usable",
+      "value": 760000
+    },
+    {
+      "id": "zero_new",
+      "kind": "input",
+      "label_zh": "研发期零新增",
+      "label_en": "Pre-launch zero additions",
+      "basis_ref": "B-10",
+      "unit": "customer/month",
+      "status": "usable",
+      "value": 0
+    },
+    {
+      "id": "active_customers",
+      "kind": "stock",
+      "label_zh": "月末在网客户池",
+      "label_en": "Active paying customers",
+      "unit": "customer",
+      "init_input": "zero_cust",
+      "delta": "net_cust_change",
+      "floor": 0
+    },
+    {
+      "id": "prev_customers",
+      "kind": "formula",
+      "label_zh": "月初在网客户数",
+      "label_en": "Opening customers",
+      "unit": "customer",
+      "op": "prev",
+      "target": "active_customers"
+    },
+    {
+      "id": "churned_customers",
+      "kind": "formula",
+      "label_zh": "当月流失客户数",
+      "label_en": "Churned customers",
+      "unit": "customer/month",
+      "op": "mul",
+      "args": [
+        "prev_customers",
+        "churn_rate"
+      ]
+    },
+    {
+      "id": "gross_new_cust",
+      "kind": "formula",
+      "label_zh": "当月新增付费客户",
+      "label_en": "Gross new customers",
+      "unit": "customer/month",
+      "op": "if_period_gte",
+      "period_threshold": 7,
+      "args": [
+        "new_cust_per_mo",
+        "zero_new"
+      ]
+    },
+    {
+      "id": "net_cust_change",
+      "kind": "formula",
+      "label_zh": "当月客户净增",
+      "label_en": "Net customer change",
+      "unit": "customer/month",
+      "op": "sub",
+      "args": [
+        "gross_new_cust",
+        "churned_customers"
+      ]
+    },
+    {
+      "id": "mrr",
+      "kind": "formula",
+      "label_zh": "月经常性收入(MRR)",
+      "label_en": "Monthly recurring revenue",
+      "unit": "CNY/month",
+      "op": "mul",
+      "args": [
+        "active_customers",
+        "arpu"
+      ]
+    },
+    {
+      "id": "ai_cost_total",
+      "kind": "formula",
+      "label_zh": "月算力可变总成本",
+      "label_en": "Total AI compute cost",
+      "unit": "CNY/month",
+      "op": "mul",
+      "args": [
+        "active_customers",
+        "ai_token_cost"
+      ]
+    },
+    {
+      "id": "gross_profit",
+      "kind": "formula",
+      "label_zh": "月毛利额",
+      "label_en": "Monthly gross profit",
+      "unit": "CNY/month",
+      "op": "sub",
+      "args": [
+        "mrr",
+        "ai_cost_total"
+      ]
+    },
+    {
+      "id": "team_fixed_opex",
+      "kind": "formula",
+      "label_zh": "阶梯式团队固定开销",
+      "label_en": "Step-tier team fixed opex",
+      "unit": "CNY/month",
+      "op": "step_tier",
+      "selector": "active_customers",
+      "tiers": [
+        {
+          "up_to": 40,
+          "value": "opex_tier_small"
+        },
+        {
+          "up_to": 120,
+          "value": "opex_tier_mid"
+        },
+        {
+          "up_to": null,
+          "value": "opex_tier_large"
+        }
+      ],
+      "red_team_note": "客服与销售随客户跨台阶跃升，容易吃掉新增毛利。"
+    },
+    {
+      "id": "net_cash_flow",
+      "kind": "formula",
+      "label_zh": "当月净现金流",
+      "label_en": "Monthly net cash flow",
+      "unit": "CNY/month",
+      "op": "sub",
+      "args": [
+        "gross_profit",
+        "team_fixed_opex"
+      ]
+    },
+    {
+      "id": "ending_cash",
+      "kind": "stock",
+      "label_zh": "月末账上现金",
+      "label_en": "Ending cash balance",
+      "unit": "CNY",
+      "init_input": "seed_cash",
+      "delta": "net_cash_flow",
+      "floor": null
+    },
+    {
+      "id": "min_cash",
+      "kind": "summary",
+      "label_zh": "24个月最低现金水位",
+      "label_en": "24-month cash trough",
+      "unit": "CNY",
+      "agg": "min",
+      "target": "ending_cash",
+      "is_headline": true
+    },
+    {
+      "id": "ending_mrr",
+      "kind": "summary",
+      "label_zh": "第24个月MRR",
+      "label_en": "Month-24 MRR",
+      "unit": "CNY/month",
+      "agg": "ending",
+      "target": "mrr",
+      "is_headline": true
+    },
+    {
+      "id": "cash_breakeven_mo",
+      "kind": "summary",
+      "label_zh": "单月转正期",
+      "label_en": "Monthly breakeven month",
+      "unit": "months",
+      "agg": "first_period_gte",
+      "target": "net_cash_flow",
+      "threshold": 0,
+      "is_headline": true
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "base",
+      "label_zh": "PLG 自助增长（中客单快拓客）",
+      "label_en": "PLG self-serve growth",
+      "overrides": {}
+    },
+    {
+      "id": "enterprise_pivot",
+      "label_zh": "大客户路线（高客单低流失）",
+      "label_en": "Enterprise high-ACV pivot",
+      "overrides": {
+        "new_cust_per_mo": 6,
+        "arpu": 9200,
+        "churn_rate": 0.02,
+        "ai_token_cost": 1100
+      }
+    }
+  ],
+  "tornado": {
+    "summary_id": "min_cash",
+    "perturbation_pct": 0.2
+  },
+  "goal_seeks": [
+    {
+      "input_id": "new_cust_per_mo",
+      "summary_id": "min_cash",
+      "comparator": "gte",
+      "target_value": 0,
+      "lo": 1,
+      "hi": 60
+    }
+  ],
+  "monte_carlo": {
+    "seed": 20261230,
+    "trials": 2000,
+    "headline_id": "min_cash",
+    "success_comparator": "gte",
+    "success_threshold": 0,
+    "trajectory_node_id": "ending_cash"
+  },
+  "computed": {
+    "summaries": {
+      "min_cash": -1116712.0924,
+      "ending_mrr": 694409.1051,
+      "cash_breakeven_mo": null
+    },
+    "payback_meta": {},
+    "scenarios": [
+      {
+        "id": "base",
+        "label_zh": "PLG 自助增长（中客单快拓客）",
+        "outputs": {
+          "min_cash": -1116712.0924,
+          "ending_mrr": 694409.1051,
+          "cash_breakeven_mo": null
+        },
+        "conditional_refs": [
+          "B-03",
+          "B-04",
+          "B-05"
+        ]
+      },
+      {
+        "id": "enterprise_pivot",
+        "label_zh": "大客户路线（高客单低流失）",
+        "outputs": {
+          "min_cash": 2243081.9338,
+          "ending_mrr": 841426.4868,
+          "cash_breakeven_mo": 18
+        },
+        "deltas": {
+          "min_cash": 3359794.0262,
+          "ending_mrr": 147017.3817,
+          "cash_breakeven_mo": null
+        },
+        "conditional_refs": [
+          "B-03",
+          "B-04",
+          "B-05"
+        ]
+      }
+    ],
+    "conditional_refs": [
+      "B-03",
+      "B-04",
+      "B-05"
+    ],
+    "tornado": [
+      {
+        "input_id": "arpu",
+        "label_zh": "单客户月订阅客单价",
+        "basis_ref": "B-05",
+        "unit": "CNY/(customer*month)",
+        "base_input": 3600,
+        "low_input": 1800,
+        "high_input": 6000,
+        "kpi_at_low": -4887825.593653357,
+        "kpi_base": -1116712.0924466127,
+        "kpi_at_high": 2703692.290145,
+        "swing": 7591517.883798357
+      },
+      {
+        "input_id": "new_cust_per_mo",
+        "label_zh": "上线后月新增付费客户",
+        "basis_ref": "B-03",
+        "unit": "customer/month",
+        "base_input": 16,
+        "low_input": 6,
+        "high_input": 28,
+        "kpi_at_low": -2058767.03466748,
+        "kpi_base": -1116712.0924466127,
+        "kpi_at_high": 1284658.2858281718,
+        "swing": 3343425.320495652
+      },
+      {
+        "input_id": "ai_token_cost",
+        "label_zh": "单客户月算力成本",
+        "basis_ref": "B-06",
+        "unit": "CNY/(customer*month)",
+        "base_input": 620,
+        "low_input": 300,
+        "high_input": 1200,
+        "kpi_at_low": -446291.9144543032,
+        "kpi_base": -1116712.0924466127,
+        "kpi_at_high": -2331848.6650576745,
+        "swing": 1885556.7506033713
+      },
+      {
+        "input_id": "churn_rate",
+        "label_zh": "月客户流失率",
+        "basis_ref": "B-04",
+        "unit": "ratio/month",
+        "base_input": 0.05,
+        "low_input": 0.015,
+        "high_input": 0.12,
+        "kpi_at_low": -339974.5426291668,
+        "kpi_base": -1116712.0924466127,
+        "kpi_at_high": -669937.9734320645,
+        "swing": 329963.4308028977
+      }
+    ],
+    "goal_seeks": [
+      {
+        "status": "solved",
+        "input_id": "new_cust_per_mo",
+        "summary_id": "min_cash",
+        "solved_value": 21.1171,
+        "achieved_value": 8.442037226981483,
+        "target_value": 0,
+        "unit": "customer/month",
+        "iterations": 20
+      }
+    ],
+    "monte_carlo": {
+      "seed": 20261230,
+      "trials": 2000,
+      "success_rate": 0.2395,
+      "p10": -2793286.87,
+      "p50": -1165470.02,
+      "p90": 987761,
+      "variance_contributions": [
+        {
+          "input_id": "arpu",
+          "label_zh": "单客户月订阅客单价",
+          "spearman_r": 0.891,
+          "contribution_pct": 86.4
+        },
+        {
+          "input_id": "new_cust_per_mo",
+          "label_zh": "上线后月新增付费客户",
+          "spearman_r": 0.262,
+          "contribution_pct": 7.5
+        },
+        {
+          "input_id": "ai_token_cost",
+          "label_zh": "单客户月算力成本",
+          "spearman_r": -0.192,
+          "contribution_pct": 4
+        },
+        {
+          "input_id": "churn_rate",
+          "label_zh": "月客户流失率",
+          "spearman_r": -0.14,
+          "contribution_pct": 2.1
+        }
+      ],
+      "band_p10": [
+        5640000,
+        5280000,
+        4920000,
+        4560000,
+        4200000,
+        3840000,
+        3509175.4288,
+        3174385.7954,
+        2798419.045,
+        2428198.9565,
+        2072923.0018,
+        1720286.034,
+        1369691.8001,
+        1014536.1003,
+        633944.1013,
+        253470.1355,
+        -125940.4282,
+        -522580.1063,
+        -901916.5494,
+        -1289050.5841,
+        -1656584.5088,
+        -2044407.8542,
+        -2418714.8657,
+        -2793286.8698
+      ],
+      "band_p50": [
+        5640000,
+        5280000,
+        4920000,
+        4560000,
+        4200000,
+        3840000,
+        3526600.8559,
+        3240723.0446,
+        2909622.6479,
+        2581240.3188,
+        2269409.626,
+        1979950.8684,
+        1697482.8046,
+        1424802.4515,
+        1154734.5781,
+        873013.9004,
+        599211.8197,
+        329459.1984,
+        61751.5875,
+        -199530.7287,
+        -450878.6743,
+        -701681.7217,
+        -939087.4088,
+        -1165470.0172
+      ],
+      "band_p90": [
+        5640000,
+        5280000,
+        4920000,
+        4560000,
+        4200000,
+        3840000,
+        3550068.6625,
+        3304380.6676,
+        3012375.1782,
+        2732989.2908,
+        2499688.228,
+        2319640.7737,
+        2147554.0202,
+        1955872.8229,
+        1774244.9627,
+        1612138.9418,
+        1462786.0911,
+        1320163.4035,
+        1216640.781,
+        1136531.5493,
+        1084914.5303,
+        1056647.7529,
+        1068108.3848,
+        1104385.2769
+      ]
+    },
+    "omission_audit": {
+      "ok": true,
+      "missing": [],
+      "matched": [
+        "customer_stock",
+        "churn",
+        "variable_cost",
+        "step_tier_opex",
+        "cash_trough"
+      ]
+    }
+  }
+}
