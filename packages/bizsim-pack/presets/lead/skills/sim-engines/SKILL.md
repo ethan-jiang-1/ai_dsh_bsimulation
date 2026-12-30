@@ -5,15 +5,15 @@ description: Use when choosing, switching, or modeling with any of the five dete
 
 # Simulation Engines (`sim-engines`)
 
-BizSim ships five closed deterministic engines. Never read pack source or hand-write computed fields; discover engine specs at runtime via `bizsim_methods`.
+**Default core engine**: `what-if` v2 (`bizsim-causal-what-if/2`, `scenarios/model.json`) is the unified governed causal engine for exploratory Business Plans — covering single-period and 1–60 period ramp-up/stock-flow, sensitivity tornado, unknown-input Goal-Seek, fixed-seed uncertainty intervals, and 4 nested blueprints (`growth-ramp-cashflow`, `subscription-cohort`, `rd-milestone-runway`, `unit-econ-channel`). Never read pack source or hand-write computed fields; discover engine specs at runtime via `bizsim_methods`.
 
 | Method ID | Scenario artifact | Core boss question | Formula prefix |
 |---|---|---|---|
-| `what-if` | `scenarios/model.json` | Steady-state unit economics, breakeven daily units, static payback, runway | `calc.*.v1` |
-| `multi-period-cashflow` | `scenarios/timeseries.json` | 3–60 period ramp-up, phased CapEx, cash trough, payment lag (`ar_days`/`ap_days`), TCO | `cf.*.v1` |
-| `funnel-cohort` | `scenarios/funnel-cohort.json` | Paid ad acquisition, return loss, net CAC vs multi-month cohort repurchase payback | `fc.*.v1` |
-| `inventory-working-capital` | `scenarios/inventory-wc.json` | Seasonal stocking, MOQ/order multiples, FIFO aging, supplier prepay/AP, lagged AR cash tie-up | `inv.*.v1` |
-| `pricing-channel-mix` | `scenarios/pricing-mix.json` | Group-buy/promo discounts, channel commission floors, loyal-customer cannibalization, breakeven lift | `pm.*.v1` |
+| `what-if` (default v2) | `scenarios/model.json` | Exploratory BP causal DAG (1–60 periods), tornado, Goal-Seek, fixed-seed uncertainty, plus v1 single-point | `calc.*.v1` / `calc.causal_*.v2` |
+| `multi-period-cashflow` (legacy) | `scenarios/timeseries.json` | 3–60 period ramp-up, phased CapEx, cash trough, payment lag (`ar_days`/`ap_days`), TCO | `cf.*.v1` |
+| `funnel-cohort` (legacy) | `scenarios/funnel-cohort.json` | Paid ad acquisition, return loss, net CAC vs multi-month cohort repurchase payback | `fc.*.v1` |
+| `inventory-working-capital` (legacy) | `scenarios/inventory-wc.json` | Seasonal stocking, MOQ/order multiples, FIFO aging, supplier prepay/AP, lagged AR cash tie-up | `inv.*.v1` |
+| `pricing-channel-mix` (legacy) | `scenarios/pricing-mix.json` | Group-buy/promo discounts, channel commission floors, loyal-customer cannibalization, breakeven lift | `pm.*.v1` |
 
 ## 1. Pre-case selection & pre-authorization switching
 1. Before H0, call `bizsim_methods({ action: "list" })` to match the BP/question to the best engine and explain the choice in plain language (never invent unsupported engines).

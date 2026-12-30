@@ -396,7 +396,7 @@ test('host plugin provides ctx.bizsim service on a real Cordis Context and unreg
 
   assert.ok(bizsim, 'applyHost must provide ctx.bizsim on a real Cordis Context')
   assert.ok(bizsim.listMethods().some(m => m.id === 'what-if'))
-  assert.equal(bizsim.getMethod('what-if').version, 1)
+  assert.equal(bizsim.getMethod('what-if').version, 2)
   assert.deepEqual(bizsim.computeMetric('calc.revenue.v1', { customers: 10, arpu: 5 }).value, 50)
   assert.match(bizsim.explainMethod('what-if', 'calc.runway.v1') ?? '', /calc\.runway\.v1/)
 

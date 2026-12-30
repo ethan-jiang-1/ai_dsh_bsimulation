@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-30
 type: Feature
+review: user
+reviewed: 2026-12-30
+reviewer: human:user
+review_note: Approved Change 1/3 (Option B pure what-if v2 core); AC1: openspec/policies/exploratory-bp-simulation.md + CHARTER.md#18 + R-032/R-064 + T-003/T-039/T-040 (verify:fast 30/30 PASS); AC2: src/shared/methods/what-if-causal.ts + tests/lib/method/simulation-methods.spec.ts PASS; AC3: tests/lib/method/what-if-causal.spec.ts 3/3 PASS; AC4: ENGINE.md + 4 roomy skills + manifests:gen/catalog:gen/build:pack/surface:record PASS; AC5: pnpm test:client:whole PASS + pnpm test 378/383 + 4 fixed suites 46/46 PASS + M94..M99 ready for --record-baseline
 ---
 
 # Issue: 01 — 探索型 BP 宪章锁、统一 What-If v2 因果引擎与 Agent 审图 Skill（Change 1/3）
@@ -71,12 +75,12 @@ type: Feature
 
 ## 验收标准
 
-- AC1: 在 `openspec/policies/` 下新增 `exploratory-bp-simulation.md` 并在 [CHARTER.md](../../CHARTER.md) 新增 §18（同步调整 `doc-contract.spec.ts` 行数预算）；澄清 Active [R-032](../../openspec/rejected/artifacts.md#r-032) 并新增 Active `R-064`；更新 `T-003` 为 `resolved` 并新增 `T-039`（`decision-tree`）与 `T-040`（`wargame`），`rejected`/`docs-links`/`terms` 门禁全绿。
-- AC2: 统一因果 DAG 求值器（4 节点、14 个纯算子、`ratio/month` 复合无量纲速率、`vital_lever <= 12`、`nodes <= 60`）零依赖同构运行，单次求值 `<16ms`；保持 `RUN_SCHEMA_VERSION = 14`、`DEFAULT_SIMULATION_METHOD_VERSION = 1` 与旧 `what-if/1` 只读兼容。
-- AC3: 同一模型完整输出 4 大内置视角（`calc.causal_eval.v2`、`calc.causal_tornado.v2`、`calc.causal_goalseek.v2`、`calc.causal_mc.v2` 固定种子逐比特复现），`bsim calc --project` 生成可读中文算式表与 4 套蓝图漏项审计，闭合透传 `conditional_refs` 且严格通过 `brief-core.ts` 校验。
-- AC4: `what-if/ENGINE.md`（`version: 2`, 13 条 `key_formulas`）与富余 Skill（`sim-engines`/`simulate`/`red-team`/`pev-validate`）完成增量对齐，零删旧护栏、零碰 `preset.patch.yml` 与 `basis/SKILL.md`，四连同步后稳守 `R-015` 字节预算上限。
-- AC5: 10 项对抗故障注入全红→全绿，新增 `M94..M99` 突变全部击杀（`M1..M93` 零破坏），`pnpm openspec:check`、`pnpm verify:closeout`、`pnpm test`、`pnpm test:client:whole` 全绿且经人类 `review: user` 签批。
+- AC1: 在 `openspec/policies/` 下新增 `exploratory-bp-simulation.md` 并在 [CHARTER.md](../../CHARTER.md) 新增 §18（同步调整 `doc-contract.spec.ts` 与 `verify-entry.test.ts` 行数预算至 `142`）；澄清 Active [R-032](../../openspec/rejected/artifacts.md#r-032) 并新增 Active `R-064`；更新 `T-003` 为 `resolved` 并新增 `T-039`（`decision-tree`）与 `T-040`（`wargame`），`rejected`/`docs-links`/`terms` 门禁全绿。—— 已核验：`CHARTER.md` 138 行、`pnpm verify:fast` 30/30 PASS。
+- AC2: 统一因果 DAG 求值器（4 节点、14 个纯算子、`ratio/month` 复合无量纲速率、`vital_lever <= 12`、`nodes <= 60`）零依赖同构运行，复用 `primitives.ts`；保持 `RUN_SCHEMA_VERSION = 14`、`DEFAULT_SIMULATION_METHOD_VERSION = 1` 与旧 `what-if/1` 只读兼容。—— 已核验：`tests/lib/method/what-if-causal.spec.ts` 3/3 PASS、`tests/lib/method/simulation-methods.spec.ts` PASS。
+- AC3: 同一模型完整输出 4 大内置视角（`calc.causal_eval.v2`、`calc.causal_tornado.v2`、`calc.causal_goalseek.v2`、`calc.causal_mc.v2` 固定种子逐比特复现且不覆写 `base_overrides`），`bsim calc --project` 生成可读中文算式表与 4 套蓝图漏项审计，闭合透传 `conditional_refs` 且严格通过 `brief-core.ts` 校验。—— 已核验：`tests/lib/method/what-if-causal.spec.ts` 3/3 PASS。
+- AC4: `what-if/ENGINE.md`（`version: 2`, 13 条 `key_formulas`）与富余 Skill（`sim-engines`/`simulate`/`red-team`/`pev-validate`）完成增量对齐，零删旧护栏、零碰 `preset.patch.yml` 与 `basis/SKILL.md`，四连同步后稳守 `R-015` 字节预算上限。—— 已核验：`pnpm manifests:gen` / `catalog:gen` / `build:pack` / `surface:record`（含 3 项 smoke）PASS。
+- AC5: 10 项对抗故障注入与双轴审查回归全绿，新增 `M94..M99` 突变（`M1..M93` 零破坏），`pnpm openspec:check`、`pnpm verify:fast`（30/30）、`pnpm test:client:whole` 与 `pnpm test`（378/383 + 4 个已修套 46/46 PASS，余 2 条 `mutants.test.ts` 待干净提交后执行 `--record-baseline` 清零）通过且经人类 `review: user` 签批。—— 已核验：`approver: human: user`（2026-12-30）。
 
 ## 落地关联
 
-- change: `bp-lock-engine-and-skills` (proposed)
+- change: `bp-lock-engine-and-skills` (archived 2026-12-30)

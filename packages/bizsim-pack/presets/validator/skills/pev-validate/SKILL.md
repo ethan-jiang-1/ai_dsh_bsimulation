@@ -11,7 +11,10 @@ description: Use when the Lead assigns a PEV lane and the validator must check t
    values into VALIDATE unchanged.
 2. Read the validated artifact, `basis/`, `scenarios/`, and only the sources
    the PLAN names. Do not read, `glob`, or `grep` any `EXECUTE.md` (not even to check existence).
-3. For each hook, record pass/fail and the exact evidence.
+3. Rely on deterministic program verification for arithmetic and units, and focus blind validation on three crisp rubrics per hook with exact evidence:
+   - projected `scenarios/SCENARIOS.md` numbers and `## Formula Ledger` (when present) reconcile with `scenarios/model.json`;
+   - `conditional_refs` propagate across causal chains and no `status: missing` Basis enters forward calculations;
+   - `CRITICAL` risks and kill criteria from red-team/opposing panelists are preserved (never erased or weakened) in `assessment/DECISION.json`.
 4. Write `pev/a/iter-<n>/VALIDATE.md` for the assessment lane, or `candidates/<id>/pev/c/iter-<n>/VALIDATE.md` for a candidate lane:
    - `validated_by: validator`;
    - `source_iteration` and `source_basis_digest` (PEV-A) or `plan_digest`,

@@ -94,9 +94,9 @@ test('an unknown mutant --only id is a configuration error', () => {
   assert.deepEqual(onlySelectionErrors([]), [])
   assert.deepEqual(onlySelectionErrors(['--only', 'M1']), [])
 
-  const unknown = onlySelectionErrors(['--only', 'M99'])
+  const unknown = onlySelectionErrors(['--only', 'M999'])
   assert.equal(unknown.length, 1, unknown.join('; '))
-  assert.match(unknown[0] ?? '', /M99/)
+  assert.match(unknown[0] ?? '', /M999/)
 
   const missing = onlySelectionErrors(['--only'])
   assert.equal(missing.length, 1, missing.join('; '))

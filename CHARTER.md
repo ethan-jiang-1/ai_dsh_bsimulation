@@ -129,5 +129,10 @@ This page is an **index of invariants**, not a spec. It names the owner and dete
 - **Owner:** [zero-approval-runtime policy](openspec/policies/zero-approval-runtime.md) + [host-runtime spec](openspec/specs/platform/host-runtime/spec.md).
 - **Detector:** `pnpm verify` (`host-boundary` gate, zero-approval scan) + `probes/e2e/session.ts` (zero approval cards over real launch + turn).
 - **Anti-pattern:** calling `plugin_manager` at runtime, copy recommending `danger-full-access`/`auto-approval`, workspace-escaping writes, "let the user approve" as a workaround, or a recurring extreme situation that is never metabolized.
+## 18. Exploratory BP north star and single core What-If engine
+- **Invariant:** BizSim models forward-looking exploratory Business Plans via one governed causal `what-if` engine (domain blueprints nest under `what-if`; mathematical rigor stays backend while user surfaces stay plain-language and transparent).
+- **Owner:** [scenarios spec](openspec/specs/artifacts/scenarios/spec.md) + [orchestration spec](openspec/specs/agent/orchestration/spec.md).
+- **Detector:** `pnpm verify` (`rejected`, `openspec`, `pack`) + `what-if-causal.spec.ts`.
+- **Policy:** [exploratory BP simulation](openspec/policies/exploratory-bp-simulation.md).
 ## See also
 - Where each kind of fact lives: [docs/README](docs/README.md) · Policies: [openspec/policies](openspec/policies/) · Done criteria: [evaluation](docs/engineering/evaluation.md)

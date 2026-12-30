@@ -290,9 +290,9 @@ test('the entry chain keeps its disclosure budget', () => {
     // governed-run diagram, install guardrails, status, and collapsed dev notes.
     'README.md': 360,
     'README.en.md': 360,
-    // CHARTER grew by the test-lane invariant (§11, R-052), compressed to five
-    // lines; compress before raising again.
-    'CHARTER.md': 135,
+    // CHARTER grew by §11 (R-052) and §18 (exploratory BP north star & single
+    // core what-if policy index); compress before raising again.
+    'CHARTER.md': 142,
     'CONTEXT-MAP.md': 80,
     'docs/README.md': 130,
   }

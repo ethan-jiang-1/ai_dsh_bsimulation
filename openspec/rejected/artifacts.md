@@ -11,11 +11,11 @@ for the `artifacts` domain (`artifacts/basis`, `artifacts/scenarios`,
 
 ### <a id="r-032"></a>R-032 — Folding calculator formulas or Monte Carlo distributions into `BASIS.md`
 - **Seam**: `protocol | gate`
-- **Rejected**: Embedding calculated outputs, formula execution, or Monte Carlo probability distributions inside `basis/BASIS.md`, or allowing free-text unverified derived numbers in `scenarios/SCENARIOS.md` outside the closed deterministic `formula_ref` registry.
+- **Rejected**: Embedding calculated outputs, formula execution, or Monte Carlo probability distributions inside `basis/BASIS.md`, allowing free-text unverified derived numbers in `scenarios/SCENARIOS.md`, or executing black-box scripts/`eval` outside governed registries.
 - **Why**: Mixes declared input facts/assumptions with derived outputs, lets models hallucinate arithmetic (`"roughly"`, `"about"`), and breaks deterministic reproducibility of scenario metrics.
-- **Instead**: Keep `BASIS.md` / `basis.json` strictly as declared inputs (`B-*` / `SRC-*`) with Basis-digest v2 keeping header `readiness` separate; compute all derived numbers via closed `formula_ref` entries in `bsim calc`.
-- **Reopen when**: `T-003` fires in `openspec/triggers.md` (a real decision requires distributions the deterministic calculator cannot express; even then, never add to Basis).
-- **Origin**: `2026-10-22-deterministic-calculator`, `2026-10-23-basis-digest-readiness-versioned`, `openspec/triggers.md` (Legacy: D8, D16, D17, D24, D45)
+- **Instead**: Keep `BASIS.md` / `basis.json` strictly as declared inputs (`B-*` / `SRC-*`) with Basis-digest keeping header `readiness` separate; compute all derived numbers via `bsim calc` using either closed `calc.*.v1` formulas or the governed `bizsim-causal-what-if/2` finite-operator, dimension-checked, acyclic DAG registered under closed `calc.causal_*.v2` lens IDs and projected to a readable Chinese formula table for Red-Team audit.
+- **Reopen when**: never for putting outputs or distributions inside `BASIS.md`; `T-003` resolved by hosting deterministic-seed uncertainty (`calc.causal_mc.v2`) strictly inside `what-if` v2, never in Basis.
+- **Origin**: `2026-10-22-deterministic-calculator`, `2026-10-23-basis-digest-readiness-versioned`, `bp-lock-engine-and-skills`, `openspec/triggers.md` (Legacy: D8, D16, D17, D24, D45)
 
 ### <a id="r-033"></a>R-033 — Silent dynamic unit/currency rescaling in `bsim calc`
 - **Seam**: `gate | protocol`
@@ -48,6 +48,14 @@ for the `artifacts` domain (`artifacts/basis`, `artifacts/scenarios`,
 - **Instead**: Keep `FINAL.md` as the sole terminal deliverable class and gate advisory, execution/retro, non-BP input, and cross-run preference profiles strictly behind observable triggers (`T-007`, `T-008`, `T-009`, `T-010`).
 - **Reopen when**: `T-007`, `T-008`, `T-009`, or `T-010` fires in `openspec/triggers.md`.
 - **Origin**: `openspec/triggers.md`, `openspec/specs/artifacts/decision-brief/spec.md` (Legacy: D19)
+
+### <a id="r-064"></a>R-064 — Elevating vertical SMB calculators or fixed-template models into top-level peer engines
+- **Seam**: `protocol | gate | skill`
+- **Rejected**: Adding vertical daily-operations calculators (ad funnel, seasonal inventory, promo mix) or fixed financial-statement templates (`multi-period-cashflow`) as top-level peer simulation engines alongside `what-if`.
+- **Why**: Fragments UX and agent routing into rigid single-industry templates, bloats prompt/UI surfaces, and drifts BizSim away from assisting high-uncertainty exploratory Business Plans with transparent causality.
+- **Instead**: Keep unified causal `what-if` (`bizsim-causal-what-if/2`) as the sole default core engine and nest domain blueprints/checklists as reusable sub-supports under `what-if`.
+- **Reopen when**: `T-039` (`decision-tree`) or `T-040` (`wargame`) fires in `openspec/triggers.md` with structural mathematical orthogonality that a causal stock-flow DAG cannot express.
+- **Origin**: `bp-lock-engine-and-skills`, `openspec/policies/exploratory-bp-simulation.md`
 
 ## Superseded
 

@@ -14,7 +14,23 @@ import {
   type WhatIfDerivedInputSpec,
   type WhatIfScenarioComputed,
 } from '../../shared/what-if.ts'
-import { DEFAULT_SIMULATION_METHOD, DEFAULT_SIMULATION_METHOD_VERSION } from '../../shared/methods/types.ts'
+import { DEFAULT_SIMULATION_METHOD } from '../../shared/methods/types.ts'
+import { CAUSAL_WHAT_IF_SCHEMA, WHAT_IF_METHOD_VERSION, isCausalWhatIfDocument } from '../../shared/methods/what-if-causal.ts'
+import {
+  buildCausalStudioModel,
+  causalWhatIfGateHints,
+  causalWhatIfMinimalExample,
+  checkCausalWhatIfScenario,
+  explainCausalWhatIfRef,
+  extractCausalIterationMetrics,
+  hasCausalWhatIfComputedOutputs,
+  loadCausalBriefLedger,
+  projectCausalWhatIfMarkdown,
+  referencedCausalBasisIds,
+  renderCausalSummaryTable,
+  runCausalWhatIfCalc,
+  summarizeCausalForPanel,
+} from './what-if-causal-node.ts'
 import {
   computeMetric,
   eligibleBasisForCalc,
@@ -50,7 +66,6 @@ import type {
   MethodCalcMetricOutput,
   MethodCalcResult,
   MethodCalcScenarioOutput,
-  MethodGateRepairHint,
   MethodIterationMetricSnap,
   MethodMarkdownProjectionResult,
   NodeSimulationMethod,
@@ -576,6 +591,9 @@ export function runWhatIfCalc(
       : describeArtifactProblem('basis/basis.json', basisRes))
   }
   const model = modelRes.value
+  if (isCausalWhatIfDocument(model)) {
+    return runCausalWhatIfCalc(runDir, model, write)
+  }
   const basis = basisRes.value
   if (!Array.isArray(model.derived)) throw new Error('scenarios/model.json needs a derived array')
   const naReason = typeof model.derived_not_applicable_reason === 'string'
@@ -701,6 +719,15 @@ export function checkWhatIfScenario(runDir: string, state: RunState | null): Gat
   const file = path.join(runDir, 'scenarios/SCENARIOS.md')
   if (!files.exists(file)) return { ok: false, errors: ['missing scenarios/SCENARIOS.md'] }
   const text = files.read(file)
+  const modelRes = readJsonObject(runDir, WHAT_IF_FILE, { rejectSymlinks: true })
+  if (!modelRes.ok && modelRes.status !== 'absent') {
+    const detail = describeArtifactProblem(WHAT_IF_FILE, modelRes)
+    const msg = detail.startsWith(`${WHAT_IF_FILE}:`) ? detail : `${WHAT_IF_FILE}: ${detail}`
+    return { ok: false, errors: [msg] }
+  }
+  if (modelRes.ok && isCausalWhatIfDocument(modelRes.value)) {
+    return checkCausalWhatIfScenario(runDir, modelRes.value, state, text)
+  }
   const version = state ? (effectiveStateSchemaVersion(runDir, state) ?? 0) : 0
   const v6 = version >= 6
   const v13 = version >= 13
@@ -888,6 +915,9 @@ export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] = 
   DEFAULT_SIMULATION_METHOD,
   'scenarios/model.json',
   ({ runDir, doc, numericBasis, unitMap, errors, normalize }) => {
+    if (isCausalWhatIfDocument(doc)) {
+      return buildCausalStudioModel(runDir, doc, numericBasis, errors)
+    }
     const mdById = readDerivedMarkdownMeta(runDir, errors, normalize)
     const rawDerived = Array.isArray(doc.derived) ? doc.derived : []
     const repeatedMetricIds = repeatedDerivedMetricIds(rawDerived)
@@ -958,6 +988,8 @@ export const buildWhatIfStudioModel: NodeSimulationMethod['buildStudioModel'] = 
 
 /** Explain a `what-if` formula identifier in human-readable form, or `null` when unknown. */
 export function explainWhatIfRef(ref: string): string | null {
+  const causalExplanation = explainCausalWhatIfRef(ref)
+  if (causalExplanation) return causalExplanation
   if (!Object.hasOwn(SHARED_FORMULAS, ref)) return null
   const def = SHARED_FORMULAS[ref]
   if (!def) return null
@@ -1127,6 +1159,9 @@ function projectWhatIfMarkdown(runDir: string, mdText: string): MethodMarkdownPr
       errors: [modelRes.status === 'absent' ? `missing ${WHAT_IF_FILE}` : `${WHAT_IF_FILE}: ${describeReadFailure(modelRes)}`],
     }
   }
+  if (isCausalWhatIfDocument(modelRes.value)) {
+    return projectCausalWhatIfMarkdown(runDir, modelRes.value, mdText)
+  }
   const derivedRes = projectWhatIfDerivedTable(mdText, modelRes.value)
   const matrixRes = projectScenarioMatrixTable(derivedRes.text, whatIfScenarioOutputsById(modelRes.value))
   return {
@@ -1140,6 +1175,7 @@ function projectWhatIfMarkdown(runDir: string, mdText: string): MethodMarkdownPr
 function renderWhatIfSummaryTable(runDir: string): string | null {
   const modelRes = readJsonObject(runDir, WHAT_IF_FILE, { rejectSymlinks: true })
   if (!modelRes.ok) return null
+  if (isCausalWhatIfDocument(modelRes.value)) return renderCausalSummaryTable(modelRes.value)
   const byId = whatIfScenarioOutputsById(modelRes.value)
   if (byId.size > 0) return renderOutputsSummaryTable(byId)
   const derived = Array.isArray(modelRes.value.derived) ? modelRes.value.derived : []
@@ -1156,8 +1192,9 @@ function renderWhatIfSummaryTable(runDir: string): string | null {
 function loadWhatIfBriefLedger(
   runDir: string,
 ): { readonly ok: true; readonly ledger: MethodBriefScenarioLedger } | { readonly ok: false; readonly error: string } {
-  const res = readJsonObject(runDir, WHAT_IF_FILE)
+  const res = readJsonObject(runDir, WHAT_IF_FILE, { rejectSymlinks: true })
   if (!res.ok) return { ok: false, error: `${WHAT_IF_FILE} is ${res.status}: ${res.error.message}` }
+  if (isCausalWhatIfDocument(res.value)) return loadCausalBriefLedger(res.value)
   const derived = Array.isArray(res.value.derived) ? res.value.derived : []
   const computedFormulas = new Set<string>()
   const derivedById = new Map<string, { formula_ref: string; output: number; unit: string }>()
@@ -1227,6 +1264,7 @@ function loadWhatIfBriefLedger(
 function summarizeWhatIfForPanel(runDir: string): { text: string; errors: string[] } | null {
   const modelRes = readJsonObject(runDir, WHAT_IF_FILE, { rejectSymlinks: true })
   if (!modelRes.ok) return null
+  if (isCausalWhatIfDocument(modelRes.value)) return summarizeCausalForPanel(modelRes.value)
   const scenarios = Array.isArray(modelRes.value.scenarios) ? modelRes.value.scenarios : []
   const parts: string[] = []
   for (const s of scenarios) {
@@ -1252,7 +1290,9 @@ function extractWhatIfIterationMetrics(runDir: string, iterPrefix: string | null
   const rel = iterPrefix ? `${iterPrefix}/${WHAT_IF_FILE}` : WHAT_IF_FILE
   const map = new Map<string, MethodIterationMetricSnap>()
   const modelRes = readJsonObject(runDir, rel)
-  if (!modelRes.ok || !Array.isArray(modelRes.value.derived)) return map
+  if (!modelRes.ok) return map
+  if (isCausalWhatIfDocument(modelRes.value)) return extractCausalIterationMetrics(modelRes.value)
+  if (!Array.isArray(modelRes.value.derived)) return map
   for (const row of modelRes.value.derived) {
     if (!isRecord(row)) continue
     const id = typeof row.metric_id === 'string' ? row.metric_id : null
@@ -1273,6 +1313,7 @@ function hasWhatIfComputedOutputs(runDir: string, options: { readonly propagateE
   if (options.propagateEscaped !== false && modelRes.status === 'escaped') throw modelRes.error
   if (!modelRes.ok) return false
   const model = modelRes.value
+  if (isCausalWhatIfDocument(model)) return hasCausalWhatIfComputedOutputs(model)
   if (typeof model.derived_not_applicable_reason === 'string' && model.derived_not_applicable_reason.trim() !== '') {
     return false
   }
@@ -1287,8 +1328,9 @@ function hasWhatIfComputedOutputs(runDir: string, options: { readonly propagateE
 
 function referencedWhatIfBasisIds(runDir: string): ReadonlySet<string> {
   const refs = new Set<string>()
-  const modelRes = readJsonObject(runDir, WHAT_IF_FILE)
+  const modelRes = readJsonObject(runDir, WHAT_IF_FILE, { rejectSymlinks: true })
   if (!modelRes.ok) return refs
+  if (isCausalWhatIfDocument(modelRes.value)) return referencedCausalBasisIds(modelRes.value)
   if (Array.isArray(modelRes.value.derived)) {
     for (const entry of modelRes.value.derived) {
       if (!isRecord(entry) || !isRecord(entry.inputs)) continue
@@ -1308,44 +1350,12 @@ function referencedWhatIfBasisIds(runDir: string): ReadonlySet<string> {
   return refs
 }
 
-function whatIfGateHints(_errors: readonly string[]): readonly MethodGateRepairHint[] {
-  return [{
-    file: WHAT_IF_FILE,
-    section_or_key: 'derived[] / scenarios[] / drivers[]',
-    allowed_values: Object.keys(SHARED_FORMULAS).sort(),
-    command: './bin/bsim calc <run> --project',
-  }]
-}
-
-function whatIfMinimalExample(): Readonly<Record<string, unknown>> {
-  return {
-    derived: [
-      {
-        metric_id: 'breakeven_daily_cups',
-        formula_ref: 'calc.breakeven_daily_units.v1',
-        inputs: {
-          monthly_fixed_cost: 'B-01',
-          unit_price: 'B-02',
-          operating_days: 'B-03',
-          gross_margin: 'B-04',
-        },
-        unit: 'units/day',
-        time_scope: 'steady-state monthly',
-      },
-    ],
-    scenarios: [
-      { id: 'base' },
-      { id: 'downside', overrides: { 'B-02': 22 } },
-    ],
-  }
-}
-
-/** Registered Node-side implementation for the `what-if` simulation method. */
+/** Registered Node-side implementation for the unified causal `what-if` v2 simulation method. */
 export const WHAT_IF_NODE_METHOD: NodeSimulationMethod = {
   id: DEFAULT_SIMULATION_METHOD,
-  version: DEFAULT_SIMULATION_METHOD_VERSION,
+  version: WHAT_IF_METHOD_VERSION,
   artifactFile: WHAT_IF_FILE,
-  schemaTag: 'what-if/1',
+  schemaTag: CAUSAL_WHAT_IF_SCHEMA,
   requiredScenarioFiles: ['scenarios/SCENARIOS.md', WHAT_IF_FILE],
   runCalc: runWhatIfCalc,
   checkScenario: checkWhatIfScenario,
@@ -1359,6 +1369,6 @@ export const WHAT_IF_NODE_METHOD: NodeSimulationMethod = {
   extractIterationMetrics: extractWhatIfIterationMetrics,
   hasComputedOutputs: hasWhatIfComputedOutputs,
   referencedBasisIds: referencedWhatIfBasisIds,
-  gateHints: whatIfGateHints,
-  minimalExampleJson: whatIfMinimalExample,
+  gateHints: causalWhatIfGateHints,
+  minimalExampleJson: causalWhatIfMinimalExample,
 }

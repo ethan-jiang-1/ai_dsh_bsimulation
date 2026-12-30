@@ -702,7 +702,7 @@
     "session": "linked",
     "simulation": {
       "method": "what-if",
-      "method_version": 1
+      "method_version": 2
     }
   },
   "reviewedProjectionWithBreaker": {
@@ -1070,7 +1070,7 @@
     "session": "linked",
     "simulation": {
       "method": "what-if",
-      "method_version": 1
+      "method_version": 2
     }
   },
   "reviewedStudio": {

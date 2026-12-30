@@ -479,7 +479,7 @@ test('host plugin mounts bizsim_calc, bizsim_state, bizsim_check regardless of s
       }
       assert.equal(val.run_dir, runDir)
       assert.equal(val.simulation.method, 'what-if')
-      assert.equal(val.simulation.method_version, 1)
+      assert.equal(val.simulation.method_version, 2)
       assert.ok(val.simulation.label.length > 0)
     }
 

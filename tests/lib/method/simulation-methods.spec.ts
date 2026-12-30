@@ -45,9 +45,9 @@ test('shared and node simulation method registries register what-if, reject dupl
   assert.equal(hasSimulationMethod('multi-period-cashflow'), true)
   assert.equal(hasNodeSimulationMethod('what-if'), true)
   assert.equal(hasNodeSimulationMethod('multi-period-cashflow'), true)
-  assert.equal(getSharedSimulationMethod('what-if').version, 1)
+  assert.equal(getSharedSimulationMethod('what-if').version, 2)
   assert.equal(getSharedSimulationMethod('multi-period-cashflow').version, 1)
-  assert.equal(getNodeSimulationMethod('what-if').version, 1)
+  assert.equal(getNodeSimulationMethod('what-if').version, 2)
   assert.equal(getNodeSimulationMethod('multi-period-cashflow').version, 1)
   assert.deepEqual(listSharedSimulationMethods().map(m => m.id), [
     'funnel-cohort',
@@ -100,13 +100,13 @@ test('shared and node simulation method registries register what-if, reject dupl
   assert.equal(RUN_SCHEMA_VERSION, 14)
   const freshState = newState({ runId: 'case-fresh', runType: 'quick_review', bpSha256: 'a'.repeat(64) })
   assert.equal(freshState.run_schema_version, 14)
-  assert.deepEqual(freshState.simulation, { method: 'what-if', method_version: 1 })
+  assert.deepEqual(freshState.simulation, { method: 'what-if', method_version: 2 })
   assert.equal(validateState(freshState), true)
 
   const initDir = path.join(tempDir('bsim-method-init-'), 'ws', 'runs', 'case-method')
   const created = initRun({ runDir: initDir, bpPath: BP, runType: 'quick_review', simulationMethod: 'what-if' })
   assert.equal(created.run_schema_version, 14)
-  assert.deepEqual(created.simulation, { method: 'what-if', method_version: 1 })
+  assert.deepEqual(created.simulation, { method: 'what-if', method_version: 2 })
 
   // 4. Reject unknown method before creating runs/ on bsim init --method <unknown>.
   const hostileWs = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bad-method-ws-'))
@@ -183,7 +183,7 @@ test('createBizSimHostService delegates method queries, computeMetric, read-only
   assert.equal(service.explainMethod('what-if', 'calc.does_not_exist'), null)
 
   const runDir = freshRun({ type: 'quick_review' })
-  assert.deepEqual(service.resolveCaseMethod(runDir), { method: 'what-if', method_version: 1 })
+  assert.deepEqual(service.resolveCaseMethod(runDir), { method: 'what-if', method_version: 2 })
 
   writeBasis(runDir)
   writeScenarios(runDir)

@@ -105,13 +105,13 @@
       "critic": {
         "patchBytes": 2843,
         "skillCatalogBytes": 158,
-        "skillBodyBytes": 1062,
+        "skillBodyBytes": 1457,
         "skills": 1
       },
       "lead": {
         "patchBytes": 5837,
         "skillCatalogBytes": 1252,
-        "skillBodyBytes": 30164,
+        "skillBodyBytes": 30626,
         "skills": 8
       },
       "panelist": {
@@ -123,14 +123,14 @@
       "validator": {
         "patchBytes": 2603,
         "skillCatalogBytes": 150,
-        "skillBodyBytes": 1979,
+        "skillBodyBytes": 2458,
         "skills": 1
       }
     },
     "totals": {
       "patchBytes": 16453,
       "skillCatalogBytes": 1842,
-      "skillBodyBytes": 35424,
+      "skillBodyBytes": 36760,
       "skills": 12
     }
   },
