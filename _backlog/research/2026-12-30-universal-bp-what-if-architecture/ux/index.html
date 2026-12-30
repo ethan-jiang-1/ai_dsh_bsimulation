@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BizSim 统一 What-If 因果推演体验台（零黑话原型）</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-2: #f0f2f6;
+      --ink: #161b26;
+      --muted: #5a6577;
+      --border: #dde2ea;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --ok: #059669;
+      --ok-soft: #ecfdf5;
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.04);
+    }
+    [data-theme="dark"] {
+      --bg: #0f131a;
+      --surface: #171d27;
+      --surface-2: #1f2735;
+      --ink: #eef2f7;
+      --muted: #98a4b7;
+      --border: #2c3648;
+      --accent: #60a5fa;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --ok: #34d399;
+      --ok-soft: rgba(16, 185, 129, 0.14);
+      --warn: #fbbf24;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --danger: #f87171;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 20px 56px; }
+    header.topbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      margin-bottom: 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 10px; background: var(--accent); color: #fff;
+      display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px;
+    }
+    .brand h1 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
+    .brand p { margin: 0; font-size: 12px; color: var(--muted); }
+    .btn {
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+      border-radius: 9px; padding: 7px 12px; font-size: 13px; cursor: pointer; font-weight: 600;
+      transition: all 0.14s ease;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-danger { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+    .btn-danger.is-on { background: var(--danger); color: #fff; }
+    .bp-tabs {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px;
+    }
+    @media (max-width: 780px) { .bp-tabs { grid-template-columns: 1fr; } }
+    .bp-tab {
+      text-align: left; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--border);
+      background: var(--surface); color: var(--ink); cursor: pointer; transition: all 0.14s ease;
+    }
+    .bp-tab.is-active { border-color: var(--accent); background: var(--accent-soft); }
+    .bp-tab strong { display: block; font-size: 14px; margin-bottom: 2px; }
+    .bp-tab span { display: block; font-size: 12px; color: var(--muted); }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 20px; box-shadow: var(--shadow); margin-bottom: 16px;
+    }
+    .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .card-head h2 { margin: 0; font-size: 15.5px; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tag {
+      display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; background: var(--surface-2); color: var(--muted);
+    }
+    .tag-ok { background: var(--ok-soft); color: var(--ok); }
+    .tag-warn { background: var(--warn-soft); color: var(--warn); }
+    .tag-danger { background: var(--danger-soft); color: var(--danger); }
+    .tag-accent { background: var(--accent-soft); color: var(--accent); }
+    .verdict {
+      border-radius: 12px; padding: 14px 16px; border: 1px solid var(--border); margin-bottom: 14px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .verdict.is-ok { background: var(--ok-soft); border-color: var(--ok); }
+    .verdict.is-danger { background: var(--danger-soft); border-color: var(--danger); }
+    .verdict strong { font-size: 15px; display: block; margin-bottom: 2px; }
+    .verdict span { font-size: 13px; color: var(--muted); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 720px) { .kpi-grid { grid-template-columns: 1fr; } }
+    .kpi {
+      background: var(--surface-2); border-radius: 11px; padding: 12px 14px; border: 1px solid var(--border);
+    }
+    .kpi .k-label { font-size: 12px; color: var(--muted); }
+    .kpi .k-val { font-size: 21px; font-weight: 800; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+    .kpi .k-sub { font-size: 11.5px; color: var(--muted); }
+    .kpi.tone-danger .k-val { color: var(--danger); }
+    .kpi.tone-ok .k-val { color: var(--ok); }
+    .scen-btn {
+      padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--ink); font-size: 12.5px; cursor: pointer; font-weight: 600;
+    }
+    .scen-btn.is-active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .section-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .s-tab {
+      padding: 7px 14px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface);
+      color: var(--muted); font-size: 13px; cursor: pointer; font-weight: 600;
+    }
+    .s-tab.is-active { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 14px; }
+    @media (max-width: 820px) { .grid-2 { grid-template-columns: 1fr; } }
+    .slider-item { padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); margin-bottom: 8px; }
+    .slider-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; margin-bottom: 6px; }
+    .slider-head strong { font-variant-numeric: tabular-nums; }
+    .slider-ctrl { display: grid; grid-template-columns: 1fr 100px; gap: 10px; align-items: center; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    input[type="number"] {
+      width: 100%; padding: 4px 7px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--ink); font-size: 12.5px; font-variant-numeric: tabular-nums;
+    }
+    .bar-row { margin-bottom: 10px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; }
+    .bar-track { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .bar-fill { height: 100%; border-radius: 999px; background: var(--accent); }
+    .bar-fill.is-top { background: var(--danger); }
+    .formula-list { display: grid; gap: 8px; }
+    .formula-row {
+      border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2);
+      padding: 10px 12px; cursor: pointer;
+    }
+    .formula-row-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 13px; }
+    .formula-detail {
+      margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); font-size: 12.5px; color: var(--muted);
+    }
+    .redline-box {
+      padding: 12px 14px; border-radius: 11px; border: 1px solid var(--warn); background: var(--warn-soft);
+      font-size: 13px; margin-top: 10px;
+    }
+    .redline-box.is-impossible { border-color: var(--danger); background: var(--danger-soft); }
+    .redline-box.is-safe { border-color: var(--ok); background: var(--ok-soft); }
+    .chart-box { border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: var(--surface-2); }
+    .chart-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+    .muted { color: var(--muted); font-size: 12.5px; }
+    .hidden { display: none; }
+    footer { margin-top: 24px; font-size: 12px; color: var(--muted); text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo">B</span>
+        <div>
+          <h1>BizSim 统一推演体验台（同一个核心，跑通 3 类完全不同的探索型 BP）</h1>
+          <p>专业算账与校验全藏在后台 · 前台只讲普通决策者 10 秒能懂的人话（离线零依赖，实时本地重算）</p>
+        </div>
+      </div>
+      <div class="pill-row">
+        <span class="tag tag-ok">实时重算 &lt; 1ms</span>
+        <button type="button" class="btn" id="btn-theme">☾ 深色模式</button>
+      </div>
+    </header>
+
+    <div class="bp-tabs" id="bp-tabs" role="tablist" aria-label="选择探索型 BP 样例"></div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 id="bp-title">—</h2>
+          <div class="muted" id="bp-subtitle">—</div>
+        </div>
+        <div class="pill-row">
+          <div id="scenario-pills" class="pill-row"></div>
+          <button type="button" class="btn btn-danger" id="btn-stress">⚡ 最坏情况试一下</button>
+          <button type="button" class="btn" id="btn-reset">重置基准</button>
+        </div>
+      </div>
+
+      <div id="evidence-strip" class="pill-row" style="margin-bottom:12px"></div>
+      <div id="verdict-banner" class="verdict"></div>
+      <div id="kpi-grid" class="kpi-grid"></div>
+    </div>
+
+    <div class="section-tabs" role="tablist" aria-label="四个直白说服力视角">
+      <button type="button" class="s-tab is-active" data-panel="sliders">① 亲手拉滑块 &amp; 最怕哪 3 件事出错</button>
+      <button type="button" class="s-tab" data-panel="chance">② 拿不准时，有多大把握活下来？</button>
+      <button type="button" class="s-tab" data-panel="ledger">③ 先看怎么算出来的（透明账本）</button>
+    </div>
+
+    <section id="panel-sliders" class="card">
+      <div class="grid-2">
+        <div>
+          <div class="card-head">
+            <h2>只挑最关键的 4 根杠杆让你调（不扔 50 个格子）</h2>
+            <span class="tag tag-accent">拖动实时重算</span>
+          </div>
+          <div id="sliders-box"></div>
+        </div>
+        <div>
+          <div class="card-head">
+            <h2>最怕哪几件事出错？（影响幅度排行）</h2>
+            <span class="tag">按当前方案自动算</span>
+          </div>
+          <div id="sensitivity-box"></div>
+          <div id="redline-box" class="redline-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-chance" class="card hidden">
+      <div class="card-head">
+        <h2>如果关键数字都只知道“大概范围”，一起波动时有多大把握不断流？</h2>
+        <span class="tag tag-accent">1,000 次固定种子真实推演（每次打开结果完全一致）</span>
+      </div>
+      <div id="chance-headline" class="verdict" style="margin-bottom:14px"></div>
+      <div class="grid-2">
+        <div class="chart-box">
+          <div style="font-weight:700;font-size:13px;margin-bottom:6px">账上现金轨迹：最顺（上） / 正常（中） / 最背（下）</div>
+          <svg id="fan-svg" viewBox="0 0 560 220" width="100%" height="220" role="img" aria-label="现金轨迹风险带"></svg>
+          <div class="chart-legend">
+            <span><span class="swatch" style="background:var(--accent);opacity:0.35"></span>可能落点范围（80% 情况）</span>
+            <span><span class="swatch" style="background:var(--accent)"></span>中间水平</span>
+            <span><span class="swatch" style="background:var(--danger)"></span>零元断流红线</span>
+          </div>
+        </div>
+        <div>
+          <div class="card-head" style="margin-bottom:8px">
+            <h2>最值得先花小钱摸清哪 1 件事？</h2>
+            <span class="tag tag-warn">按拖累风险程度排序</span>
+          </div>
+          <div id="variance-box"></div>
+          <div class="muted" style="margin-top:10px">💡 先花几周验证排第 1 的那个未知数，比盲目把整个计划书改十遍更有用。</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-ledger" class="card hidden">
+      <div class="card-head">
+        <h2>点击任意一行，看小学算式级解释、依据来源和红队挑刺</h2>
+        <span class="tag">零黑盒 · 每条公式都摊在台面上</span>
+      </div>
+      <div id="ledger-box" class="formula-list"></div>
+    </section>
+
+    <footer>
+      BizSim 研究原型 · 三类完全不同的探索型 BP 共用同一套极简因果推演引擎与同一个界面，零切换行业工具。
+    </footer>
+  </div>
+  <script src="./demo.js"></script>
+</body>
+</html>
