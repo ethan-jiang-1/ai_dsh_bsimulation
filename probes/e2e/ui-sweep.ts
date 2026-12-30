@@ -560,12 +560,14 @@ async function runLiveSweep(outDir: string, chromePath: string): Promise<SweepRe
 
     // 2. Guide & Specimen (desktop dark/light + split 900px)
     await page.setViewportSize({ width: 1280, height: 800 })
-    const guideBtn = page.getByRole('button', { name: /推演原理与示例|怎么推演的|Guide/i }).first()
+    await page.waitForTimeout(300)
+    const guideBtn = page.getByRole('button', { name: /推演原理与示例|怎么推演的|How it works|Guide/i }).first()
     const fallbackGuideBtn = page.locator('.bsim-guide-footer button').first()
     const activeGuideBtn = (await guideBtn.isVisible().catch(() => false)) ? guideBtn : fallbackGuideBtn
     if (await activeGuideBtn.isVisible().catch(() => false)) {
       await activeGuideBtn.click()
-      await page.waitForTimeout(600)
+      await page.locator('.bsim-guide-table').first().waitFor({ timeout: 10_000 }).catch(() => {})
+      await page.waitForTimeout(300)
       shots.push(await captureShot(page, diag, outDir, { id: 'live-04-guide-light', label: 'Guide', theme: 'light', viewport: '1280x800', ariaSelector: '.bsim-guide' }))
       await page.emulateMedia({ colorScheme: 'dark' })
       shots.push(await captureShot(page, diag, outDir, { id: 'live-04b-guide-dark', label: 'Guide (dark)', theme: 'dark', viewport: '1280x800' }))
@@ -573,16 +575,16 @@ async function runLiveSweep(outDir: string, chromePath: string): Promise<SweepRe
       await page.setViewportSize({ width: 390, height: 844 })
       shots.push(await captureShot(page, diag, outDir, { id: 'live-04c-guide-mobile', label: 'Guide (mobile)', theme: 'light', viewport: '390x844' }))
       await page.setViewportSize({ width: 1280, height: 800 })
-      const specBtn = page.locator('.bsim-guide-hero-actions button').first()
-      if (await specBtn.isVisible().catch(() => false)) {
-        await specBtn.click()
-        await page.locator('.bsim-studio').first().waitFor({ timeout: 15_000 }).catch(() => {})
+      const gate2Btn = page.locator('button[data-guide-gate="2"]').first()
+      if (await gate2Btn.isVisible().catch(() => false)) {
+        await gate2Btn.click()
+        await page.locator('.bsim-whatif-lab').first().waitFor({ timeout: 15_000 }).catch(() => {})
         await page.waitForTimeout(500)
-        shots.push(await captureShot(page, diag, outDir, { id: 'live-05-specimen-light', label: 'Specimen Desk', theme: 'light', viewport: '1280x800', ariaSelector: '.bsim-studio' }))
+        shots.push(await captureShot(page, diag, outDir, { id: 'live-05-specimen-light', label: 'Specimen What-If Gate 2', theme: 'light', viewport: '1280x800', ariaSelector: '.bsim-whatif-lab' }))
         await page.emulateMedia({ colorScheme: 'dark' })
-        shots.push(await captureShot(page, diag, outDir, { id: 'live-06-specimen-dark', label: 'Specimen Desk', theme: 'dark', viewport: '1280x800' }))
+        shots.push(await captureShot(page, diag, outDir, { id: 'live-06-specimen-dark', label: 'Specimen What-If Gate 2', theme: 'dark', viewport: '1280x800' }))
         await page.setViewportSize({ width: 390, height: 844 })
-        shots.push(await captureShot(page, diag, outDir, { id: 'live-06b-specimen-mobile', label: 'Specimen Desk (mobile)', theme: 'dark', viewport: '390x844' }))
+        shots.push(await captureShot(page, diag, outDir, { id: 'live-06b-specimen-mobile', label: 'Specimen What-If Gate 2 (mobile)', theme: 'dark', viewport: '390x844' }))
         await page.setViewportSize({ width: 1280, height: 800 })
       }
     }

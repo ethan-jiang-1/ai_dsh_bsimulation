@@ -15,7 +15,7 @@ Imports follow a strict downward DAG enforced by `verify-client-domain-graph` wi
 | **Layer 1 (`settings/`)** | `settings/` | Workspace run settings & composer quick-pace selector (`settings.tsx`) |
 | **Layer 1 (`ambient/`)** | `ambient/` | Header status chip, progress dock, session row marks/hover, deliverable turn card (`ambient.tsx`) |
 | **Layer 1 (`expert/`)** | `expert/` | Expert tool call cards (`tool-views.tsx`) |
-| **Layer 1 (`intake/`)** | `intake/` | Concierge quickstart dock, Hero options, and read-only guide page (`quickstart.tsx`, `guide.tsx`) |
+| **Layer 1 (`intake/`)** | `intake/` | Concierge quickstart dock, Hero options, and read-only 5-gate guide page (`quickstart.tsx`, `guide.tsx`, `guide-gates.tsx`) |
 | **Layer 1 (`doc-actions/`)** | `doc-actions/` | Document tab quick actions (`doc-actions.tsx`) |
 | **Layer 2 (Assembly)** | `registration.tsx`, `index.ts` | Wires cross-domain render props (`Brief`/`ProcessTab`/`SettingsTab` into `CockpitHub`, Brief preview into `Cases`, `HeroOptionsEntry` into `enhancements`), registers slots/locale, and exports ONLY `{ apply, inject }` from `index.ts` |
 

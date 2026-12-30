@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BizSim · 5 关硬核推演流水线现场解剖（v4）</title>
+  <link rel="stylesheet" href="./prototype.css">
+</head>
+<body>
+  <!-- 原型工具条（非产品 UI） -->
+  <header class="labbar" aria-label="原型工具条">
+    <div class="labbar-id">
+      <span class="labbar-glyph" aria-hidden="true">◆</span>
+      <strong>BizSim</strong>
+      <span>5 关硬核流水线现场解剖</span>
+      <span class="labbar-ver">v4</span>
+    </div>
+    <nav class="labnav" aria-label="原型视图">
+      <button type="button" data-lab-view="pipeline" class="is-current">推演原理 · 5 关硬核流水线</button>
+      <button type="button" data-lab-view="conversation">回对话（用我的计划书）</button>
+    </nav>
+    <div class="labbar-actions">
+      <button type="button" id="resetPrototype">重置状态</button>
+      <button type="button" id="toggleNotes" aria-expanded="false" aria-controls="notesDrawer">设计逻辑说明</button>
+    </div>
+  </header>
+
+  <div class="app">
+    <!-- 侧栏上下文示意 -->
+    <aside class="sidebar" aria-label="BizSim 侧栏（示意）">
+      <div class="brand-row">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+            <path d="M12 2.8 20 12l-8 9.2L4 12Z" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M12 7.6 16 12l-4 4.4L8 12Z" fill="currentColor"/>
+          </svg>
+        </span>
+        <span class="brand-name">商业推演 <span class="brand-dot">·</span> BizSim</span>
+      </div>
+
+      <button type="button" class="new-chat" data-action="go-conversation"><span class="plus" aria-hidden="true">＋</span>新推演</button>
+
+      <nav class="sidenav" aria-label="侧栏导航（示意）">
+        <button type="button" class="sidenav-item" data-action="mock-cases">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" aria-hidden="true">
+            <rect x="3.5" y="4.5" width="17" height="15" rx="3" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          案件库
+        </button>
+      </nav>
+
+      <div class="ws">
+        <div class="ws-head"><span>默认空间</span><span class="ws-pill">自动就绪</span></div>
+        <div class="ws-name">
+          <span class="ws-caret" aria-hidden="true">▾</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
+            <path d="M3.5 7.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5Z" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+          <span class="ws-path">BizSim（默认）</span>
+        </div>
+        <div class="session-list">
+          <button type="button" class="session-row" data-action="go-conversation"><span class="session-title">商业计划书压力测试</span><span class="session-time">今天</span></button>
+          <button type="button" class="session-row" data-action="go-conversation"><span class="session-title">新产品立项机会评估</span><span class="session-time">2 周</span></button>
+        </div>
+      </div>
+
+      <div class="sidebar-spacer"></div>
+      <button type="button" class="side-guide is-active" data-action="go-pipeline">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+          <path d="M12 4.2 20 12l-8 7.8L4 12Z" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M12 8.5 15.5 12 12 15.5 8.5 12Z" fill="currentColor"/>
+        </svg>
+        推演原理与示例
+      </button>
+    </aside>
+
+    <main class="main-panel" id="mainPanel">
+      <!-- ==================== 主视图：5 关硬核流水线现场解剖 ==================== -->
+      <section class="view" id="view-pipeline" aria-labelledby="pipeHeading">
+        <div class="topline">
+          <span class="crumb">BizSim · 透明商业推演工作原理</span>
+          <span class="readonly-chip">🔒 以下为真实示范案例 · 只读体验、不创建案件</span>
+        </div>
+
+        <!-- 顶部硬核定调（克制、沉稳、一针见血） -->
+        <header class="pipe-hero">
+          <div class="pipe-hero-copy">
+            <h1 id="pipeHeading" tabindex="-1">一份计划书，必须闯过这 5 道硬核关卡，<br>结论才敢端上你的决策桌</h1>
+            <p class="lead">不管你的计划书核心是<strong>商业逻辑</strong>、<strong>机会路径</strong>还是<strong>财务节奏</strong>——BizSim 绝不靠大模型拍脑袋写长文，而是用<strong>证据冻结 + What-If 程序引擎实算 + 隔离反方验尸 + 多席分歧会诊 + 溯源拍板</strong> 5 道硬门禁，把每一步透明摊开给你验。</p>
+          </div>
+          <div class="pipe-hero-cta">
+            <button type="button" class="btn btn-primary btn-lg" data-action="go-conversation">用我的计划书跑一遍 →</button>
+            <span class="hero-mini">默认工作区与你的 DSH 默认模型已就绪</span>
+          </div>
+        </header>
+
+        <!-- 案例切换带：用 3 个完全不同的真实商业案例，随时透视整条 5 关流水线 -->
+        <div class="case-ribbon" role="region" aria-label="选择正在解剖的真实案例">
+          <div class="case-ribbon-left">
+            <span class="ribbon-kicker">当前正在现场解剖</span>
+            <strong id="ribbonTitle">硬科技智能产线（800 万资本金）</strong>
+          </div>
+          <div class="case-pills" role="group" aria-label="切换解剖案例">
+            <button type="button" data-spec="hardtech" aria-pressed="true">硬科技 · 建线还是外包</button>
+            <button type="button" data-spec="saas" aria-pressed="false">AI SaaS · 自助还是大客</button>
+            <button type="button" data-spec="chain" aria-pressed="false">连锁扩张 · 铺 10 店还是试 3 家</button>
+          </div>
+        </div>
+
+        <!-- 核心骨架：5 关硬核流程轨（一眼看穿整个硬核体系，点击任意一关现场验货） -->
+        <nav class="gate-rail" aria-label="5 道硬核推演关卡" role="tablist">
+          <button type="button" role="tab" class="gate-node" data-gate="1" aria-selected="true">
+            <span class="gate-top">
+              <span class="gate-step">第 1 关</span>
+              <span class="gate-guard">🔒 签字冻结</span>
+            </span>
+            <strong>拆依据 · 锁底牌</strong>
+            <span class="gate-sub">缺数硬锁禁入正向推演</span>
+          </button>
+
+          <button type="button" role="tab" class="gate-node" data-gate="2" aria-selected="false">
+            <span class="gate-top">
+              <span class="gate-step">第 2 关</span>
+              <span class="gate-guard">⚙ 程序实算</span>
+            </span>
+            <strong>What-If 因果引擎</strong>
+            <span class="gate-sub">禁 AI 口算 · 算式透明</span>
+          </button>
+
+          <button type="button" role="tab" class="gate-node" data-gate="3" aria-selected="false">
+            <span class="gate-top">
+              <span class="gate-step">第 3 关</span>
+              <span class="gate-guard">🛡 隔离审查</span>
+            </span>
+            <strong>独立反方事前验尸</strong>
+            <span class="gate-sub">专找死穴 · 压力回灌引擎</span>
+          </button>
+
+          <button type="button" role="tab" class="gate-node" data-gate="4" aria-selected="false">
+            <span class="gate-top">
+              <span class="gate-step">第 4 关</span>
+              <span class="gate-guard">⚖ 分歧保留</span>
+            </span>
+            <strong>多席专家独立会诊</strong>
+            <span class="gate-sub">严禁投票平均、不和稀泥</span>
+          </button>
+
+          <button type="button" role="tab" class="gate-node" data-gate="5" aria-selected="false">
+            <span class="gate-top">
+              <span class="gate-step">第 5 关</span>
+              <span class="gate-guard">✓ 溯源留痕</span>
+            </span>
+            <strong>决策简报 · 由你拍板</strong>
+            <span class="gate-sub">每句可回查 · 不替你批准</span>
+          </button>
+        </nav>
+
+        <!-- 主舞台：左侧「硬核门禁铁律（防什么坑）」 + 右侧「这一关当场产出的真实活工件（可交互！）」 -->
+        <div class="stage-shell" role="tabpanel" id="gateStage">
+          <!-- ===== 第 1 关：拆依据 & 冻结底牌 ===== -->
+          <div class="stage-grid" data-stage-panel="1">
+            <aside class="rule-col">
+              <span class="rule-badge">第 1 关硬核门禁 · 冻结依据</span>
+              <h2>先锁死底牌，不带着糊涂账开工</h2>
+              <div class="rule-vs">
+                <div class="rv-bad">
+                  <span>普通 AI 怎么糊弄你</span>
+                  <p>计划书漏写了转化率、回款账期或报价，AI 会顺手脑补一个数继续侃侃而谈，你根本分不清哪条是真的、哪条是编的。</p>
+                </div>
+                <div class="rv-good">
+                  <span>BizSim 的硬核铁律</span>
+                  <ul>
+                    <li><strong>先定真问题</strong>：先停下来与你确认这次要拍板的核心问题（逻辑 / 机会 / 财务），再拆前提。</li>
+                    <li><strong>三本底牌严格分账</strong>：已核实（带出处）、暂估假设（挂黄牌并给区间）、<strong>缺失项系统级硬锁，禁止进入正向推演</strong>。</li>
+                    <li><strong>签字冻结指纹</strong>：你没放行，引擎不准启动；一旦冻结，后续任何角色只能只读，绝不偷偷改数。</li>
+                  </ul>
+                </div>
+              </div>
+              <div class="rule-pass">
+                <span class="pass-dot">✓</span>
+                <span><strong>本关硬门槛：</strong>问题已由人确认 · 三色底牌账本齐备 · 依据指纹已锁定</span>
+              </div>
+            </aside>
+
+            <section class="artifact-col" aria-label="第 1 关真实产出工件">
+              <div class="art-head">
+                <div>
+                  <span class="art-kicker">真实产出工件 · 依据底牌台账</span>
+                  <h3 id="g1Question"></h3>
+                </div>
+                <div class="art-counts" id="g1Counts"></div>
+              </div>
+
+              <div class="basis-table-wrap">
+                <table class="basis-table">
+                  <thead>
+                    <tr>
+                      <th>编号</th>
+                      <th>前提 / 依据内容</th>
+                      <th>数值 / 区间</th>
+                      <th>底牌状态与门禁处理</th>
+                    </tr>
+                  </thead>
+                  <tbody id="g1Body"></tbody>
+                </table>
+              </div>
+
+              <div class="freeze-bar">
+                <div class="freeze-info">
+                  <strong>🔒 依据已由人类放行冻结</strong>
+                  <span id="g1Digest">指纹：9311c3b4…（后续引擎与专家严格只读此版本）</span>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" data-goto-gate="2">进入第 2 关：What-If 引擎实算 →</button>
+              </div>
+            </section>
+          </div>
+
+          <!-- ===== 第 2 关：What-If 因果引擎实算 ===== -->
+          <div class="stage-grid" data-stage-panel="2" hidden>
+            <aside class="rule-col">
+              <span class="rule-badge">第 2 关硬核门禁 · What-If 因果推演引擎</span>
+              <h2>严禁大模型口算，交由确定性程序按因果链实算</h2>
+              <div class="rule-vs">
+                <div class="rv-bad">
+                  <span>普通 AI / 固定 Excel 为什么靠不住</span>
+                  <p>普通 AI 口算极易错，算不清账期滞后与阶梯跳变；固定 Excel 换个探索型新业务就套不进去，只能硬凑数字。</p>
+                </div>
+                <div class="rv-good">
+                  <span>BizSim 的硬核铁律</span>
+                  <ul>
+                    <li><strong>AI 只写透明中文因果式，绝不许口算</strong>：按你的业务逻辑现搭因果链，每一步都是小学加减乘除级人话算式。</li>
+                    <li><strong>量纲与单位硬校验</strong>：币种、件数、单店、月度有一处对不上，引擎直接报错拒过。</li>
+                    <li><strong>4 把透视镜一次跑死</strong>：逐期滚算 + 敏感性死穴排行 + 缺失前提反向求保底线 + 2,000 次波动把握。</li>
+                  </ul>
+                </div>
+              </div>
+              <div class="rule-pass">
+                <span class="pass-dot">✓</span>
+                <span><strong>本关硬门槛：</strong>量纲校验全通过 · 0 处 AI 口算 · 中文算式链与 4 项实算齐全</span>
+              </div>
+            </aside>
+
+            <section class="artifact-col" aria-label="第 2 关真实产出工件：What-If 实算台">
+              <div class="art-head">
+                <div>
+                  <span class="art-kicker">真实产出工件 · What-If 因果推演台（浏览器内真公式实时重算）</span>
+                  <h3 id="g2Headline"></h3>
+                </div>
+                <div class="g2-sc-switch" id="g2ScSwitch" role="group"></div>
+              </div>
+
+              <!-- 亲手验证微挑战 -->
+              <div class="g2-challenge" id="g2Challenge"></div>
+
+              <!-- 3 个实时生死指标 -->
+              <div class="g2-kpis">
+                <div class="g2-kpi" id="g2KpiMain">
+                  <span>周期内最低现金（生死线）</span>
+                  <strong id="g2MinVal">—</strong>
+                  <small id="g2MinNote"></small>
+                </div>
+                <div class="g2-kpi">
+                  <span id="g2EndLabel">期末账面</span>
+                  <strong id="g2EndVal">—</strong>
+                  <small id="g2EndNote"></small>
+                </div>
+                <div class="g2-kpi">
+                  <span>2,000 次波动不断流把握</span>
+                  <strong id="g2McVal">—</strong>
+                  <small id="g2McNote"></small>
+                </div>
+              </div>
+
+              <!-- 左图（点击任意月份查算式）+ 右控（2 根核心杠杆 + 反向保底线） -->
+              <div class="g2-work">
+                <div class="g2-chart-box">
+                  <div class="g2-chart-head">
+                    <span>逐月现金走势（红虚线 = 0 元断流 · 点圆点查当月算式）</span>
+                    <span class="g2-lg"><i>—</i>当前 <i class="alt">--</i>替代</span>
+                  </div>
+                  <div id="g2ChartWrap"></div>
+                </div>
+
+                <div class="g2-ctrl-box">
+                  <div class="g2-levers" id="g2Levers"></div>
+                  <div class="g2-goalseek" id="g2GoalSeek"></div>
+                </div>
+              </div>
+
+              <!-- 可折叠/默认展示精简关键算式核对（证明不是黑盒！） -->
+              <div class="g2-ledger-box">
+                <div class="g2-ledger-head">
+                  <strong>透明中文算式核对（<em id="g2MonthLabel">第 5 月</em> · 随滑块实时变动）</strong>
+                  <span class="unit-ok">✓ 量纲与单位程序校验通过</span>
+                </div>
+                <div class="g2-ledger-rows" id="g2LedgerRows"></div>
+              </div>
+
+              <div class="stage-foot-nav">
+                <button type="button" class="btn btn-outline btn-sm" data-goto-gate="1">← 回第 1 关</button>
+                <button type="button" class="btn btn-primary btn-sm" data-goto-gate="3">进入第 3 关：隔离反方来挑刺 →</button>
+              </div>
+            </section>
+          </div>
+
+          <!-- ===== 第 3 关：隔离反方事前验尸 ===== -->
+          <div class="stage-grid" data-stage-panel="3" hidden>
+            <aside class="rule-col">
+              <span class="rule-badge rule-badge--red">第 3 关硬核门禁 · 隔离反方事前验尸</span>
+              <h2>切开上下文专门拆台，把质疑回灌引擎验真</h2>
+              <div class="rule-vs">
+                <div class="rv-bad">
+                  <span>普通 AI 为什么不敢真挑刺</span>
+                  <p>在同一个对话里让 AI “批判一下刚才的方案”，它总受自己前面结论影响，只会轻描淡写提醒几句“注意风险”，绝不会推翻自己。</p>
+                </div>
+                <div class="rv-good">
+                  <span>BizSim 的硬核铁律</span>
+                  <ul>
+                    <li><strong>物理隔离的独立反方角色</strong>：看不见主助手的辩护词，只拿冻结依据与中文算式表，假设“半年后项目已失败”，倒推最致命死因。</li>
+                    <li><strong>挑刺必须变成可算参数</strong>：不许空喊“有风险”，必须指出哪一条算式漏了滞后/超支/流失，并给出压力参数回灌 What-If 引擎重算。</li>
+                    <li><strong>立下硬止损红线</strong>：明确写出出现什么信号必须立刻停手。</li>
+                  </ul>
+                </div>
+              </div>
+              <div class="rule-pass">
+                <span class="pass-dot">✓</span>
+                <span><strong>本关硬门槛：</strong>独立隔离角色执行 · 致命盲区指向具体依据 · 硬止损线明确</span>
+              </div>
+            </aside>
+
+            <section class="artifact-col" aria-label="第 3 关真实产出工件：反方事前验尸">
+              <div class="art-head">
+                <div>
+                  <span class="art-kicker art-kicker--red">真实产出工件 · 独立反方事前验尸报告（与主助手上下文隔离）</span>
+                  <h3 id="g3Title"></h3>
+                </div>
+                <span class="iso-badge">🛡 隔离角色 · 零辩护偏见</span>
+              </div>
+
+              <div class="g3-autopsy">
+                <div class="g3-main-finding">
+                  <span class="g3-tag">反方揪出的头号死穴</span>
+                  <p id="g3Summary"></p>
+                </div>
+
+                <div class="g3-attack-box">
+                  <div class="g3-attack-top">
+                    <div>
+                      <strong>把反方最坏质疑回灌 What-If 引擎实测</strong>
+                      <span id="g3AttackDesc"></span>
+                    </div>
+                    <button type="button" class="btn btn-stress btn-sm" id="g3RunAttack">⚡ 立即回灌引擎施压</button>
+                  </div>
+                  <div class="g3-attack-result" id="g3AttackResult"></div>
+                </div>
+
+                <div class="g3-tornado-box">
+                  <div class="g3-sub-head">
+                    <strong>反方锁定：最该盯死的头号风险来源（敏感性排行）</strong>
+                    <span id="g3PriorityTag"></span>
+                  </div>
+                  <div class="tornado-list" id="g3Tornado"></div>
+                </div>
+
+                <div class="g3-kill-box">
+                  <strong>🚨 硬止损红线（触发任一条即刻停手）：</strong>
+                  <span id="g3Kill"></span>
+                </div>
+              </div>
+
+              <div class="stage-foot-nav">
+                <button type="button" class="btn btn-outline btn-sm" data-goto-gate="2">← 回第 2 关</button>
+                <button type="button" class="btn btn-primary btn-sm" data-goto-gate="4">进入第 4 关：三席专家分歧会诊 →</button>
+              </div>
+            </section>
+          </div>
+
+          <!-- ===== 第 4 关：多席专家独立会诊 ===== -->
+          <div class="stage-grid" data-stage-panel="4" hidden>
+            <aside class="rule-col">
+              <span class="rule-badge">第 4 关硬核门禁 · 多席分歧会诊</span>
+              <h2>财务、运营、市场各自独立表态，分歧绝不和稀泥</h2>
+              <div class="rule-vs">
+                <div class="rv-bad">
+                  <span>普通 AI 为什么给出没用的“折中废话”</span>
+                  <p>普通 AI 习惯把所有角度揉成一段四平八稳的总结：“市场空间大，但资金有压力，建议谨慎推进。”——等于什么都没说。</p>
+                </div>
+                <div class="rv-good">
+                  <span>BizSim 的硬核铁律</span>
+                  <ul>
+                    <li><strong>多席独立审阅同一份真相</strong>：财务席盯生死现金线、运营席盯交付爬坡瓶颈、市场席盯需求与机会窗口。</li>
+                    <li><strong>严禁投票平均</strong>：反对就是反对，有条件支持必须写清条件——分歧原样保留，把真正需要老板权衡的矛盾摊开。</li>
+                    <li><strong>必须写清“怎么才改主意”</strong>：每一条反对意见都附带可验证的解除条件。</li>
+                  </ul>
+                </div>
+              </div>
+              <div class="rule-pass">
+                <span class="pass-dot">✓</span>
+                <span><strong>本关硬门槛：</strong>三席独立给出明确立场 · 分歧完整保留（未平均）· 解除条件可执行</span>
+              </div>
+            </aside>
+
+            <section class="artifact-col" aria-label="第 4 关真实产出工件：三席专家分歧">
+              <div class="art-head">
+                <div>
+                  <span class="art-kicker">真实产出工件 · 多席独立评审纪要</span>
+                  <h3>当前结论状态：<span class="split-pill">存在分歧 · 原样保留（未投票平均）</span></h3>
+                </div>
+              </div>
+
+              <div class="panel-cards" id="g4PanelCards"></div>
+
+              <div class="g4-gaps-box">
+                <strong>三席共同要求：拍板前必须补齐的计划书缺失项（未补齐前绝不盲目放行）</strong>
+                <ul id="g4Gaps"></ul>
+              </div>
+
+              <div class="stage-foot-nav">
+                <button type="button" class="btn btn-outline btn-sm" data-goto-gate="3">← 回第 3 关</button>
+                <button type="button" class="btn btn-primary btn-sm" data-goto-gate="5">进入第 5 关：溯源简报与拍板 →</button>
+              </div>
+            </section>
+          </div>
+
+          <!-- ===== 第 5 关：溯源决策简报 · 由你拍板 ===== -->
+          <div class="stage-grid" data-stage-panel="5" hidden>
+            <aside class="rule-col">
+              <span class="rule-badge rule-badge--green">第 5 关硬核门禁 · 溯源简报 &amp; 人类拍板</span>
+              <h2>每一句判断追得回源头，拍板权永远锁在你手里</h2>
+              <div class="rule-vs">
+                <div class="rv-bad">
+                  <span>普通 AI 报告为什么没法拿去上会拍板</span>
+                  <p>报告里满是“预计可行、建议优化”，追问“这个结论怎么来的、错了谁负责、接下来 90 天先验证哪一件事”，立刻答不上来。</p>
+                </div>
+                <div class="rv-good">
+                  <span>BizSim 的硬核铁律</span>
+                  <ul>
+                    <li><strong>全链路证据溯源</strong>：简报里每条核心判断都挂着可点查的证据链（判断 ← 程序实算 ← 冻结依据 ← 计划书原文）。</li>
+                    <li><strong>附带 90 天最小验证动作</strong>：不只说“行或不行”，直接给出低成本先证伪哪 1–2 件事的行动表。</li>
+                    <li><strong>系统绝不替你批准</strong>：把选项、收益、风险和不可逆代价摆齐，最终决定由你亲手落锤并留痕。</li>
+                  </ul>
+                </div>
+              </div>
+              <div class="rule-pass">
+                <span class="pass-dot">✓</span>
+                <span><strong>本关硬门槛：</strong>100% 结论有证据溯源 · 90 天动作齐全 · 最终拍板严格归属人类</span>
+              </div>
+            </aside>
+
+            <section class="artifact-col" aria-label="第 5 关真实产出工件：溯源决策简报">
+              <div class="art-head">
+                <div>
+                  <span class="art-kicker art-kicker--green">真实产出工件 · 可溯源决策简报（点击任意判断查完整证据链）</span>
+                  <h3 id="g5CallTitle"></h3>
+                </div>
+                <span class="rec-pill" id="g5RecPill"></span>
+              </div>
+
+              <!-- 可点击溯源的判断列表 -->
+              <div class="g5-claims" id="g5Claims"></div>
+              <div class="g5-trace-drawer" id="g5TraceBox"></div>
+
+              <!-- 90 天低成本验证动作 -->
+              <div class="g5-actions-box">
+                <strong>开工前 90 天低成本验证清单</strong>
+                <ol id="g5Actions"></ol>
+              </div>
+
+              <!-- 人类最终拍板区（示意） -->
+              <div class="g5-decision-box">
+                <div class="g5-dec-head">
+                  <strong>⚖️ 你的拍板（系统绝不替你点下决定）</strong>
+                  <span id="g5DecQuestion"></span>
+                </div>
+                <div class="g5-options" id="g5Options"></div>
+              </div>
+
+              <div class="stage-foot-nav">
+                <button type="button" class="btn btn-outline btn-sm" data-goto-gate="4">← 回第 4 关</button>
+                <button type="button" class="btn btn-primary btn-sm" data-action="go-conversation">看懂这 5 关了 · 用我的计划书跑一遍 →</button>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- 底部极简诚实边界 + 开箱即用条 -->
+        <footer class="pipe-footer">
+          <p><strong>诚实边界：</strong>这 5 道硬核门禁保证推导严密、每笔算式可查可复算、缺口与分歧绝不隐藏，但不代替真实市场买单；最致命的 1–2 个未知前提仍需靠真实合同、报价单或小步试点核实。</p>
+          <button type="button" class="btn btn-outline btn-sm" data-action="go-conversation">返回对话，用我的计划书开始 →</button>
+        </footer>
+      </section>
+
+      <!-- ==================== 回对话占位屏 ==================== -->
+      <section class="view conversation-view" id="view-conversation" aria-labelledby="conversationHeading" hidden>
+        <div class="topline">
+          <span class="crumb">新推演 · 用我的计划书开始</span>
+          <span class="readonly-chip">原型占位屏</span>
+        </div>
+        <div class="conv-hero">
+          <h1 id="conversationHeading" tabindex="-1">把计划书或想法放进来，我们从第 1 关开始</h1>
+          <p class="lead">不管是检验商业逻辑、判断机会与切入路径，还是测财务与扩张节奏，发来后都会先与你确认核心决策问题、拆清三色依据底牌，再一步步走完 5 道硬核关卡。</p>
+        </div>
+        <div class="composer-mock">
+          <div class="composer-placeholder">把商业计划书拖进来，或说说你要验证的逻辑、机会或拍板问题…</div>
+          <div class="composer-foot">
+            <span class="chip">默认空间 · BizSim</span>
+            <span class="chip chip--model">模型 · 继承你的 DSH 默认模型</span>
+            <span class="composer-spacer"></span>
+            <span class="send-mock" aria-hidden="true">↑</span>
+          </div>
+        </div>
+        <div class="conv-actions">
+          <button type="button" class="btn btn-outline" data-action="go-pipeline">← 返回查看 5 关硬核流程</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 设计说明抽屉 -->
+  <aside class="notes-drawer" id="notesDrawer" aria-label="v4 设计逻辑说明" hidden>
+    <div class="notes-head">
+      <div>
+        <span class="notes-kicker">V4 · HARDCORE PROCESS = TRUST</span>
+        <h2>为什么这版直接把「5 道硬核关卡」做成了主角？</h2>
+      </div>
+      <button type="button" id="closeNotes" aria-label="关闭">×</button>
+    </div>
+    <p class="notes-intro">前面几版（v1、v3 的 A/B/C）之所以还是赢不了深层信赖，是因为只展示了“滑块和结果”，把 BizSim 真正壁垒最高的<strong>硬核治理流程</strong>藏了起来。</p>
+    <section class="note-section">
+      <h3>真正赢得决策者信赖的 5 个硬核证据</h3>
+      <ol class="note-list">
+        <li><strong>第 1 关（拆依据·冻结指纹）</strong>：亲眼看到缺失项被系统级硬锁禁入正向算账、且需人类签字冻结，才信它绝不瞎编。</li>
+        <li><strong>第 2 关（What-If 因果引擎）</strong>：亲眼看到 AI 不准口算、程序校验量纲、拉满良率 100% 仍无解，才信算得硬。</li>
+        <li><strong>第 3 关（隔离反方事前验尸）</strong>：亲眼看到上下文隔离的反方挑出死穴，并能一键把最坏质疑回灌引擎重算，才信它不护短。</li>
+        <li><strong>第 4 关（三席专家分歧保留）</strong>：亲眼看到财务/运营/市场各自亮明反对与条件、绝不和稀泥平均，才信它敢说真话。</li>
+        <li><strong>第 5 关（全链溯源·人类拍板）</strong>：亲眼点击每条判断追查到原始依据，且最终拍板权归自己，才敢真正上会用。</li>
+      </ol>
+    </section>
+    <section class="note-section">
+      <h3>为什么又不会像旧版 `guide.tsx` 那样让人不知所措？</h3>
+      <ul class="note-list">
+        <li>全页只有<strong>一条唯一主骨架</strong>：顶部 5 关流程轨（横向 5 站）+ 下方每次只聚焦解剖 1 关。</li>
+        <li>每关左边只说人话铁律（对比普通 AI 防什么坑），右边直接放该真实案例在这一关产出的<strong>可交互硬核工件</strong>。</li>
+        <li>支持顶部一键切换 3 个跨行业真实案例（硬科技 / AI SaaS / 连锁扩张），同一条 5 关流水线实时切换全部工件，证明通用性。</li>
+      </ul>
+    </section>
+  </aside>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./prototype.js"></script>
+</body>
+</html>

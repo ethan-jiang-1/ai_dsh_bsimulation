@@ -449,7 +449,7 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       const preview = cards()[2]
       preview?.focus()
       preview?.click()
-      await waitForCondition(() => !!page()?.querySelector('h1')?.textContent?.includes('只读示范'), 4000, 'direct read-only result')
+      await waitForCondition(() => page()?.querySelector('[data-guide-gate="2"]')?.getAttribute('aria-selected') === 'true', 4000, 'direct preview lands on Gate 2')
       page()?.querySelector('button')?.click()
       await waitForCondition(() => cards().length === 3, 4000, 'desk after sample')
       const binding = ctx.sessions?.binding?.(sid)
@@ -466,22 +466,22 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       const launch = document.querySelector<HTMLButtonElement>(footer)
       launch?.focus()
       launch?.click()
-      await waitForCondition(() => Boolean(page()?.querySelector('[data-guide-causal-diagram="true"]')), 4000, 'guide starts with causal diagram')
-      const steps = page()?.querySelectorAll<HTMLButtonElement>('[aria-pressed]')
-      expect(steps).toHaveLength(4)
-      expect(steps?.[1]?.getAttribute('aria-pressed')).toBe('true')
-      for (const [i, text] of ['流失率', '中文算式', '红队', '里程碑'].entries()) {
-        steps?.[i]?.click()
+      await waitForCondition(() => Boolean(page()?.querySelector('[data-guide-pipeline="true"]')), 4000, 'guide opens with 5-gate pipeline')
+      const gates = page()?.querySelectorAll<HTMLButtonElement>('[data-guide-gate]')
+      expect(gates).toHaveLength(5)
+      expect(gates?.[0]?.getAttribute('aria-selected')).toBe('true')
+      for (const [i, text] of ['冻结', 'What-If', '事前验尸', '分歧', '溯源'].entries()) {
+        gates?.[i]?.click()
         await waitForCondition(() => !!page()?.textContent?.includes(text), 1500, text)
       }
-      steps?.[0]?.focus()
-      steps?.[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
-      await waitForCondition(() => steps?.[1]?.getAttribute('aria-pressed') === 'true', 1500, 'ArrowRight switches step')
-      steps?.[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
-      await waitForCondition(() => steps?.[0]?.getAttribute('aria-pressed') === 'true', 1500, 'ArrowLeft switches step')
-      expect(page()?.querySelectorAll('.bsim-guide-tips .bsim-guide-method-card')).toHaveLength(3)
-      expect(page()?.querySelectorAll('.bsim-guide-methods .bsim-guide-method-card')).toHaveLength(4)
-      expect(page()?.querySelectorAll('.bsim-guide-boundary')).toHaveLength(3)
+      gates?.[0]?.click()
+      await waitForCondition(() => gates?.[0]?.getAttribute('aria-selected') === 'true', 1500, 'back to Gate 1')
+      gates?.[0]?.focus()
+      gates?.[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+      await waitForCondition(() => gates?.[1]?.getAttribute('aria-selected') === 'true', 1500, 'ArrowRight switches gate')
+      gates?.[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+      await waitForCondition(() => gates?.[0]?.getAttribute('aria-selected') === 'true', 1500, 'ArrowLeft switches gate')
+      expect(page()?.querySelector('[data-guide-causal-diagram="true"]')).toBeNull()
       // Escape is ignored while IME composing or when an overlay dialog is open
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing: true }))
       const dummyDialog = document.createElement('div')
@@ -578,17 +578,12 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       expect(document.querySelector('.bsim-guide-dot')).toBeNull()
       const createsBefore = mock.log.calls('session/create').length
       document.querySelector<HTMLButtonElement>(coldLink)?.click()
-      await waitForCondition(() => Boolean(page()?.querySelector('[data-guide-causal-diagram="true"]')), 8000, 'guide opens from cold-start link')
-      // Switch to bp-ai-saas-launch and open real specimen via root SlotFactory (zero SessionProvider)
+      await waitForCondition(() => Boolean(page()?.querySelector('[data-guide-pipeline="true"]')), 8000, 'guide opens from cold-start link')
+      // Switch to bp-ai-saas-launch (1 click) and jump to Gate 2 live WhatIfCausalLab via root SlotFactory (zero SessionProvider)
       const saasTab = page()?.querySelector<HTMLButtonElement>('button[data-guide-specimen="bp-ai-saas-launch"]')
       expect(saasTab).toBeTruthy()
       saasTab?.click()
-      await waitForCondition(
-        () => !!page()?.querySelector<HTMLButtonElement>('button[data-guide-open-specimen="bp-ai-saas-launch"]'),
-        4000,
-        'bp-ai-saas-launch open-specimen CTA renders with data-guide-open-specimen',
-      )
-      page()?.querySelector<HTMLButtonElement>('button[data-guide-open-specimen="bp-ai-saas-launch"]')?.click()
+      page()?.querySelector<HTMLButtonElement>('button[data-guide-gate="2"]')?.click()
       await waitForCondition(
         () => Boolean(page()?.querySelector('[data-studio-lab="what-if"]')),
         4000,
@@ -603,6 +598,15 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
         2000,
         'one-click stress recalculates WhatIfCausalLab in memory',
       )
+      // Walk Gate 3 (live red-team stress), Gate 4 (split verdicts), Gate 5 (provenance chain)
+      page()?.querySelector<HTMLButtonElement>('button[data-guide-gate="3"]')?.click()
+      await waitForCondition(() => Boolean(page()?.querySelector('[data-guide-redteam-stress="true"]')), 2000, 'Gate 3 red-team stress control')
+      page()?.querySelector<HTMLButtonElement>('[data-guide-redteam-stress="true"]')?.click()
+      await waitForCondition(() => page()?.querySelector('[data-guide-redteam-stress="true"]')?.getAttribute('aria-pressed') === 'true', 2000, 'Gate 3 stress recomputes')
+      page()?.querySelector<HTMLButtonElement>('button[data-guide-gate="4"]')?.click()
+      await waitForCondition(() => (page()?.querySelectorAll('[data-guide-panel-seat]').length ?? 0) >= 3, 2000, 'Gate 4 split panel seats')
+      page()?.querySelector<HTMLButtonElement>('button[data-guide-gate="5"]')?.click()
+      await waitForCondition(() => Boolean(page()?.querySelector('[data-guide-trace-chain="true"]')), 2000, 'Gate 5 provenance chain')
       expect(slotCrashes).toEqual([])
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
       await waitForCondition(() => !page() && !!document.querySelector(coldLink), 4000, 'Escape returns to cold start')
@@ -672,13 +676,12 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       if (!binding || !conv || !input) throw new Error('Missing native conversation input')
       const createsBefore = mock.log.calls('session/create').length
 
-      // Open Card 3 directly from empty desk -> native read-only dossier + WhatIfCausalLab sliders
+      // Open Card 3 directly from empty desk -> lands on Gate 2 live WhatIfCausalLab
       cards()[2]?.click()
       await waitForCondition(() => !!page()?.querySelector('.bsim-whatif-lab'), 4000, 'native specimen WhatIfLab mounts')
-      expect(page()?.querySelector('.bsim-studio')).toBeTruthy()
+      expect(page()?.querySelector('[data-guide-gate="2"]')?.getAttribute('aria-selected')).toBe('true')
       expect(page()?.querySelector('[data-studio-lab="what-if"]')).toBeTruthy()
       expect(page()?.querySelector('[data-causal-verdict]')).toBeTruthy()
-      expect(page()?.querySelector('a.bsim-link')?.getAttribute('href')).toBe('bizsim/final?specimen=bp-chain-expansion')
       const sliders = () => page()?.querySelectorAll<HTMLInputElement>('.bsim-whatif-lab input[type="range"]')
       expect((sliders() ?? []).length).toBeGreaterThanOrEqual(3)
       expect(page()?.textContent).not.toContain('带参数回对话追问')
@@ -704,7 +707,13 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       resetBtn?.click()
       await waitForCondition(() => firstSlider.value === initVal, 2000, 'reset restores baseline')
 
-      // English live switch keeps native read-only dossier translated
+      // Gate 5 exposes the read-only final link for the active specimen
+      page()?.querySelector<HTMLButtonElement>('button[data-guide-gate="5"]')?.click()
+      await waitForCondition(() => Boolean(page()?.querySelector('a.bsim-link')), 2000, 'Gate 5 final link')
+      expect(page()?.querySelector('a.bsim-link')?.getAttribute('href')).toBe('bizsim/final?specimen=bp-hardtech-mfg')
+
+      // English live switch keeps Gate 2 and Gate 5 translated
+      page()?.querySelector<HTMLButtonElement>('button[data-guide-gate="2"]')?.click()
       ctx.locale.setLocale('en')
       await waitForCondition(() => !!page()?.textContent?.includes('Reset baseline'), 2000, 'English specimen labels')
 
@@ -712,7 +721,7 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
       await waitForCondition(() => !page() && cards().length === 3, 4000, 'Escape back to desk')
 
-      // Now populate draft + attachment, enter guide via footer -> preview specimen, and test 500 fallback
+      // Now populate draft + attachment, enter guide via footer, and test 500 fallback (zero <input>)
       ctx.locale.setLocale('zh')
       const draft = '先核对门店租金和复购率。'
       input.actions.setDraft(draft)
@@ -724,12 +733,11 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       await waitForCondition(() => !!document.querySelector(footer), 4000, 'Chinese footer button restored')
       specimenFail = true
       document.querySelector<HTMLButtonElement>(footer)?.click()
-      await waitForCondition(() => Boolean(page()?.querySelector('[data-guide-causal-diagram="true"]')), 4000, 'guide page opens')
-      const demoCta = [...(page()?.querySelectorAll('button') ?? [])].find(b => b.textContent?.includes('先看推演成品示例'))
-      demoCta?.click()
+      await waitForCondition(() => Boolean(page()?.querySelector('[data-guide-pipeline="true"]')), 4000, 'guide page opens')
+      page()?.querySelector<HTMLButtonElement>('button[data-guide-gate="2"]')?.click()
       await waitForCondition(() => !!page()?.querySelector('[role="status"]'), 4000, 'specimen fallback notice')
       expect(page()?.querySelectorAll('input')).toHaveLength(0)
-      expect(page()?.textContent).toContain('确定性算账')
+      expect(page()?.textContent).toContain('诚实边界')
 
       document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
       await waitForCondition(() => !page() && !!document.querySelector('.bsim-hero-options'), 4000, 'Escape back with draft')

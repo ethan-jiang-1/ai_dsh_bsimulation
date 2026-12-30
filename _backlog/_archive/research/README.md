@@ -21,10 +21,11 @@
 改为题名目录：单材料题的目录名与材料名同 stem——stem 就是这轮研究的档案标识，改名会丢引用。
 唯一例外是 `bizsim-harness-gap/`，它本来就没有日期前缀，保留原名。
 
-## 新归档（13）
+## 新归档（14）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
+| [2026-12-30-plugin-first-run-and-guide-ux/](2026-12-30-plugin-first-run-and-guide-ux/README.md) · 用户刚装/启动 BizSim 后为什么还会被迫选工作区、看不到模型，以及「推演原理与示例」页为什么让人不知所措；默认应怎样继承 DSH 的设置，这一页应以哪条唯一主线把用户送到第一次可用推演？ | 用户刚装/启动 BizSim 后为什么还会被迫选工作区、看不到模型，以及「推演原理与示例」页为什么让人不知所措；默认应怎样继承 DSH 的设置，这一页应以哪条唯一主线把用户送到第一次可用推演？ | — | — | 2026-12-30 |
 | [2026-12-30-universal-bp-what-if-architecture/](2026-12-30-universal-bp-what-if-architecture/README.md) · 如何将 BizSim 回调至辅助探索型 Business Plan、以透明因果赢得说服力的通用推演助手，用单一极强的统一 What-If 因果引擎（整合单期/多期递推、敏感性、反向求解与不确定性区间）替代多套垂类日常算账器，并清晰界定蓝图模板、UX 呈现与既有资产转轨？ | 如何将 BizSim 回调至辅助探索型 Business Plan、以透明因果赢得说服力的通用推演助手，用单一极强的统一 What-If 因果引擎（整合单期/多期递推、敏感性、反向求解与不确定性区间）替代多套垂类日常算账器，并清晰界定蓝图模板、UX 呈现与既有资产转轨？ | `north-star-and-recalibration.md` · `unified-what-if-engine-design.md` · `persuasion-ux-and-migration-options.md` · `core-thesis-validation-and-anti-drift-lock.md` · `2026-12-30-prototype-verification.md` · `ux/` | [01](../issues/2026-12-30-01-bp-lock-engine-and-skills.md) → [02](../issues/2026-12-30-02-exploratory-bp-specimens-and-whatif-lab.md) → [03](../issues/2026-12-30-03-retire-legacy-engines-and-guide-extension.md) | 2026-12-30 |
 | [2026-12-29-simulation-engine-architecture/](2026-12-29-simulation-engine-architecture/README.md) · 推演引擎可扩展架构、DSH 原生能力与中小老板沙盘表达 | 如何在严守 vendor/dsh 只读、bsim 单写与零依赖等既有护栏下，构建「显性 ID + SKILL-frontmatter 自说明 + 动态选择 + 易扩展定制」的 5 引擎商业推演架构（现有 2 个 + 强烈建议 3 个），并突破性地以亲民交互沙盘呈现给国内中小老板？ | 6 份 + ux/ UX v10 5页原型 | [01 内核](../issues/2026-12-29-01-engine-spine-and-five-engines-core.md) → [02 发现问数](../issues/2026-12-29-02-lead-discovery-and-pocket-elicitation.md) → [03 投影体验台](../issues/2026-12-29-03-ux-v10-projection-and-showcase.md) → [04 五沙盘回执](../issues/2026-12-29-04-ux-v10-five-labs-and-calc-receipts.md) | 2026-12-30 |
 | [2026-12-29-full-ui-ux-surface-scan/](2026-12-29-full-ui-ux-surface-scan/README.md) · 如何系统性走遍 BizSim 全部界面与状态以无死角暴露低级错误与体验短板？当前实测发现哪些问题、根因是什么、分别能否及如何修复？ | 如何系统性走遍 BizSim 全部界面与状态以无死角暴露低级错误与体验短板？当前实测发现哪些问题、根因是什么、分别能否及如何修复？ | 2 份 | 用户委托（2026-12-29，重启插件后全界面体检与扫描方案） | 2026-12-29 |

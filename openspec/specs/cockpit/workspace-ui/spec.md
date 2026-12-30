@@ -107,7 +107,7 @@ The store SHALL keep prior projections under `syncStale: true` (freezing actions
 
 ### Requirement: Blank Lead Quickstart dock and case document actions stay scoped and draft-only
 
-Blank Lead sessions SHALL keep the native composer, workspace, pace, shortcuts, locale sync, intake cards, and folder receipt, declining `conversation.input.placeholder` outside blank Lead runs. `registration.tsx` SHALL register root `SlotFactory` `'bizsim.studio.lab.host'` (`what-if` only), omit root `settings.section`, keep Settings slim, and extend `GuidePage` with a causal SVG diagram, 3 exploratory BP demos, and 3 usage tip cards.
+Blank Lead sessions SHALL keep the native composer, workspace, pace, shortcuts, locale sync, intake cards, and folder receipt, declining `conversation.input.placeholder` outside blank Lead runs. `registration.tsx` SHALL register root `SlotFactory` `'bizsim.studio.lab.host'` (`what-if` only), omit root `settings.section`, keep Settings slim, and render `GuidePage` as a data-driven five-gate simulation pipeline anatomy over bundled exploratory BP specimens.
 
 #### Scenario: Quickstart dock enforces 4-guard isolation and only populates draft
 
@@ -127,15 +127,15 @@ Blank Lead sessions SHALL keep the native composer, workspace, pace, shortcuts, 
 
 #### Scenario: Inspect assumptions without starting a run
 
-- **WHEN** the user opens the guide from the footer or text link
-- **THEN** a separate page opens with a pure `--dsw-*` SVG causal flow diagram, keyboard access to evidence, calculation, dissent and owner decision, three desktop columns stacking on narrow screens, and three plain-language usage tip cards reusing `.bsim-guide-method-grid`
-- **AND** the exploratory BP walkthrough distinguishes missing evidence from assumptions without hardcoded coffee-shop copy, technical jargon, or `#hex` colors
+- **WHEN** the user opens the guide from the footer or hero link
+- **THEN** `GuidePage` renders a single five-gate pipeline rail (`data-guide-pipeline="true"`, `data-guide-gate="1..5"`) covering Basis freeze, What-If causal engine, isolated red-team pre-mortem, unaveraged multi-seat panel, and traceable human decision brief, plus one-click exploratory BP specimen pills (`data-guide-specimen`) with keyboard `ArrowLeft`/`ArrowRight` navigation and an explicit return-to-chat CTA
+- **AND** each gate contrasts plain-language guardrails against real read-only specimen artifacts projected from `/bizsim/projection?specimen=<id>` and `detail=studio` (zero hardcoded coffee-shop copy, zero static fake-slider SVG diagrams, zero technical jargon, and pure `--dsw-*` + `color-mix()` tokens with zero `#hex`)
 
 #### Scenario: Read-only result and safe return
 
-- **WHEN** the third card opens the example result directly or the user navigates from the guide across the 3 exploratory BP demos and returns, including with attachments or a blocked composer
-- **THEN** the view fetches the selected bundled exploratory BP specimen (`bp-chain-expansion`, `bp-ai-saas-launch`, or `bp-hardtech-mfg`) projection and studio model to mount the native read-only Decision Desk dossier and full-width `WhatIfLab` v2 without writing drafts, invoking a model, creating a session or case, or listing the specimen in `Cases`
-- **AND** if the specimen is missing, invalid, or lacks valid drivers, the view falls back honestly to the static worked walkthrough with zero `<input>` sliders, and the original session, draft, and attachments remain intact
+- **WHEN** the third Quickstart card opens `guide.preview(id)` directly, or the user switches across the bundled exploratory BP specimens (`bp-hardtech-mfg`, `bp-ai-saas-launch`, `bp-chain-expansion`, or any additional catalog specimen) and walks Gates 1–5 before returning via CTA or `Escape` (including with attachments or a blocked composer)
+- **THEN** `guide.preview(id)` lands directly on Gate 2 mounting the real interactive `WhatIfCausalLab` through root `SlotFactory` `'bizsim.studio.lab.host'` without a `SessionProvider`; Gate 1 displays real 3-color basis items and freeze digest; Gate 3 displays real red-team failure modes, kill criteria, sensitivity ranking, and in-memory stress recomputation; Gate 4 displays real unaveraged panel verdicts and missing gaps; and Gate 5 displays clickable provenance chains, read-only human decision options, and an optional expandable full read-only dossier — all without writing drafts, invoking a model, creating a session or case, or listing the specimen in `Cases`
+- **AND** if a specimen is missing, invalid, or offline, the view shows an honest fallback notice with the static five-gate walkthrough and zero `<input>` sliders, and returning leaves the original session, draft, and attachments intact
 
 #### Scenario: Folder import readability receipt distinguishes clean imports from blind spots without dead raw links
 
@@ -144,5 +144,5 @@ Blank Lead sessions SHALL keep the native composer, workspace, pace, shortcuts, 
 
 #### Scenario: UX v10 Guide showcase, SlotFactory host, and bilingual engine settings stay read-only and root-safe
 
-- **WHEN** the user opens `GuidePage` (without a `SessionProvider`) to switch across the 3 exploratory BP live demos, or opens `SettingsTab` / `SettingsEntry`
-- **THEN** `bizsim.studio.lab.host` mounts as one root `SlotFactory` declaring keyed `bizsim.studio.lab` with sole entry `'what-if'` and zero root `settings.section`, `GuidePage` displays the causal SVG flow diagram, 3 dynamic exploratory BP demo tabs (zero coffee-shop copy), and 3 usage tip cards without mutating drafts or `Cases`, and `SettingsTab`/`SettingsEntry` remain slim with `pace`, `evidence`, and `output` only (no 5-engine selector or `formulaCount` badges)
+- **WHEN** the user opens `GuidePage` (without a `SessionProvider`) or opens `SettingsTab` / `SettingsEntry`
+- **THEN** `bizsim.studio.lab.host` mounts as one root `SlotFactory` declaring keyed `bizsim.studio.lab` with sole entry `'what-if'` and zero root `settings.section`, `GuidePage` renders the five-gate pipeline without mutating drafts or `Cases`, and `SettingsTab`/`SettingsEntry` remain slim with `pace`, `evidence`, and `output` only (no 5-engine selector or `formulaCount` badges)

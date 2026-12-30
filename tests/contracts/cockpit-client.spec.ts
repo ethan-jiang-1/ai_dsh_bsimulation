@@ -325,12 +325,13 @@ test('guide is a labelled footer action with a separate worked example and no si
       assert.equal(domText(wideFooter.container), label)
       assert.equal(iconFooter.container.querySelector('button')?.getAttribute('aria-label'), label)
       const body = domText(pageMounted.container)
-      assert.ok(pageMounted.container.querySelector('[data-guide-causal-diagram="true"] svg'))
-      assert.ok(pageMounted.container.querySelector('[data-guide-tips="true"]'))
+      assert.ok(pageMounted.container.querySelector('[data-guide-pipeline="true"]'))
+      assert.equal(pageMounted.container.querySelectorAll('[data-guide-gate]').length, 5)
       assert.equal(pageMounted.container.querySelectorAll('[data-guide-specimen]').length, 3)
+      assert.equal(pageMounted.container.querySelector('[data-guide-causal-diagram="true"]'), null)
       assert.doesNotMatch(body, /咖啡店|44,808/)
-      assert.match(body, lang === 'zh' ? /4 条硬约束/ : /4 guardrails/)
-      assert.match(body, lang === 'zh' ? /无需上传材料/ : /No upload required/)
+      assert.match(body, lang === 'zh' ? /拆依据/ : /Basis & Freeze/)
+      assert.match(body, lang === 'zh' ? /诚实边界/ : /Honest boundary/)
       assert.equal(pageMounted.container.querySelector('input'), null)
     } finally {
       await pageMounted.unmount()
@@ -1664,11 +1665,11 @@ test('askWithRecorded resolves numeric recommended indices before filtering opti
   assert.equal(askOptions(merged2, true).recommended, null)
 })
 
-test('UX v10 GuidePage renders causal SVG diagram, 3 exploratory BP showcase tabs, 3 tips, zero cafe copy, and stays root-safe without SessionProvider', async () => {
+test('GuidePage renders 5-gate hardcore pipeline rail, 3 exploratory BP specimens, zero fake-slider SVG, and stays root-safe without SessionProvider', async () => {
   const prevFetch = globalThis.fetch
   try {
-    assert.doesNotMatch(ZH['guide.bound3.desc'] ?? '', /不包含多期现金流|咖啡店/)
-    assert.doesNotMatch(EN['guide.bound3.desc'] ?? '', /not multi-period cash flow|coffee/i)
+    assert.doesNotMatch(ZH['guide.footer.boundary'] ?? '', /不包含多期现金流|咖啡店/)
+    assert.doesNotMatch(EN['guide.footer.boundary'] ?? '', /not multi-period cash flow|coffee/i)
     let activePanel: string | null = GUIDE_ID
     const guide = createGuide(() => ({
       panelInfo: { getSnapshot: () => ({ activePanelId: activePanel }) },
@@ -1688,16 +1689,115 @@ test('UX v10 GuidePage renders causal SVG diagram, 3 exploratory BP showcase tab
     const tZh: Translator = key => ZH[key] ?? key
     const mounted = await mountReal(React.createElement(GuidePage, { guide, t: tZh, locale: () => 'zh' }))
     try {
-      assert.ok(mounted.container.querySelector('[data-guide-causal-diagram="true"] svg'), 'causal SVG diagram must render')
-      assert.ok(mounted.container.querySelector('[data-guide-tips="true"]'), '3 usage tip cards section must render')
-      assert.equal(mounted.container.querySelectorAll('input').length, 0, 'static GuidePage must render zero <input> sliders')
+      await vi.waitFor(() => {
+        assert.ok(mounted.container.querySelector('[data-guide-pipeline="true"]'), '5-gate pipeline rail must render')
+      })
+      assert.equal(mounted.container.querySelector('[data-guide-causal-diagram="true"]'), null, 'fake static SVG diagram must be retired')
+      const gates = [...mounted.container.querySelectorAll<HTMLButtonElement>('[data-guide-gate]')]
+      assert.equal(gates.length, 5, 'GuidePage must render 5 pipeline gates')
+      assert.equal(gates[0]?.getAttribute('aria-selected'), 'true', 'GuidePage starts on Gate 1 when opened via guide.open()')
+      assert.equal(mounted.container.querySelectorAll('input').length, 0, 'offline fallback must render zero <input> sliders')
       assert.doesNotMatch(mounted.container.textContent ?? '', /咖啡店|44,808/)
       const demoTabs = [...mounted.container.querySelectorAll<HTMLButtonElement>('[data-guide-specimen]')]
-      assert.equal(demoTabs.length, 3, 'GuidePage must render 3 exploratory BP demo tabs')
+      assert.equal(demoTabs.length, 3, 'GuidePage must render 3 exploratory BP specimen pills')
       assert.deepEqual(
         demoTabs.map(el => el.getAttribute('data-guide-specimen')),
-        ['bp-chain-expansion', 'bp-ai-saas-launch', 'bp-hardtech-mfg'],
+        ['bp-hardtech-mfg', 'bp-ai-saas-launch', 'bp-chain-expansion'],
       )
+      assert.equal(gates[0]?.tabIndex, 0)
+      assert.equal(gates[1]?.tabIndex, -1)
+    } finally {
+      await mounted.unmount()
+    }
+  } finally {
+    globalThis.fetch = prevFetch
+  }
+})
+
+test('GuidePage renders missing basis sentinel as em-dash, localizes Gate 3 in English, and never leaks raw panel.* keys on Gate 4', async () => {
+  const prevFetch = globalThis.fetch
+  try {
+    const {
+      resolveBundledSpecimen,
+      projectBundledSpecimen,
+      projectBundledSpecimenStudio,
+    } = await import('../../packages/bizsim-pack/src/cockpit/specimen.ts')
+    const resolved = resolveBundledSpecimen('bp-hardtech-mfg')
+    assert.equal(resolved.ok, true, 'bp-hardtech-mfg specimen must resolve')
+    if (!resolved.ok) return
+    const projRes = projectBundledSpecimen(resolved)
+    const studioRes = projectBundledSpecimenStudio(resolved)
+    assert.equal(projRes.ok, true)
+    assert.equal(studioRes.ok, true)
+    if (!projRes.ok || !studioRes.ok) return
+
+    const studioPayload = structuredClone(studioRes.data)
+    studioPayload.verdicts.push({
+      ...studioPayload.verdicts[0]!,
+      lens: 'custom-seat',
+      verdict: 'unexpected_custom_verdict',
+      bucket: 'conditional',
+    })
+    const firstTornado = studioPayload.model.causal?.tornado?.[0]
+    assert.ok(firstTornado, 'bp-hardtech-mfg must have a tornado driver')
+    const firstNode = studioPayload.model.causal?.nodes.find(n => n.id === firstTornado.input_id)
+    assert.ok(firstNode?.label_en, 'first tornado node must have English label_en')
+
+    let activePanel: string | null = GUIDE_ID
+    let activeLocale = 'en'
+    const localeListeners = new Set<() => void>()
+    const guide = createGuide(() => ({
+      panelInfo: { getSnapshot: () => ({ activePanelId: activePanel }) },
+      selectPanel: (id) => { activePanel = id },
+    }))
+    globalThis.fetch = async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url.includes('detail=studio')) return new Response(JSON.stringify(studioPayload), { status: 200 })
+      if (url.includes('bizsim/projection')) return new Response(JSON.stringify(projRes.data), { status: 200 })
+      if (url.includes('bizsim/methods')) return new Response(JSON.stringify({ methods: [] }), { status: 200 })
+      if (url.includes('bizsim/specimens')) return new Response(JSON.stringify({ specimens: [] }), { status: 200 })
+      return new Response('{}', { status: 404 })
+    }
+    const tEn: Translator = key => EN[key] ?? key
+    const mounted = await mountReal(React.createElement(GuidePage, {
+      guide,
+      t: tEn,
+      locale: () => activeLocale,
+      localeSubscribe: (fn) => {
+        localeListeners.add(fn)
+        return () => { localeListeners.delete(fn) }
+      },
+    }))
+    try {
+      await vi.waitFor(() => {
+        assert.ok(mounted.container.querySelector('[data-guide-stage-panel="1"]'))
+      })
+      const missingRow = mounted.container.querySelector('.bsim-guide-row--missing')
+      assert.ok(missingRow, 'missing basis row should render')
+      assert.equal(missingRow.querySelector('.bsim-guide-num')?.textContent, '—', 'missing sentinel value must render as em-dash')
+
+      mounted.container.querySelector<HTMLButtonElement>('[data-guide-gate="3"]')?.click()
+      await vi.waitFor(() => {
+        assert.ok(mounted.container.querySelector('[data-guide-stage-panel="3"]'))
+      })
+      const g3Text = mounted.container.querySelector('[data-guide-stage-panel="3"]')?.textContent ?? ''
+      assert.ok(g3Text.includes(firstNode.label_en), 'Gate 3 must use label_en in English locale')
+      assert.ok(!g3Text.includes(firstTornado.label_zh), 'Gate 3 must not leak Chinese label_zh in English locale')
+
+      activeLocale = 'zh'
+      for (const fn of localeListeners) fn()
+      await vi.waitFor(() => {
+        const updatedText = mounted.container.querySelector('[data-guide-stage-panel="3"]')?.textContent ?? ''
+        assert.ok(updatedText.includes(firstTornado.label_zh), 'localeSubscribe must update Gate 3 labels reactively')
+      })
+
+      mounted.container.querySelector<HTMLButtonElement>('[data-guide-gate="4"]')?.click()
+      await vi.waitFor(() => {
+        assert.ok(mounted.container.querySelector('[data-guide-stage-panel="4"]'))
+      })
+      const g4Text = mounted.container.querySelector('[data-guide-stage-panel="4"]')?.textContent ?? ''
+      assert.doesNotMatch(g4Text, /panel\.unexpected_custom_verdict/, 'Gate 4 must never leak raw panel.* keys')
+      assert.ok(g4Text.includes(EN['verdict.other'] ?? 'Other'))
     } finally {
       await mounted.unmount()
     }

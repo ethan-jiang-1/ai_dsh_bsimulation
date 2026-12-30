@@ -91,7 +91,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-30-plugin-first-run-and-guide-ux/](2026-12-30-plugin-first-run-and-guide-ux/README.md) | 用户刚装/启动 BizSim 后为什么还会被迫选工作区、看不到模型，以及「推演原理与示例」页为什么让人不知所措；默认应怎样继承 DSH 的设置，这一页应以哪条唯一主线把用户送到第一次可用推演？ | — | — |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
