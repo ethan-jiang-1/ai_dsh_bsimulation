@@ -16,7 +16,7 @@ import {
 import { extractWhatIfDrivers } from './what-if-calc.ts'
 import { decodeMethodsResponse, decodeProjection, decodeSpecimensResponse, decodeStudioData } from './wire.ts'
 
-export const DEFAULT_SPECIMEN_ID = 'cafe-payback'
+export const DEFAULT_SPECIMEN_ID = 'bp-chain-expansion'
 
 export interface EngineCatalogState {
   readonly loading: boolean

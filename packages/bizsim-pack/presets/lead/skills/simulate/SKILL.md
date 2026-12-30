@@ -10,7 +10,6 @@ description: Use when the Basis is ready and the Lead must assemble the fixed wo
 2. Analysts write `work/<lens>.md` (from `.template.md`); Critic writes `work/red-team.md`.
 3. Check `CURRENT.md` `- simulation:` (or `bizsim_state` / `./bin/bsim status <run>`), load `sim-engines`, and call `bizsim_methods({ action: "describe", method: "<id>" })` for the active engine's SOP and minimal JSON skeleton (never read pack source):
    - For `what-if`, write `scenarios/SCENARIOS.md` (Driver Tree, `## Derived Metrics`, Scenario Matrix; base-only needs `no_alternative_reason`) and `scenarios/model.json` as `bizsim-causal-what-if/2` (1–60 period DAG, Goal-Seek on `missing`, fixed-seed MC, Chinese `## Formula Ledger`) or legacy v1 `derived[]` (`derived_not_applicable_reason` if empty; v13+ `scenarios[]` 1-to-1 with `overrides` or `uncomputed_reason`).
-   - For `multi-period-cashflow` (`scenarios/timeseries.json`), `funnel-cohort` (`scenarios/funnel-cohort.json`), `inventory-working-capital` (`scenarios/inventory-wc.json`), or `pricing-channel-mix` (`scenarios/pricing-mix.json`), follow `bizsim_methods(describe)` to write the engine artifact + 1-to-1 `scenarios/SCENARIOS.md` (`Scenario Matrix`).
    - Execute full calc via `bizsim_calc({ write: true })` or `./bin/bsim calc <run> --project` (never hand-copy numbers) and verify via `bizsim_check` (`scenario`, `structure`).
 4. **PEV-A** (max 3 attempts; 4th -> `human_review_required`, `bsim block` for `block_disposition`):
    - Draft `assessment/ASSESSMENT.md` and `assessment/DECISIONS.md` before validation.

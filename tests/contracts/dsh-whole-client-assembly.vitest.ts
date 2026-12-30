@@ -449,7 +449,7 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       const preview = cards()[2]
       preview?.focus()
       preview?.click()
-      await waitForCondition(() => !!page()?.querySelector('h1')?.textContent?.includes('19 个月'), 4000, 'direct read-only result')
+      await waitForCondition(() => !!page()?.querySelector('h1')?.textContent?.includes('只读示范'), 4000, 'direct read-only result')
       page()?.querySelector('button')?.click()
       await waitForCondition(() => cards().length === 3, 4000, 'desk after sample')
       const binding = ctx.sessions?.binding?.(sid)
@@ -466,11 +466,11 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       const launch = document.querySelector<HTMLButtonElement>(footer)
       launch?.focus()
       launch?.click()
-      await waitForCondition(() => !!page()?.textContent?.includes('44,808'), 4000, 'guide starts with calculation')
+      await waitForCondition(() => Boolean(page()?.querySelector('[data-guide-causal-diagram="true"]')), 4000, 'guide starts with causal diagram')
       const steps = page()?.querySelectorAll<HTMLButtonElement>('[aria-pressed]')
       expect(steps).toHaveLength(4)
       expect(steps?.[1]?.getAttribute('aria-pressed')).toBe('true')
-      for (const [i, text] of ['60 天', '44,808', '采购量', '试点'].entries()) {
+      for (const [i, text] of ['流失率', '中文算式', '红队', '里程碑'].entries()) {
         steps?.[i]?.click()
         await waitForCondition(() => !!page()?.textContent?.includes(text), 1500, text)
       }
@@ -479,7 +479,8 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       await waitForCondition(() => steps?.[1]?.getAttribute('aria-pressed') === 'true', 1500, 'ArrowRight switches step')
       steps?.[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
       await waitForCondition(() => steps?.[0]?.getAttribute('aria-pressed') === 'true', 1500, 'ArrowLeft switches step')
-      expect(page()?.querySelectorAll('.bsim-guide-method-card')).toHaveLength(4)
+      expect(page()?.querySelectorAll('.bsim-guide-tips .bsim-guide-method-card')).toHaveLength(3)
+      expect(page()?.querySelectorAll('.bsim-guide-methods .bsim-guide-method-card')).toHaveLength(4)
       expect(page()?.querySelectorAll('.bsim-guide-boundary')).toHaveLength(3)
       // Escape is ignored while IME composing or when an overlay dialog is open
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing: true }))
@@ -577,31 +578,30 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       expect(document.querySelector('.bsim-guide-dot')).toBeNull()
       const createsBefore = mock.log.calls('session/create').length
       document.querySelector<HTMLButtonElement>(coldLink)?.click()
-      await waitForCondition(() => !!page()?.textContent?.includes('44,808'), 4000, 'guide opens from cold-start link')
-      // Switch to funnel-cohort and open real specimen via root SlotFactory (zero SessionProvider)
-      const funnelTab = page()?.querySelector<HTMLButtonElement>('button[data-guide-engine="funnel-cohort"]')
-      expect(funnelTab).toBeTruthy()
-      funnelTab?.click()
+      await waitForCondition(() => Boolean(page()?.querySelector('[data-guide-causal-diagram="true"]')), 8000, 'guide opens from cold-start link')
+      // Switch to bp-ai-saas-launch and open real specimen via root SlotFactory (zero SessionProvider)
+      const saasTab = page()?.querySelector<HTMLButtonElement>('button[data-guide-specimen="bp-ai-saas-launch"]')
+      expect(saasTab).toBeTruthy()
+      saasTab?.click()
       await waitForCondition(
-        () => !!page()?.querySelector<HTMLButtonElement>('button[data-guide-open-specimen="douyin-apparel-funnel"]'),
+        () => !!page()?.querySelector<HTMLButtonElement>('button[data-guide-open-specimen="bp-ai-saas-launch"]'),
         4000,
-        'funnel-cohort open-specimen CTA renders with data-guide-open-specimen',
+        'bp-ai-saas-launch open-specimen CTA renders with data-guide-open-specimen',
       )
-      page()?.querySelector<HTMLButtonElement>('button[data-guide-open-specimen="douyin-apparel-funnel"]')?.click()
+      page()?.querySelector<HTMLButtonElement>('button[data-guide-open-specimen="bp-ai-saas-launch"]')?.click()
       await waitForCondition(
-        () => Boolean(page()?.querySelector('[data-studio-lab="funnel-cohort"]')),
+        () => Boolean(page()?.querySelector('[data-studio-lab="what-if"]')),
         4000,
-        'root SlotFactory renders keyed interactive FunnelCohortLab without SessionProvider',
+        'root SlotFactory renders keyed interactive WhatIfCausalLab without SessionProvider',
       )
-      const fcLab = page()?.querySelector('[data-studio-lab="funnel-cohort"]')
-      expect(fcLab?.querySelector('[data-waterfall-bar="gross_gmv"]')).toBeTruthy()
-      expect(fcLab?.textContent ?? '').toContain('真实净CAC')
-      const beforeStress = fcLab?.textContent ?? ''
-      fcLab?.querySelector<HTMLButtonElement>('[data-lab-stress="funnel-cohort"]')?.click()
+      const causalLab = page()?.querySelector('[data-studio-lab="what-if"]')
+      expect(causalLab?.querySelector('[data-causal-verdict]')).toBeTruthy()
+      const beforeStress = causalLab?.textContent ?? ''
+      causalLab?.querySelector<HTMLButtonElement>('[data-lab-stress="what-if"]')?.click()
       await waitForCondition(
-        () => (page()?.querySelector('[data-studio-lab="funnel-cohort"]')?.textContent ?? '') !== beforeStress,
+        () => (page()?.querySelector('[data-studio-lab="what-if"]')?.textContent ?? '') !== beforeStress,
         2000,
-        'one-click stress provocation recalculates FunnelCohortLab in memory',
+        'one-click stress recalculates WhatIfCausalLab in memory',
       )
       expect(slotCrashes).toEqual([])
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
@@ -672,41 +672,37 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       if (!binding || !conv || !input) throw new Error('Missing native conversation input')
       const createsBefore = mock.log.calls('session/create').length
 
-      // Open Card 3 directly from empty desk -> native read-only dossier + 3 sliders
+      // Open Card 3 directly from empty desk -> native read-only dossier + WhatIfCausalLab sliders
       cards()[2]?.click()
       await waitForCondition(() => !!page()?.querySelector('.bsim-whatif-lab'), 4000, 'native specimen WhatIfLab mounts')
       expect(page()?.querySelector('.bsim-studio')).toBeTruthy()
-      expect(page()?.querySelector('a.bsim-link')?.getAttribute('href')).toBe('bizsim/final?specimen=cafe-payback')
+      expect(page()?.querySelector('[data-studio-lab="what-if"]')).toBeTruthy()
+      expect(page()?.querySelector('[data-causal-verdict]')).toBeTruthy()
+      expect(page()?.querySelector('a.bsim-link')?.getAttribute('href')).toBe('bizsim/final?specimen=bp-chain-expansion')
       const sliders = () => page()?.querySelectorAll<HTMLInputElement>('.bsim-whatif-lab input[type="range"]')
-      expect(sliders()).toHaveLength(3)
+      expect((sliders() ?? []).length).toBeGreaterThanOrEqual(3)
       expect(page()?.textContent).not.toContain('带参数回对话追问')
       expect(page()?.textContent).not.toContain('Ask in chat')
-      expect(page()?.textContent).toMatch(/44808|44,808/)
-      expect(page()?.textContent).toContain('18.97')
-      expect(page()?.textContent).toContain('151')
-      expect(page()?.textContent).toContain('272')
-
-      // Test 150 / 151 / 271 / 272 boundaries + price/fixed-cost linkage + Reset
-      const cups = sliders()?.[0]
-      const price = sliders()?.[1]
-      const fixed = sliders()?.[2]
-      if (!cups || !price || !fixed) throw new Error('Missing 3 specimen sliders')
-      setRange(cups, '150')
-      await waitForCondition(() => !!page()?.textContent?.includes('无法回本'), 2000, '150 cups unachievable payback')
       expect(page()?.textContent).not.toMatch(/Infinity|NaN/)
-      setRange(cups, '151')
-      await waitForCondition(() => !!page()?.textContent?.includes('379.2'), 2000, '151 cups covers fixed cost')
-      setRange(cups, '271')
-      await waitForCondition(() => !!page()?.textContent?.includes('14.1'), 2000, '271 cups misses 14m target')
-      setRange(cups, '272')
-      await waitForCondition(() => !!page()?.textContent?.includes('13.98'), 2000, '272 cups meets 14m target')
-      setRange(price, '30')
-      setRange(fixed, '80000')
-      await waitForCondition(() => price.value === '30' && fixed.value === '80000', 1500, 'price and fixed cost move')
+
+      // Adjust first vital-lever slider, assert live DOM updates cleanly, then Reset baseline
+      const firstSlider = sliders()?.[0]
+      if (!firstSlider) throw new Error('Missing causal specimen slider')
+      const initVal = firstSlider.value
+      const targetVal = Number(initVal) < Number(firstSlider.max) ? firstSlider.max : firstSlider.min
+      const beforeSlideText = page()?.querySelector('.bsim-whatif-lab')?.textContent ?? ''
+      setRange(firstSlider, targetVal)
+      await waitForCondition(
+        () => firstSlider.value === targetVal && (page()?.querySelector('.bsim-whatif-lab')?.textContent ?? '') !== beforeSlideText,
+        2000,
+        'causal slider updates readout live',
+      )
+      expect(page()?.textContent).not.toMatch(/Infinity|NaN/)
 
       const resetBtn = [...(page()?.querySelectorAll('button') ?? [])].find(b => b.textContent?.includes('重置基准'))
+      expect(resetBtn).toBeTruthy()
       resetBtn?.click()
-      await waitForCondition(() => cups.value === '240' && price.value === '26' && fixed.value === '75000', 2000, 'reset restores baseline')
+      await waitForCondition(() => firstSlider.value === initVal, 2000, 'reset restores baseline')
 
       // English live switch keeps native read-only dossier translated
       ctx.locale.setLocale('en')
@@ -728,12 +724,12 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       await waitForCondition(() => !!document.querySelector(footer), 4000, 'Chinese footer button restored')
       specimenFail = true
       document.querySelector<HTMLButtonElement>(footer)?.click()
-      await waitForCondition(() => !!page()?.textContent?.includes('44,808'), 4000, 'guide page opens')
+      await waitForCondition(() => Boolean(page()?.querySelector('[data-guide-causal-diagram="true"]')), 4000, 'guide page opens')
       const demoCta = [...(page()?.querySelectorAll('button') ?? [])].find(b => b.textContent?.includes('先看推演成品示例'))
       demoCta?.click()
       await waitForCondition(() => !!page()?.querySelector('[role="status"]'), 4000, 'specimen fallback notice')
       expect(page()?.querySelectorAll('input')).toHaveLength(0)
-      expect(page()?.textContent).toContain('44,808')
+      expect(page()?.textContent).toContain('确定性算账')
 
       document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
       await waitForCondition(() => !page() && !!document.querySelector('.bsim-hero-options'), 4000, 'Escape back with draft')

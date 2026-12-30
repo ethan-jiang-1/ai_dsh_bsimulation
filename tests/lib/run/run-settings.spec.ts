@@ -287,14 +287,30 @@ test('workspace simulation_method persists cleanly, rejects custom/unknown, keep
     )
     assert.equal(fs.existsSync(runSettingsPath(workspace)), false, 'refused simulation_method must not create settings file')
 
-    const saved = writeRunSettings(workspace, { pace: 'fast', simulation_method: 'funnel-cohort' })
+    assert.throws(
+      () => writeRunSettings(workspace, { simulation_method: 'multi-period-cashflow' }),
+      error => error instanceof RunSettingsError
+        && error.code === 'invalid-settings-value'
+        && error.field === 'simulation_method',
+      'retired vertical method must be rejected on write',
+    )
+    const saved = writeRunSettings(workspace, { pace: 'fast', simulation_method: 'what-if' })
     assert.equal(saved.v, 1)
-    assert.equal(saved.simulation_method, 'funnel-cohort')
-    assert.equal(readRunSettings(workspace).simulation_method, 'funnel-cohort')
+    assert.equal(saved.simulation_method, 'what-if')
+    assert.equal(readRunSettings(workspace).simulation_method, 'what-if')
     // Partial pace update preserves simulation_method
     const updated = writeRunSettings(workspace, { pace: 'medium' })
-    assert.equal(updated.simulation_method, 'funnel-cohort')
+    assert.equal(updated.simulation_method, 'what-if')
     assert.deepEqual(Object.keys(POSTURE_MAP).sort(), ['evidence', 'output', 'pace'])
+
+    // Legacy retired simulation_method persisted on disk normalizes cleanly to 'auto' on read
+    fs.writeFileSync(
+      runSettingsPath(workspace),
+      JSON.stringify({ v: 1, pace: 'medium', simulation_method: 'funnel-cohort' }),
+      'utf8',
+    )
+    assert.equal(readRunSettings(workspace).simulation_method, 'auto')
+    writeRunSettings(workspace, { pace: 'medium', simulation_method: 'what-if' })
 
     // Wire into createCase (inherits workspace simulation_method unless explicit override)
     const { createCase } = await import('../../../packages/bizsim-pack/src/cockpit/new-case.ts')
@@ -302,39 +318,39 @@ test('workspace simulation_method persists cleanly, rejects custom/unknown, keep
     const createdAuto = createCase({
       question: 'Should we scale paid acquisition?',
       slug: 'ws-method-inherit',
-      bpText: '# BP\nPaid ads scaling plan with 40% return rate.',
+      bpText: '# BP\nExploratory launch plan.',
       runType: 'quick_review',
       workspace,
     })
-    assert.equal(readState(createdAuto.casePath).simulation?.method, 'funnel-cohort')
+    assert.equal(readState(createdAuto.casePath).simulation?.method, 'what-if')
 
     const createdOverride = createCase({
-      question: 'Should we run a promo?',
+      question: 'Should we run a pilot?',
       slug: 'ws-method-override',
-      bpText: '# BP\nMeituan promo campaign test.',
+      bpText: '# BP\nExploratory pilot plan.',
       runType: 'quick_review',
-      simulationMethod: 'pricing-channel-mix',
+      simulationMethod: 'what-if',
       workspace,
     })
-    assert.equal(readState(createdOverride.casePath).simulation?.method, 'pricing-channel-mix')
+    assert.equal(readState(createdOverride.casePath).simulation?.method, 'what-if')
 
     // Wire into CLI `bsim init` when `--method` is omitted vs explicitly provided
     const { init } = await import('../../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.ts')
     const bpPath = path.join(root, 'bp.md')
-    fs.writeFileSync(bpPath, '# BP\nPaid acquisition budget plan.\n', 'utf8')
+    fs.writeFileSync(bpPath, '# BP\nExploratory expansion plan.\n', 'utf8')
     const exitInherit = init.run({
       positional: [],
       flags: { workspace, bp: bpPath, slug: 'cli-method-inherit', type: 'quick_review' },
     })
     assert.equal(exitInherit, 0)
-    assert.equal(readState(path.join(workspace, 'runs', 'case-cli-method-inherit')).simulation?.method, 'funnel-cohort')
+    assert.equal(readState(path.join(workspace, 'runs', 'case-cli-method-inherit')).simulation?.method, 'what-if')
 
     const exitExplicit = init.run({
       positional: [],
-      flags: { workspace, bp: bpPath, slug: 'cli-method-explicit', type: 'quick_review', method: 'inventory-working-capital' },
+      flags: { workspace, bp: bpPath, slug: 'cli-method-explicit', type: 'quick_review', method: 'what-if' },
     })
     assert.equal(exitExplicit, 0)
-    assert.equal(readState(path.join(workspace, 'runs', 'case-cli-method-explicit')).simulation?.method, 'inventory-working-capital')
+    assert.equal(readState(path.join(workspace, 'runs', 'case-cli-method-explicit')).simulation?.method, 'what-if')
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }

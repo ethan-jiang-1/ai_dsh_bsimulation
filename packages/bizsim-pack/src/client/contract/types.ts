@@ -43,10 +43,6 @@ import type {
   WorkspaceCasesRow,
 } from '../../shared/contracts.ts'
 
-import type { StudioFunnelCohortData, StudioFunnelCohortStrategy } from '../../shared/methods/funnel-cohort.ts'
-import type { StudioInventoryStrategy, StudioInventoryWorkingCapitalData } from '../../shared/methods/inventory-working-capital.ts'
-import type { StudioCashflowData, StudioCashflowStrategy } from '../../shared/methods/multi-period-cashflow.ts'
-import type { StudioPricingChannelMixData, StudioPricingMixStrategy } from '../../shared/methods/pricing-channel-mix.ts'
 import { hasStudioModelData } from '../../shared/methods/registry.ts'
 import type { SimulationMethodManifest } from '../../shared/methods/types.ts'
 import type { StudioCausalData } from '../../shared/methods/what-if-causal.ts'
@@ -70,19 +66,11 @@ export type {
   StudioBasisItem,
   StudioCausalData,
   StudioCriterionItem,
-  StudioCashflowData,
-  StudioCashflowStrategy,
   StudioData,
   StudioDerivedEntry,
   StudioDriverSpec,
-  StudioFunnelCohortData,
-  StudioFunnelCohortStrategy,
-  StudioInventoryStrategy,
-  StudioInventoryWorkingCapitalData,
   StudioModelScenario,
   StudioPosture,
-  StudioPricingChannelMixData,
-  StudioPricingMixStrategy,
   StudioScenarioRow,
   StudioSourceItem,
   StudioVerdictRow,

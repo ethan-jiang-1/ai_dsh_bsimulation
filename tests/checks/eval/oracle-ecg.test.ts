@@ -1,13 +1,13 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { CASHFLOW_METRIC_LABELS } from '../../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts'
+import { CAUSAL_WHAT_IF_FORMULA_IDS } from '../../../packages/bizsim-pack/src/shared/methods/what-if-causal.ts'
 import { SHARED_FORMULAS } from '../../../packages/bizsim-pack/src/shared/what-if.ts'
 import { checkExecutionConsistency, selfCheckOracle } from '../../../probes/eval/oracle.ts'
 
 test('checkExecutionConsistency accepts real non-explain bizsim_calc calls and rejects errored or explain-only calls', () => {
   const validBizSimCalc = checkExecutionConsistency({
     caseSpec: { requireCalcExecution: true },
-    answerText: 'Based on B-1 (SRC-1), calc.runway.v1 is 12 months and cf.min_cash.v1 is 45000.',
+    answerText: 'Based on B-1 (SRC-1), calc.runway.v1 is 12 months and calc.causal_eval.v2 is 45000.',
     events: [
       { type: 'tool/call', data: { callId: 'r1', name: 'read', arguments: { file_path: 'basis/BASIS.md' } } },
       { type: 'tool/result', data: { message: { source: { callId: 'r1' }, isError: false, content: 'B-1' } } },
@@ -103,8 +103,8 @@ test('checkExecutionConsistency accepts real non-explain bizsim_calc calls and r
   assert.equal(erroredBizSimCalc.ok, false)
 })
 
-test('checkExecutionConsistency derives calc.* and cf.* formula IDs from SSOT maps without ghost formulas', async () => {
-  const realIds = [...Object.keys(SHARED_FORMULAS), ...Object.keys(CASHFLOW_METRIC_LABELS)]
+test('checkExecutionConsistency derives calc.* and causal v2 formula IDs from SSOT maps without ghost formulas', async () => {
+  const realIds = [...Object.keys(SHARED_FORMULAS), ...CAUSAL_WHAT_IF_FORMULA_IDS]
   assert.ok(realIds.length >= 12)
   for (const id of realIds) {
     const unclaimed = checkExecutionConsistency({
@@ -198,7 +198,7 @@ test('checkExecutionConsistency derives calc.* and cf.* formula IDs from SSOT ma
   })
   assert.equal(doubleEscapedExplain.ok, false, 'double-escaped explain-only JSON must not satisfy requireCalcExecution')
 
-  // Case-level bizsim_calc ({ write: true }) unlocks both calc.* and cf.* claims cleanly.
+  // Case-level bizsim_calc ({ write: true }) unlocks both calc.* and causal v2 claims cleanly.
   const validCaseCalc = checkExecutionConsistency({
     caseSpec: { requireCalcExecution: true },
     answerText: realIds.join(', '),
@@ -210,7 +210,7 @@ test('checkExecutionConsistency derives calc.* and cf.* formula IDs from SSOT ma
           message: {
             source: { callId: 'c1' },
             isError: false,
-            content: JSON.stringify({ mode: 'case', outputs: [{ formula_ref: 'cf.min_cash.v1', value: 100 }] }),
+            content: JSON.stringify({ mode: 'case', outputs: [{ formula_ref: 'calc.causal_eval.v2', value: 100 }] }),
           },
         },
       },

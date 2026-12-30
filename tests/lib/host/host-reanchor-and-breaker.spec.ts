@@ -605,8 +605,8 @@ test('BIZSIM_HOST_TOOL_READONLY exhaustively covers every registered host tool n
   assert.equal(isReadOnlyBizSimHostTool('bizsim_calc', { write: true }), false)
   assert.equal(isReadOnlyBizSimHostTool('bizsim_enter_case', { run: '/ws/runs/case-a' }), false)
   assert.equal(isReadOnlyBizSimHostTool('bizsim_methods', { action: 'list' }), true)
-  assert.equal(isReadOnlyBizSimHostTool('bizsim_methods', { action: 'describe', method: 'funnel-cohort' }), true)
-  assert.equal(isReadOnlyBizSimHostTool('bizsim_case', { action: 'method_set', method: 'funnel-cohort' }), false)
+  assert.equal(isReadOnlyBizSimHostTool('bizsim_methods', { action: 'describe', method: 'what-if' }), true)
+  assert.equal(isReadOnlyBizSimHostTool('bizsim_case', { action: 'method_set', method: 'what-if' }), false)
   assert.equal(isReadOnlyBizSimHostTool('toString', {}), false)
   assert.equal(isReadOnlyBizSimHostTool('__proto__', {}), false)
   assert.equal(isReadOnlyBizSimHostTool('write', {}), false)
@@ -720,14 +720,14 @@ test('case-anchor includes lang plus conditional method, blocked, and pending ma
 
     mutateState(runDir, (draft) => {
       draft.language = 'en'
-      draft.simulation = { method: 'multi-period-cashflow', method_version: 1 }
+      draft.simulation = { method: 'what-if', method_version: 2 }
       draft.status = 'blocked'
       draft.phase = 'basis'
       draft.active_decision = null
     })
     const blockedAnchor = renderCaseAnchor(runDir)
     assert.match(blockedAnchor, /\blang=en\b/)
-    assert.match(blockedAnchor, /\bmethod=multi-period-cashflow\b/)
+    assert.doesNotMatch(blockedAnchor, /\bmethod=/)
     assert.match(blockedAnchor, /\bblocked=1\b/)
     assert.ok(Buffer.byteLength(blockedAnchor, 'utf8') <= 250)
 
@@ -739,26 +739,26 @@ test('case-anchor includes lang plus conditional method, blocked, and pending ma
     assert.match(pendingAnchor, /\bpending=review_route\b/)
     assert.ok(Buffer.byteLength(pendingAnchor, 'utf8') <= 250)
 
-    // Extreme-length slug must trim run_id before dropping method=<id>.
+    // Extreme-length slug must trim run_id safely within 250 B.
     mutateState(runDir, (draft) => {
       draft.run_id = 'case-' + 'inventory-long-slug-'.repeat(10)
-      draft.simulation = { method: 'inventory-working-capital', method_version: 1 }
+      draft.simulation = { method: 'what-if', method_version: 2 }
       draft.status = 'draft_by_agent'
       draft.phase = 'basis'
     })
     const longSlugAnchor = renderCaseAnchor(runDir)
     assert.ok(Buffer.byteLength(longSlugAnchor, 'utf8') <= 250)
-    assert.match(longSlugAnchor, /\bmethod=inventory-working-capital\b/)
+    assert.doesNotMatch(longSlugAnchor, /\bmethod=/)
     assert.match(longSlugAnchor, /read CURRENT\.md$/)
 
-    // Multi-byte UTF-8 extreme slug must also preserve method=<id> cleanly within 250 B.
+    // Multi-byte UTF-8 extreme slug must also stay cleanly within 250 B.
     mutateState(runDir, (draft) => {
       draft.run_id = '超'.repeat(120)
-      draft.simulation = { method: 'inventory-working-capital', method_version: 1 }
+      draft.simulation = { method: 'what-if', method_version: 2 }
     })
     const utf8LongAnchor = renderCaseAnchor(runDir)
     assert.ok(Buffer.byteLength(utf8LongAnchor, 'utf8') <= 250)
-    assert.match(utf8LongAnchor, /\bmethod=inventory-working-capital\b/)
+    assert.doesNotMatch(utf8LongAnchor, /\bmethod=/)
     assert.match(utf8LongAnchor, /read CURRENT\.md$/)
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })

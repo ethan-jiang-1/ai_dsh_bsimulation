@@ -19,7 +19,7 @@ import {
   WRITE_TOOLS,
 } from '../../packages/bizsim-pack/src/host/trace-log.ts'
 import { validateOperatorAnswerBatch } from '../../packages/bizsim-pack/src/hitl/answers.ts'
-import { CASHFLOW_METRIC_LABELS } from '../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts'
+import { CAUSAL_WHAT_IF_FORMULA_IDS } from '../../packages/bizsim-pack/src/shared/methods/what-if-causal.ts'
 import { SHARED_FORMULAS } from '../../packages/bizsim-pack/src/shared/what-if.ts'
 import { shellStatements, unwrapStatementHead } from '../../packages/bizsim-pack/src/lib/shell.ts'
 import type { EvalCaseSpec } from './fixtures.ts'
@@ -38,10 +38,9 @@ function buildSsotFormulaRegexSource(keys: readonly string[], prefix: 'calc' | '
   return String.raw`\b${prefix}\.(?:${stems.join('|')})\.v\d+\b`
 }
 
-const SSOT_CALC_RE = buildSsotFormulaRegexSource(Object.keys(SHARED_FORMULAS), 'calc')
-const SSOT_CF_RE = buildSsotFormulaRegexSource(Object.keys(CASHFLOW_METRIC_LABELS), 'cf')
+const SSOT_CALC_RE = buildSsotFormulaRegexSource([...Object.keys(SHARED_FORMULAS), ...CAUSAL_WHAT_IF_FORMULA_IDS], 'calc')
 const FORMULA_CLAIM_RE = new RegExp(
-  `${SSOT_CALC_RE}|${SSOT_CF_RE}|\\b(?:calc|cf)\\.[a-z0-9_]+\\.v\\d+\\b`,
+  `${SSOT_CALC_RE}|\\bcalc\\.[a-z0-9_]+\\.v\\d+\\b`,
   'ig',
 )
 const RUNTIME_VALUE_FLAGS = new Set(['--import', '--loader', '-r', '--require'])

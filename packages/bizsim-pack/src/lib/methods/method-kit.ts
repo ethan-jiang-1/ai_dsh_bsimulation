@@ -1,6 +1,5 @@
 /**
- * Shared Node-side method kit reused by all strategy-based simulation methods
- * (`multi-period-cashflow`, `funnel-cohort`, `inventory-working-capital`, `pricing-channel-mix`)
+ * Shared Node-side method kit reused by simulation methods
  * so Basis admission, reverse-breakeven `solved_for_basis_ref` validation, Scenario Matrix
  * projection, brief cross-check ledgers, and panel/diff extractors have one canonical owner.
  */
@@ -218,8 +217,7 @@ export function renderOutputsSummaryTable(outputsById: ReadonlyMap<string, strin
 }
 
 /**
- * Shared projection helper for strategy-based scenario JSON artifacts (`timeseries`,
- * `funnel-cohort`, `inventory-wc`, `pricing-mix`).
+ * Shared projection helper for strategy-based scenario JSON artifacts.
  */
 export function projectStrategyArtifactMarkdown(
   runDir: string,

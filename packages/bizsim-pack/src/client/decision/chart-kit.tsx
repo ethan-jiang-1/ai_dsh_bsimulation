@@ -526,7 +526,7 @@ export interface WaterfallStep {
   readonly kind: 'start' | 'delta' | 'total'
 }
 
-/** Pure `--dsw-*` SVG bridge/waterfall chart reused across `funnel-cohort` and `pricing-channel-mix`. */
+/** Pure `--dsw-*` SVG bridge/waterfall chart reused by studio charts. */
 export function SvgWaterfallChart(props: {
   readonly title: string
   readonly steps: readonly WaterfallStep[]

@@ -8,10 +8,6 @@ import {
   type MethodRegistry,
   type SharedMethodRegistry,
 } from '../../shared/methods/registry.ts'
-import { FUNNEL_COHORT_NODE_METHOD } from './funnel-cohort.ts'
-import { INVENTORY_WC_NODE_METHOD } from './inventory-working-capital.ts'
-import { MULTI_PERIOD_CASHFLOW_NODE_METHOD } from './multi-period-cashflow.ts'
-import { PRICING_MIX_NODE_METHOD } from './pricing-channel-mix.ts'
 import type { NodeSimulationMethod } from './types.ts'
 import { WHAT_IF_NODE_METHOD } from './what-if.ts'
 
@@ -43,10 +39,6 @@ export function createNodeMethodRegistry(
 
 const DEFAULT_NODE_REGISTRY = createNodeMethodRegistry([
   WHAT_IF_NODE_METHOD,
-  MULTI_PERIOD_CASHFLOW_NODE_METHOD,
-  FUNNEL_COHORT_NODE_METHOD,
-  INVENTORY_WC_NODE_METHOD,
-  PRICING_MIX_NODE_METHOD,
 ])
 
 /** Register a Node method implementation into the default runtime registry. */

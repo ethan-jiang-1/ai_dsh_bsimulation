@@ -4,7 +4,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { buildStudioDetail } from '../../../packages/bizsim-pack/src/cockpit/studio.ts'
 import { eligibleBasisForCalc } from '../../../packages/bizsim-pack/src/lib/calc.ts'
-import { runCashflowCalc } from '../../../packages/bizsim-pack/src/lib/methods/multi-period-cashflow.ts'
 import { checkWhatIfScenario, runWhatIfCalc } from '../../../packages/bizsim-pack/src/lib/methods/what-if.ts'
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { bsim, freshRun, writeBasis } from '../../helpers/run.ts'
@@ -141,41 +140,6 @@ test('conditional basis inputs compute with sorted conditional_refs, verify on v
   }
   assert.equal(afterModel.derived[0]?.conditional_refs, undefined)
   assert.equal(checkWhatIfScenario(runDir, readState(runDir)).ok, true)
-})
-
-test('runCashflowCalc rejects ineligible basis refs and reports conditional_refs', () => {
-  const runDir = freshRun({ type: 'decision_review' })
-  mutateState(runDir, (s) => { s.simulation = { method: 'multi-period-cashflow', method_version: 1 } })
-  writeBasis(runDir, [
-    ['B-01', 'bp_number', 'SRC-1', 'number', '100', 'CNY', 'opening', 'decision_critical', 'base', 'conflicting', 'low', 'human_now', ''],
-    ['B-02', 'assumption', 'SRC-1', 'number', '10', 'CNY', 'opening', 'scenario_material', 'sensitivity', 'conditional', 'medium', 'revisit:pilot', ''],
-  ])
-  fs.mkdirSync(path.join(runDir, 'scenarios'), { recursive: true })
-  fs.writeFileSync(path.join(runDir, 'scenarios/timeseries.json'), `${JSON.stringify({
-    schema: 'bizsim-timeseries/1',
-    horizon_periods: 3,
-    period_unit: 'month',
-    currency: 'CNY',
-    opening_cash_basis_ref: 'B-01',
-    safety_buffer_basis_ref: 'B-02',
-    strategies: [{
-      id: 'base',
-      label: 'Base',
-      periods: [
-        { t: 1, revenue: 50, cogs: 10, fixed_opex: 10 },
-        { t: 2, revenue: 50, cogs: 10, fixed_opex: 10 },
-        { t: 3, revenue: 50, cogs: 10, fixed_opex: 10 },
-      ],
-    }],
-  }, null, 2)}\n`, 'utf8')
-  assert.throws(() => runCashflowCalc(runDir, { write: false }), /ineligible|conflicting/i)
-
-  writeBasis(runDir, [
-    ['B-01', 'bp_number', 'SRC-1', 'number', '100', 'CNY', 'opening', 'decision_critical', 'base', 'usable', 'high', 'none', ''],
-    ['B-02', 'assumption', 'SRC-1', 'number', '10', 'CNY', 'opening', 'scenario_material', 'sensitivity', 'conditional', 'medium', 'revisit:pilot', ''],
-  ])
-  const res = runCashflowCalc(runDir, { write: false })
-  assert.deepEqual(res.conditional_refs, ['B-02'])
 })
 
 test('eligibleBasisForCalc and buildStudioDetail reject duplicate basis_id without leaking values or overwriting ineligible rows', () => {

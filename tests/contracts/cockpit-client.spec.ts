@@ -186,11 +186,6 @@ test('the client registers one unified BizSim tab, left-sidebar Cases hub, and c
     'sidebar.brand.name',
     'conversation.hero.brand.mark',
     'bizsim.studio.lab',
-    'bizsim.studio.lab',
-    'bizsim.studio.lab',
-    'bizsim.studio.lab',
-    'bizsim.studio.lab',
-    'settings.section',
     'sidebar.right.pane.tab',
     'sidebar.right.pane.tab.title',
     'sidebar.panellist',
@@ -330,8 +325,10 @@ test('guide is a labelled footer action with a separate worked example and no si
       assert.equal(domText(wideFooter.container), label)
       assert.equal(iconFooter.container.querySelector('button')?.getAttribute('aria-label'), label)
       const body = domText(pageMounted.container)
-      for (const number of ['44,808', '151', '272', '32', '14', '19']) assert.ok(body.includes(number), number)
-      assert.match(body, lang === 'zh' ? /不等于净现金流/ : /not net cash flow/)
+      assert.ok(pageMounted.container.querySelector('[data-guide-causal-diagram="true"] svg'))
+      assert.ok(pageMounted.container.querySelector('[data-guide-tips="true"]'))
+      assert.equal(pageMounted.container.querySelectorAll('[data-guide-specimen]').length, 3)
+      assert.doesNotMatch(body, /咖啡店|44,808/)
       assert.match(body, lang === 'zh' ? /4 条硬约束/ : /4 guardrails/)
       assert.match(body, lang === 'zh' ? /无需上传材料/ : /No upload required/)
       assert.equal(pageMounted.container.querySelector('input'), null)
@@ -1667,11 +1664,11 @@ test('askWithRecorded resolves numeric recommended indices before filtering opti
   assert.equal(askOptions(merged2, true).recommended, null)
 })
 
-test('UX v10 GuidePage renders 5-engine showcase tabs, retires outdated cashflow disclaimer, and stays root-safe without SessionProvider', async () => {
+test('UX v10 GuidePage renders causal SVG diagram, 3 exploratory BP showcase tabs, 3 tips, zero cafe copy, and stays root-safe without SessionProvider', async () => {
   const prevFetch = globalThis.fetch
   try {
-    assert.doesNotMatch(ZH['guide.bound3.desc'] ?? '', /不包含多期现金流/)
-    assert.doesNotMatch(EN['guide.bound3.desc'] ?? '', /not multi-period cash flow/i)
+    assert.doesNotMatch(ZH['guide.bound3.desc'] ?? '', /不包含多期现金流|咖啡店/)
+    assert.doesNotMatch(EN['guide.bound3.desc'] ?? '', /not multi-period cash flow|coffee/i)
     let activePanel: string | null = GUIDE_ID
     const guide = createGuide(() => ({
       panelInfo: { getSnapshot: () => ({ activePanelId: activePanel }) },
@@ -1691,11 +1688,15 @@ test('UX v10 GuidePage renders 5-engine showcase tabs, retires outdated cashflow
     const tZh: Translator = key => ZH[key] ?? key
     const mounted = await mountReal(React.createElement(GuidePage, { guide, t: tZh, locale: () => 'zh' }))
     try {
-      const engineTabs = [...mounted.container.querySelectorAll<HTMLButtonElement>('[data-guide-engine]')]
-      assert.equal(engineTabs.length, 5, 'UX v10 GuidePage must render 5 engine showcase tabs')
+      assert.ok(mounted.container.querySelector('[data-guide-causal-diagram="true"] svg'), 'causal SVG diagram must render')
+      assert.ok(mounted.container.querySelector('[data-guide-tips="true"]'), '3 usage tip cards section must render')
+      assert.equal(mounted.container.querySelectorAll('input').length, 0, 'static GuidePage must render zero <input> sliders')
+      assert.doesNotMatch(mounted.container.textContent ?? '', /咖啡店|44,808/)
+      const demoTabs = [...mounted.container.querySelectorAll<HTMLButtonElement>('[data-guide-specimen]')]
+      assert.equal(demoTabs.length, 3, 'GuidePage must render 3 exploratory BP demo tabs')
       assert.deepEqual(
-        engineTabs.map(el => el.getAttribute('data-guide-engine')).sort(),
-        ['funnel-cohort', 'inventory-working-capital', 'multi-period-cashflow', 'pricing-channel-mix', 'what-if'],
+        demoTabs.map(el => el.getAttribute('data-guide-specimen')),
+        ['bp-chain-expansion', 'bp-ai-saas-launch', 'bp-hardtech-mfg'],
       )
     } finally {
       await mounted.unmount()

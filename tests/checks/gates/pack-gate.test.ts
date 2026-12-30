@@ -204,7 +204,7 @@ test('reports malformed YAML and non-array patch roots as gate errors instead of
 test('checkPack enforces bundled specimen RUN_SCHEMA_VERSION parity and gate validity (Pass -> Fail -> Pass)', () => {
   const tmp = makeFixture()
   const specimensDir = path.join(tmp, 'packages/bizsim-pack/specimens')
-  const statePath = path.join(specimensDir, 'cafe-payback/state.json')
+  const statePath = path.join(specimensDir, 'bp-chain-expansion/state.json')
   const originalState = fs.readFileSync(statePath, 'utf8')
   const parsed = JSON.parse(originalState) as { run_schema_version: number; session_id: string | null }
   try {
@@ -217,8 +217,8 @@ test('checkPack enforces bundled specimen RUN_SCHEMA_VERSION parity and gate val
     )
 
     // 2. Fail on downgraded coherent v12 specimen (all 14 gates pass, version check catches drift).
-    const recordPath = path.join(specimensDir, 'cafe-payback/RUN_RECORD.md')
-    const currentPath = path.join(specimensDir, 'cafe-payback/CURRENT.md')
+    const recordPath = path.join(specimensDir, 'bp-chain-expansion/RUN_RECORD.md')
+    const currentPath = path.join(specimensDir, 'bp-chain-expansion/CURRENT.md')
     const originalRecord = fs.readFileSync(recordPath, 'utf8')
     const originalCurrent = fs.readFileSync(currentPath, 'utf8')
     fs.writeFileSync(statePath, `${JSON.stringify({ ...parsed, run_schema_version: 12 }, null, 2)}\n`)
@@ -226,7 +226,7 @@ test('checkPack enforces bundled specimen RUN_SCHEMA_VERSION parity and gate val
     fs.writeFileSync(currentPath, originalCurrent.replace('- schema: 14', '- schema: 12'))
     const downgraded = checkPack(tmp)
     assert.equal(downgraded.ok, false)
-    assert.match(downgraded.errors.join('; '), /specimen cafe-payback run_schema_version is 12, expected current RUN_SCHEMA_VERSION/)
+    assert.match(downgraded.errors.join('; '), /specimen bp-chain-expansion run_schema_version is 12, expected current RUN_SCHEMA_VERSION/)
 
     // 3. Fail on leaked non-null session_id.
     fs.writeFileSync(recordPath, originalRecord)
@@ -234,7 +234,7 @@ test('checkPack enforces bundled specimen RUN_SCHEMA_VERSION parity and gate val
     fs.writeFileSync(statePath, `${JSON.stringify({ ...parsed, session_id: 'session-leak' }, null, 2)}\n`)
     const leaked = checkPack(tmp)
     assert.equal(leaked.ok, false)
-    assert.match(leaked.errors.join('; '), /specimen cafe-payback.*session_id/)
+    assert.match(leaked.errors.join('; '), /specimen bp-chain-expansion.*session_id/)
 
     // 4. Restore -> Pass again.
     fs.writeFileSync(statePath, originalState)

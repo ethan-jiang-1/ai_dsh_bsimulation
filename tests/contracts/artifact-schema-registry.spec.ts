@@ -24,8 +24,8 @@ import { sampleBrief, writeBriefFile } from '../helpers/brief.ts'
 const REPO = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const PACK = path.join(REPO, 'packages/bizsim-pack')
 
-test('ARTIFACT_SCHEMA_REGISTRY declares all 30 persisted artifacts with valid template paths', () => {
-  assert.equal(ARTIFACT_SCHEMA_REGISTRY.length, 30)
+test('ARTIFACT_SCHEMA_REGISTRY declares all 26 persisted artifacts with valid template paths', () => {
+  assert.equal(ARTIFACT_SCHEMA_REGISTRY.length, 26)
   assert.deepEqual(checkArtifactSchemaRegistryIntegrity(), [])
   for (const spec of ARTIFACT_SCHEMA_REGISTRY) {
     if (spec.templateRel) {
@@ -111,7 +111,7 @@ test('readiness honors what_would_resolve, pack strictly checks boolean not_comp
   assert.deepEqual(cfo?.must_answer, ['Verify lease cap'])
 })
 
-test('checkWhatIfScenario validates declared model.drivers[] and cafe-payback clears active_decision', () => {
+test('checkWhatIfScenario validates declared model.drivers[] and bp-chain-expansion clears active_decision', () => {
   const runDir = freshRun({ type: 'stress_test' })
   writeBasis(runDir)
   writeScenarios(runDir)
@@ -123,7 +123,7 @@ test('checkWhatIfScenario validates declared model.drivers[] and cafe-payback cl
   assert.equal(res.ok, false)
   assert.match(res.errors.join('; '), /drivers\[0\]/)
 
-  const specimenState = JSON.parse(fs.readFileSync(path.join(PACK, 'specimens/cafe-payback/state.json'), 'utf8')) as {
+  const specimenState = JSON.parse(fs.readFileSync(path.join(PACK, 'specimens/bp-chain-expansion/state.json'), 'utf8')) as {
     active_decision: string | null
     basis_digest_version: number
   }

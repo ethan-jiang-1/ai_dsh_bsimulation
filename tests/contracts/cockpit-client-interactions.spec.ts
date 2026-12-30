@@ -770,7 +770,7 @@ test('Optional commandUi, shortcuts, quick-pace menu, file-change invalidation, 
       assert.ok(entryView.container.querySelector('.bsim-pace-menu'), 'quick-pace menu opens')
     })
     const menuBtns1 = entryView.container.querySelectorAll<HTMLButtonElement>('.bsim-pace-menu button')
-    assert.equal(menuBtns1.length, 11, 'quick-pace menu lists 4 paces + 6 engine choices + full settings')
+    assert.equal(menuBtns1.length, 5, 'quick-pace menu lists 4 paces + full settings (no engine choices)')
     await React.act(async () => {
       menuBtns1[2]!.click()
       await flushMicro()

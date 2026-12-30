@@ -25,10 +25,6 @@ import {
   type ProjectionMaterialsReadability,
 } from '../shared/ingest-contract.ts'
 import { readMaterialsManifest } from './projection-enrichment.ts'
-import { FUNNEL_COHORT_SCHEMA, type StudioFunnelCohortData } from '../shared/methods/funnel-cohort.ts'
-import { INVENTORY_WC_SCHEMA, type StudioInventoryWorkingCapitalData } from '../shared/methods/inventory-working-capital.ts'
-import { CASHFLOW_SCHEMA, type StudioCashflowData } from '../shared/methods/multi-period-cashflow.ts'
-import { PRICING_MIX_SCHEMA, type StudioPricingChannelMixData } from '../shared/methods/pricing-channel-mix.ts'
 import { isCausalWhatIfStudioPayload, type StudioCausalData } from '../shared/methods/what-if-causal.ts'
 import type { StudioDriverSpec, StudioDerivedMetric } from '../lib/methods/types.ts'
 import { columnIndex } from '../lib/md.ts'
@@ -51,16 +47,12 @@ const INELIGIBLE_STATUS_SET = new Set<string>(INELIGIBLE_BASIS_STATUSES)
 
 export type {
   IterationDiffReport,
-  StudioCashflowData,
   StudioCausalData,
   StudioDerivedMetric,
   StudioDriverSpec,
-  StudioFunnelCohortData,
-  StudioInventoryWorkingCapitalData,
   StudioModelScenario,
   StudioPosture,
   StudioPostureRow,
-  StudioPricingChannelMixData,
 }
 
 /** Optional overrides accepted by `buildStudioDetail`. */
@@ -156,10 +148,6 @@ export interface StudioDetail extends StudioData {
     readonly drivers?: StudioDriverSpec[] | undefined
     readonly scenarios?: StudioModelScenario[] | undefined
     readonly causal?: StudioCausalData | undefined
-    readonly cashflow?: StudioCashflowData | undefined
-    readonly funnelCohort?: StudioFunnelCohortData | undefined
-    readonly inventoryWorkingCapital?: StudioInventoryWorkingCapitalData | undefined
-    readonly pricingChannelMix?: StudioPricingChannelMixData | undefined
   }
   readonly scenarios: StudioScenarioRow[]
   readonly verdicts: StudioVerdictItem[]
@@ -574,20 +562,10 @@ function readStudioIterationDiff(
   }
 }
 
-interface StrategyWithBasisRefs {
-  readonly basis_refs: readonly string[]
-  readonly conditional_refs?: readonly string[] | undefined
-}
-
-interface StrategyPayloadLike<TStrategy extends StrategyWithBasisRefs = StrategyWithBasisRefs> {
-  readonly strategies: readonly TStrategy[]
-}
-
 function collectStudioConditionalRefs(
   conditionalIds: ReadonlySet<string>,
   derived: readonly StudioDerivedMetric[],
   modelScenarios: readonly StudioModelScenario[] | undefined,
-  strategyPayloads: readonly (StrategyPayloadLike | undefined)[],
   extraAnchors: readonly (string | undefined)[] = [],
 ): string[] {
   const out = new Set<string>()
@@ -605,13 +583,6 @@ function collectStudioConditionalRefs(
     for (const key of Object.keys(scen.overrides ?? {})) mark(key)
   }
   for (const anchor of extraAnchors) mark(anchor)
-  for (const payload of strategyPayloads) {
-    if (!payload) continue
-    for (const strat of payload.strategies) {
-      for (const ref of strat.conditional_refs ?? []) mark(ref)
-      for (const ref of strat.basis_refs) mark(ref)
-    }
-  }
   return [...out].sort()
 }
 
@@ -627,27 +598,6 @@ function enrichDerivedConditionalRefs(
     const sorted = [...refs].sort()
     return sorted.length > 0 ? { ...metric, conditional_refs: sorted } : metric
   })
-}
-
-function enrichStrategyConditionalRefs<
-  TStrategy extends StrategyWithBasisRefs,
-  TPayload extends StrategyPayloadLike<TStrategy>,
->(
-  payload: TPayload,
-  conditionalIds: ReadonlySet<string>,
-  extraRefs: readonly (string | undefined)[] = [],
-): TPayload {
-  return {
-    ...payload,
-    strategies: payload.strategies.map((strat) => {
-      const refs = new Set<string>(strat.conditional_refs ?? [])
-      for (const ref of [...extraRefs, ...strat.basis_refs]) {
-        if (ref && conditionalIds.has(ref)) refs.add(ref)
-      }
-      const sorted = [...refs].sort()
-      return sorted.length > 0 ? { ...strat, conditional_refs: sorted } : strat
-    }),
-  }
 }
 
 function readCriteria(runDir: string, errors: string[]): StudioCriterionItem[] {
@@ -670,30 +620,6 @@ function readCriteria(runDir: string, errors: string[]): StudioCriterionItem[] {
     }
   }
   return out
-}
-
-function isStudioCashflowData(value: unknown): value is StudioCashflowData {
-  return isRecord(value)
-    && value.schema === CASHFLOW_SCHEMA
-    && Array.isArray(value.strategies)
-}
-
-function isStudioFunnelCohortData(value: unknown): value is StudioFunnelCohortData {
-  return isRecord(value)
-    && value.schema === FUNNEL_COHORT_SCHEMA
-    && Array.isArray(value.strategies)
-}
-
-function isStudioInventoryData(value: unknown): value is StudioInventoryWorkingCapitalData {
-  return isRecord(value)
-    && value.schema === INVENTORY_WC_SCHEMA
-    && Array.isArray(value.strategies)
-}
-
-function isStudioPricingMixData(value: unknown): value is StudioPricingChannelMixData {
-  return isRecord(value)
-    && value.schema === PRICING_MIX_SCHEMA
-    && Array.isArray(value.strategies)
 }
 
 function emptyStudioDetail(runDir: string, method: string, message: string): StudioDetail {
@@ -772,25 +698,6 @@ export function buildStudioDetail(
   const causal = isCausalWhatIfStudioPayload(modelResult.extra?.causal)
     ? modelResult.extra.causal
     : undefined
-  const cashflowExtra = modelResult.extra?.cashflow
-  const cashflow = isStudioCashflowData(cashflowExtra)
-    ? enrichStrategyConditionalRefs(cashflowExtra, conditionalIds, [
-      cashflowExtra.opening_cash_basis_ref,
-      cashflowExtra.safety_buffer_basis_ref,
-    ])
-    : undefined
-  const funnelExtra = modelResult.extra?.funnelCohort
-  const funnelCohort = isStudioFunnelCohortData(funnelExtra)
-    ? enrichStrategyConditionalRefs(funnelExtra, conditionalIds)
-    : undefined
-  const inventoryExtra = modelResult.extra?.inventoryWorkingCapital
-  const inventoryWorkingCapital = isStudioInventoryData(inventoryExtra)
-    ? enrichStrategyConditionalRefs(inventoryExtra, conditionalIds)
-    : undefined
-  const pricingExtra = modelResult.extra?.pricingChannelMix
-  const pricingChannelMix = isStudioPricingMixData(pricingExtra)
-    ? enrichStrategyConditionalRefs(pricingExtra, conditionalIds)
-    : undefined
   const modelScenarios = modelResult.scenarios && modelResult.scenarios.length > 0
     ? modelResult.scenarios
     : undefined
@@ -798,11 +705,7 @@ export function buildStudioDetail(
     conditionalIds,
     derived,
     modelScenarios,
-    [cashflow, funnelCohort, inventoryWorkingCapital, pricingChannelMix],
-    [
-      ...(causal?.conditional_refs ? causal.conditional_refs : []),
-      ...(cashflow ? [cashflow.opening_cash_basis_ref, cashflow.safety_buffer_basis_ref] : []),
-    ],
+    causal?.conditional_refs ? causal.conditional_refs : [],
   )
   const scenarios = readScenarios(runDir, errors)
   const subagents = collectKnownSubagents(resolvedState, options)
@@ -822,10 +725,6 @@ export function buildStudioDetail(
       ...(modelResult.drivers && modelResult.drivers.length > 0 ? { drivers: modelResult.drivers } : {}),
       ...(modelScenarios ? { scenarios: modelScenarios } : {}),
       ...(causal ? { causal } : {}),
-      ...(cashflow ? { cashflow } : {}),
-      ...(funnelCohort ? { funnelCohort } : {}),
-      ...(inventoryWorkingCapital ? { inventoryWorkingCapital } : {}),
-      ...(pricingChannelMix ? { pricingChannelMix } : {}),
     },
     scenarios,
     verdicts,

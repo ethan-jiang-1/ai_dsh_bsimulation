@@ -32,10 +32,6 @@
 
 | Method ID | Version | Status | Shared engine | Host / CLI engine | Formulas |
 |---|---|---|---|---|---|
-| `funnel-cohort` | v1 | active | `packages/bizsim-pack/src/shared/methods/funnel-cohort.ts` | `packages/bizsim-pack/src/lib/methods/funnel-cohort.ts` | `fc.blended_mer.v1`, `fc.breakeven_repeat_orders_per_buyer.v1`, `fc.cac_payback_month.v1`, `fc.cumulative_marketing_cash.v1`, `fc.first_order_net_profit.v1`, `fc.first_order_net_roas.v1`, `fc.ltv_cac_ratio.v1`, `fc.peak_marketing_cash_dip.v1`, `fc.true_net_cac.v1` |
-| `inventory-working-capital` | v1 | active | `packages/bizsim-pack/src/shared/methods/inventory-working-capital.ts` | `packages/bizsim-pack/src/lib/methods/inventory-working-capital.ts` | `inv.ccc_days.v1`, `inv.dio_days.v1`, `inv.ending_slow_moving_value.v1`, `inv.horizon_gmroi.v1`, `inv.net_merchandise_profit.v1`, `inv.peak_capital_funding_need.v1`, `inv.peak_working_capital_tied.v1`, `inv.stockout_lost_margin.v1` |
-| `multi-period-cashflow` | v1 | active | `packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts` | `packages/bizsim-pack/src/lib/methods/multi-period-cashflow.ts` | `cf.min_cash.v1`, `cf.cash_trough_period.v1`, `cf.peak_funding_need.v1`, `cf.payback_period.v1`, `cf.cumulative_net_cash.v1`, `cf.ending_cash.v1`, `cf.tco_total.v1` |
-| `pricing-channel-mix` | v1 | active | `packages/bizsim-pack/src/shared/methods/pricing-channel-mix.ts` | `packages/bizsim-pack/src/lib/methods/pricing-channel-mix.ts` | `pm.blended_net_margin.v1`, `pm.breakeven_volume_lift_ratio.v1`, `pm.cannibalization_drag.v1`, `pm.channel_fee_ratio.v1`, `pm.contribution_delta_vs_base.v1`, `pm.discount_leakage.v1`, `pm.negative_margin_cell_count.v1`, `pm.total_net_contribution.v1` |
 | `what-if` | v2 | active (default) | `packages/bizsim-pack/src/shared/methods/what-if.ts` | `packages/bizsim-pack/src/lib/methods/what-if.ts` | `calc.breakeven_daily_units.v1`, `calc.cac.v1`, `calc.causal_eval.v2`, `calc.causal_goalseek.v2`, `calc.causal_mc.v2`, `calc.causal_tornado.v2`, `calc.human_efficiency.v1`, `calc.ltv.v1`, `calc.revenue.v1`, `calc.runway.v1`, `calc.static_payback_months.v1`, `calc.target_payback_daily_units.v1`, `calc.unit_contribution_after_fixed.v1` |
 
 ## Product Run Gates (`bsim check`)
@@ -105,7 +101,6 @@
 | `slot` | `conversation.session.header.utilities` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `conversation.view` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `main` | `packages/bizsim-pack/src/client/registration.tsx` |
-| `slot` | `settings.section` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `sidebar.brand.mark` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `sidebar.brand.name` | `packages/bizsim-pack/src/client/registration.tsx` |
 | `slot` | `sidebar.footer.action` | `packages/bizsim-pack/src/client/registration.tsx` |

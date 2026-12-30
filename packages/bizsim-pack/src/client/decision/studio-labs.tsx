@@ -1,8 +1,4 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
-import { FUNNEL_COHORT_METHOD_ID } from '../../shared/methods/funnel-cohort.ts'
-import { INVENTORY_WC_METHOD_ID } from '../../shared/methods/inventory-working-capital.ts'
-import { MULTI_PERIOD_CASHFLOW_METHOD_ID } from '../../shared/methods/multi-period-cashflow.ts'
-import { PRICING_MIX_METHOD_ID } from '../../shared/methods/pricing-channel-mix.ts'
 import { DEFAULT_SIMULATION_METHOD } from '../../shared/methods/types.ts'
 import { isCausalWhatIfStudioPayload } from '../../shared/methods/what-if-causal.ts'
 import { Tag } from '../contract/primitives.tsx'
@@ -23,16 +19,11 @@ import {
   extractWhatIfDrivers,
   formatWhatIfMetricLabel,
 } from '../contract/what-if-calc.ts'
-import { CashflowLab, renderStudioLabHeader, hasCashflowLabData } from './cashflow-lab.tsx'
 import { formatGroupedNumber } from './charts.tsx'
-import { DualControlSlider, renderLabProvenanceRefs } from './chart-kit.tsx'
-import { FunnelCohortLab, hasFunnelCohortLabData } from './funnel-cohort-lab.tsx'
-import { InventoryWorkingCapitalLab, hasInventoryWcLabData } from './inventory-wc-lab.tsx'
-import { PricingChannelMixLab, hasPricingMixLabData } from './pricing-mix-lab.tsx'
+import { DualControlSlider, renderLabProvenanceRefs, renderStudioLabHeader } from './chart-kit.tsx'
 import { WhatIfCausalLab } from './what-if-causal-lab.tsx'
 import studioStyles from './decision-studio.module.css'
 
-export { CashflowLab, FunnelCohortLab, InventoryWorkingCapitalLab, PricingChannelMixLab }
 export type { StudioLabComponent, StudioLabEntry, StudioLabProps }
 
 function renderScenarioPresets(props: {
@@ -245,22 +236,6 @@ export const STUDIO_LABS: Readonly<Record<string, StudioLabEntry>> = {
     component: WhatIfLab,
     hasData: (studio?: StudioData | null): boolean =>
       isCausalWhatIfStudioPayload(studio?.model?.causal) || extractWhatIfDrivers(studio).length > 0,
-  },
-  [MULTI_PERIOD_CASHFLOW_METHOD_ID]: {
-    component: CashflowLab,
-    hasData: hasCashflowLabData,
-  },
-  [FUNNEL_COHORT_METHOD_ID]: {
-    component: FunnelCohortLab,
-    hasData: hasFunnelCohortLabData,
-  },
-  [INVENTORY_WC_METHOD_ID]: {
-    component: InventoryWorkingCapitalLab,
-    hasData: hasInventoryWcLabData,
-  },
-  [PRICING_MIX_METHOD_ID]: {
-    component: PricingChannelMixLab,
-    hasData: hasPricingMixLabData,
   },
 }
 

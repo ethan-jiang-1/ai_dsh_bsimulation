@@ -9,7 +9,7 @@ boss_question_zh: 这个探索型计划最靠哪几个前提支撑？最坏情�
 boss_question_en: Which assumptions make or break this exploratory plan, where is the cash trough, and what threshold keeps it viable?
 artifact_file: scenarios/model.json
 schema_tag: bizsim-causal-what-if/2
-specimen_id: cafe-payback
+specimen_id: bp-chain-expansion
 use_when:
   - 探索型 Business Plan（新消费扩张、AI/B2B SaaS 0→1、硬科技研发/产线转型、新渠道/新模式）统一因果推演
   - 同时支持单期（T=1）与 1..60 期动态存量-流量递推、敏感性排行、未知假设反向保底求解与固定种子不确定性区间

@@ -386,11 +386,15 @@ test('RunProjection exposes truthful has_deterministic_calc', () => {
   }), 'utf8')
   assert.equal(buildProjection(runDir).has_deterministic_calc, false)
 
-  // Cashflow timeseries computed.series must mark has_deterministic_calc = true
-  fs.rmSync(path.join(runDir, 'scenarios/model.json'), { force: true })
-  fs.writeFileSync(path.join(runDir, 'scenarios/timeseries.json'), JSON.stringify({
-    schema: 'bizsim-timeseries/1',
-    strategies: [{ id: 'base', computed: { series: [{ t: 1, ending_cash: 100 }], summary: {} } }],
+  // Causal what-if v2 computed.summaries must mark has_deterministic_calc = true
+  fs.writeFileSync(path.join(runDir, 'scenarios/model.json'), JSON.stringify({
+    schema: 'bizsim-causal-what-if/2',
+    title_zh: 'Demo',
+    period_unit: 'month',
+    horizon: 3,
+    nodes: [{ id: 'cash', kind: 'input', label_zh: 'Cash', basis_ref: 'B-01', unit: 'CNY', value: 100 }],
+    scenarios: [{ id: 'base', label_zh: 'Base', overrides: {} }],
+    computed: { summaries: { min_cash: 100 }, payback_meta: {}, scenarios: [], conditional_refs: [] },
   }), 'utf8')
   assert.equal(buildProjection(runDir).has_deterministic_calc, true)
 })

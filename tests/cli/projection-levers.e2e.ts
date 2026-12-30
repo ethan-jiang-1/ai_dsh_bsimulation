@@ -5,7 +5,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { basisDigest, planDigest } from '../../packages/bizsim-pack/src/lib/digest.ts'
 import { checkPanel } from '../../packages/bizsim-pack/src/lib/gates/panel.ts'
-import { projectScenarioTables } from '../../packages/bizsim-pack/src/lib/scenario-render.ts'
 import { readState } from '../../packages/bizsim-pack/src/lib/state.ts'
 import { BIZSIM_ERROR_CODES } from '../../packages/bizsim-pack/src/shared/contracts.ts'
 import {
@@ -582,103 +581,4 @@ test('regression: brief --sync-final preserves Scenario table narrative prose wh
   assert.ok(after.includes('M1=1 months'))
 })
 
-test('regression: multi-period-cashflow projection handles missing outputs column, positive_from_start, preflight, and malformed summary', () => {
-  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cf-project-'))
-  const initRes = bsim(['init', '--workspace', ws, '--slug', 'cf-proj', '--bp', BP, '--type', 'quick_review', '--method', 'multi-period-cashflow'])
-  assert.equal(initRes.status, 0, initRes.stderr)
-  const runDir = path.join(ws, 'runs/case-cf-proj')
-  writeBasis(runDir, [defaultBasisRow('B-001')])
 
-  const tsPath = path.join(runDir, 'scenarios/timeseries.json')
-  const scenariosPath = path.join(runDir, 'scenarios/SCENARIOS.md')
-  fs.mkdirSync(path.join(runDir, 'scenarios'), { recursive: true })
-  const rawTs = `${JSON.stringify({
-    schema: 'bizsim-timeseries/1',
-    currency: 'EUR',
-    period_unit: 'month',
-    horizon_periods: 3,
-    opening_cash_basis_ref: 'B-001',
-    safety_buffer: 0,
-    strategies: [
-      {
-        id: 'base',
-        periods: [
-          { t: 1, revenue: 100, cogs: 20, fixed_opex: 30 },
-          { t: 2, revenue: 120, cogs: 20, fixed_opex: 30 },
-          { t: 3, revenue: 140, cogs: 20, fixed_opex: 30 },
-        ],
-      },
-    ],
-  }, null, 2)}\n`
-  fs.writeFileSync(tsPath, rawTs, 'utf8')
-
-  // Preflight failure when ## Scenario Matrix is missing must not mutate timeseries.json.
-  fs.writeFileSync(scenariosPath, '# Scenarios\n\n## Notes\n\nNo matrix yet.\n', 'utf8')
-  const preflightFail = bsim(['calc', runDir, '--project', '--json'])
-  assert.equal(preflightFail.status, 2)
-  assert.equal((JSON.parse(preflightFail.stdout) as { code: string }).code, BIZSIM_ERROR_CODES.PROJECTION_INVALID)
-  assert.equal(fs.readFileSync(tsPath, 'utf8'), rawTs)
-
-  // Spec-legal cashflow Scenario Matrix without an `outputs` column.
-  fs.writeFileSync(
-    scenariosPath,
-    [
-      '# Scenarios',
-      '',
-      '## Scenario Matrix',
-      '',
-      '| scenario | trigger | human_owner | no_alternative_reason |',
-      '|---|---|---|---|',
-      '| base | revenue drop | CFO | Baseline cashflow plan |',
-      '',
-      '## Notes',
-      '',
-      'Cashflow prose stays verbatim.',
-      '',
-    ].join('\n'),
-    'utf8',
-  )
-  const first = bsim(['calc', runDir, '--project', '--json'])
-  assert.equal(first.status, 0, first.stdout + first.stderr)
-  const afterFirst = fs.readFileSync(scenariosPath, 'utf8')
-  assert.ok(afterFirst.includes('Cashflow prose stays verbatim.'))
-  assert.ok(afterFirst.includes('| scenario | trigger | human_owner | no_alternative_reason | outputs |'))
-  assert.ok(afterFirst.includes('payback=positive_from_start'))
-  assert.ok(afterFirst.includes('cumulative_net_cash='))
-  assert.ok(!afterFirst.includes('payback=none'))
-
-  const gateRes = bsim(['check', runDir, '--gate', 'scenario', '--json'])
-  assert.equal(gateRes.status, 0, gateRes.stdout + gateRes.stderr)
-
-  const second = bsim(['calc', runDir, '--project', '--json'])
-  assert.equal(second.status, 0, second.stdout + second.stderr)
-  assert.equal((JSON.parse(second.stdout) as { projection: { changed: boolean } }).projection.changed, false)
-  assert.equal(fs.readFileSync(scenariosPath, 'utf8'), afterFirst)
-
-  // Malformed empty computed.summary fails closed without touching SCENARIOS.md or FINAL.md.
-  const parsedTs = JSON.parse(fs.readFileSync(tsPath, 'utf8')) as {
-    strategies: Array<{ computed: { summary: Record<string, unknown> } }>
-  }
-  const strat0 = parsedTs.strategies[0]
-  assert.ok(strat0)
-  strat0.computed.summary = {}
-  fs.writeFileSync(tsPath, `${JSON.stringify(parsedTs, null, 2)}\n`, 'utf8')
-
-  const badProj = projectScenarioTables(runDir)
-  assert.equal(badProj.ok, false)
-  assert.match(badProj.errors.join('; '), /computed\.summary\.min_cash/)
-  assert.equal(fs.readFileSync(scenariosPath, 'utf8'), afterFirst)
-
-  // Also prove real CLI seam (`brief --sync-final`) fails closed on malformed summary.
-  const finalRun = reviewedViaCli('quick_review')
-  assert.equal(bsim(['decide', finalRun, '--type', 'review_route', '--option', 'finalize', '--owner', 'operator']).status, 0)
-  assert.equal(bsim(['decide', finalRun, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator']).status, 0)
-  assert.equal(bsim(['scaffold', 'final', finalRun, '--write', '--json']).status, 0)
-  const finalPath = path.join(finalRun, 'deliverables/FINAL.md')
-  const beforeFinal = fs.readFileSync(finalPath, 'utf8')
-  fs.writeFileSync(path.join(finalRun, 'scenarios/timeseries.json'), `${JSON.stringify(parsedTs, null, 2)}\n`, 'utf8')
-  const badSync = bsim(['brief', finalRun, '--sync-final', '--json'])
-  assert.equal(badSync.status, 2)
-  assert.equal((JSON.parse(badSync.stdout) as { code: string }).code, BIZSIM_ERROR_CODES.PROJECTION_INVALID)
-  assert.equal(fs.readFileSync(finalPath, 'utf8'), beforeFinal)
-})

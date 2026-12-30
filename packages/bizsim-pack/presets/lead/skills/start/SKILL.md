@@ -26,7 +26,7 @@ Create nothing before confirm. Pre-case CLI (never probe `which bsim`):
 3. **Extract & resolve settings**: question, horizon, SM/FC/DP, owner, non-goals, risk posture, top 3 unknowns. From `<workspace>/runs/_run-settings.json`:
    - `locale` (`zh`/`en`) sets delivery language (`--language > locale > zh`; warn at H0 on fallback).
    - `pace`: `fast`→`quick_review`, `medium`→`stress_test`, `slow`→`decision_review`, `auto`→derive+reason. Copy `evidence` (`bp_only`/`public_research`/`internal_data`/`named_human`) and `output` (`brief`/`one_pager`/`board_memo`) verbatim (`auto`→derive); `custom`: closest legal enum + `note`. Derive `family`; flag invalid values before the `frame` gate.
-   - Sandbox method: call `bizsim_methods({ action: "list" })` to match across all 5 engines (`what-if`, `--method multi-period-cashflow`, `funnel-cohort`, `inventory-working-capital`, `pricing-channel-mix`) and explain in plain words.
+   - Sandbox method: call `bizsim_methods({ action: "list" })` to confirm the unified causal `what-if` v2 engine and explain the matched blueprint (`growth-ramp-cashflow`, `subscription-cohort`, `rd-milestone-runway`, `unit-econ-channel`) in plain words.
 
 4. **Kickoff briefing**, then **Ask one H0 card** (findings before card; <= 12 lines, delivery language):
    - `你要拍板的是` / `You decide`: one sentence. `我先看到的` / `What I see first`: 1-2 findings + one-line readability receipt (blind spots/truncation + invite figures; when clean: 「文本与原生图表均已完整读取」 / "Text and native charts read cleanly").

@@ -8,7 +8,7 @@ import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts'
 import { bsim, freshRun, writeBasis } from '../../helpers/run.ts'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
-const SPECIMEN_CAFE = path.join(REPO_ROOT, 'packages/bizsim-pack/specimens/cafe-payback')
+const SPECIMEN_CHAIN = path.join(REPO_ROOT, 'packages/bizsim-pack/specimens/bp-chain-expansion')
 
 function cafeBasisRows(): string[][] {
   return [
@@ -238,7 +238,7 @@ test('v13 checkScenario rejects missing scenarios[], Matrix mismatch, tampered J
   assert.match(commaFabricRes.errors.join('; '), /M-NET.*delta.*99999/i)
 })
 
-test('v12 runs and bundled cafe-payback specimen stay exempt when scenarios[] is empty', () => {
+test('v12 runs stay exempt when scenarios[] is empty and bundled bp-chain-expansion passes scenario gate', () => {
   const v12Dir = freshRun({ type: 'stress_test' })
   mutateState(v12Dir, (s) => { s.run_schema_version = 12 })
   writeBasis(v12Dir, cafeBasisRows())
@@ -251,6 +251,6 @@ test('v12 runs and bundled cafe-payback specimen stay exempt when scenarios[] is
   const v12Gate = runGate(v12Dir, 'scenario')
   assert.equal(v12Gate.ok, true, v12Gate.errors.join('; '))
 
-  const specimenGate = runGate(SPECIMEN_CAFE, 'scenario')
+  const specimenGate = runGate(SPECIMEN_CHAIN, 'scenario')
   assert.equal(specimenGate.ok, true, specimenGate.errors.join('; '))
 })

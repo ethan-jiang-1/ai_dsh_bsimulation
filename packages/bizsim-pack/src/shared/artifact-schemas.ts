@@ -1,5 +1,5 @@
 /**
- * Single declarative registry of all 30 persisted BizSim JSON/JSONL/Host artifacts.
+ * Single declarative registry of all 26 persisted BizSim JSON/JSONL/Host artifacts.
  * Zero `node:*` imports so both repo checks (`checks/gates/pack.ts`) and contract
  * suites can validate registry completeness and template existence.
  */
@@ -30,7 +30,7 @@ export interface ArtifactSchemaSpec {
   readonly templateRel?: string | undefined
 }
 
-/** Canonical inventory of all 30 persisted JSON/JSONL/Host artifacts. */
+/** Canonical inventory of all 26 persisted JSON/JSONL/Host artifacts. */
 export const ARTIFACT_SCHEMA_REGISTRY: readonly ArtifactSchemaSpec[] = [
   { id: 'state', pathPattern: '<run>/state.json', owner: 'bsim', versionStyle: 'run_schema_version', currentVersion: 14, authoritative: true, templateRel: 'scaffold/templates/run/state.json' },
   { id: 'bp-source', pathPattern: '<run>/input/BP.source.json', owner: 'bsim init', versionStyle: 'schema_int', currentVersion: 1, authoritative: true },
@@ -38,10 +38,6 @@ export const ARTIFACT_SCHEMA_REGISTRY: readonly ArtifactSchemaSpec[] = [
   { id: 'basis-json', pathPattern: '<run>/basis/basis.json', owner: 'lead', versionStyle: 'unversioned', currentVersion: null, authoritative: true },
   { id: 'sources-json', pathPattern: '<run>/basis/sources.json', owner: 'lead/research', versionStyle: 'schema_int', currentVersion: 1, authoritative: true },
   { id: 'scenario-model', pathPattern: '<run>/scenarios/model.json', owner: 'lead/bsim calc', versionStyle: 'unversioned', currentVersion: null, authoritative: true },
-  { id: 'scenario-timeseries', pathPattern: '<run>/scenarios/timeseries.json', owner: 'lead/bsim calc', versionStyle: 'schema_string', currentVersion: 'bizsim-timeseries/1', authoritative: true },
-  { id: 'scenario-funnel-cohort', pathPattern: '<run>/scenarios/funnel-cohort.json', owner: 'lead/bsim calc', versionStyle: 'schema_string', currentVersion: 'bizsim-funnel-cohort/1', authoritative: true },
-  { id: 'scenario-inventory-wc', pathPattern: '<run>/scenarios/inventory-wc.json', owner: 'lead/bsim calc', versionStyle: 'schema_string', currentVersion: 'bizsim-inventory-wc/1', authoritative: true },
-  { id: 'scenario-pricing-mix', pathPattern: '<run>/scenarios/pricing-mix.json', owner: 'lead/bsim calc', versionStyle: 'schema_string', currentVersion: 'bizsim-pricing-mix/1', authoritative: true },
   { id: 'panel-verdict', pathPattern: '<run>/panel/verdicts/<lens>.json', owner: 'panelist', versionStyle: 'unversioned', currentVersion: null, authoritative: true, templateRel: 'scaffold/templates/run/panel/verdict.template.json' },
   { id: 'decision-brief', pathPattern: '<run>/assessment/DECISION.json', owner: 'lead/bsim brief', versionStyle: 'schema_string', currentVersion: 'decision-brief/1', authoritative: true, templateRel: 'scaffold/templates/run/assessment/DECISION.template.json' },
   { id: 'research-plan', pathPattern: '<run>/research/plan.json', owner: 'bsim research', versionStyle: 'schema_int', currentVersion: 1, authoritative: true },

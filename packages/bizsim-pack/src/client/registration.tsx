@@ -46,7 +46,7 @@ import { registerExpertToolViews, registerTypedToolViews } from './expert/tool-v
 import { ComposerPlaceholder, HeroOptionsEntry, QuickstartDock, resetQuickstartState } from './intake/quickstart.tsx'
 import { createGuide, GuideFooter, GuidePage, GUIDE_ID } from './intake/guide.tsx'
 import { ProcessTab } from './process/process.tsx'
-import { EngineCatalogSettingsSection, SettingsEntry, SettingsTab } from './settings/settings.tsx'
+import { SettingsEntry, SettingsTab } from './settings/settings.tsx'
 
 /** Unique root-scoped SlotFactory host dispatching keyed `bizsim.studio.lab` entries. */
 function StudioLabHost(props: {
@@ -191,24 +191,6 @@ export function apply(ctx: ClientPluginContext): void {
       ctx.slots.register({ name: 'bizsim.studio.lab', key: methodId, locale: NS }, entry.component)
     )), `bizsim: studio lab ${methodId}`)
   })
-
-  ctx.effect(() => ctx.slots.inject('settings.section', () => (
-    ctx.slots.register({
-      name: 'settings.section',
-      id: 'bizsim-engines',
-      order: 40,
-      label: () => t('settings.enginesSectionTitle'),
-      locale: NS,
-    }, (props: { close?: (() => void) | undefined }) => (
-      <EngineCatalogSettingsSection
-        t={t}
-        locale={localeId}
-        localeSubscribe={localeSubscribe}
-        close={props.close}
-        onOpenSpecimen={(specimenId) => { guide.preview(specimenId) }}
-      />
-    ))
-  )), 'bizsim: settings engines section')
 
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => (
     ctx.slots.register({ name: 'sidebar.right.pane.tab', key: ID }, (props: Partial<CockpitHubProps>) => (

@@ -22,20 +22,12 @@ import { isResumedSession } from '../contract/viewer-lock.ts'
 import { renderCaseStatusOrNotReady } from './brief-not-ready.tsx'
 import { renderFullDossier, type DossierActionCallbacks } from './dossier-sections.tsx'
 import {
-  CashflowLab,
-  FunnelCohortLab,
-  InventoryWorkingCapitalLab,
-  PricingChannelMixLab,
   STUDIO_LABS,
   WhatIfLab,
   resolveStudioLab,
 } from './studio-labs.tsx'
 
 export {
-  CashflowLab,
-  FunnelCohortLab,
-  InventoryWorkingCapitalLab,
-  PricingChannelMixLab,
   STUDIO_LABS,
   WhatIfLab,
   resolveStudioLab,

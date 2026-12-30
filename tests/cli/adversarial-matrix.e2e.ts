@@ -66,7 +66,7 @@ test('auto-enumerated CLI COMMANDS reject hostile targets without touching outsi
     publish: [['publish', corruptRun, '--summary', 'hostile']],
     'accept-pack': [['accept-pack', corruptRun]],
     method: [
-      ['method', 'set', corruptRun, '--method', 'funnel-cohort'],
+      ['method', 'set', corruptRun, '--method', 'what-if'],
       ['method', 'set', world.runDir, '--method', 'nonexistent-method'],
     ],
     methods: [['methods', '--describe', 'nonexistent-method']],

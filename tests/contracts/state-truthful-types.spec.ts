@@ -6,9 +6,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as shared from '../../packages/bizsim-pack/src/shared/contracts.ts'
 import type {
-  CashflowPeriodInput,
-  CashflowStrategySummary,
-} from '../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts'
+  CausalGoalSeekResult,
+  CausalPaybackInfo,
+} from '../../packages/bizsim-pack/src/shared/methods/what-if-causal.ts'
 import type { CliCommand } from '../../packages/bizsim-pack/scripts/bsim/args.ts'
 import type { RunGateResult } from '../../packages/bizsim-pack/src/lib/check.ts'
 import type {
@@ -36,27 +36,23 @@ const runSetRow: WorkspaceCasesRow = {
   workspace: '/w',
 }
 const errorRow: WorkspaceCasesRow = { path: null, isWorkspace: false, runs: [], error: 'bad path' }
-const marginPeriod: CashflowPeriodInput = { t: 1, revenue: 100, gross_margin: 0.4, fixed_opex: 10 }
-const cogsPeriod: CashflowPeriodInput = { t: 1, revenue: 100, cogs: 60, fixed_opex: 10 }
-const recoveredSummary: CashflowStrategySummary = {
-  min_cash: 1,
-  cash_trough_period: 1,
-  peak_funding_need: 0,
+const recoveredSummary: CausalPaybackInfo = {
   payback_kind: 'recovered',
   payback_period: 2,
-  cumulative_net_cash: 3,
-  ending_cash: 4,
-  tco_total: 5,
 }
-const unrecoveredSummary: CashflowStrategySummary = {
-  min_cash: 1,
-  cash_trough_period: 1,
-  peak_funding_need: 0,
+const unrecoveredSummary: CausalPaybackInfo = {
   payback_kind: 'unrecovered',
   payback_period: null,
-  cumulative_net_cash: 3,
-  ending_cash: 4,
-  tco_total: 5,
+}
+const solvedGoalSeek: CausalGoalSeekResult = {
+  status: 'solved',
+  input_id: 'rev',
+  summary_id: 'min_cash',
+  solved_value: 100,
+  achieved_value: 0,
+  target_value: 0,
+  unit: 'CNY',
+  iterations: 12,
 }
 const resolvedRun: ResolveRunResult = { run: '/w/runs/case-a', source: 'owner' }
 const refusedRun: ResolveRunResult = { error: 'no run', runs: [] }
@@ -82,7 +78,7 @@ const aggregateResult: RunGateResult = { gate: 'all', ok: true, errors: [], part
 // @ts-expect-error -- a resolved run is either a binding or a refusal, never both
 const mixedResolve: ResolveRunResult = { run: '/w/runs/case-a', error: 'no run', runs: [] }
 // @ts-expect-error -- recovered payback always carries a numeric period
-const recoveredWithoutPeriod: CashflowStrategySummary = { ...recoveredSummary, payback_period: null }
+const recoveredWithoutPeriod: CausalPaybackInfo = { ...recoveredSummary, payback_period: null }
 // @ts-expect-error -- a group without a handler must declare subcommands
 const emptyCliCommand: CliCommand = { usage: 'bsim empty' }
 // @ts-expect-error -- a published state is an accepted working view
@@ -99,8 +95,7 @@ void [
   legacyRunRow,
   runSetRow,
   errorRow,
-  marginPeriod,
-  cogsPeriod,
+  solvedGoalSeek,
   recoveredSummary,
   unrecoveredSummary,
   resolvedRun,

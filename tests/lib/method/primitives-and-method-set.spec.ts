@@ -66,73 +66,68 @@ test('primitives separates duration scalars from per-period rates, validates ISO
   assert.deepEqual(resolvePayback([-100, 20, 30]), { payback_kind: 'unrecovered', payback_period: null })
 })
 
-test('setCaseSimulationMethod allows pre-authorization switches, stays idempotent, and fails closed after basis_authorize or conflicts', () => {
+test('setCaseSimulationMethod allows pre-authorization v1->v2 upgrades, stays idempotent, and fails closed after basis_authorize or conflicts', () => {
   const runDir = freshRun({ type: 'quick_review' })
   assert.equal(readState(runDir).run_schema_version, RUN_SCHEMA_VERSION)
   assert.equal(RUN_SCHEMA_VERSION, 14)
 
-  // 1. Switch cleanly at intake (no ask_receipt consumed)
-  const res1 = setCaseSimulationMethod(runDir, 'multi-period-cashflow', { reason: 'capex ramp' })
-  assert.equal(res1.changed, true)
-  assert.equal(res1.state.simulation?.method, 'multi-period-cashflow')
-  assert.equal(res1.state.run_schema_version, 14)
-  assert.match(fs.readFileSync(path.join(runDir, 'CURRENT.md'), 'utf8'), /- simulation: multi-period-cashflow/)
-  assert.match(fs.readFileSync(path.join(runDir, 'journal.md'), 'utf8'), /multi-period-cashflow/)
+  // Start from legacy what-if v1 so version upgrade exercises full pre-auth switch path
+  mutateState(runDir, (d) => { d.simulation = { method: 'what-if', method_version: 1 } })
 
-  // 2. Idempotent no-op when already set to same method
+  // 1. Switch cleanly at intake (no ask_receipt consumed)
+  const res1 = setCaseSimulationMethod(runDir, 'what-if', { reason: 'upgrade to causal v2' })
+  assert.equal(res1.changed, true)
+  assert.deepEqual(res1.state.simulation, { method: 'what-if', method_version: 2 })
+  assert.equal(res1.state.run_schema_version, 14)
+  assert.match(fs.readFileSync(path.join(runDir, 'CURRENT.md'), 'utf8'), /- simulation: what-if/)
+  assert.match(fs.readFileSync(path.join(runDir, 'journal.md'), 'utf8'), /what-if/)
+
+  // 2. Idempotent no-op when already set to same method & version
   const revBefore = readState(runDir).revision
-  const resSame = setCaseSimulationMethod(runDir, 'multi-period-cashflow')
+  const resSame = setCaseSimulationMethod(runDir, 'what-if')
   assert.equal(resSame.changed, false)
   assert.equal(readState(runDir).revision, revBefore)
 
-  // 3. Move to basis with Basis files, switch back to what-if BEFORE basis_authorize approve
+  // 3. Reset to v1, move to basis, then authorize approve -> switching to v2 MUST fail closed (P-03 security fix / M90)
   writeBasis(runDir)
-  mutateState(runDir, (d) => { d.phase = 'basis'; d.basis_digest = null })
-  const res2 = setCaseSimulationMethod(runDir, 'what-if', { reason: 'single store steady state' })
-  assert.equal(res2.changed, true)
-  assert.equal(res2.state.simulation?.method, 'what-if')
-
-  // 4. Conflicting scenario artifact on disk blocks switch
-  fs.mkdirSync(path.join(runDir, 'scenarios'), { recursive: true })
-  fs.writeFileSync(path.join(runDir, 'scenarios/model.json'), '{}\n', 'utf8')
-  assert.throws(
-    () => setCaseSimulationMethod(runDir, 'multi-period-cashflow'),
-    /conflicting scenario artifact/i,
-  )
-  fs.rmSync(path.join(runDir, 'scenarios/model.json'))
-
-  // 5. After matching basis_authorize approve, switching MUST fail closed (P-03 security fix)
+  mutateState(runDir, (d) => {
+    d.phase = 'basis'
+    d.basis_digest = null
+    d.simulation = { method: 'what-if', method_version: 1 }
+  })
   const digest = basisDigest(runDir)
   appendDecision(runDir, {
     type: 'basis_authorize',
     option: 'approve',
     owner: 'operator',
     digest,
-    note: 'approved what-if',
+    note: 'approved v1 basis',
   })
   assert.throws(
-    () => setCaseSimulationMethod(runDir, 'multi-period-cashflow'),
+    () => setCaseSimulationMethod(runDir, 'what-if'),
     /basis_authorize.*approved/i,
   )
-  assert.equal(readState(runDir).simulation?.method, 'what-if')
+  assert.deepEqual(readState(runDir).simulation, { method: 'what-if', method_version: 1 })
 
-  // 5b. CLI `bsim method set` executes cleanly on a fresh pre-auth case
+  // 3b. CLI `bsim method set` executes cleanly on a fresh pre-auth v1 case
   const cliRun = freshRun({ type: 'quick_review' })
+  mutateState(cliRun, (d) => { d.simulation = { method: 'what-if', method_version: 1 } })
   assert.equal(
     methodCmd.subcommands?.set?.run?.({
       positional: ['set', cliRun],
-      flags: { method: 'multi-period-cashflow', reason: 'cli smoke', json: true },
+      flags: { method: 'what-if', reason: 'cli smoke', json: true },
     }),
     0,
   )
-  assert.equal(readState(cliRun).simulation?.method, 'multi-period-cashflow')
+  assert.deepEqual(readState(cliRun).simulation, { method: 'what-if', method_version: 2 })
 
-  // 6. Simulated phase and unknown method fail closed
+  // 4. Simulated phase and retired/unknown methods fail closed
   mutateState(runDir, (d) => { d.phase = 'simulated'; d.basis_digest = digest })
-  assert.throws(() => setCaseSimulationMethod(runDir, 'multi-period-cashflow'), /intake\|framed\|basis/)
+  assert.throws(() => setCaseSimulationMethod(runDir, 'what-if'), /intake\|framed\|basis/)
+  assert.throws(() => setCaseSimulationMethod(runDir, 'multi-period-cashflow'), /unknown simulation method/)
   assert.throws(() => setCaseSimulationMethod(runDir, 'nonexistent'), /unknown simulation method/)
 
-  // 7. Legacy v11 run without simulation fails closed without mutating state.json
+  // 5. Legacy v11 run without simulation fails closed without mutating state.json
   const v11Run = freshRun({ type: 'quick_review' })
   mutateState(v11Run, (d) => { d.run_schema_version = 11; delete d.simulation })
   const recPath = path.join(v11Run, 'RUN_RECORD.md')
@@ -142,9 +137,9 @@ test('setCaseSimulationMethod allows pre-authorization switches, stays idempoten
     'utf8',
   )
   writeCurrent(v11Run, readState(v11Run))
-  assert.throws(() => setCaseSimulationMethod(v11Run, 'multi-period-cashflow'), /v12\+/)
+  assert.throws(() => setCaseSimulationMethod(v11Run, 'what-if'), /v12\+/)
 
-  // 8. P0-2 fail-closed security guards: corrupt DECISIONS.md, symlinked DECISIONS.md,
+  // 6. P0-2 fail-closed security guards: corrupt DECISIONS.md, symlinked DECISIONS.md,
   //    symlinked scenario artifact, blocked status, and frozen basis_digest all refuse mutation.
   const corruptDecRun = freshRun({ type: 'quick_review' })
   fs.mkdirSync(path.join(corruptDecRun, 'decisions'), { recursive: true })
@@ -156,7 +151,7 @@ test('setCaseSimulationMethod allows pre-authorization switches, stays idempoten
     + '| DEC-001 | frame_run | intake | confirm |  | operator | recorded | dup2 |\n',
     'utf8',
   )
-  assert.throws(() => setCaseSimulationMethod(corruptDecRun, 'funnel-cohort'), /DEC-001|duplicate/i)
+  assert.throws(() => setCaseSimulationMethod(corruptDecRun, 'what-if'), /DEC-001|duplicate/i)
   assert.equal(readState(corruptDecRun).simulation?.method, 'what-if')
 
   const symDecRun = freshRun({ type: 'quick_review' })
@@ -166,25 +161,25 @@ test('setCaseSimulationMethod allows pre-authorization switches, stays idempoten
   const decPath = path.join(symDecRun, 'decisions/DECISIONS.md')
   if (fs.existsSync(decPath)) fs.unlinkSync(decPath)
   fs.symlinkSync(outsideFile, decPath)
-  assert.throws(() => setCaseSimulationMethod(symDecRun, 'funnel-cohort'), /symlink|escap|DECISIONS/i)
+  assert.throws(() => setCaseSimulationMethod(symDecRun, 'what-if'), /symlink|escap|DECISIONS/i)
   assert.equal(readState(symDecRun).simulation?.method, 'what-if')
 
   const symScenRun = freshRun({ type: 'quick_review' })
   fs.mkdirSync(path.join(symScenRun, 'scenarios'), { recursive: true })
   fs.symlinkSync(path.join(symScenRun, 'does-not-exist.json'), path.join(symScenRun, 'scenarios/model.json'))
-  assert.throws(() => setCaseSimulationMethod(symScenRun, 'funnel-cohort'), /symlink|escap|model\.json/i)
+  assert.throws(() => setCaseSimulationMethod(symScenRun, 'what-if'), /symlink|escap|model\.json/i)
   assert.equal(readState(symScenRun).simulation?.method, 'what-if')
 
   const blockedRun = freshRun({ type: 'quick_review' })
   mutateState(blockedRun, (d) => { d.status = 'blocked' })
-  assert.throws(() => setCaseSimulationMethod(blockedRun, 'funnel-cohort'), /status is blocked/i)
+  assert.throws(() => setCaseSimulationMethod(blockedRun, 'what-if'), /status is blocked/i)
 
   const digestFrozenRun = freshRun({ type: 'quick_review' })
   mutateState(digestFrozenRun, (d) => { d.phase = 'basis'; d.basis_digest = 'a'.repeat(64) })
-  assert.throws(() => setCaseSimulationMethod(digestFrozenRun, 'funnel-cohort'), /basis_digest is frozen/i)
+  assert.throws(() => setCaseSimulationMethod(digestFrozenRun, 'what-if'), /basis_digest is frozen/i)
 })
 
-test('bsim rerun snapshots state.json for cross-engine diff and deriveGateHints accepts methodId', () => {
+test('bsim rerun snapshots state.json for cross-version diff and deriveGateHints accepts methodId', () => {
   const runDir = freshRun({ type: 'quick_review' })
   writeBasis(runDir)
   writeScenarios(runDir)
@@ -202,6 +197,6 @@ test('bsim rerun snapshots state.json for cross-engine diff and deriveGateHints 
   assert.equal(diff.from, 0)
   assert.equal(diff.to, 1)
 
-  const hints = deriveGateHints('scenario', ['missing scenarios/timeseries.json'], [], { methodId: 'multi-period-cashflow' })
-  assert.ok(hints.some(h => h.file === 'scenarios/timeseries.json'))
+  const hints = deriveGateHints('scenario', ['missing scenarios/model.json'], [], { methodId: 'what-if' })
+  assert.ok(hints.some(h => h.file === 'scenarios/model.json'))
 })

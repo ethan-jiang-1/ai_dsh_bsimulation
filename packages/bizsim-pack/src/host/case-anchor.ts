@@ -117,9 +117,14 @@ export function renderCaseAnchor(runDir: string): string {
     if (Buffer.byteLength(line, 'utf8') <= MAX_CASE_ANCHOR_BYTES) return line
   }
 
-  // Prioritize retaining `method=<id>` (and status flags) by trimming extreme-length `run_id` first.
-  for (const keptFlags of [flags, methodFlag]) {
-    if (keptFlags.length === 0) continue
+  // Prioritize retaining `method=<id>` (and status flags) by trimming extreme-length `run_id` first,
+  // and still trim `run_id` with no optional flags so `read CURRENT.md` is never truncated.
+  const trimCandidates: readonly (readonly string[])[] = [
+    ...(flags.length > 0 ? [flags] : []),
+    ...(methodFlag.length > 0 && methodFlag.length !== flags.length ? [methodFlag] : []),
+    [],
+  ]
+  for (const keptFlags of trimCandidates) {
     const fixedSuffix = ` | ${[...restCore, ...keptFlags, tail].join(' | ')}`
     const fixedPrefix = `${CASE_ANCHOR_PREFIX}run=`
     const runBudget = MAX_CASE_ANCHOR_BYTES - Buffer.byteLength(fixedPrefix + fixedSuffix, 'utf8')

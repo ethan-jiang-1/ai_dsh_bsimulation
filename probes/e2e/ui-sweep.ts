@@ -22,7 +22,7 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const CLI_PATH = path.join(ROOT, 'packages/bizsim-pack/scripts/bsim/cli.mjs')
 const V15_FIXTURE = path.join(ROOT, 'tests/fixtures/schema-corpus/v15-future')
 const V6_FIXTURE = path.join(ROOT, 'tests/fixtures/schema-corpus/v6-retired')
-const SPECIMEN_FIXTURE = path.join(ROOT, 'packages/bizsim-pack/specimens/cafe-payback')
+const SPECIMEN_FIXTURE = path.join(ROOT, 'packages/bizsim-pack/specimens/bp-chain-expansion')
 const WELCOME_NOTICE_NS = 'ui-settings-general'
 const WELCOME_NOTICE_FIELD = 'welcomeNoticeVersion'
 const WELCOME_NOTICE_VERSION = '2026-09-28.1'
@@ -567,6 +567,12 @@ async function runLiveSweep(outDir: string, chromePath: string): Promise<SweepRe
       await activeGuideBtn.click()
       await page.waitForTimeout(600)
       shots.push(await captureShot(page, diag, outDir, { id: 'live-04-guide-light', label: 'Guide', theme: 'light', viewport: '1280x800', ariaSelector: '.bsim-guide' }))
+      await page.emulateMedia({ colorScheme: 'dark' })
+      shots.push(await captureShot(page, diag, outDir, { id: 'live-04b-guide-dark', label: 'Guide (dark)', theme: 'dark', viewport: '1280x800' }))
+      await page.emulateMedia({ colorScheme: 'light' })
+      await page.setViewportSize({ width: 390, height: 844 })
+      shots.push(await captureShot(page, diag, outDir, { id: 'live-04c-guide-mobile', label: 'Guide (mobile)', theme: 'light', viewport: '390x844' }))
+      await page.setViewportSize({ width: 1280, height: 800 })
       const specBtn = page.locator('.bsim-guide-hero-actions button').first()
       if (await specBtn.isVisible().catch(() => false)) {
         await specBtn.click()
@@ -575,6 +581,9 @@ async function runLiveSweep(outDir: string, chromePath: string): Promise<SweepRe
         shots.push(await captureShot(page, diag, outDir, { id: 'live-05-specimen-light', label: 'Specimen Desk', theme: 'light', viewport: '1280x800', ariaSelector: '.bsim-studio' }))
         await page.emulateMedia({ colorScheme: 'dark' })
         shots.push(await captureShot(page, diag, outDir, { id: 'live-06-specimen-dark', label: 'Specimen Desk', theme: 'dark', viewport: '1280x800' }))
+        await page.setViewportSize({ width: 390, height: 844 })
+        shots.push(await captureShot(page, diag, outDir, { id: 'live-06b-specimen-mobile', label: 'Specimen Desk (mobile)', theme: 'dark', viewport: '390x844' }))
+        await page.setViewportSize({ width: 1280, height: 800 })
       }
     }
 

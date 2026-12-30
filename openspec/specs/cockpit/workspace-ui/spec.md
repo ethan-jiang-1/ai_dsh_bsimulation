@@ -107,7 +107,7 @@ The store SHALL keep prior projections under `syncStale: true` (freezing actions
 
 ### Requirement: Blank Lead Quickstart dock and case document actions stay scoped and draft-only
 
-Blank Lead sessions SHALL keep the native composer, workspace, pace, shortcuts, headless locale sync, intake cards, and folder receipt, declining `conversation.input.placeholder` outside blank Lead runs. `registration.tsx` SHALL register root `SlotFactory` `'bizsim.studio.lab.host'` (keyed `bizsim.studio.lab`) and root `settings.section`, while `GuidePage` delivers the 5-engine showcase and Settings surfaces bilingual engine choice.
+Blank Lead sessions SHALL keep the native composer, workspace, pace, shortcuts, locale sync, intake cards, and folder receipt, declining `conversation.input.placeholder` outside blank Lead runs. `registration.tsx` SHALL register root `SlotFactory` `'bizsim.studio.lab.host'` (`what-if` only), omit root `settings.section`, keep Settings slim, and extend `GuidePage` with a causal SVG diagram, 3 exploratory BP demos, and 3 usage tip cards.
 
 #### Scenario: Quickstart dock enforces 4-guard isolation and only populates draft
 
@@ -128,13 +128,13 @@ Blank Lead sessions SHALL keep the native composer, workspace, pace, shortcuts, 
 #### Scenario: Inspect assumptions without starting a run
 
 - **WHEN** the user opens the guide from the footer or text link
-- **THEN** a separate page opens on calculation, with keyboard access to evidence, calculation, dissent and owner decision; input, reasoning and output appear in three desktop columns and stack in reading order on narrow screens
-- **AND** the illustrative café example distinguishes missing repeat sales and startup reserves from assumptions, showing 240 cups per day at 26 yuan for 30 days at 64% margin less 75,000 yuan yields 44,808 yuan before other costs, not net cash flow; 850,000 yuan takes about 19 months, not 14, which needs at least 272 cups per day
+- **THEN** a separate page opens with a pure `--dsw-*` SVG causal flow diagram, keyboard access to evidence, calculation, dissent and owner decision, three desktop columns stacking on narrow screens, and three plain-language usage tip cards reusing `.bsim-guide-method-grid`
+- **AND** the exploratory BP walkthrough distinguishes missing evidence from assumptions without hardcoded coffee-shop copy, technical jargon, or `#hex` colors
 
 #### Scenario: Read-only result and safe return
 
-- **WHEN** the third card opens the example result directly or the user navigates from the guide and returns, including with attachments or a blocked composer
-- **THEN** the view fetches the bundled `cafe-payback` specimen projection and studio model to mount the native read-only Decision Desk dossier (with `bizsim/final?specimen=cafe-payback` link) and three-slider `WhatIfLab` (daily cups, unit price, monthly fixed cost; Reset restores `240` / `26` / `75000`; `150`/`151` and `271`/`272` boundaries accurate) without writing drafts, invoking a model, creating a session or case, or listing the specimen in `Cases`
+- **WHEN** the third card opens the example result directly or the user navigates from the guide across the 3 exploratory BP demos and returns, including with attachments or a blocked composer
+- **THEN** the view fetches the selected bundled exploratory BP specimen (`bp-chain-expansion`, `bp-ai-saas-launch`, or `bp-hardtech-mfg`) projection and studio model to mount the native read-only Decision Desk dossier and full-width `WhatIfLab` v2 without writing drafts, invoking a model, creating a session or case, or listing the specimen in `Cases`
 - **AND** if the specimen is missing, invalid, or lacks valid drivers, the view falls back honestly to the static worked walkthrough with zero `<input>` sliders, and the original session, draft, and attachments remain intact
 
 #### Scenario: Folder import readability receipt distinguishes clean imports from blind spots without dead raw links
@@ -144,5 +144,5 @@ Blank Lead sessions SHALL keep the native composer, workspace, pace, shortcuts, 
 
 #### Scenario: UX v10 Guide showcase, SlotFactory host, and bilingual engine settings stay read-only and root-safe
 
-- **WHEN** the user opens `GuidePage` (without a `SessionProvider`) to switch across the five bundled SMB engines, or configures `simulation_method` in `SettingsTab`, `SettingsEntry`, or root `settings.section` (`bizsim-engines`)
-- **THEN** `bizsim.studio.lab.host` mounts as one root `SlotFactory` declaring keyed `bizsim.studio.lab` with zero `SlotAssemblyError` or duplicate-slot errors, `GuidePage` displays all 5 engine tabs and 4-step plain-language flow without the retired single-engine disclaimer (rendering interactive labs or honest read-only KPI summary cards without mutating drafts or `Cases`), and engine selection persists bilingually across `SettingsTab`, `SettingsEntry`, and root `settings.section`
+- **WHEN** the user opens `GuidePage` (without a `SessionProvider`) to switch across the 3 exploratory BP live demos, or opens `SettingsTab` / `SettingsEntry`
+- **THEN** `bizsim.studio.lab.host` mounts as one root `SlotFactory` declaring keyed `bizsim.studio.lab` with sole entry `'what-if'` and zero root `settings.section`, `GuidePage` displays the causal SVG flow diagram, 3 dynamic exploratory BP demo tabs (zero coffee-shop copy), and 3 usage tip cards without mutating drafts or `Cases`, and `SettingsTab`/`SettingsEntry` remain slim with `pace`, `evidence`, and `output` only (no 5-engine selector or `formulaCount` badges)

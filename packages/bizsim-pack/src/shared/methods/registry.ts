@@ -1,27 +1,7 @@
 /**
- * Isomorphic fail-closed registries for simulation methods (`what-if`, ...).
+ * Isomorphic fail-closed registry for the unified causal simulation engine (`what-if`).
  * Zero `node:*` imports.
  */
-import {
-  FUNNEL_COHORT_METHOD_ID,
-  FUNNEL_COHORT_SCHEMA,
-  FUNNEL_COHORT_SHARED_METHOD,
-} from './funnel-cohort.ts'
-import {
-  INVENTORY_WC_METHOD_ID,
-  INVENTORY_WC_SCHEMA,
-  INVENTORY_WC_SHARED_METHOD,
-} from './inventory-working-capital.ts'
-import {
-  CASHFLOW_SCHEMA,
-  MULTI_PERIOD_CASHFLOW_METHOD_ID,
-  MULTI_PERIOD_CASHFLOW_SHARED_METHOD,
-} from './multi-period-cashflow.ts'
-import {
-  PRICING_MIX_METHOD_ID,
-  PRICING_MIX_SCHEMA,
-  PRICING_MIX_SHARED_METHOD,
-} from './pricing-channel-mix.ts'
 import {
   DEFAULT_SIMULATION_METHOD,
   DEFAULT_SIMULATION_METHOD_VERSION,
@@ -119,10 +99,6 @@ export function createSharedMethodRegistry(
 
 const DEFAULT_SHARED_REGISTRY = createSharedMethodRegistry([
   WHAT_IF_SHARED_METHOD,
-  MULTI_PERIOD_CASHFLOW_SHARED_METHOD,
-  FUNNEL_COHORT_SHARED_METHOD,
-  INVENTORY_WC_SHARED_METHOD,
-  PRICING_MIX_SHARED_METHOD,
 ])
 
 /** Register a simulation method into the shared default registry (fails closed on duplicate). */
@@ -180,16 +156,11 @@ export function resolveSimulationDeclaration(decl?: unknown): SimulationMethodDe
   return { method: methodId, method_version: version }
 }
 
-function hasStrategyPayload(value: unknown, expectedSchema: string): boolean {
-  if (!isPlainRecord(value)) return false
-  return value.schema === expectedSchema && Array.isArray(value.strategies) && value.strategies.length > 0
-}
-
 /**
  * Shared isomorphic predicate returning true when a Studio projection carries
- * renderable deterministic model data for its simulation method (supports all
- * 5 registered methods; zero `node:*` imports so both host `specimen.ts` and
- * Layer-0 client `specimen-store.ts` share one contract).
+ * renderable deterministic model data for the unified `what-if` core engine
+ * (zero `node:*` imports so host `specimen.ts` and client `specimen-store.ts`
+ * share one contract).
  */
 export function hasStudioModelData(studio: unknown): boolean {
   if (!isPlainRecord(studio)) return false
@@ -198,26 +169,12 @@ export function hasStudioModelData(studio: unknown): boolean {
   const rawMethod = typeof studio.method === 'string' && studio.method.trim() !== ''
     ? studio.method.trim()
     : DEFAULT_SIMULATION_METHOD
-  if (rawMethod === DEFAULT_SIMULATION_METHOD) {
-    if (isCausalWhatIfStudioPayload(model.causal)) return true
-    const derived = Array.isArray(model.derived) ? model.derived : []
-    if (derived.length === 0) return false
-    const drivers = Array.isArray(model.drivers) ? model.drivers : []
-    if (drivers.length > 0) return true
-    const numeric = isPlainRecord(model.numericBasis) ? model.numericBasis : null
-    return numeric !== null && Object.keys(numeric).length > 0
-  }
-  if (rawMethod === MULTI_PERIOD_CASHFLOW_METHOD_ID) {
-    return hasStrategyPayload(model.cashflow, CASHFLOW_SCHEMA)
-  }
-  if (rawMethod === FUNNEL_COHORT_METHOD_ID) {
-    return hasStrategyPayload(model.funnelCohort, FUNNEL_COHORT_SCHEMA)
-  }
-  if (rawMethod === INVENTORY_WC_METHOD_ID) {
-    return hasStrategyPayload(model.inventoryWorkingCapital, INVENTORY_WC_SCHEMA)
-  }
-  if (rawMethod === PRICING_MIX_METHOD_ID) {
-    return hasStrategyPayload(model.pricingChannelMix, PRICING_MIX_SCHEMA)
-  }
-  return false
+  if (rawMethod !== DEFAULT_SIMULATION_METHOD) return false
+  if (isCausalWhatIfStudioPayload(model.causal)) return true
+  const derived = Array.isArray(model.derived) ? model.derived : []
+  if (derived.length === 0) return false
+  const drivers = Array.isArray(model.drivers) ? model.drivers : []
+  if (drivers.length > 0) return true
+  const numeric = isPlainRecord(model.numericBasis) ? model.numericBasis : null
+  return numeric !== null && Object.keys(numeric).length > 0
 }

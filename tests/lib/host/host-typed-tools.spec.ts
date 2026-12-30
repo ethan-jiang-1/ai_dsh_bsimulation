@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
 import * as testkit from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/lib/types/index.js'
 import * as toolTestkit from '../../../vendor/dsh/packages/test-support/tool-testkit/lib/types/index.js'
@@ -137,76 +138,19 @@ function makeWhatIfRun(): { tmp: string; logDir: string; ws: string; runDir: str
 }
 
 function makeCashflowRun(): { tmp: string; logDir: string; ws: string; runDir: string } {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-typed-cf-')))
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-typed-wi-')))
   const ws = path.join(tmp, 'workspace')
   const logDir = path.join(tmp, 'logs')
-  const runDir = path.join(ws, 'runs', 'case-cashflow')
-  fs.mkdirSync(ws, { recursive: true })
-  initRun({
-    runDir,
-    bpPath: BP,
-    runType: 'decision_review',
-    question: 'Expand direct or staged?',
-    simulationMethod: 'multi-period-cashflow',
-  })
-  confirmFrame(runDir)
-  writeBasis(runDir, [
-    ['B-001', 'bp_number', 'SRC-1', 'number', '600000', 'CNY', 'period 0', 'decision_critical', 'base', 'usable', 'high', 'none', ''],
-    ['B-002', 'assumption', 'SRC-1', 'number', '150000', 'CNY', 'horizon', 'decision_critical', 'base', 'usable', 'medium', 'none', ''],
-  ])
-  const periods = [1, 2, 3].map(t => ({
-    t,
-    revenue: 140000 + t * 25000,
-    gross_margin: 0.6,
-    fixed_opex: 85000,
-    variable_spend: 10000,
-    capex: t === 1 ? 250000 : 0,
-    ar_days: 15,
-    ap_days: 10,
-  }))
-  fs.mkdirSync(path.join(runDir, 'scenarios'), { recursive: true })
-  fs.writeFileSync(
-    path.join(runDir, 'scenarios/timeseries.json'),
-    `${JSON.stringify({
-      schema: 'bizsim-timeseries/1',
-      currency: 'CNY',
-      period_unit: 'month',
-      horizon_periods: 3,
-      opening_cash_basis_ref: 'B-001',
-      safety_buffer_basis_ref: 'B-002',
-      strategies: [
-        { id: 'base', label: 'Base Plan', basis_refs: ['B-001', 'B-002'], periods },
-        {
-          id: 'pilot',
-          label: 'Staged Pilot',
-          basis_refs: ['B-001', 'B-002'],
-          periods: periods.map(p => ({ ...p, revenue: p.revenue - 20000, fixed_opex: 68000, capex: 80000 })),
-        },
-      ],
-    }, null, 2)}\n`,
-    'utf8',
-  )
-  fs.writeFileSync(
-    path.join(runDir, 'scenarios/SCENARIOS.md'),
-    [
-      '# Scenarios',
-      '',
-      '## Model Mode',
-      '',
-      '- method: multi-period-cashflow',
-      '- artifact: scenarios/timeseries.json',
-      '',
-      '## Scenario Matrix',
-      '',
-      '| scenario | outputs | delta | trigger | human_owner |',
-      '|---|---|---|---|---|',
-      '| base | 3-month direct expansion cash trajectory | baseline | cumulative shortfall <= 150k CNY | founder |',
-      '| pilot | 3-month staged pilot cash trajectory | lower fixed opex | repeat rate >= 35% by M2 | cfo |',
-      '',
-    ].join('\n'),
-    'utf8',
-  )
-  writeAssessment(runDir)
+  const runDir = path.join(ws, 'runs', 'case-causal')
+  const specimenDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../packages/bizsim-pack/specimens/bp-chain-expansion')
+  fs.mkdirSync(path.join(ws, 'runs'), { recursive: true })
+  fs.cpSync(specimenDir, runDir, { recursive: true })
+  mutateState(runDir, (draft) => {
+    draft.phase = 'simulated'
+    draft.status = 'draft_by_agent'
+    draft.session_id = null
+    draft.agent_pack = packIdentity()
+  }, { allowPackMismatch: true })
   return { tmp, logDir, ws, runDir }
 }
 
@@ -747,7 +691,7 @@ test('Cordis Context without agentPresets resolves when() false safely without t
   }
 })
 
-test('multi-period-cashflow case executes in real AgentLoop turn via Lead typed tools without touching state.json', async () => {
+test('causal what-if v2 case executes in real AgentLoop turn via Lead typed tools without touching state.json', async () => {
   const { tmp, logDir, ws, runDir } = makeCashflowRun()
   const ctx = new Context()
   const stateBeforeRaw = fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')
@@ -760,24 +704,24 @@ test('multi-period-cashflow case executes in real AgentLoop turn via Lead typed 
     })
     const { adapter, seenRequests } = makeTurnAdapter([
       { toolCall: { id: 'tc-1', name: 'bizsim_state', args: {} } },
-      { toolCall: { id: 'tc-2', name: 'bizsim_calc', args: { write: true, explain_ref: 'cf.peak_funding_need.v1' } } },
+      { toolCall: { id: 'tc-2', name: 'bizsim_calc', args: { write: true, explain_ref: 'calc.causal_mc.v2' } } },
       { toolCall: { id: 'tc-3', name: 'bizsim_check', args: { gate: 'scenario' } } },
-      { text: 'Multi-period cashflow recalculated and scenario gate verified.' },
+      { text: 'Causal what-if v2 recalculated and scenario gate verified.' },
     ])
     ctx.llm.registerAdapter(['mock'], adapter)
     ctx.plugin(bizsimHost, { hostLog: { logDir } })
     const harness = await testkit.mountAgentLoopTestHarness(ctx)
-    const cfLead = await harness.create(
-      sessionMod.SessionId('sess-cashflow-turn'),
+    const wiLead = await harness.create(
+      sessionMod.SessionId('sess-causal-turn'),
       { provider: 'mock', model: 'test-model' },
       { cwd: ws },
     )
-    await setAgentWorkingDir(ctx, cfLead, runDir)
+    await setAgentWorkingDir(ctx, wiLead, runDir)
 
     const result = await loaderSmoke.runFixtureTurn(ctx, {
-      task: 'Inspect cashflow method state, run calc write-back, and check scenario gate',
+      task: 'Inspect method state, run calc write-back, and check scenario gate',
     })
-    assert.equal(result.output, 'Multi-period cashflow recalculated and scenario gate verified.')
+    assert.equal(result.output, 'Causal what-if v2 recalculated and scenario gate verified.')
     assert.equal(seenRequests.length, 4)
 
     const declaredTools = (seenRequests[0]?.tools ?? []).map(t => t.name)
@@ -787,14 +731,14 @@ test('multi-period-cashflow case executes in real AgentLoop turn via Lead typed 
     const statePayload = JSON.parse(
       (seenRequests[1]?.messages.at(-1)?.content[0] as { text: string }).text,
     ) as { simulation: { method: string } }
-    assert.equal(statePayload.simulation.method, 'multi-period-cashflow')
+    assert.equal(statePayload.simulation.method, 'what-if')
 
     const calcPayload = JSON.parse(
       (seenRequests[2]?.messages.at(-1)?.content[0] as { text: string }).text,
     ) as { model_path: string; explanation: string | null; outputs: Array<{ formula_ref: string }> }
-    assert.equal(calcPayload.model_path, 'scenarios/timeseries.json')
-    assert.ok(calcPayload.explanation?.includes('cf.peak_funding_need.v1'))
-    assert.ok(calcPayload.outputs.some(row => row.formula_ref === 'cf.peak_funding_need.v1'))
+    assert.equal(calcPayload.model_path, 'scenarios/model.json')
+    assert.ok(calcPayload.explanation?.includes('Monte Carlo'))
+    assert.ok(calcPayload.outputs.some(row => row.formula_ref === 'calc.causal_eval.v2'))
 
     const checkPayload = JSON.parse(
       (seenRequests[3]?.messages.at(-1)?.content[0] as { text: string }).text,
@@ -803,10 +747,9 @@ test('multi-period-cashflow case executes in real AgentLoop turn via Lead typed 
     assert.equal(checkPayload.ok, true, JSON.stringify(checkPayload))
     assert.equal(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), stateBeforeRaw, 'state.json must stay immutable')
 
-    // Also prove fallback direct service invocation throws clean error on non-finite value.
     const directSvc = createBizSimHostService()
-    const checkMethod = directSvc.getMethod('multi-period-cashflow')
-    assert.equal(checkMethod.id, 'multi-period-cashflow')
+    const checkMethod = directSvc.getMethod('what-if')
+    assert.equal(checkMethod.id, 'what-if')
   } finally {
     await ctx.fiber.dispose()
     fs.rmSync(tmp, { recursive: true, force: true })
@@ -838,7 +781,7 @@ test('unbound Lead session on workspace with one unowned case hides and denies B
       assert.equal(visible.includes(name), false, `unbound Lead must not see ${name} via single-run fallback`)
     }
 
-    const beforeTs = fs.readFileSync(path.join(runDir, 'scenarios/timeseries.json'), 'utf8')
+    const beforeTs = fs.readFileSync(path.join(runDir, 'scenarios/model.json'), 'utf8')
     for (const name of BIZSIM_TYPED_TOOL_NAMES) {
       const denied = await toolTestkit.executeDefinitionFixture(ctx, toolDefinition(ctx, name), {
         callId: llmMod.ToolCallId(`tc-unbound-${name}`),
@@ -850,7 +793,7 @@ test('unbound Lead session on workspace with one unowned case hides and denies B
       assert.equal(denied.isError, true, `unbound Lead direct call to ${name} must be denied`)
       if (denied.isError) assert.equal(denied.error.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
     }
-    assert.equal(fs.readFileSync(path.join(runDir, 'scenarios/timeseries.json'), 'utf8'), beforeTs, 'unowned case must remain untouched')
+    assert.equal(fs.readFileSync(path.join(runDir, 'scenarios/model.json'), 'utf8'), beforeTs, 'unowned case must remain untouched')
 
     // Legacy R-020 `{ cwd: runDir }` Lead session and cross-workspace / symlinked bindings must also deny tools.
     const legacyLead = await harness.create(sessionMod.SessionId('session-legacy-cwd-run'), { provider: 'mock', model: 'test-model' }, { cwd: runDir })
@@ -909,7 +852,7 @@ test('read-only viewer session on foreign-owned case denies BizSim typed tools a
     const entered = await enterSession(ctx, { sessionId: 'session-viewer-b', run: runDir, mode: 'view' })
     assert.equal(entered.error, undefined)
 
-    const beforeTs = fs.readFileSync(path.join(runDir, 'scenarios/timeseries.json'), 'utf8')
+    const beforeTs = fs.readFileSync(path.join(runDir, 'scenarios/model.json'), 'utf8')
     const assertViewerDenied = async (label: string) => {
       const visible = ctx.tools.getAll(viewerAgent).map(s => s.name)
       for (const name of BIZSIM_TYPED_TOOL_NAMES) {
@@ -932,7 +875,7 @@ test('read-only viewer session on foreign-owned case denies BizSim typed tools a
     // Boundary: even if in-memory view set clears (e.g. host restart), foreign ownership still denies.
     clearHostViewSession(ctx, 'session-viewer-b')
     await assertViewerDenied('foreign-owner-after-restart')
-    assert.equal(fs.readFileSync(path.join(runDir, 'scenarios/timeseries.json'), 'utf8'), beforeTs, 'foreign case must remain untouched')
+    assert.equal(fs.readFileSync(path.join(runDir, 'scenarios/model.json'), 'utf8'), beforeTs, 'foreign case must remain untouched')
 
     // Viewer entering an unowned case (`session_id: null`) in mode=view is also blocked by hostViewSessions.
     mutateState(runDir, (draft) => { draft.session_id = null })
@@ -966,7 +909,7 @@ test('bizsim_calc write mode and bsim calc fail closed on pack mismatch and term
     const leadAgent = await harness.create(sessionMod.SessionId('session-calc-guards'), { provider: 'mock', model: 'test-model' }, { cwd: ws })
     await setAgentWorkingDir(ctx, leadAgent, runDir)
 
-    const tsPath = path.join(runDir, 'scenarios/timeseries.json')
+    const tsPath = path.join(runDir, 'scenarios/model.json')
     const rawTs = fs.readFileSync(tsPath, 'utf8')
 
     // 1. Pack mismatch: bizsim_calc({ write: true }) fails closed while read-only preview still works.
@@ -1081,8 +1024,8 @@ test('bizsim_calc explain_ref honors explicit write:false default and resolves c
   const signal = AbortSignal.timeout(5000)
 
   try {
-    // Delete timeseries.json to simulate basis-phase explain calls before scenario authoring.
-    fs.rmSync(path.join(runDir, 'scenarios/timeseries.json'), { force: true })
+    // Delete model.json to simulate basis-phase explain calls before scenario authoring.
+    fs.rmSync(path.join(runDir, 'scenarios/model.json'), { force: true })
 
     await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
     ctx.provide('agentPresets', { composedPreset: () => 'lead', presetForSession: () => 'lead' })
@@ -1091,11 +1034,11 @@ test('bizsim_calc explain_ref honors explicit write:false default and resolves c
     const leadAgent = await harness.create(sessionMod.SessionId('session-explain-default'), { provider: 'mock', model: 'test-model' }, { cwd: ws })
     await setAgentWorkingDir(ctx, leadAgent, runDir)
 
-    // 1. Explicit write:false (matching JSON Schema default) must enter explain mode instead of running missing timeseries.json.
+    // 1. Explicit write:false (matching JSON Schema default) must enter explain mode instead of running missing model.json.
     const explicitFalseExplain = await toolTestkit.executeModelToolFixture(ctx, {
       callId: llmMod.ToolCallId('tc-explain-write-false'),
       name: 'bizsim_calc',
-      arguments: { explain_ref: 'bizsim-timeseries/1', write: false },
+      arguments: { explain_ref: 'calc.causal_mc.v2', write: false },
       signal,
       agent: leadAgent,
     })
@@ -1104,10 +1047,10 @@ test('bizsim_calc explain_ref honors explicit write:false default and resolves c
       const val = explicitFalseExplain.value as { mode: string; write: boolean; explanation: string | null }
       assert.equal(val.mode, 'explain')
       assert.equal(val.write, false)
-      assert.match(val.explanation ?? '', /bizsim-timeseries\/1/)
+      assert.match(val.explanation ?? '', /Monte Carlo/)
     }
 
-    // 2. Cross-method formula_ref + explain_ref on a multi-period-cashflow case resolves what-if explanations cleanly.
+    // 2. formula_ref + explain_ref resolves what-if v1 explanations cleanly too.
     const crossMethodFormula = await toolTestkit.executeModelToolFixture(ctx, {
       callId: llmMod.ToolCallId('tc-cross-formula-explain'),
       name: 'bizsim_calc',
@@ -1829,17 +1772,17 @@ test('bizsim_methods exposes 5-engine manifests/guides pre-case and in-case to L
     })
     await fiber.await()
 
-    // 1. ctx.bizsim exposes manifest/guide/describe queries cleanly.
+    // 1. ctx.bizsim exposes manifest/guide/describe queries cleanly for sole what-if engine.
     const svc = createBizSimHostService()
-    assert.equal(svc.listMethodManifests().length, 5)
-    assert.equal(svc.getMethodManifest('funnel-cohort').artifact_file, 'scenarios/funnel-cohort.json')
-    assert.match(svc.getMethodGuide('pricing-channel-mix'), /pricing-channel-mix/)
-    assert.equal(svc.describeMethod('inventory-working-capital').minimal_example.schema, 'bizsim-inventory-wc/1')
+    assert.equal(svc.listMethodManifests().length, 1)
+    assert.equal(svc.getMethodManifest('what-if').artifact_file, 'scenarios/model.json')
+    assert.match(svc.getMethodGuide('what-if'), /what-if/)
+    assert.equal(svc.describeMethod('what-if').minimal_example.schema, 'bizsim-causal-what-if/2')
 
     const harness = await testkit.mountAgentLoopTestHarness(ctx)
     const signal = new AbortController().signal
 
-    // 2. Unbound non-viewer Lead on an empty workspace sees bizsim_methods and queries all 5 engines.
+    // 2. Unbound non-viewer Lead on an empty workspace sees bizsim_methods and queries sole what-if engine.
     const leadSid = 'sess-methods-lead'
     presetBySession.set(leadSid, 'lead')
     const leadAgent = await harness.create(
@@ -1862,13 +1805,13 @@ test('bizsim_methods exposes 5-engine manifests/guides pre-case and in-case to L
     const listText = !listed.isError ? listed.content.map(c => ('text' in c ? c.text : '')).join('') : ''
     const listJson = JSON.parse(listText) as { action: string; methods: Array<{ id: string }>; detail: null }
     assert.equal(listJson.action, 'list')
-    assert.equal(listJson.methods.length, 5)
+    assert.equal(listJson.methods.length, 1)
     assert.equal(listJson.detail, null)
 
     const described = await toolTestkit.executeModelToolFixture(ctx, {
       callId: llmMod.ToolCallId('tc-methods-desc'),
       name: 'bizsim_methods',
-      arguments: { action: 'describe', method: 'funnel-cohort' },
+      arguments: { action: 'describe', method: 'what-if' },
       signal,
       agent: leadAgent,
     })
@@ -1879,15 +1822,15 @@ test('bizsim_methods exposes 5-engine manifests/guides pre-case and in-case to L
       detail: { id: string; guide_markdown: string; minimal_example: { schema: string } } | null
     }
     assert.equal(descJson.action, 'describe')
-    assert.equal(descJson.detail?.id, 'funnel-cohort')
-    assert.equal(descJson.detail?.minimal_example.schema, 'bizsim-funnel-cohort/1')
-    assert.match(descJson.detail?.guide_markdown ?? '', /funnel-cohort/)
+    assert.equal(descJson.detail?.id, 'what-if')
+    assert.equal(descJson.detail?.minimal_example.schema, 'bizsim-causal-what-if/2')
+    assert.match(descJson.detail?.guide_markdown ?? '', /what-if/)
 
-    // Unknown method / missing method fail closed.
+    // Unknown / retired method fail closed.
     const badDesc = await toolTestkit.executeModelToolFixture(ctx, {
       callId: llmMod.ToolCallId('tc-methods-bad'),
       name: 'bizsim_methods',
-      arguments: { action: 'describe', method: 'monte-carlo' },
+      arguments: { action: 'describe', method: 'multi-period-cashflow' },
       signal,
       agent: leadAgent,
     })
@@ -1949,7 +1892,7 @@ test('bizsim_methods exposes 5-engine manifests/guides pre-case and in-case to L
     const unboundSet = await toolTestkit.executeModelToolFixture(ctx, {
       callId: llmMod.ToolCallId('tc-case-method-set-unbound'),
       name: 'bizsim_case',
-      arguments: { action: 'method_set', method: 'inventory-working-capital' },
+      arguments: { action: 'method_set', method: 'what-if' },
       signal,
       agent: leadAgent,
     })
@@ -1965,6 +1908,9 @@ test('bizsim_methods exposes 5-engine manifests/guides pre-case and in-case to L
     })
     assert.equal(initRes.isError, false)
     const runDir = path.join(ws, 'runs', 'case-methods-switch')
+    mutateState(runDir, (draft) => {
+      draft.simulation = { method: 'what-if', method_version: 1 }
+    })
     const enterRes = await toolTestkit.executeModelToolFixture(ctx, {
       callId: llmMod.ToolCallId('tc-methods-enter'),
       name: 'bizsim_enter_case',
@@ -1976,18 +1922,18 @@ test('bizsim_methods exposes 5-engine manifests/guides pre-case and in-case to L
     const switched = await toolTestkit.executeModelToolFixture(ctx, {
       callId: llmMod.ToolCallId('tc-methods-set'),
       name: 'bizsim_case',
-      arguments: { action: 'method_set', method: 'inventory-working-capital', reason: 'MOQ stocking cycle' },
+      arguments: { action: 'method_set', method: 'what-if', reason: 'upgrade causal v2' },
       signal,
       agent: leadAgent,
     })
     assert.equal(switched.isError, false)
-    assert.equal(readState(runDir).simulation?.method, 'inventory-working-capital')
+    assert.deepEqual(readState(runDir).simulation, { method: 'what-if', method_version: 2 })
 
     // In-case Lead still invokes bizsim_methods cleanly.
     const inCaseDesc = await toolTestkit.executeModelToolFixture(ctx, {
       callId: llmMod.ToolCallId('tc-methods-incase-desc'),
       name: 'bizsim_methods',
-      arguments: { action: 'describe', method: 'pricing-channel-mix' },
+      arguments: { action: 'describe', method: 'what-if' },
       signal,
       agent: leadAgent,
     })
@@ -2016,7 +1962,7 @@ test('bizsim_methods exposes 5-engine manifests/guides pre-case and in-case to L
     assert.equal(legacyDenied.isError, true)
     if (legacyDenied.isError) assert.equal(legacyDenied.error.info?.code, BIZSIM_ERROR_CODES.TOOL_ROLE_DENIED)
 
-    // bizsim_case(method_set) refuses missing/unknown methods, worker/subagent/viewer callers, and post-basis_authorize runs.
+    // bizsim_case(method_set) refuses missing/unknown/retired methods, worker/subagent/viewer callers, and post-basis_authorize runs.
     const missingMethodSet = await toolTestkit.executeModelToolFixture(ctx, {
       callId: llmMod.ToolCallId('tc-methods-set-missing'),
       name: 'bizsim_case',
@@ -2034,7 +1980,7 @@ test('bizsim_methods exposes 5-engine manifests/guides pre-case and in-case to L
       agent: leadAgent,
     })
     assert.equal(unknownMethodSet.isError, true)
-    assert.equal(readState(runDir).simulation?.method, 'inventory-working-capital')
+    assert.deepEqual(readState(runDir).simulation, { method: 'what-if', method_version: 2 })
 
     const caseDef = toolDefinition(ctx, 'bizsim_case')
     for (const [label, caller] of [
@@ -2044,7 +1990,7 @@ test('bizsim_methods exposes 5-engine manifests/guides pre-case and in-case to L
       const deniedSet = await toolTestkit.executeDefinitionFixture(ctx, caseDef, {
         callId: llmMod.ToolCallId(`tc-methods-set-${label}-deny`),
         name: 'bizsim_case',
-        arguments: { action: 'method_set', method: 'funnel-cohort' },
+        arguments: { action: 'method_set', method: 'what-if' },
         signal,
         agent: caller,
       })
@@ -2056,16 +2002,17 @@ test('bizsim_methods exposes 5-engine manifests/guides pre-case and in-case to L
     mutateState(runDir, (draft) => {
       draft.phase = 'basis'
       draft.basis_digest = 'a'.repeat(64)
+      draft.simulation = { method: 'what-if', method_version: 1 }
     })
     const postAuthSet = await toolTestkit.executeModelToolFixture(ctx, {
       callId: llmMod.ToolCallId('tc-methods-set-post-auth'),
       name: 'bizsim_case',
-      arguments: { action: 'method_set', method: 'funnel-cohort' },
+      arguments: { action: 'method_set', method: 'what-if' },
       signal,
       agent: leadAgent,
     })
     assert.equal(postAuthSet.isError, true)
-    assert.equal(readState(runDir).simulation?.method, 'inventory-working-capital')
+    assert.deepEqual(readState(runDir).simulation, { method: 'what-if', method_version: 1 })
   } finally {
     clearHostViewSession(ctx, viewerSid)
     await ctx.fiber.dispose()

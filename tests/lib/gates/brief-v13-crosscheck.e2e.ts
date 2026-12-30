@@ -5,7 +5,6 @@ import path from 'node:path'
 import { REGION_END, REGION_START, syncBriefFacts, writeBrief } from '../../../packages/bizsim-pack/src/lib/brief.ts'
 import { checkBrief } from '../../../packages/bizsim-pack/src/lib/gates/brief.ts'
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts'
-import { runCashflowCalc } from '../../../packages/bizsim-pack/src/lib/methods/multi-period-cashflow.ts'
 import { bsim, freshRun, writeBasis } from '../../helpers/run.ts'
 
 function writeAssessmentShell(runDir: string): void {
@@ -302,56 +301,6 @@ test('v13 checkBrief passes reconciled four-way brief and catches drift in all f
   const rUnknownCand = checkBrief(runDir)
   assert.equal(rUnknownCand.ok, false)
   assert.match(rUnknownCand.errors.join('; '), /unknown validation_verdict/i)
-})
-
-test('v13 crossCheck validates multi-period-cashflow summaries and strategy deltas', () => {
-  const runDir = freshRun({ type: 'quick_review' })
-  mutateState(runDir, (s) => { s.simulation = { method: 'multi-period-cashflow', method_version: 1 } })
-  writeBasis(runDir, [
-    ['B-01', 'bp_number', 'SRC-1', 'number', '100000', 'CNY', 'opening', 'decision_critical', 'base', 'usable', 'high', 'none', ''],
-  ])
-  fs.mkdirSync(path.join(runDir, 'scenarios'), { recursive: true })
-  fs.writeFileSync(path.join(runDir, 'scenarios/timeseries.json'), `${JSON.stringify({
-    schema: 'bizsim-timeseries/1',
-    currency: 'CNY',
-    period_unit: 'month',
-    horizon_periods: 3,
-    opening_cash_basis_ref: 'B-01',
-    strategies: [
-      { id: 'base', periods: [{ t: 1, revenue: 50000, cogs: 20000, fixed_opex: 40000 }, { t: 2, revenue: 50000, cogs: 20000, fixed_opex: 40000 }, { t: 3, revenue: 50000, cogs: 20000, fixed_opex: 40000 }] },
-      { id: 'lean', periods: [{ t: 1, revenue: 50000, cogs: 20000, fixed_opex: 25000 }, { t: 2, revenue: 50000, cogs: 20000, fixed_opex: 25000 }, { t: 3, revenue: 50000, cogs: 20000, fixed_opex: 25000 }] },
-    ],
-  }, null, 2)}\n`, 'utf8')
-  const cf = runCashflowCalc(runDir, { write: true })
-  assert.ok(cf.outputs.length > 0)
-  writeAssessmentShell(runDir)
-  // base ending_cash = 70000, lean ending_cash = 115000, delta = +45000
-  const brief = makeBrief(runDir, {
-    crux: [{ id: 'K1', claim: 'Ending cash tracks burn', why: 'runway', status: 'verified', refs: ['B-01'], formula_ref: 'cf.ending_cash.v1', falsifier: 'burn spikes', owner: 'founder', route: 'ledger' }],
-    change: [
-      { variable: 'base ending cash', current: 100000, unit: 'CNY', period: 'month 3', effect: 70000, effect_kind: 'ending_cash', strategy_id: 'base', formula_ref: 'cf.ending_cash.v1', source: 'B-01' },
-      { variable: 'lean ending cash delta', current: 100000, unit: 'CNY', period: 'month 3', effect: 45000, effect_kind: 'delta', strategy_id: 'lean', formula_ref: 'cf.ending_cash.v1', source: 'B-01' },
-    ],
-    gaps: [],
-    instrument: {
-      inputs: 'BP + Basis',
-      analysis: 'quick_review cashflow',
-      panel: { nature: 'none', confidence: 3, scale: '1-5' },
-      validation: { assessment: 'not run', candidate: 'not run', conditions: [] },
-      not_done: 'no tax',
-    },
-  })
-  saveBrief(runDir, brief)
-  assert.equal(writeBrief(runDir).ok, true)
-  const ok = checkBrief(runDir)
-  assert.equal(ok.ok, true, ok.errors.join('; '))
-
-  // Wrong strategy delta must fail.
-  ;(brief.change as Array<Record<string, unknown>>)[1]!.effect = 115000
-  saveBrief(runDir, brief)
-  const bad = checkBrief(runDir)
-  assert.equal(bad.ok, false)
-  assert.match(bad.errors.join('; '), /delta/i)
 })
 
 test('bsim brief --sync-facts populates objective facts while preserving human judgments and refuses invalid targets', () => {

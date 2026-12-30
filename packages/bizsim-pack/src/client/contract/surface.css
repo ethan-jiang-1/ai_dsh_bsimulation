@@ -275,18 +275,11 @@ span:has(> [data-slot="conversation.hero.brand.mark"] [data-bizsim-hero-mark]) +
 .bsim-guide-engine-spotlight-copy { display: grid; gap: 4px; flex: 1 1 260px; min-width: 0; }
 .bsim-guide-engine-spotlight-copy strong { font-size: 13px; color: var(--dsw-alias-label-primary); }
 .bsim-guide-engine-spotlight-copy p { margin: 0; font-size: 12.5px; color: var(--dsw-alias-label-secondary); }
-.bsim-engine-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.bsim-engine-card { display: grid; gap: 6px; padding: 10px 12px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-base); text-align: left; min-width: 0; }
-.bsim-engine-card--active { border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }
-.bsim-engine-card-main { border: 0; padding: 0; margin: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; display: grid; gap: 4px; width: 100%; }
-.bsim-engine-card-main:focus-visible { outline: 1.5px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; border-radius: var(--dsw-radius-xs); }
-.bsim-engine-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--dsw-alias-label-primary); }
-.bsim-engine-card-question { font-size: 11.5px; line-height: 1.45; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
-.bsim-engine-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
-.bsim-menu-section-label { font-size: 10.5px; font-weight: 600; color: var(--dsw-alias-label-secondary); padding: 4px 6px 2px; border-top: 0.5px solid var(--dsw-alias-border-l1); margin-top: 2px; }
-.bsim-menu-section-label:first-child { border-top: 0; margin-top: 0; }
-.bsim-root-engine-section { display: grid; gap: 12px; padding: 12px 16px; max-width: 780px; }
-@media (max-width: 640px) { .bsim-engine-grid { grid-template-columns: 1fr; } }
+.bsim-guide-diagram { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-module-platform); padding: 14px 16px; display: grid; gap: 10px; }
+.bsim-guide-diagram-title { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); margin: 0; }
+.bsim-guide-diagram svg { display: block; width: 100%; height: auto; overflow: hidden; }
+.bsim-guide-tips { display: grid; gap: 10px; }
+.bsim-guide-demo-tag { display: inline-flex; font-size: 11px; color: var(--dsw-alias-label-secondary); padding: 1px 6px; border-radius: 999px; border: 0.5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-module-platform); }
 @container (max-width: 720px) {
   .bsim-guide-grid { grid-template-columns: 1fr; }
   .bsim-guide-method-grid { grid-template-columns: 1fr; }

@@ -529,11 +529,11 @@ test('lead preset and pinned replay schemas enforce one durable run goal that yi
   assert.match(pinnedPrompt, /pending Ask 不推进、不写 state/, 'pinned lead-short L2 system prompt must carry pending-Ask yield rule')
 })
 
-// BUG-730 regression
-test('multi-period-cashflow cases expose simulation method in CURRENT.md and bsim status and route simulate carriers to timeseries.json', () => {
-  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-carrier-cf-'))
+// BUG-730 regression (retargeted to sole unified what-if engine after retiring vertical engines)
+test('what-if cases expose simulation method in CURRENT.md and bsim status and route simulate carriers to model.json', () => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-carrier-wi-'))
   try {
-    assert.equal(init.run({ positional: ['init'], flags: { workspace: ws, bp: BP, type: 'decision_review', method: 'multi-period-cashflow' } }), 0)
+    assert.equal(init.run({ positional: ['init'], flags: { workspace: ws, bp: BP, type: 'decision_review', method: 'what-if' } }), 0)
     const slug = fs.readdirSync(path.join(ws, 'runs')).find(n => n.startsWith('case-'))
     assert.ok(slug)
     const runDir = path.join(ws, 'runs', slug)
@@ -541,29 +541,27 @@ test('multi-period-cashflow cases expose simulation method in CURRENT.md and bsi
 
     // 1. CURRENT.md and bsim status expose declared simulation method cleanly.
     const currentMd = fs.readFileSync(path.join(runDir, 'CURRENT.md'), 'utf8')
-    assert.match(currentMd, /^- simulation: multi-period-cashflow$/m)
-    assert.match(deriveCompass(runDir, state), /^- simulation: multi-period-cashflow$/m)
-    assert.deepEqual(statusOf(state).simulation, { method: 'multi-period-cashflow', method_version: 1 })
+    assert.match(currentMd, /^- simulation: what-if$/m)
+    assert.match(deriveCompass(runDir, state), /^- simulation: what-if$/m)
+    assert.deepEqual(statusOf(state).simulation, { method: 'what-if', method_version: 2 })
     assert.match(
       nextAction({ ...state, phase: 'simulated' }),
-      /timeseries\.json/,
-      'simulated nextAction for multi-period-cashflow must point to scenarios/timeseries.json',
+      /analysis, red team, panel, and PEV-A/,
+      'simulated nextAction for default what-if routes cleanly to synthesis after analysis/PEV-A',
     )
 
-    // 2. Shipped Lead carriers document multi-period-cashflow / timeseries.json routing alongside model.json.
+    // 2. Shipped Lead carriers document unified what-if / model.json routing.
     for (const rel of [
       'packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md',
-      'packages/bizsim-pack/presets/lead/skills/basis/SKILL.md',
       'packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md',
-      'packages/bizsim-pack/scaffold/templates/run/reference/OWNERS.md',
       'packages/bizsim-pack/scaffold/templates/run/reference/EVIDENCE.md',
       'packages/bizsim-pack/scaffold/templates/run/reference/method-library.md',
     ]) {
       const content = readShipped(rel)
       assert.match(
         content,
-        /timeseries\.json|multi-period-cashflow/,
-        `${rel} must route multi-period-cashflow runs instead of hardcoding only model.json`,
+        /model\.json|what-if/,
+        `${rel} must route unified what-if runs via model.json`,
       )
     }
   } finally {

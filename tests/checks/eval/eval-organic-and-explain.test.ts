@@ -45,7 +45,8 @@ import { ROOT } from '../../helpers/paths.ts'
 
 const RUNNER = path.join(ROOT, 'probes/eval/run.ts')
 const PACK_DIR = path.join(ROOT, 'packages/bizsim-pack')
-const PINNED_LEGACY_SHA = 'ff12a22f5467d25f04025437fbe68ce2f1be08aade2e14beb7e756b75bfd2b53'
+// Updated after Change 3 retired cf.* formulas in probes/eval/oracle.ts in favor of CAUSAL_WHAT_IF_FORMULA_IDS (still 29 cases).
+const PINNED_LEGACY_SHA = '3fa9c4fd3493e76f3645deaa9e2e9d58284f8c68dc711c5aa9b3980030cfd43f'
 
 function usageSample(toolCalls: number, steps: number, inputTokens: number, outputTokens: number): TrialUsageSummary {
   return {

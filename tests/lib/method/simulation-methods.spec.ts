@@ -39,30 +39,16 @@ import { WHAT_IF_SHARED_METHOD } from '../../../packages/bizsim-pack/src/shared/
 import { BP, tempDir } from '../../helpers/paths.ts'
 import { freshRun, writeAssessment, writeBasis, writeScenarios } from '../../helpers/run.ts'
 
-test('shared and node simulation method registries register what-if, reject duplicate and unknown methods, and preserve v7-v11 read-only compatibility', () => {
-  // 1. Live default registries expose what-if v1 across shared and Node layers.
+test('shared and node simulation method registries register sole what-if v2 engine, reject retired/duplicate/unknown methods, and preserve v7-v11 read-only compatibility', () => {
+  // 1. Live default registries expose sole what-if v2 across shared and Node layers.
   assert.equal(hasSimulationMethod('what-if'), true)
-  assert.equal(hasSimulationMethod('multi-period-cashflow'), true)
+  assert.equal(hasSimulationMethod('multi-period-cashflow'), false)
   assert.equal(hasNodeSimulationMethod('what-if'), true)
-  assert.equal(hasNodeSimulationMethod('multi-period-cashflow'), true)
+  assert.equal(hasNodeSimulationMethod('multi-period-cashflow'), false)
   assert.equal(getSharedSimulationMethod('what-if').version, 2)
-  assert.equal(getSharedSimulationMethod('multi-period-cashflow').version, 1)
   assert.equal(getNodeSimulationMethod('what-if').version, 2)
-  assert.equal(getNodeSimulationMethod('multi-period-cashflow').version, 1)
-  assert.deepEqual(listSharedSimulationMethods().map(m => m.id), [
-    'funnel-cohort',
-    'inventory-working-capital',
-    'multi-period-cashflow',
-    'pricing-channel-mix',
-    'what-if',
-  ])
-  assert.deepEqual(listNodeSimulationMethods().map(m => m.id), [
-    'funnel-cohort',
-    'inventory-working-capital',
-    'multi-period-cashflow',
-    'pricing-channel-mix',
-    'what-if',
-  ])
+  assert.deepEqual(listSharedSimulationMethods().map(m => m.id), ['what-if'])
+  assert.deepEqual(listNodeSimulationMethods().map(m => m.id), ['what-if'])
   assert.equal(assertSimulationMethodId('what-if'), 'what-if')
 
   // 2. Fail-closed registry invariants on isolated registries.

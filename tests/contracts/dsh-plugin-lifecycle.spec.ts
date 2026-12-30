@@ -237,15 +237,15 @@ test('client slot contributions withdraw cleanly on host slot collapse and re-re
     const fiber = bench.ctx.plugin(bench.bizsimClient)
     await fiber.await()
     const countAll = (): number => DSH_HOST_SLOT_NAMES.reduce((acc, s) => acc + slotEntries(bench.ctx, s).length, 0)
-    assert.equal(countAll(), 31)
+    assert.equal(countAll(), 30)
 
     // Host slot tree collapses (e.g. DSH layout/sidebar HMR reload): every BizSim slot must withdraw cleanly.
     bench.collapseRootSlots()
-    assert.equal(countAll(), 0, 'all 31 slot entries must collapse when host slot declarations withdraw')
+    assert.equal(countAll(), 0, 'all 30 slot entries must collapse when host slot declarations withdraw')
 
     // Host slot tree redeclares: every ctx.slots.inject(...) contribution must automatically re-mount.
     bench.redeclareRootSlots()
-    assert.equal(countAll(), 31, 'all 31 slot entries must re-register after host slot redeclaration')
+    assert.equal(countAll(), 30, 'all 30 slot entries must re-register after host slot redeclaration')
 
     await fiber.dispose()
     assert.equal(countAll(), 0)
@@ -280,7 +280,7 @@ test('source client module mounts cleanly into real DSH SlotRegistry and removes
   }
 })
 
-test('shipped client bundle mounts all 31 host entries + 5 studio labs into real DSH SlotRegistry and cleans up completely on HMR dispose + remount', async () => {
+test('shipped client bundle mounts all 30 host entries + sole what-if studio lab into real DSH SlotRegistry and cleans up completely on HMR dispose + remount', async () => {
   const { listSharedSimulationMethods } = await import('../../packages/bizsim-pack/src/shared/methods/registry.ts')
   const { listNodeSimulationMethods } = await import('../../packages/bizsim-pack/src/lib/methods/registry.ts')
   const bench = await createRealDshClientBench()
@@ -292,7 +292,9 @@ test('shipped client bundle mounts all 31 host entries + 5 studio labs into real
     // Every declared DSH host slot must receive its expected BizSim contribution(s).
     for (const slotName of DSH_HOST_SLOT_NAMES) {
       const count = slotEntries(bench.ctx, slotName).length
-      const expected = slotName === 'tool.call.toolview' ? 11 : (['conversation.input.dock', 'conversation.input.left', 'main'].includes(slotName) ? 2 : 1)
+      const expected = slotName === 'settings.section'
+        ? 0
+        : (slotName === 'tool.call.toolview' ? 11 : (['conversation.input.dock', 'conversation.input.left', 'main'].includes(slotName) ? 2 : 1))
       assert.equal(count, expected, `slot "${slotName}" expected ${expected} entry(ies), got ${count}`)
     }
     assert.deepEqual([...bench.tabs.keys()], ['dsh-bizsim-pack'])
@@ -321,20 +323,21 @@ test('shipped client bundle mounts all 31 host entries + 5 studio labs into real
     const fiber2 = bench.ctx.plugin(bench.bizsimClient)
     await fiber2.await()
     const totalAfterRemount = DSH_HOST_SLOT_NAMES.reduce((acc, s) => acc + slotEntries(bench.ctx, s).length, 0)
-    assert.equal(totalAfterRemount, 31, 'remount must restore exact 31 host slot entries including settings.section and bizsim_methods')
-    // Unique root SlotFactory 'bizsim.studio.lab.host' declares keyed child slot 'bizsim.studio.lab' in 3-way 5:5 parity
+    assert.equal(totalAfterRemount, 30, 'remount must restore exact 30 host slot entries (no root settings.section)')
+    // Unique root SlotFactory 'bizsim.studio.lab.host' declares keyed child slot 'bizsim.studio.lab' in 3-way 1:1 parity
     const coreSlots = bench.ctx.slots as {
       entries: (key: string) => readonly { options?: { key?: string } }[]
       factory?: (name: string) => unknown
     }
     const labKeys = coreSlots.entries('bizsim.studio.lab').map(e => e.options?.key ?? '').sort()
-    assert.deepEqual(labKeys, listSharedSimulationMethods().map(m => m.id).sort(), 'bizsim.studio.lab keys must match SharedMethodRegistry 5:5')
-    assert.deepEqual(labKeys, listNodeSimulationMethods().map(m => m.id).sort(), 'bizsim.studio.lab keys must match NodeMethodRegistry 5:5')
+    assert.deepEqual(labKeys, ['what-if'], 'bizsim.studio.lab must register sole what-if lab')
+    assert.deepEqual(labKeys, listSharedSimulationMethods().map(m => m.id).sort(), 'bizsim.studio.lab keys must match SharedMethodRegistry 1:1')
+    assert.deepEqual(labKeys, listNodeSimulationMethods().map(m => m.id).sort(), 'bizsim.studio.lab keys must match NodeMethodRegistry 1:1')
     assert.equal(bench.dom.window.document.head.querySelectorAll('#bizsim-surface').length, 1)
     assert.equal(bench.dom.window.document.head.querySelectorAll('style[data-plugin="dsh-bizsim-pack"]').length, 2)
     assert.deepEqual([...bench.tabs.keys()], ['dsh-bizsim-pack'])
     await fiber2.dispose()
-    assert.equal(coreSlots.entries('bizsim.studio.lab').length, 0, 'HMR dispose must clear all 5 bizsim.studio.lab entries')
+    assert.equal(coreSlots.entries('bizsim.studio.lab').length, 0, 'HMR dispose must clear bizsim.studio.lab entries')
   } finally {
     bench.restoreGlobals()
   }

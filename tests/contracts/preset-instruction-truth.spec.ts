@@ -132,7 +132,7 @@ test('shipped skills, method-library, simulate/PEV order, critic inputs, and jou
   assert.match(intake, /确认问题.*"Frame"|"Frame".*确认问题/, 'intake skill must align plain-language H0 header')
 })
 
-test('Lead sim-engines replaces multi-period-cashflow and Lead skills encode 5-engine discovery, pocket-ledger triage, and degradation', () => {
+test('Lead sim-engines encodes unified causal what-if engine discovery, pocket-ledger triage, and degradation', () => {
   assert.equal(
     fs.existsSync(path.join(root, 'packages/bizsim-pack/presets/lead/skills/multi-period-cashflow/SKILL.md')),
     false,
@@ -141,8 +141,9 @@ test('Lead sim-engines replaces multi-period-cashflow and Lead skills encode 5-e
   const simEngines = read('packages/bizsim-pack/presets/lead/skills/sim-engines/SKILL.md')
   assert.ok(Buffer.byteLength(simEngines, 'utf8') <= 4096, 'sim-engines/SKILL.md must stay <= 4096 B')
   assert.match(simEngines, /bizsim_methods/)
-  for (const id of ['what-if', 'multi-period-cashflow', 'funnel-cohort', 'inventory-working-capital', 'pricing-channel-mix']) {
-    assert.ok(simEngines.includes(id), `sim-engines/SKILL.md missing engine ${id}`)
+  assert.ok(simEngines.includes('what-if'), 'sim-engines/SKILL.md must document sole what-if engine')
+  for (const retired of ['multi-period-cashflow', 'funnel-cohort', 'inventory-working-capital', 'pricing-channel-mix']) {
+    assert.equal(simEngines.includes(retired), false, `sim-engines/SKILL.md must not advertise retired engine ${retired}`)
   }
 
   const start = read('packages/bizsim-pack/presets/lead/skills/start/SKILL.md')

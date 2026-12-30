@@ -86,7 +86,7 @@ function hasRunSessionId(projection?: ProjectionData | null): boolean {
 
 /**
  * Return `true` for bundled read-only specimens without a live session
- * (for example `cafe-payback`).
+ * (for example `bp-chain-expansion`).
  */
 export function isSpecimenOfflineProjection(projection?: ProjectionData | null): boolean {
   return Boolean(projection?.specimen?.readonly) && !hasRunSessionId(projection)

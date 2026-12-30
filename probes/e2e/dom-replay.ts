@@ -964,10 +964,9 @@ async function studioNarrowReplay({
 }
 
 /**
- * Render `CashflowLab` inside `studioDecisionDocument` with 7-digit cash balances
- * and explicit `safety_buffer` (without `safety_buffer_basis_ref`) across `390x820`
- * and `1280x800` viewports, proving zero Y-axis SVG label overlap, localized X-axis
- * period labels, visible buffer metadata, and zero horizontal clipping at 1280px.
+ * Render unified causal `WhatIfLab` v2 (`bp-chain-expansion`) inside
+ * `studioDecisionDocument` across `390x820` and `1280x800` viewports, proving
+ * zero overflow, verdict card presence, zero page errors, and responsive layout.
  */
 async function cashflowLabReplay({
   css,
@@ -979,55 +978,17 @@ async function cashflowLabReplay({
   studioDecisionDocument,
   CockpitShell,
 }: StudioReplayOptions): Promise<ReplayOutput> {
-  const { evaluateCashflowModel } = await import('../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts')
-  const periods = Array.from({ length: 12 }, (_, idx) => ({
-    t: idx + 1,
-    revenue: 180000 + idx * 30000,
-    gross_margin: 0.65,
-    fixed_opex: 120000,
-    capex: idx === 0 ? 900000 : 0,
-  }))
-  const evaluated = evaluateCashflowModel({
-    schema: 'bizsim-timeseries/1',
-    currency: 'CNY',
-    period_unit: 'month',
-    horizon_periods: 12,
-    opening_cash_basis_ref: 'B-001',
-    safety_buffer: 1500000,
-    strategies: [{ id: 'base', label: 'Direct Expansion', basis_refs: ['B-001'], periods }],
-  }, { opening_cash: 6500000, safety_buffer: 1500000 })
-  const studio = {
-    schema: 'bizsim-studio/1',
-    method: 'multi-period-cashflow',
-    basis: {
-      counts: { total: 1, usable: 1, conditional: 0, missing: 0, conflicting: 0 },
-      items: [{ id: 'B-001', label: 'Opening cash', value: '6500000', unit: 'CNY', status: 'usable' }],
-    },
-    sources: [],
-    model: {
-      derived: [],
-      numericBasis: { 'B-001': 6500000 },
-      cashflow: {
-        schema: 'bizsim-timeseries/1',
-        currency: 'CNY',
-        period_unit: 'month',
-        horizon_periods: 12,
-        opening_cash: 6500000,
-        opening_cash_basis_ref: 'B-001',
-        safety_buffer: 1500000,
-        strategies: evaluated.strategies.map(s => ({ ...s, periods })),
-      },
-    },
-    scenarios: [],
-    verdicts: [],
-    criteria: [],
-    errors: [],
-  }
+  const { resolveBundledSpecimen, projectBundledSpecimenStudio } = await import('../../packages/bizsim-pack/src/cockpit/specimen.ts')
+  const specRes = resolveBundledSpecimen('bp-chain-expansion')
+  if (!specRes.ok) throw new Error(`bp-chain-expansion failed: ${specRes.error}`)
+  const stRes = projectBundledSpecimenStudio(specRes)
+  if (!stRes.ok) throw new Error(`bp-chain-expansion studio failed: ${stRes.error}`)
+  const studio = stRes.data
   const node = React.createElement(studioDecisionDocument, {
     t,
     p: projection,
     studio,
-    cwd: '/fixture/case-cf',
+    cwd: 'specimen:bp-chain-expansion',
     locale: active,
   })
   const surface = React.createElement(CockpitShell, { kind: 'decision' }, node)
@@ -1037,75 +998,53 @@ async function cashflowLabReplay({
   var pageErrors = [];
   window.addEventListener('error', function (e) { pageErrors.push(String(e && e.message || e)); });
   window.addEventListener('unhandledrejection', function (e) { pageErrors.push(String(e && e.reason || e)); });
-  var lab = document.querySelector('.bsim-cashflow-lab');
-  var wrap = lab ? lab.querySelector('.bsim-table-wrap') : null;
-  var svg = lab ? lab.querySelector('.bsim-cashflow-chart svg') : null;
-  var poly = svg ? svg.querySelector('polyline') : null;
-  var polyRect = poly ? poly.getBoundingClientRect() : null;
-  var texts = svg ? Array.from(svg.querySelectorAll('text')).map(function (el) {
-    var r = el.getBoundingClientRect();
-    return {
-      text: (el.textContent || '').trim(),
-      anchor: el.getAttribute('text-anchor') || '',
-      yAttr: Number(el.getAttribute('y') || '0'),
-      left: r.left,
-      right: r.right,
-    };
-  }) : [];
-  var metaText = (lab && lab.querySelector('.bsim-cashflow-meta') && lab.querySelector('.bsim-cashflow-meta').textContent) || '';
-  document.body.setAttribute('data-cashflow-metrics', JSON.stringify({
+  var lab = document.querySelector('[data-studio-lab="what-if"]');
+  var verdict = lab ? lab.querySelector('[data-causal-verdict]') : null;
+  var guide = lab ? lab.querySelector('[data-causal-guide="true"]') : null;
+  document.body.setAttribute('data-causal-metrics', JSON.stringify({
     viewportWidth: window.innerWidth,
     docOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
     labPresent: Boolean(lab),
-    tableClientW: wrap ? wrap.clientWidth : 0,
-    tableScrollW: wrap ? wrap.scrollWidth : 0,
-    polyLeft: polyRect ? polyRect.left : 0,
-    texts: texts,
-    metaText: metaText,
+    verdictPresent: Boolean(verdict),
+    guidePresent: Boolean(guide),
+    inGrid2: Boolean(document.querySelector('.bsim-studio-grid-2 [data-studio-lab="what-if"]')),
     pageErrors: pageErrors,
   }));
 })();
 </script></body></html>`
   const dir = path.dirname(out)
-  const htmlFile = path.join(dir, `replay-cashflow-lab-${active}.html`)
+  const htmlFile = path.join(dir, `replay-causal-lab-${active}.html`)
   fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(htmlFile, html)
 
   const measureViewport = async ({ width, height, tag }: MeasureViewportOptions) => {
-    const png = out.replace(/\.png$/, `-cashflow-${tag}-${active}.png`)
+    const png = out.replace(/\.png$/, `-causal-${tag}-${active}.png`)
     const view = await renderView({
       htmlFile,
       pngFile: png,
       width,
       height,
-      waitUntil: "Boolean(document.body && document.body.hasAttribute('data-cashflow-metrics'))",
+      waitUntil: "Boolean(document.body && document.body.hasAttribute('data-causal-metrics'))",
       waitTimeoutMs: 3000,
-      afterNavigate: async ({ evaluate }) => evaluate("document.body.getAttribute('data-cashflow-metrics')"),
+      afterNavigate: async ({ evaluate }) => evaluate("document.body.getAttribute('data-causal-metrics')"),
     })
     const m = parseMetrics(view.after) as {
       viewportWidth?: number
       docOverflow?: boolean
       labPresent?: boolean
-      tableClientW?: number
-      tableScrollW?: number
-      polyLeft?: number
-      texts?: Array<{ text: string; anchor: string; yAttr: number; left: number; right: number }>
-      metaText?: string
+      verdictPresent?: boolean
+      guidePresent?: boolean
+      inGrid2?: boolean
       pageErrors?: string[]
     } | null
-    const allTexts = (m?.texts ?? []).map(item => item.text)
-    const yLabels = (m?.texts ?? []).filter(item => item.yAttr < 170)
-    const expectedStart = active === 'zh' ? '第1月' : 'M1'
-    const expectedEnd = active === 'zh' ? '第12月' : 'M12'
     const checks = {
       exit: view.ok,
       screenshot: fs.existsSync(png),
       labMounted: Boolean(m?.labPresent),
+      verdictVisible: Boolean(m?.verdictPresent),
+      guidePresent: Boolean(m?.guidePresent),
+      fullWidthOutOfGrid2: m?.inGrid2 === false,
       docNoOverflow: m?.docOverflow === false,
-      wideTableUnclipped: width < 1280 || ((m?.tableScrollW ?? 1) <= (m?.tableClientW ?? 0) + 2),
-      svgYLabelsClearOfPlot: yLabels.length >= 2 && yLabels.every(item => item.anchor === 'end' && item.right <= (m?.polyLeft ?? 0) + 1),
-      svgXLabelsLocalized: allTexts.includes(expectedStart) && allTexts.includes(expectedEnd) && !allTexts.includes('P1') && !allTexts.includes('P12'),
-      explicitSafetyBufferVisible: Boolean(m?.metaText?.includes('1,500,000 CNY')),
       noPageErrors: Array.isArray(m?.pageErrors) && m.pageErrors.length === 0 && view.exceptions.length === 0,
     }
     return {

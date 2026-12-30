@@ -38,8 +38,8 @@
     },
     "numeric-kernel-conformance": {
       "label": "R1: Numeric kernel overflow and unit conformance",
-      "owner": "packages/bizsim-pack/src/shared/what-if.ts + src/shared/methods/multi-period-cashflow.ts + src/lib/calc.ts + src/client/contract/what-if-calc.ts",
-      "asset": "tests/lib/method/calc.spec.ts + tests/lib/method/multi-period-cashflow.spec.ts + tests/contracts/owner-pair-parity.spec.ts",
+      "owner": "packages/bizsim-pack/src/shared/what-if.ts + src/shared/methods/what-if-causal.ts + src/lib/calc.ts + src/client/contract/what-if-calc.ts",
+      "asset": "tests/lib/method/calc.spec.ts + tests/lib/method/what-if-causal.spec.ts + tests/contracts/owner-pair-parity.spec.ts",
       "status": "covered",
       "roundDates": [
         "2026-12-20",

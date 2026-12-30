@@ -59,7 +59,7 @@
         },
         {
           "name": "sim-engines",
-          "description": "Use when choosing, switching, or modeling with any of the five deterministic BizSim simulation engines via bizsim_methods and bizsim_calc."
+          "description": "Use when configuring, inspecting, or modeling with the unified causal what-if v2 BizSim simulation engine via bizsim_methods and bizsim_calc."
         },
         {
           "name": "simulate",
@@ -110,8 +110,8 @@
       },
       "lead": {
         "patchBytes": 5837,
-        "skillCatalogBytes": 1252,
-        "skillBodyBytes": 30626,
+        "skillCatalogBytes": 1255,
+        "skillBodyBytes": 29189,
         "skills": 8
       },
       "panelist": {
@@ -129,8 +129,8 @@
     },
     "totals": {
       "patchBytes": 16453,
-      "skillCatalogBytes": 1842,
-      "skillBodyBytes": 36760,
+      "skillCatalogBytes": 1845,
+      "skillBodyBytes": 35323,
       "skills": 12
     }
   },

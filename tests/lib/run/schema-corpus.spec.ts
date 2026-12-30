@@ -23,7 +23,6 @@ import { nextGate } from '../../../packages/bizsim-pack/src/lib/navigation.ts'
 import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.ts'
 import { checkBasis } from '../../../packages/bizsim-pack/src/lib/gates/basis.ts'
 import { checkWhatIfScenario } from '../../../packages/bizsim-pack/src/lib/methods/what-if.ts'
-import { checkCashflowScenario } from '../../../packages/bizsim-pack/src/lib/methods/multi-period-cashflow.ts'
 import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.ts'
 import { checkBrief } from '../../../packages/bizsim-pack/src/lib/gates/brief.ts'
 import { checkFinal } from '../../../packages/bizsim-pack/src/lib/gates/final.ts'
@@ -179,11 +178,9 @@ test('state missing run_schema_version falls back to RUN_RECORD.md version acros
     const exported = renderDecisionPack(v11Copy)
     assert.equal(exported.markdown.includes('legacy'), false)
 
-    // What-if and cashflow helpers accept record-backed state without crashing.
+    // What-if helper accepts record-backed state without crashing.
     const whatIfRes = checkWhatIfScenario(v11Copy, partial)
     assert.equal(Array.isArray(whatIfRes.errors), true)
-    const cashflowRes = checkCashflowScenario(v11Copy, partial)
-    assert.equal(Array.isArray(cashflowRes.errors), true)
 
     // Projection must use effective version 11 (not 0 or 14) for schema, process.gates, and legacy flag.
     const proj = buildProjection(v11Copy)

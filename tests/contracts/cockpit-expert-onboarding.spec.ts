@@ -1576,7 +1576,7 @@ test('registerTypedToolViews and BizSimToolCard render all six host tools with f
         type: 'text',
         text: JSON.stringify({
           action: 'list',
-          methods: [{ id: 'what-if' }, { id: 'funnel-cohort' }],
+          methods: [{ id: 'what-if' }],
           detail: null,
         }),
       }],
@@ -1584,7 +1584,7 @@ test('registerTypedToolViews and BizSimToolCard render all six host tools with f
   }))
   assert.match(methodsCardHtml, /引擎清单/)
   assert.match(methodsCardHtml, /程序已验算/)
-  assert.match(methodsCardHtml, /2 套已注册引擎/)
+  assert.match(methodsCardHtml, /1 套已注册引擎/)
 
   const methodsDescribeZhHtml = renderHtml(createElement(BizSimToolCard, {
     t: k => ZH[k] ?? k,
@@ -1593,23 +1593,23 @@ test('registerTypedToolViews and BizSimToolCard render all six host tools with f
     phase: 'result',
     block: {
       kind: 'tool-result',
-      args: { action: 'describe', method: 'funnel-cohort' },
+      args: { action: 'describe', method: 'what-if' },
       content: [{
         type: 'text',
         text: JSON.stringify({
           action: 'describe',
           methods: [],
           detail: {
-            id: 'funnel-cohort',
-            title_zh: '投流获客与复购留存',
-            title_en: 'Paid Acquisition & Cohort Repurchase',
+            id: 'what-if',
+            title_zh: '透明因果推演（What-If）',
+            title_en: 'Transparent Causal What-If',
           },
         }),
       }],
     },
   }))
-  assert.match(methodsDescribeZhHtml, /投流获客与复购留存/)
-  assert.match(methodsDescribeZhHtml, /funnel-cohort/)
+  assert.match(methodsDescribeZhHtml, /透明因果推演/)
+  assert.match(methodsDescribeZhHtml, /what-if/)
   assert.doesNotMatch(methodsDescribeZhHtml, /0 套已注册引擎/)
 
   const methodsDescribeEnHtml = renderHtml(createElement(BizSimToolCard, {
@@ -1619,22 +1619,22 @@ test('registerTypedToolViews and BizSimToolCard render all six host tools with f
     phase: 'result',
     block: {
       kind: 'tool-result',
-      args: { action: 'describe', method: 'funnel-cohort' },
+      args: { action: 'describe', method: 'what-if' },
       content: [{
         type: 'text',
         text: JSON.stringify({
           action: 'describe',
           methods: [],
           detail: {
-            id: 'funnel-cohort',
-            title_zh: '投流获客与复购留存',
-            title_en: 'Paid Acquisition & Cohort Repurchase',
+            id: 'what-if',
+            title_zh: '透明因果推演（What-If）',
+            title_en: 'Transparent Causal What-If',
           },
         }),
       }],
     },
   }))
-  assert.match(methodsDescribeEnHtml, /Paid Acquisition &amp; Cohort Repurchase/)
+  assert.match(methodsDescribeEnHtml, /Transparent Causal What-If/)
   assert.doesNotMatch(methodsDescribeEnHtml, /0 registered engines/)
 
   for (const deepTool of BIZSIM_DEEP_TOOL_NAMES) {
@@ -1807,7 +1807,7 @@ test('registerTypedToolViews and BizSimToolCard render all six host tools with f
           run_id: 'case-1',
           phase: 'reviewed',
           status: 'human_review_needed',
-          simulation: { method: 'multi-period-cashflow', method_version: 1, label: 'Cashflow' },
+          simulation: { method: 'what-if', method_version: 2, label: 'What-If' },
         }),
       }],
     },
@@ -1937,7 +1937,7 @@ test('BizSimToolCard shows top 2 calc outputs and humanized hints[] for bizsim_c
       content: [{
         type: 'text',
         text: JSON.stringify({
-          method: 'funnel-cohort',
+          method: 'what-if',
           strategies: [{ id: 'base', summary: { first_order_net_profit: -36000, first_order_net_roas: 1.41 } }],
         }),
       }],

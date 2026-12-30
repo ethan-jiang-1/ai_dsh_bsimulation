@@ -242,7 +242,7 @@ test('a Lead goal created before intake questions satisfies goal authority acros
           language: 'zh',
           run_schema_version: 12,
           created_with: '0.7.1',
-          simulation: { method: 'multi-period-cashflow', method_version: 1 },
+          simulation: { method: 'what-if', method_version: 2 },
           agent_pack: packIdentity(),
           phase: 'closed',
           status: 'accepted_working_view',

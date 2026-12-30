@@ -24,7 +24,7 @@ function clonePackTree(): string {
   return tmp
 }
 
-test('method-manifests validates all 5 ENGINE.md specs and detects drift, missing specs, formula mismatches, and symlinks', () => {
+test('method-manifests validates sole what-if ENGINE.md spec and detects drift, missing specs, formula mismatches, and symlinks', () => {
   // 1. Live repo must pass checkMethodManifests cleanly.
   const live = checkMethodManifests(ROOT)
   assert.equal(live.ok, true, live.errors.join('; '))
@@ -42,46 +42,46 @@ test('method-manifests validates all 5 ENGINE.md specs and detects drift, missin
     assert.equal(drifted.ok, false)
     assert.match(drifted.errors.join('; '), /stale|drift/i)
 
-    // Restore generated file, then tamper key_formulas in funnel-cohort/ENGINE.md.
+    // Restore generated file, then tamper key_formulas in what-if/ENGINE.md.
     fs.copyFileSync(path.join(ROOT, GENERATED_MANIFESTS_REL), genPath)
-    const fcSpec = path.join(tmp, METHOD_SPECS_REL, 'funnel-cohort', 'ENGINE.md')
-    const origFc = fs.readFileSync(fcSpec, 'utf8')
-    fs.writeFileSync(fcSpec, origFc.replace('fc.true_net_cac.v1', 'fc.bogus_formula.v1'), 'utf8')
+    const wiSpec = path.join(tmp, METHOD_SPECS_REL, 'what-if', 'ENGINE.md')
+    const origWi = fs.readFileSync(wiSpec, 'utf8')
+    fs.writeFileSync(wiSpec, origWi.replace('calc.causal_eval.v2', 'calc.bogus_formula.v9'), 'utf8')
     const badFormula = checkMethodManifests(tmp)
     assert.equal(badFormula.ok, false)
     assert.match(badFormula.errors.join('; '), /key_formulas|mismatch/i)
 
     // 4. Symlinked ENGINE.md must be refused fail-closed.
-    fs.writeFileSync(fcSpec, origFc, 'utf8')
+    fs.writeFileSync(wiSpec, origWi, 'utf8')
     const targetFile = path.join(tmp, 'outside.md')
-    fs.writeFileSync(targetFile, origFc, 'utf8')
-    fs.unlinkSync(fcSpec)
-    fs.symlinkSync(targetFile, fcSpec)
+    fs.writeFileSync(targetFile, origWi, 'utf8')
+    fs.unlinkSync(wiSpec)
+    fs.symlinkSync(targetFile, wiSpec)
     const symRes = checkMethodManifests(tmp)
     assert.equal(symRes.ok, false)
     assert.match(symRes.errors.join('; '), /symlink/i)
 
     // 5. Missing ENGINE.md fails closed.
-    fs.unlinkSync(fcSpec)
+    fs.unlinkSync(wiSpec)
     const missingRes = checkMethodManifests(tmp)
     assert.equal(missingRes.ok, false)
-    assert.match(missingRes.errors.join('; '), /missing.*funnel-cohort|ENGINE\.md/i)
+    assert.match(missingRes.errors.join('; '), /missing.*what-if|ENGINE\.md/i)
 
     // 6. sim-engines/SKILL.md drift, missing artifact_file/bizsim_methods, missing file, symlinked dir/file, and unreadable fail closed.
-    fs.writeFileSync(fcSpec, origFc, 'utf8')
+    fs.writeFileSync(wiSpec, origWi, 'utf8')
     const skillPath = path.join(tmp, SIM_ENGINES_SKILL_REL)
     const skillDir = path.dirname(skillPath)
     const origSkill = fs.readFileSync(skillPath, 'utf8')
 
-    fs.writeFileSync(skillPath, origSkill.replaceAll('pricing-channel-mix', 'removed-engine'), 'utf8')
+    fs.writeFileSync(skillPath, origSkill.replaceAll('what-if', 'removed-engine'), 'utf8')
     const skillDrift = checkMethodManifests(tmp)
     assert.equal(skillDrift.ok, false)
-    assert.match(skillDrift.errors.join('; '), /sim-engines.*pricing-channel-mix/i)
+    assert.match(skillDrift.errors.join('; '), /sim-engines.*what-if/i)
 
-    fs.writeFileSync(skillPath, origSkill.replaceAll('scenarios/inventory-wc.json', 'scenarios/wrong.json'), 'utf8')
+    fs.writeFileSync(skillPath, origSkill.replaceAll('scenarios/model.json', 'scenarios/wrong.json'), 'utf8')
     const artifactDrift = checkMethodManifests(tmp)
     assert.equal(artifactDrift.ok, false)
-    assert.match(artifactDrift.errors.join('; '), /artifact_file.*inventory-wc\.json/i)
+    assert.match(artifactDrift.errors.join('; '), /artifact_file.*model\.json/i)
 
     fs.writeFileSync(skillPath, origSkill.replaceAll('bizsim_methods', 'read_only_tool'), 'utf8')
     const toolDrift = checkMethodManifests(tmp)
@@ -156,15 +156,15 @@ test('bsim methods --json and --describe emit generated manifest metadata, SOP g
   const listed = JSON.parse(listRaw) as {
     methods: Array<{ id: string; title_zh?: string; boss_question_zh?: string; use_when?: string[] }>
   }
-  assert.equal(listed.methods.length, 5)
-  const fc = listed.methods.find(m => m.id === 'funnel-cohort')
-  assert.ok(fc?.title_zh && fc.title_zh.length > 0)
-  assert.ok(fc?.boss_question_zh && fc.boss_question_zh.length > 0)
-  assert.ok(Array.isArray(fc?.use_when) && fc.use_when.length > 0)
+  assert.equal(listed.methods.length, 1)
+  const wi = listed.methods.find(m => m.id === 'what-if')
+  assert.ok(wi?.title_zh && wi.title_zh.length > 0)
+  assert.ok(wi?.boss_question_zh && wi.boss_question_zh.length > 0)
+  assert.ok(Array.isArray(wi?.use_when) && wi.use_when.length > 0)
 
   const descRaw = execFileSync(
     process.execPath,
-    [cli, 'methods', '--describe', 'funnel-cohort', '--json'],
+    [cli, 'methods', '--describe', 'what-if', '--json'],
     { cwd: ROOT, encoding: 'utf8' },
   )
   const desc = JSON.parse(descRaw) as {
@@ -173,10 +173,10 @@ test('bsim methods --json and --describe emit generated manifest metadata, SOP g
     minimal_example?: { schema?: string }
     key_formulas?: string[]
   }
-  assert.equal(desc.id, 'funnel-cohort')
-  assert.ok(typeof desc.guide_markdown === 'string' && desc.guide_markdown.includes('funnel-cohort'))
-  assert.equal(desc.minimal_example?.schema, 'bizsim-funnel-cohort/1')
-  assert.ok(Array.isArray(desc.key_formulas) && desc.key_formulas.includes('fc.true_net_cac.v1'))
+  assert.equal(desc.id, 'what-if')
+  assert.ok(typeof desc.guide_markdown === 'string' && desc.guide_markdown.includes('what-if'))
+  assert.equal(desc.minimal_example?.schema, 'bizsim-causal-what-if/2')
+  assert.ok(Array.isArray(desc.key_formulas) && desc.key_formulas.includes('calc.causal_eval.v2'))
 
   // Ensure manifests.generated.ts contains zero SOP prose (lightweight browser-safe metadata only)
   const manifestsSrc = fs.readFileSync(path.join(ROOT, GENERATED_MANIFESTS_REL), 'utf8')

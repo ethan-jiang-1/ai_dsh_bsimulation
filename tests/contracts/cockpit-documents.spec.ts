@@ -1321,10 +1321,10 @@ test('FullLifecycleDossier renders TrustProofStrip, neutral specimen status, pla
   const tZh: Translator = k => ZH[k] ?? k
   const specimenProj: ProjectionData = {
     ...projection,
-    specimen: { id: 'cafe-payback', readonly: true },
+    specimen: { id: 'bp-chain-expansion', readonly: true },
     session: 'unlinked',
     has_deterministic_calc: true,
-    run: { id: 'specimen-cafe-payback', path: 'specimen:cafe-payback', type: 'stress_test', phase: 'closed', schema: 12, as_of: '2026-12-26T00:00:00.000Z' },
+    run: { id: 'specimen-bp-chain-expansion', path: 'specimen:bp-chain-expansion', type: 'stress_test', phase: 'closed', schema: 12, as_of: '2026-12-26T00:00:00.000Z' },
     readiness: { state: 'ready_with_gaps' },
     reliability: {
       evidence: { state: 'gaps', total: 9, usable: 6, conditional: 1, missing: 2, conflicting: 0 },

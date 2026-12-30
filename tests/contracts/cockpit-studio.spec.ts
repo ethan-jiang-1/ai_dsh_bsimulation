@@ -14,7 +14,7 @@ import {
 } from '../../packages/bizsim-pack/src/cockpit/routes.ts'
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.ts'
 import { WHAT_IF_FORMULAS, computeWhatIfMetric, extractWhatIfDrivers } from '../../packages/bizsim-pack/src/client/contract/what-if-calc.ts'
-import { CashflowLab, STUDIO_LABS, WhatIfLab, decisionDocument, resolveStudioLab } from '../../packages/bizsim-pack/src/client/decision/decision-studio.tsx'
+import { STUDIO_LABS, WhatIfLab, decisionDocument, resolveStudioLab } from '../../packages/bizsim-pack/src/client/decision/decision-studio.tsx'
 import { briefDocument } from '../../packages/bizsim-pack/src/client/decision/brief.tsx'
 import { BasisRefChip } from '../../packages/bizsim-pack/src/client/decision/charts.tsx'
 import { processDocument } from '../../packages/bizsim-pack/src/client/process/process.tsx'
@@ -921,282 +921,7 @@ test('STUDIO_LABS dispatches WhatIfLab for what-if and legacy omitted methods an
   const detail = buildStudioDetail(runDir)
   assert.equal(detail.method, 'what-if')
   assert.equal(STUDIO_LABS['what-if']?.hasData(toClientStudio(detail)), true)
-  assert.strictEqual(STUDIO_LABS['multi-period-cashflow']?.component, CashflowLab)
-})
-
-function assertLabelledRangesAndNamedButtons(html: string, label: string): void {
-  assert.doesNotMatch(html, /<label\b[^>]*>(?:(?!<\/label>)[\s\S])*?<button\b/i, `${label}: button nested inside <label>`)
-  assert.doesNotMatch(html, /<button\b[^>]*>(?:(?!<\/button>)[\s\S])*?<(?:button|a\s+href|input)\b/i, `${label}: nested interactive control inside <button>`)
-  for (const match of html.matchAll(/<input\b([^>]*)>/gi)) {
-    const attrs = match[1] ?? ''
-    if (/type\s*=\s*["']hidden["']/i.test(attrs)) continue
-    const idMatch = /\bid\s*=\s*["']([^"']+)["']/i.exec(attrs)
-    const hasForLabel = idMatch?.[1] ? new RegExp(`<label\\b[^>]*\\bfor\\s*=\\s*["']${idMatch[1]}["']`, 'i').test(html) : false
-    const hasAriaLabel = /\baria-label(?:ledby)?\s*=\s*["'][^"']+["']/i.test(attrs)
-    assert.ok(hasForLabel || hasAriaLabel, `${label}: input missing accessible label: ${match[0]}`)
-  }
-}
-
-test('STUDIO_LABS dispatches CashflowLab for multi-period-cashflow with bilingual accessible curves and read-only lever recalculation', async () => {
-  const { renderToStaticMarkup } = await import('react-dom/server')
-  const { evaluateCashflowModel } = await import('../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts')
-
-  const basePeriods = [1, 2, 3, 4].map(t => ({
-    t,
-    revenue: 100000 + t * 50000,
-    gross_margin: 0.6,
-    fixed_opex: 80000,
-    capex: t === 1 ? 250000 : 0,
-  }))
-  const pilotPeriods = [1, 2, 3, 4].map(t => ({
-    t,
-    revenue: 90000 + t * 40000,
-    gross_margin: 0.62,
-    fixed_opex: 55000,
-    capex: t === 1 ? 100000 : 0,
-  }))
-  const evaluated = evaluateCashflowModel({
-    schema: 'bizsim-timeseries/1',
-    currency: 'EUR',
-    period_unit: 'quarter',
-    horizon_periods: 4,
-    opening_cash_basis_ref: 'B-001',
-    safety_buffer_basis_ref: 'B-002',
-    strategies: [
-      { id: 'base', label: 'Full Rollout', basis_refs: ['B-001', 'B-002'], periods: basePeriods },
-      { id: 'pilot', label: 'City Pilot', basis_refs: ['B-001', 'B-002'], periods: pilotPeriods },
-    ],
-  }, { opening_cash: 400000, safety_buffer: 120000 })
-
-  const studio: StudioData = {
-    method: 'multi-period-cashflow',
-    basis: {
-      counts: { total: 2, usable: 2, conditional: 0, missing: 0, conflicting: 0 },
-      items: [
-        { id: 'B-001', label: 'Opening Cash', value: '400000', unit: 'EUR', status: 'usable' },
-        { id: 'B-002', label: 'Safety Buffer', value: '120000', unit: 'EUR', status: 'usable' },
-      ],
-    },
-    sources: [{ id: 'SRC-1', locator: 'input/BP.md' }],
-    model: {
-      derived: [],
-      numericBasis: { 'B-001': 400000, 'B-002': 120000 },
-      cashflow: {
-        schema: 'bizsim-timeseries/1',
-        currency: 'EUR',
-        period_unit: 'quarter',
-        horizon_periods: 4,
-        opening_cash: 400000,
-        opening_cash_basis_ref: 'B-001',
-        safety_buffer: 120000,
-        safety_buffer_basis_ref: 'B-002',
-        strategies: evaluated.strategies.map((s, idx) => ({
-          ...s,
-          periods: idx === 0 ? basePeriods : pilotPeriods,
-        })),
-      },
-    },
-    scenarios: [{ scenario: 'base', outputs: 'Q1 trough', trigger: 'buffer < 120k', human_owner: 'cfo' }],
-    verdicts: [],
-    criteria: [],
-    errors: [],
-  }
-
-  assert.equal(STUDIO_LABS['multi-period-cashflow']?.hasData(studio), true)
-  const drafts: string[] = []
-  const views: Array<{ view: string; arg: string }> = []
-  for (const [locale, dict, expectedTitle] of [
-    ['zh', ZH, '多期现金流与 TCO 交互试算'],
-    ['en', EN, 'Multi-Period Cashflow & TCO Lab'],
-  ] as const) {
-    const t: Translator = key => dict[key] ?? key
-    const html = renderToStaticMarkup(createElement(decisionDocument, {
-      t,
-      studio,
-      locale,
-      cwd: '/tmp/cf-case',
-      inputActions: { setDraft: text => drafts.push(text) },
-      openView: (view, arg) => views.push({ view, arg }),
-      p: {
-        run: { id: 'case-cf', question: 'Launch pilot or full rollout?', as_of: '2026-12-13T00:00:00.000Z' },
-        brief: {
-          call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'buffer pressure' },
-          crux: [], change: [], against: {}, gaps: [], ask: { question: 'Route?', options: [] },
-        },
-        process: { steps: [] },
-        provenance: { sources: ['SRC-1'] },
-        audit: { dids: 1, decisions: 0 },
-        final: { exists: false },
-        errors: [],
-      },
-    }))
-    const decoded = html.replaceAll('&amp;', '&')
-    assert.ok(decoded.includes(expectedTitle), `${locale}: missing CashflowLab title`)
-    assert.ok(decoded.includes('<svg'), `${locale}: missing CashflowLab SVG chart`)
-    assert.ok(decoded.includes('Full Rollout') && decoded.includes('City Pilot'), `${locale}: missing strategy rows`)
-    assert.ok(decoded.includes(locale === 'zh' ? '第1季' : 'Q1'), `${locale}: missing localized period tokens`)
-    assertLabelledRangesAndNamedButtons(html, `CashflowLab (${locale})`)
-  }
-
-  // Interactive read-only slider change recomputes metrics without modifying external files and enables draft Ask.
-  const mounted = await mountReal(createElement(CashflowLab, {
-    t: (key: string) => EN[key] ?? key,
-    studio,
-    runPath: '/tmp/cf-case',
-    inputActions: { setDraft: (text: string) => drafts.push(text) },
-    openView: (view: string, arg: string) => views.push({ view, arg }),
-  }))
-  try {
-    const sliders = [...mounted.container.querySelectorAll<HTMLInputElement>('input[type="range"]')]
-    assert.equal(sliders.length, 3, 'CashflowLab must mount 3 sensitivity sliders')
-    const revSlider = sliders[0]
-    assert.ok(revSlider)
-    await setRangeValue(revSlider, '120')
-    const boosted = evaluateCashflowModel({
-      schema: 'bizsim-timeseries/1',
-      currency: 'EUR',
-      period_unit: 'quarter',
-      horizon_periods: 4,
-      opening_cash_basis_ref: 'B-001',
-      safety_buffer_basis_ref: 'B-002',
-      strategies: [
-        { id: 'base', label: 'Full Rollout', periods: basePeriods },
-        { id: 'pilot', label: 'City Pilot', periods: pilotPeriods },
-      ],
-    }, { opening_cash: 400000, safety_buffer: 120000 }, { revenueScale: 1.2 })
-    const expectedMin = (boosted.strategies[0]?.summary.min_cash ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })
-    assert.ok(domText(mounted.container).includes(expectedMin), 'slider recalculation must match shared evaluateCashflowModel')
-
-    const askBtn = [...mounted.container.querySelectorAll('button')].find(btn => (btn.textContent ?? '').includes('Ask in chat'))
-    assert.ok(askBtn)
-    await React.act(async () => { askBtn.click() })
-    assert.equal(drafts.length, 1)
-    assert.match(drafts[0] ?? '', /120%/)
-    assert.deepEqual(views[0], { view: 'chat', arg: '' })
-
-    // Reset button restores 100% levers cleanly; switching runPath also resets state; bad data renders error note cleanly.
-    const resetBtn = [...mounted.container.querySelectorAll('button')].find(btn => (btn.textContent ?? '').includes('Reset baseline'))
-    assert.ok(resetBtn)
-    await React.act(async () => { resetBtn.click() })
-    assert.equal(domText(mounted.container).includes('100%'), true)
-
-    await mounted.rerender(createElement(CashflowLab, {
-      t: (key: string) => EN[key] ?? key,
-      studio,
-      runPath: '/tmp/cf-case-next',
-    }))
-
-    const brokenStudio: StudioData = {
-      ...studio,
-      model: {
-        ...studio.model,
-        cashflow: studio.model?.cashflow ? { ...studio.model.cashflow, horizon_periods: 1 } : undefined,
-      },
-    }
-    await mounted.rerender(createElement(CashflowLab, {
-      t: (key: string) => EN[key] ?? key,
-      studio: brokenStudio,
-      runPath: '/tmp/cf-case-broken',
-    }))
-    assert.match(domText(mounted.container), /3\.\.60/)
-  } finally {
-    await mounted.unmount()
-  }
-})
-
-// BUG-731 regression
-test('CashflowLab localizes SVG axes and zh drafts, displays explicit safety_buffer, and keeps Y-axis labels clear of plot area', async () => {
-  const { renderToStaticMarkup } = await import('react-dom/server')
-  const { evaluateCashflowModel } = await import('../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts')
-  const periods = Array.from({ length: 12 }, (_, idx) => ({
-    t: idx + 1,
-    revenue: 180000 + idx * 30000,
-    gross_margin: 0.65,
-    fixed_opex: 120000,
-    capex: idx === 0 ? 900000 : 0,
-  }))
-  const evaluated = evaluateCashflowModel({
-    schema: 'bizsim-timeseries/1',
-    currency: 'CNY',
-    period_unit: 'month',
-    horizon_periods: 12,
-    opening_cash_basis_ref: 'B-001',
-    safety_buffer: 1500000,
-    strategies: [{ id: 'base', label: '全量扩张方案', basis_refs: ['B-001'], periods }],
-  }, { opening_cash: 6500000, safety_buffer: 1500000 })
-
-  const studio: StudioData = {
-    method: 'multi-period-cashflow',
-    basis: {
-      counts: { total: 1, usable: 1, conditional: 0, missing: 0, conflicting: 0 },
-      items: [{ id: 'B-001', label: '期初现金', value: '6500000', unit: 'CNY', status: 'usable' }],
-    },
-    sources: [{ id: 'SRC-1', locator: 'input/BP.md' }],
-    model: {
-      derived: [],
-      numericBasis: { 'B-001': 6500000 },
-      cashflow: {
-        schema: 'bizsim-timeseries/1',
-        currency: 'CNY',
-        period_unit: 'month',
-        horizon_periods: 12,
-        opening_cash: 6500000,
-        opening_cash_basis_ref: 'B-001',
-        safety_buffer: 1500000,
-        strategies: evaluated.strategies.map(s => ({ ...s, periods })),
-      },
-    },
-    scenarios: [],
-    verdicts: [],
-    criteria: [],
-    errors: [],
-  }
-
-  // 1. ZH & EN SSR checks: localized X-axis tokens (zero P1/P12), explicit numeric safety_buffer visible,
-  // Y-axis right-aligned inside padLeft, and bsim-cashflow-lab grid span class.
-  for (const [locale, dict, xFirst, xLast, bufferLabel] of [
-    ['zh', ZH, '第1月', '第12月', '安全资金垫'],
-    ['en', EN, 'M1', 'M12', 'Safety buffer'],
-  ] as const) {
-    const html = renderToStaticMarkup(createElement(CashflowLab, {
-      t: (key: string) => dict[key] ?? key,
-      studio,
-      runPath: '/tmp/cf-731',
-    }))
-    assert.ok(html.includes('bsim-cashflow-lab'), `${locale}: must carry bsim-cashflow-lab full-width class`)
-    assert.ok(html.includes(xFirst) && html.includes(xLast), `${locale}: missing localized SVG X-axis ${xFirst}/${xLast}`)
-    assert.equal(/>P1</.test(html) || />P12</.test(html), false, `${locale}: raw P1/P12 must not leak into SVG`)
-    assert.ok(html.includes(bufferLabel) && html.includes('1,500,000 CNY'), `${locale}: explicit numeric safety_buffer without ref must be visible`)
-
-    const yAnchorMatches = [...html.matchAll(/<text[^>]*x="([^"]+)"[^>]*text-anchor="end"[^>]*>/g)]
-    assert.ok(yAnchorMatches.length >= 2, `${locale}: Y-axis labels must use right-aligned text-anchor="end" clear of plot area`)
-    const polylineMatch = /<polyline[^>]*points="([0-9.]+),/.exec(html)
-    const padLeft = Number(polylineMatch?.[1] ?? '0')
-    assert.ok(padLeft >= 60, `${locale}: padLeft (${padLeft}) must expand for 7-digit balances`)
-  }
-
-  const studioCss = fs.readFileSync(path.join(process.cwd(), 'packages/bizsim-pack/src/client/contract/studio.css'), 'utf8')
-  assert.match(studioCss, /\.bsim-cashflow-lab[^{]*\{[^}]*grid-column:\s*1\s*\/\s*-1/, 'studio.css must span .bsim-cashflow-lab full grid width')
-
-  // 2. Ask in chat (zh) must emit zero English snake_case field leaks.
-  const drafts: string[] = []
-  const mounted = await mountReal(createElement(CashflowLab, {
-    t: (key: string) => ZH[key] ?? key,
-    studio,
-    runPath: '/tmp/cf-731-zh',
-    inputActions: { setDraft: (text: string) => drafts.push(text) },
-    openView: () => {},
-  }))
-  try {
-    const askBtn = [...mounted.container.querySelectorAll('button')].find(btn => (btn.textContent ?? '').includes('带参数回对话追问'))
-    assert.ok(askBtn)
-    await React.act(async () => { askBtn.click() })
-    const draft = drafts[0] ?? ''
-    assert.doesNotMatch(draft, /min_cash=|funding_need=|payback=/, 'zh ask draft must not leak English field names')
-    assert.match(draft, /全量扩张方案/, 'zh ask draft must preserve strategy label')
-  } finally {
-    await mounted.unmount()
-  }
+  assert.equal(resolveStudioLab('multi-period-cashflow'), null)
 })
 
 // BUG-743 regression
@@ -1296,7 +1021,7 @@ test('WhatIfLab honors declared model.drivers, renders unachievable payback, jud
   }
   const sliderOf = (root: ParentNode, driverId: string): HTMLInputElement | null =>
     root.querySelector<HTMLInputElement>(`input[data-driver="${driverId}"]`)
-  const mounted = await mountReal(createElement(WhatIfLab, { t: tZh, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} }))
+  const mounted = await mountReal(createElement(WhatIfLab, { t: tZh, studio, runPath: 'case:v1-legacy-whatif', basisMap: {}, sourceMap: {} }))
   try {
     const sliders = [...mounted.container.querySelectorAll<HTMLInputElement>('input[type="range"]')]
     assert.deepEqual(sliders.map(s => s.getAttribute('data-driver')), ['B-02', 'B-03', 'B-08'])
@@ -1315,9 +1040,9 @@ test('WhatIfLab honors declared model.drivers, renders unachievable payback, jud
     assert.match(at150Zh, /无法回本/)
     assert.doesNotMatch(at150Zh, /Infinity|NaN/)
 
-    await mounted.rerender(createElement(WhatIfLab, { t: tEn, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} }))
+    await mounted.rerender(createElement(WhatIfLab, { t: tEn, studio, runPath: 'case:v1-legacy-whatif', basisMap: {}, sourceMap: {} }))
     assert.match(domText(mounted.container), /Cannot pay back/)
-    await mounted.rerender(createElement(WhatIfLab, { t: tZh, studio, runPath: 'specimen:cafe-payback', basisMap: {}, sourceMap: {} }))
+    await mounted.rerender(createElement(WhatIfLab, { t: tZh, studio, runPath: 'case:v1-legacy-whatif', basisMap: {}, sourceMap: {} }))
 
     // 151 cups -> covers fixed costs (positive contribution).
     await setRangeValue(sliderOf(mounted.container, 'B-02')!, '151')
@@ -1571,149 +1296,6 @@ test('dual-sandbox-studio-upgrade: WhatIfLab renders scenario preset pills and n
   }
 })
 
-test('dual-sandbox-studio-upgrade: CashflowLab upgrades risk, readout, insight, refs, payback_kind, arDaysDelta', async () => {
-  const { evaluateCashflowModel } = await import('../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts')
-
-  const cashOutPeriods = [
-    { t: 1, revenue: 100, gross_margin: 0.8, fixed_opex: 40, capex: 200, ar_days: 30, ap_days: 0 },
-    { t: 2, revenue: 150, gross_margin: 0.8, fixed_opex: 40, capex: 0, ar_days: 30, ap_days: 0 },
-    { t: 3, revenue: 180, gross_margin: 0.8, fixed_opex: 40, capex: 0, ar_days: 30, ap_days: 0 },
-  ]
-  const bufferDipPeriods = [
-    { t: 1, revenue: 200, gross_margin: 0.8, fixed_opex: 50, capex: 130, ar_days: 0, ap_days: 0 },
-    { t: 2, revenue: 200, gross_margin: 0.8, fixed_opex: 50, capex: 0, ar_days: 0, ap_days: 0 },
-    { t: 3, revenue: 200, gross_margin: 0.8, fixed_opex: 50, capex: 0, ar_days: 0, ap_days: 0 },
-  ]
-  const safePositivePeriods = [
-    { t: 1, revenue: 300, gross_margin: 0.8, fixed_opex: 50, capex: 0, ar_days: 0, ap_days: 0 },
-    { t: 2, revenue: 300, gross_margin: 0.8, fixed_opex: 50, capex: 0, ar_days: 0, ap_days: 0 },
-    { t: 3, revenue: 300, gross_margin: 0.8, fixed_opex: 50, capex: 0, ar_days: 0, ap_days: 0 },
-  ]
-  const evaluated = evaluateCashflowModel({
-    schema: 'bizsim-timeseries/1',
-    currency: 'EUR',
-    period_unit: 'month',
-    horizon_periods: 3,
-    opening_cash_basis_ref: 'B-001',
-    safety_buffer_basis_ref: 'B-002',
-    strategies: [
-      { id: 'base', label: 'Strained AR', basis_refs: ['B-001', 'B-003'], periods: cashOutPeriods },
-      { id: 'dip', label: 'Buffer Dip', basis_refs: ['B-001', 'B-002'], periods: bufferDipPeriods },
-      { id: 'safe', label: 'Positive Start', basis_refs: ['B-001'], periods: safePositivePeriods },
-    ],
-  }, { opening_cash: 50, safety_buffer: 60 })
-
-  const studio: StudioData = {
-    method: 'multi-period-cashflow',
-    conditional_refs: ['B-003'],
-    basis: {
-      counts: { total: 3, usable: 2, conditional: 1, missing: 0, conflicting: 0 },
-      items: [
-        { id: 'B-001', label: 'Opening cash', value: '50', unit: 'EUR', status: 'usable' },
-        { id: 'B-002', label: 'Safety buffer', value: '60', unit: 'EUR', status: 'usable' },
-        { id: 'B-003', label: 'AR terms', value: '30', unit: 'days', status: 'conditional' },
-      ],
-    },
-    model: {
-      derived: [],
-      numericBasis: { 'B-001': 50, 'B-002': 60 },
-      cashflow: {
-        schema: 'bizsim-timeseries/1',
-        currency: 'EUR',
-        period_unit: 'month',
-        horizon_periods: 3,
-        opening_cash: 50,
-        opening_cash_basis_ref: 'B-001',
-        safety_buffer: 60,
-        safety_buffer_basis_ref: 'B-002',
-        strategies: evaluated.strategies.map((s, idx) => ({
-          ...s,
-          periods: idx === 0 ? cashOutPeriods : (idx === 1 ? bufferDipPeriods : safePositivePeriods),
-          ...(idx === 0 ? { conditional_refs: ['B-003'] } : {}),
-        })),
-      },
-    },
-    scenarios: [],
-    verdicts: [],
-    criteria: [],
-    errors: [],
-  }
-
-  const tEn: Translator = key => EN[key] ?? key
-  const tZh: Translator = key => ZH[key] ?? key
-  const mounted = await mountReal(createElement(CashflowLab, {
-    t: tEn,
-    studio,
-    runPath: '/ws/runs/cf-upgrade',
-    basisMap: {
-      'B-001': { id: 'B-001', label: 'Opening cash', status: 'usable' },
-      'B-003': { id: 'B-003', label: 'AR terms', status: 'conditional' },
-    },
-    sourceMap: {},
-  }))
-  try {
-    const txtEn = domText(mounted.container)
-    assert.match(txtEn, /Below 0 · cash-out risk/)
-    assert.match(txtEn, /Below buffer · needs/)
-    assert.match(txtEn, /Above safety buffer/)
-    assert.match(txtEn, /Positive from start/)
-    assert.match(txtEn, /Profitable on paper, cash-strained/i)
-    assert.match(txtEn, /B-003/)
-    assert.match(txtEn, /Conditional.*B-003/i)
-
-    // Active strategy 'base' has ar_days > 0 -> 4 sliders including arDaysDelta.
-    const sliders4 = [...mounted.container.querySelectorAll<HTMLInputElement>('input[type="range"]')]
-    assert.equal(sliders4.length, 4, 'active strategy with ar_days > 0 must mount 4th AR-days slider')
-    const arSlider = sliders4.find(s => s.getAttribute('data-lever') === 'arDaysDelta')
-    assert.ok(arSlider)
-    await setRangeValue(arSlider, '30')
-    const stressed = evaluateCashflowModel({
-      schema: 'bizsim-timeseries/1',
-      currency: 'EUR',
-      period_unit: 'month',
-      horizon_periods: 3,
-      opening_cash_basis_ref: 'B-001',
-      safety_buffer_basis_ref: 'B-002',
-      strategies: [{ id: 'base', label: 'Strained AR', periods: cashOutPeriods }],
-    }, { opening_cash: 50, safety_buffer: 60 }, { arDaysDelta: 30 })
-    const expectedMin = (stressed.strategies[0]?.summary.min_cash ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })
-    assert.ok(domText(mounted.container).includes(expectedMin), 'AR-days slider must recalculate cashflow via shared engine')
-
-    // Interactive SVG per-period readout via keyboard ArrowRight
-    const region = mounted.container.querySelector('.bsim-cashflow-chart-frame')
-    assert.ok(region, 'SVG chart frame must exist')
-    await React.act(async () => {
-      region.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
-    })
-    assert.equal(mounted.container.querySelectorAll('.bsim-cashflow-readout').length, 1, 'keyboard selection renders readout')
-
-    // Switching active strategy to 'safe' (ar_days=0, ap_days=0) hides 4th AR-days slider (back to 3).
-    const safePill = mounted.container.querySelector<HTMLButtonElement>('button[data-cashflow-strategy="safe"]')
-    assert.ok(safePill, 'strategy selector button must exist')
-    await React.act(async () => { safePill.click() })
-    assert.equal(mounted.container.querySelectorAll('input[type="range"]').length, 3)
-
-    // Verify zh localization for honest positive_from_start and insight banner.
-    await mounted.rerender(createElement(CashflowLab, {
-      t: tZh,
-      studio,
-      runPath: '/ws/runs/cf-upgrade',
-      basisMap: {},
-      sourceMap: {},
-    }))
-    const zhTxt = domText(mounted.container)
-    assert.match(zhTxt, /首期即正/)
-    assert.match(zhTxt, /跌破 0 · 断流风险/)
-    assert.match(zhTxt, /账面盈利但现金承压/)
-    // Positive-start strategy cell must NOT show 未回本 for its payback.
-    const safeRow = [...mounted.container.querySelectorAll('tr')].find(tr => domText(tr).includes('Positive Start'))
-    assert.ok(safeRow)
-    assert.doesNotMatch(domText(safeRow), /未回本/)
-  } finally {
-    await mounted.unmount()
-  }
-})
-
 test('dual-sandbox-studio-upgrade: IterationDiffCard gates on iteration >= 2 and panel links subagent', async () => {
   const tZh: Translator = key => ZH[key] ?? key
   const tEn: Translator = key => EN[key] ?? key
@@ -1818,11 +1400,10 @@ test('dual-sandbox-studio-upgrade: IterationDiffCard gates on iteration >= 2 and
   }
 })
 
-test('Wave 4 studio fixes: unavailable subagents skipped, seat normalization + other bucket, localized basis unavailable, strategy-scoped AR slider', async () => {
+test('Wave 4 studio fixes: unavailable subagents skipped, seat normalization + other bucket, localized basis unavailable', async () => {
   const { canonicalSeatLabel } = await import('../../packages/bizsim-pack/src/client/contract/trust-proof.ts')
   const { IterationDiffCard } = await import('../../packages/bizsim-pack/src/client/decision/iteration-diff-card.tsx')
   const { PanelSpectrumMatrix } = await import('../../packages/bizsim-pack/src/client/decision/charts.tsx')
-  const { evaluateCashflowModel } = await import('../../packages/bizsim-pack/src/shared/methods/multi-period-cashflow.ts')
   const tZh = (key: string) => ZH[key] ?? key
   assert.equal(canonicalSeatLabel(tZh, 'customer-ceo'), ZH['seat.customer_ceo'])
   assert.equal(canonicalSeatLabel(tZh, 'skeptic'), ZH['seat.skeptic'])
@@ -1851,245 +1432,25 @@ test('Wave 4 studio fixes: unavailable subagents skipped, seat normalization + o
     ],
   }))
   assert.match(matrixTxt, /其他 1/)
-
-  const arRes = evaluateCashflowModel({
-    schema: 'bizsim-timeseries/1',
-    currency: 'CNY',
-    period_unit: 'month',
-    horizon_periods: 3,
-    opening_cash_basis_ref: 'B-001',
-    strategies: [
-      {
-        id: 'base',
-        label: 'Base',
-        periods: [
-          { t: 1, revenue: 100, gross_margin: 0.5, fixed_opex: 20, ar_days: 30 },
-          { t: 2, revenue: 100, gross_margin: 0.5, fixed_opex: 20, ar_days: 30 },
-          { t: 3, revenue: 100, gross_margin: 0.5, fixed_opex: 20, ar_days: 30 },
-        ],
-      },
-      {
-        id: 'pilot',
-        label: 'Pilot',
-        periods: [
-          { t: 1, revenue: 100, gross_margin: 0.5, fixed_opex: 20, ar_days: 30 },
-          { t: 2, revenue: 100, gross_margin: 0.5, fixed_opex: 20, ar_days: 30 },
-          { t: 3, revenue: 100, gross_margin: 0.5, fixed_opex: 20, ar_days: 30 },
-        ],
-      },
-    ],
-  }, { opening_cash: 100 }, { arDaysDelta: 30, arDaysDeltaStrategyId: 'pilot' })
-  assert.notEqual(arRes.strategies[0]?.summary.ending_cash, arRes.strategies[1]?.summary.ending_cash)
 })
 
-test('buildStudioDetail generalizes all 5 method payloads, cross-engine conditional_refs, and shared hasStudioModelData', async () => {
+test('UX v10 sole what-if lab passes 3-way 1:1 parity across SharedMethodRegistry, NodeMethodRegistry, and STUDIO_LABS', async () => {
+  const { listSharedSimulationMethods } = await import('../../packages/bizsim-pack/src/shared/methods/registry.ts')
+  const { listNodeSimulationMethods } = await import('../../packages/bizsim-pack/src/lib/methods/registry.ts')
   const { hasStudioModelData } = await import('../../packages/bizsim-pack/src/shared/methods/registry.ts')
-  const { FUNNEL_COHORT_NODE_METHOD } = await import('../../packages/bizsim-pack/src/lib/methods/funnel-cohort.ts')
-  const { INVENTORY_WC_NODE_METHOD } = await import('../../packages/bizsim-pack/src/lib/methods/inventory-working-capital.ts')
-  const { PRICING_MIX_NODE_METHOD } = await import('../../packages/bizsim-pack/src/lib/methods/pricing-channel-mix.ts')
 
   assert.equal(hasStudioModelData(null), false)
   assert.equal(hasStudioModelData({ method: 'what-if', model: { derived: [], numericBasis: {} } }), false)
 
-  const cases: ReadonlyArray<{
-    readonly method: 'funnel-cohort' | 'inventory-working-capital' | 'pricing-channel-mix'
-    readonly artifactFile: string
-    readonly payloadKey: 'funnelCohort' | 'inventoryWorkingCapital' | 'pricingChannelMix'
-    readonly example: Record<string, unknown>
-  }> = [
-    {
-      method: 'funnel-cohort',
-      artifactFile: FUNNEL_COHORT_NODE_METHOD.artifactFile,
-      payloadKey: 'funnelCohort',
-      example: FUNNEL_COHORT_NODE_METHOD.minimalExampleJson(),
-    },
-    {
-      method: 'inventory-working-capital',
-      artifactFile: INVENTORY_WC_NODE_METHOD.artifactFile,
-      payloadKey: 'inventoryWorkingCapital',
-      example: INVENTORY_WC_NODE_METHOD.minimalExampleJson(),
-    },
-    {
-      method: 'pricing-channel-mix',
-      artifactFile: PRICING_MIX_NODE_METHOD.artifactFile,
-      payloadKey: 'pricingChannelMix',
-      example: PRICING_MIX_NODE_METHOD.minimalExampleJson(),
-    },
-  ]
-
-  for (const spec of cases) {
-    const root = tempDir(`bsim-studio-${spec.method}-`)
-    const ws = path.join(root, 'ws')
-    const runDir = path.join(ws, 'runs', `case-${spec.method}`)
-    fs.mkdirSync(path.join(ws, 'runs'), { recursive: true })
-    writeRunSetMarker(path.join(ws, 'runs'))
-    initRun({ runDir, bpPath: BP, runType: 'quick_review', simulationMethod: spec.method })
-    fs.writeFileSync(path.join(runDir, 'basis/sources.json'), JSON.stringify({
-      sources: [{ source_id: 'SRC-1', kind: 'bp', locator: 'input/BP.md', readiness: 'evidence_ready', sensitivity: 'internal' }],
-    }), 'utf8')
-    fs.writeFileSync(path.join(runDir, 'basis/basis.json'), JSON.stringify({
-      items: [
-        { basis_id: 'B-01', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'base', status: 'conditional', route_or_revisit: 'human_now', value: '100', unit: 'CNY' },
-      ],
-    }), 'utf8')
-    fs.writeFileSync(path.join(runDir, spec.artifactFile), `${JSON.stringify(spec.example, null, 2)}\n`, 'utf8')
-    const studio = buildStudioDetail(runDir, readState(runDir))
-    assert.deepEqual(studio.errors, [], `${spec.method} studio errors: ${studio.errors.join('; ')}`)
-    assert.equal(studio.method, spec.method)
-    assert.ok(studio.model[spec.payloadKey], `${spec.method} must populate studio.model.${spec.payloadKey}`)
-    assert.equal(hasStudioModelData(studio), true, `hasStudioModelData must be true for ${spec.method}`)
-    assert.ok(studio.conditional_refs.includes('B-01'), `${spec.method} must forward conditional_refs B-01`)
-  }
-})
-
-test('UX v10 all 5 interactive labs pass 3-way 5:5 parity, SVG charts, dual inputs, and one-click stress provocation', async () => {
-  const { listSharedSimulationMethods } = await import('../../packages/bizsim-pack/src/shared/methods/registry.ts')
-  const { listNodeSimulationMethods } = await import('../../packages/bizsim-pack/src/lib/methods/registry.ts')
-  const {
-    FunnelCohortLab,
-    InventoryWorkingCapitalLab,
-    PricingChannelMixLab,
-  } = await import('../../packages/bizsim-pack/src/client/decision/decision-studio.tsx')
-  const { resolveBundledSpecimen, projectBundledSpecimenStudio } = await import('../../packages/bizsim-pack/src/cockpit/specimen.ts')
-
-  // 1. 3-way 5:5 parity across SharedMethodRegistry, NodeMethodRegistry, and STUDIO_LABS
+  // 3-way 1:1 parity across SharedMethodRegistry, NodeMethodRegistry, and STUDIO_LABS
   const sharedIds = listSharedSimulationMethods().map(m => m.id).sort()
   const nodeIds = listNodeSimulationMethods().map(m => m.id).sort()
   const labIds = Object.keys(STUDIO_LABS).sort()
-  assert.deepEqual(sharedIds, [
-    'funnel-cohort',
-    'inventory-working-capital',
-    'multi-period-cashflow',
-    'pricing-channel-mix',
-    'what-if',
-  ])
+  assert.deepEqual(sharedIds, ['what-if'])
   assert.deepEqual(nodeIds, sharedIds)
   assert.deepEqual(labIds, sharedIds)
 
-  const tZh: Translator = key => ZH[key] ?? key
-  const tEn: Translator = key => EN[key] ?? key
-  const loadSpecimenStudio = (id: string): StudioData => {
-    const res = resolveBundledSpecimen(id)
-    if (!res.ok) throw new Error(`specimen ${id} failed: ${res.error}`)
-    const st = projectBundledSpecimenStudio(res)
-    if (!st.ok) throw new Error(`specimen ${id} studio failed: ${st.error}`)
-    return toClientStudio(st.data)
-  }
-
-  // 2. FunnelCohortLab on douyin-apparel-funnel
-  const fcStudio = loadSpecimenStudio('douyin-apparel-funnel')
-  assert.equal(STUDIO_LABS['funnel-cohort']?.hasData(fcStudio), true)
-  const fcMounted = await mountReal(createElement(FunnelCohortLab, {
-    t: tZh,
-    studio: fcStudio,
-    runPath: 'specimen:douyin-apparel-funnel',
-    basisMap: {},
-    sourceMap: {},
-  }))
-  try {
-    assert.ok(fcMounted.container.querySelector('[data-studio-lab="funnel-cohort"]'))
-    assert.ok(fcMounted.container.querySelector('[data-waterfall-bar="gross_gmv"]'))
-    assert.ok(fcMounted.container.querySelector('[data-fc-retention-strip="true"]'))
-    assert.ok(fcMounted.container.querySelector('[data-fc-reverse-breakeven="true"]'))
-    assert.doesNotMatch(fcMounted.container.innerHTML, /#[0-9a-fA-F]{3,6}\b/, 'zero #hex colors allowed in SVG/HTML')
-    const baseFcText = domText(fcMounted.container)
-    const stressBtn = fcMounted.container.querySelector<HTMLButtonElement>('[data-lab-stress="funnel-cohort"]')
-    assert.ok(stressBtn)
-    await React.act(async () => { stressBtn.click() })
-    assert.notEqual(domText(fcMounted.container), baseFcText, 'stress button must recalculate FunnelCohortLab KPIs')
-    const numInput = fcMounted.container.querySelector<HTMLInputElement>('input[data-lever-number="returnRateDeltaPp"]')
-    assert.ok(numInput)
-    assert.equal(numInput.value, '10')
-  } finally {
-    await fcMounted.unmount()
-  }
-
-  // 3. InventoryWorkingCapitalLab on seasonal-goods-inventory
-  const invStudio = loadSpecimenStudio('seasonal-goods-inventory')
-  assert.equal(STUDIO_LABS['inventory-working-capital']?.hasData(invStudio), true)
-  const invMounted = await mountReal(createElement(InventoryWorkingCapitalLab, {
-    t: tEn,
-    studio: invStudio,
-    runPath: 'specimen:seasonal-goods-inventory',
-    basisMap: {},
-    sourceMap: {},
-  }))
-  try {
-    assert.ok(invMounted.container.querySelector('[data-studio-lab="inventory-working-capital"]'))
-    assert.ok(invMounted.container.querySelector('[data-band-period="1"]'))
-    assert.ok(invMounted.container.querySelector('[data-nwc-line="true"]'), 'SvgStackedAreaBand must plot the net working capital line')
-    assert.ok(invMounted.container.querySelector('[data-inv-alert-bar="true"]'))
-    assert.doesNotMatch(invMounted.container.innerHTML, /#[0-9a-fA-F]{3,6}\b/)
-    const rectTitles = [...invMounted.container.querySelectorAll('svg rect title')].map(el => el.textContent ?? '')
-    assert.ok(rectTitles.some(t => t.includes('Inventory')), 'stacked band tooltip must use localized series label')
-    const firstBand = invMounted.container.querySelector<SVGGElement>('[data-band-period="3"]')
-    assert.ok(firstBand)
-    await React.act(async () => { firstBand.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
-    const detailBar = invMounted.container.querySelector('[data-inv-period-detail="true"]')
-    assert.ok(detailBar, 'clicking a period bar must reveal the period AP/NWC breakdown readout')
-    assert.match(detailBar.textContent ?? '', /AP offset/i)
-
-    const baseInvText = domText(invMounted.container)
-    const stressBtn = invMounted.container.querySelector<HTMLButtonElement>('[data-lab-stress="inventory-working-capital"]')
-    assert.ok(stressBtn)
-    await React.act(async () => { stressBtn.click() })
-    assert.notEqual(domText(invMounted.container), baseInvText)
-    const numInput = invMounted.container.querySelector<HTMLInputElement>('input[data-lever-number="demandPct"]')
-    assert.ok(numInput)
-    assert.equal(numInput.value, '70')
-
-    // DualControlSlider buffered typing: typing partial "8" on min=40 must NOT snap to 40,
-    // typing "85" updates live, clearing "" + blur restores 85 instead of jumping to 0, and 999 + Enter clamps to 150.
-    await setRangeValue(numInput, '8')
-    assert.equal(numInput.value, '8', 'partial multi-digit typing below min must stay buffered')
-    await setRangeValue(numInput, '85')
-    assert.equal(numInput.value, '85')
-    assert.equal(invMounted.container.querySelector<HTMLInputElement>('input[data-lever="demandPct"]')?.value, '85')
-    await setRangeValue(numInput, '')
-    assert.equal(numInput.value, '', 'clearing input must not jump to 0')
-    await React.act(async () => { numInput.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
-    assert.equal(numInput.value, '85', 'blur on empty input restores last committed value')
-    await setRangeValue(numInput, '999')
-    await React.act(async () => { numInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
-    assert.equal(numInput.value, '150', 'Enter clamps out-of-range numeric draft to lever max')
-  } finally {
-    await invMounted.unmount()
-  }
-
-  // 4. PricingChannelMixLab on meituan-promo-mix (including safe dynamic migrationPct max & no crash at max)
-  const pmStudio = loadSpecimenStudio('meituan-promo-mix')
-  assert.equal(STUDIO_LABS['pricing-channel-mix']?.hasData(pmStudio), true)
-  const pmMounted = await mountReal(createElement(PricingChannelMixLab, {
-    t: tZh,
-    studio: pmStudio,
-    runPath: 'specimen:meituan-promo-mix',
-    basisMap: {},
-    sourceMap: {},
-  }))
-  try {
-    assert.ok(pmMounted.container.querySelector('[data-studio-lab="pricing-channel-mix"]'))
-    assert.ok(pmMounted.container.querySelector('[data-pm-breakeven-gauge="true"]'))
-    assert.ok(pmMounted.container.querySelector('[data-waterfall-bar="list_rev"]'))
-    assert.ok(pmMounted.container.querySelector('[data-pm-margin-matrix="true"]'))
-    assert.doesNotMatch(pmMounted.container.innerHTML, /#[0-9a-fA-F]{3,6}\b/)
-    const migSlider = pmMounted.container.querySelector<HTMLInputElement>('input[data-lever="migrationPct"]')
-    assert.ok(migSlider)
-    assert.equal(migSlider.max, '220', 'meituan-promo-mix migrationPct slider max must stay within available dine_in units (<=222%)')
-    await setRangeValue(migSlider, migSlider.max)
-    assert.ok(pmMounted.container.querySelector('[data-studio-lab="pricing-channel-mix"]'), 'dragging migrationPct to max must not crash the lab')
-    const basePmText = domText(pmMounted.container)
-    const stressBtn = pmMounted.container.querySelector<HTMLButtonElement>('[data-lab-stress="pricing-channel-mix"]')
-    assert.ok(stressBtn)
-    await React.act(async () => { stressBtn.click() })
-    assert.notEqual(domText(pmMounted.container), basePmText)
-    const numInput = pmMounted.container.querySelector<HTMLInputElement>('input[data-lever-number="discountDeltaPp"]')
-    assert.ok(numInput)
-    assert.equal(numInput.value, '5')
-  } finally {
-    await pmMounted.unmount()
-  }
-
-  // 4b. renderLabEvalError provides a working Reset recovery button
+  // renderLabEvalError provides a working Reset recovery button
   const { renderLabEvalError } = await import('../../packages/bizsim-pack/src/client/decision/chart-kit.tsx')
   let resetClicks = 0
   const errMounted = await mountReal(renderLabEvalError('invalid combination', () => { resetClicks += 1 }, '重置')!)
@@ -2100,42 +1461,6 @@ test('UX v10 all 5 interactive labs pass 3-way 5:5 parity, SVG charts, dual inpu
     assert.equal(resetClicks, 1)
   } finally {
     await errMounted.unmount()
-  }
-
-  // 5. WhatIfLab (with conditional_refs provenance) & CashflowLab dual numeric inputs and stress buttons
-  const wiStudio = loadSpecimenStudio('cafe-payback')
-  const wiMounted = await mountReal(createElement(WhatIfLab, {
-    t: tZh,
-    studio: wiStudio,
-    runPath: 'specimen:cafe-payback',
-    basisMap: {},
-    sourceMap: {},
-  }))
-  try {
-    assert.ok(wiMounted.container.querySelector('[data-studio-lab="what-if"]'))
-    assert.ok(wiMounted.container.querySelector('[data-lab-stress="what-if"]'))
-    assert.ok(wiMounted.container.querySelector('input[data-driver-number]'))
-    const wiProv = wiMounted.container.querySelector('[data-lab-provenance="true"]')
-    assert.ok(wiProv, 'WhatIfLab must display studio.conditional_refs provenance chips')
-    assert.match(wiProv.textContent ?? '', /B-02/)
-  } finally {
-    await wiMounted.unmount()
-  }
-
-  const cfStudio = loadSpecimenStudio('chain-expansion-cashflow')
-  const cfMounted = await mountReal(createElement(CashflowLab, {
-    t: tZh,
-    studio: cfStudio,
-    runPath: 'specimen:chain-expansion-cashflow',
-    basisMap: {},
-    sourceMap: {},
-  }))
-  try {
-    assert.ok(cfMounted.container.querySelector('[data-studio-lab="multi-period-cashflow"]'))
-    assert.ok(cfMounted.container.querySelector('[data-lab-stress="multi-period-cashflow"]'))
-    assert.ok(cfMounted.container.querySelector('input[data-lever-number="revenuePct"]'))
-  } finally {
-    await cfMounted.unmount()
   }
 })
 

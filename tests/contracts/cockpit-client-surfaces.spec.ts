@@ -1647,8 +1647,8 @@ test('Change 2 surfaces: localized blockers, tucked CLI command, CockpitHub sett
     mode: 'preview',
     readonly: true,
     p: {
-      run: { id: 'specimen-cafe-payback', path: 'specimen:cafe-payback', phase: 'closed', status: 'closed_unpublished', question: '咖啡店试点吗？', iteration: 1 },
-      specimen: { id: 'cafe-payback', readonly: true },
+      run: { id: 'specimen-bp-chain-expansion', path: 'specimen:bp-chain-expansion', phase: 'closed', status: 'closed_unpublished', question: '先试 2 店吗？', iteration: 1 },
+      specimen: { id: 'bp-chain-expansion', readonly: true },
       session: 'unlinked',
       readiness: { state: 'ready' },
       final: { exists: true },

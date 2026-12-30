@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactElement } from 'react'
-import { DEFAULT_SIMULATION_METHOD } from '../../shared/methods/types.ts'
 import { BizSimMark } from '../contract/brand.tsx'
 import { reportClientWarn } from '../contract/diagnostics.ts'
 import { DshButton } from '../contract/dsh-primitives.tsx'
-import { localizedMethodCopy } from '../contract/settings-labels.ts'
-import { useLocaleValue } from '../contract/settings.ts'
 import { DEFAULT_SPECIMEN_ID, useEngineCatalog, useSpecimen } from '../contract/specimen-store.ts'
 import { useCases } from '../contract/store.ts'
 import { fill, tr } from '../contract/style.ts'
@@ -14,7 +11,6 @@ import type {
   LocaleSubscriber,
   ProjectionData,
   RenderFactorySlotFn,
-  SimulationMethodManifest,
   StudioData,
   Translator,
   WorkspacesService,
@@ -23,9 +19,20 @@ import type {
 export const GUIDE_ID = 'bizsim-guide'
 const seenKey = 'bizsim.guide.viewed'
 const steps = ['basis', 'math', 'risk', 'decision'] as const
+const tipIds = [1, 2, 3] as const
 const methodIds = [1, 2, 3, 4] as const
 const boundaryIds = [1, 2, 3] as const
+export const EXPLORATORY_DEMO_IDS = ['bp-chain-expansion', 'bp-ai-saas-launch', 'bp-hardtech-mfg'] as const
 type Step = typeof steps[number]
+type ExploratoryDemoId = typeof EXPLORATORY_DEMO_IDS[number]
+
+interface GuideDemoItem {
+  readonly id: ExploratoryDemoId
+  readonly title: string
+  readonly tag: string
+  readonly question: string
+  readonly available: boolean
+}
 
 interface GuideSnapshot {
   readonly viewed: boolean
@@ -128,41 +135,98 @@ export function GuideFooter({
   </div>
 }
 
-function resolveActiveMethod(
-  methods: readonly SimulationMethodManifest[],
-  selectedMethodId: string,
-  specimenId: string,
-  result: boolean,
-): SimulationMethodManifest | null {
-  if (result) {
-    const bySpecimen = methods.find(m => m.specimen_id === specimenId)
-    if (bySpecimen) return bySpecimen
-  }
-  return methods.find(m => m.id === selectedMethodId) ?? methods[0] ?? null
+function CausalFlowDiagram({ t }: { t: Translator }): ReactElement {
+  const title = tr(t, 'guide.diagramTitle')
+  const stepKeys = [
+    { num: 1, title: 'guide.diagramStep1Title', desc: 'guide.diagramStep1Desc' },
+    { num: 2, title: 'guide.diagramStep2Title', desc: 'guide.diagramStep2Desc' },
+    { num: 3, title: 'guide.diagramStep3Title', desc: 'guide.diagramStep3Desc' },
+  ] as const
+  return <section className="bsim-guide-diagram" data-guide-causal-diagram="true" aria-label={title}>
+    <h2 className="bsim-guide-diagram-title">{title}</h2>
+    <svg viewBox="0 0 720 112" role="img" aria-label={title}>
+      <rect x={8} y={10} width={206} height={92} rx={10} fill="var(--dsw-alias-bg-base)" stroke="var(--dsw-alias-border-l2)" strokeWidth={1} />
+      <rect x={28} y={32} width={166} height={8} rx={4} fill="var(--dsw-alias-bg-layer-2)" />
+      <rect x={54} y={32} width={114} height={8} rx={4} fill="var(--dsw-alias-state-business-tertiary)" />
+      <circle cx={54} cy={36} r={5} fill="var(--dsw-alias-label-secondary)" />
+      <circle cx={111} cy={36} r={6} fill="var(--dsw-alias-state-business-primary)" />
+      <circle cx={168} cy={36} r={5} fill="var(--dsw-alias-label-secondary)" />
+      <rect x={28} y={54} width={96} height={6} rx={3} fill="var(--dsw-alias-border-l1)" />
+      <rect x={28} y={66} width={140} height={6} rx={3} fill="var(--dsw-alias-border-l2)" />
+      <rect x={28} y={78} width={72} height={6} rx={3} fill="var(--dsw-alias-state-warn-primary)" />
+      <line x1={218} y1={56} x2={244} y2={56} stroke="var(--dsw-alias-state-business-primary)" strokeWidth={2} />
+      <polygon points="244,50 254,56 244,62" fill="var(--dsw-alias-state-business-primary)" />
+      <rect
+        x={258}
+        y={10}
+        width={204}
+        height={92}
+        rx={10}
+        fill="var(--dsw-alias-state-business-tertiary)"
+        stroke="var(--dsw-alias-state-business-primary)"
+        strokeWidth={1.2}
+      />
+      <rect x={278} y={26} width={64} height={14} rx={4} fill="var(--dsw-alias-bg-base)" stroke="var(--dsw-alias-border-l2)" strokeWidth={0.8} />
+      <line x1={342} y1={33} x2={372} y2={33} stroke="var(--dsw-alias-state-business-primary)" strokeWidth={1.2} />
+      <rect x={372} y={26} width={70} height={14} rx={4} fill="var(--dsw-alias-bg-base)" stroke="var(--dsw-alias-border-l2)" strokeWidth={0.8} />
+      <rect x={278} y={50} width={104} height={12} rx={4} fill="var(--dsw-alias-bg-base)" stroke="var(--dsw-alias-border-l2)" strokeWidth={0.8} />
+      <circle cx={426} cy={56} r={9} fill="var(--dsw-alias-state-warn-tertiary)" stroke="var(--dsw-alias-state-warn-primary)" strokeWidth={1.2} />
+      <rect x={425} y={51} width={2} height={6} rx={1} fill="var(--dsw-alias-state-warn-primary)" />
+      <circle cx={426} cy={60} r={1.2} fill="var(--dsw-alias-state-warn-primary)" />
+      <rect x={278} y={72} width={164} height={12} rx={4} fill="var(--dsw-alias-bg-base)" stroke="var(--dsw-alias-border-l2)" strokeWidth={0.8} />
+      <line x1={466} y1={56} x2={492} y2={56} stroke="var(--dsw-alias-state-business-primary)" strokeWidth={2} />
+      <polygon points="492,50 502,56 492,62" fill="var(--dsw-alias-state-business-primary)" />
+      <rect x={506} y={10} width={206} height={92} rx={10} fill="var(--dsw-alias-bg-base)" stroke="var(--dsw-alias-border-l2)" strokeWidth={1} />
+      <rect x={528} y={58} width={22} height={26} rx={4} fill="var(--dsw-alias-border-l1)" />
+      <rect x={562} y={42} width={22} height={42} rx={4} fill="var(--dsw-alias-state-business-primary)" />
+      <rect x={596} y={64} width={22} height={20} rx={4} fill="var(--dsw-alias-state-warn-primary)" />
+      <rect x={630} y={32} width={22} height={52} rx={4} fill="var(--dsw-alias-state-business-primary)" opacity={0.7} />
+      <rect x={664} y={48} width={24} height={36} rx={4} fill="var(--dsw-alias-state-business-tertiary)" stroke="var(--dsw-alias-state-business-primary)" />
+      <line x1={524} y1={88} x2={694} y2={88} stroke="var(--dsw-alias-border-l2)" strokeWidth={1} />
+    </svg>
+    <div className="bsim-guide-grid">
+      {stepKeys.map(item => <section key={item.num} className={item.num === 2 ? 'bsim-guide-col--active' : undefined}>
+        <h2>{tr(t, item.title)}</h2>
+        <p>{tr(t, item.desc)}</p>
+      </section>)}
+    </div>
+  </section>
 }
 
 export function GuidePage({
   guide,
   t,
-  locale: localeProp,
-  localeSubscribe,
   renderFactorySlot,
   renderSpecimenDossier,
 }: GuideProps): ReactElement {
   const { result, specimenId } = useSyncExternalStore(guide.subscribe, guide.snapshot)
-  const locale = useLocaleValue(localeProp, localeSubscribe)
   const catalog = useEngineCatalog(true)
-  const [selectedMethodId, setSelectedMethodId] = useState<string>(DEFAULT_SIMULATION_METHOD)
-  const activeMethod = resolveActiveMethod(catalog.methods, selectedMethodId, specimenId, result)
-  const activeSpecimenId = result
-    ? (specimenId || activeMethod?.specimen_id || DEFAULT_SPECIMEN_ID)
-    : (activeMethod?.specimen_id || DEFAULT_SPECIMEN_ID)
+  const demos: readonly GuideDemoItem[] = EXPLORATORY_DEMO_IDS.map(id => ({
+    id,
+    title: tr(t, `guide.demo.${id}.title`),
+    tag: tr(t, `guide.demo.${id}.tag`),
+    question: tr(t, `guide.demo.${id}.question`),
+    available: catalog.specimens.length === 0 || catalog.specimens.some(s => s.id === id),
+  }))
+  const [selectedDemoId, setSelectedDemoId] = useState<string>(DEFAULT_SPECIMEN_ID)
+  const defaultDemo: GuideDemoItem = {
+    id: 'bp-chain-expansion',
+    title: tr(t, 'guide.demo.bp-chain-expansion.title'),
+    tag: tr(t, 'guide.demo.bp-chain-expansion.tag'),
+    question: tr(t, 'guide.demo.bp-chain-expansion.question'),
+    available: true,
+  }
+  const activeDemo = (result ? demos.find(d => d.id === specimenId) : undefined)
+    ?? demos.find(d => d.id === selectedDemoId)
+    ?? demos[0]
+    ?? defaultDemo
+  const activeSpecimenId = result ? (specimenId || activeDemo.id) : activeDemo.id
   const specimen = useSpecimen(activeSpecimenId, result)
   const [step, setStep] = useState<Step>('math')
   const [failedKey, setFailedKey] = useState<'guide.unavailable' | 'guide.backUnavailable' | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const stepRefs = useRef<Array<HTMLButtonElement | null>>([])
-  const engineRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const demoRefs = useRef<Array<HTMLButtonElement | null>>([])
   useEffect(() => { heading.current?.focus() }, [result, activeSpecimenId])
   const back = (): void => { setFailedKey(guide.back() ? null : 'guide.backUnavailable') }
   useEffect(() => {
@@ -186,22 +250,21 @@ export function GuidePage({
     setStep(nextStep)
     stepRefs.current[nextIdx]?.focus()
   }
-  const selectEngine = (manifest: SimulationMethodManifest): void => {
-    setSelectedMethodId(manifest.id)
-    if (result && manifest.specimen_id) {
-      setFailedKey(guide.preview(manifest.specimen_id) ? null : 'guide.unavailable')
+  const selectDemo = (demo: GuideDemoItem): void => {
+    setSelectedDemoId(demo.id)
+    if (result) {
+      setFailedKey(guide.preview(demo.id) ? null : 'guide.unavailable')
     }
   }
-  const onEngineKeyDown = (event: KeyboardEvent<HTMLButtonElement>, idx: number): void => {
+  const onDemoKeyDown = (event: KeyboardEvent<HTMLButtonElement>, idx: number): void => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
     event.preventDefault()
-    const len = catalog.methods.length
-    if (len === 0) return
+    const len = demos.length
     const nextIdx = (idx + (event.key === 'ArrowRight' ? 1 : len - 1)) % len
-    const nextMethod = catalog.methods[nextIdx]
-    if (!nextMethod) return
-    selectEngine(nextMethod)
-    engineRefs.current[nextIdx]?.focus()
+    const nextDemo = demos[nextIdx]
+    if (!nextDemo) return
+    selectDemo(nextDemo)
+    demoRefs.current[nextIdx]?.focus()
   }
   const readyPair = result
     && specimen.status === 'ready'
@@ -212,7 +275,6 @@ export function GuidePage({
     : null
   const showSpecimenLoading = result && specimen.status === 'loading' && typeof renderSpecimenDossier === 'function'
   const showSpecimenFallback = result && !readyPair && !showSpecimenLoading
-  const activeCopy = activeMethod ? localizedMethodCopy(activeMethod, locale) : null
   const staticWalkthrough = <div className="bsim-guide-anatomy">
     <div className="bsim-guide-anatomy-head">
       <span className="bsim-guide-anatomy-title">{t('guide.title')}</span>
@@ -242,19 +304,21 @@ export function GuidePage({
     <article>
       <header>
         <DshButton variant="ghost" size="sm" onClick={back}>{t('guide.back')}</DshButton>
-        <span>{result ? t('guide.specimenDisclosure') : t('guide.disclosure')}</span>
+        <span>{result ? fill(t('guide.specimenDisclosure'), { title: activeDemo.title }) : t('guide.disclosure')}</span>
       </header>
       <div className="bsim-guide-hero">
         <div className="bsim-guide-hero-copy">
-          <h1 tabIndex={-1} ref={heading}>{result ? t('guide.result') : t('guide.question')}</h1>
-          <p>{result ? t('guide.summary') : t('guide.subtitle')}</p>
+          <h1 tabIndex={-1} ref={heading}>
+            {result ? fill(t('guide.result'), { title: activeDemo.title }) : t('guide.question')}
+          </h1>
+          <p>{result ? fill(t('guide.summary'), { question: activeDemo.question }) : t('guide.subtitle')}</p>
         </div>
         <div className="bsim-guide-hero-actions">
           <DshButton
             variant="primary"
             size="sm"
             onClick={() => {
-              const ok = result ? guide.open() : guide.preview(activeMethod?.specimen_id ?? DEFAULT_SPECIMEN_ID)
+              const ok = result ? guide.open() : guide.preview(activeDemo.id)
               setFailedKey(ok ? null : 'guide.unavailable')
             }}
           >
@@ -263,54 +327,55 @@ export function GuidePage({
         </div>
       </div>
       {failedKey && <p role="alert">{t(failedKey)}</p>}
+      {!result && <CausalFlowDiagram t={t} />}
       <section className="bsim-guide-engines" aria-label={tr(t, 'guide.enginesTitle')}>
         <div className="bsim-guide-engines-head">
           <h2 className="bsim-guide-engines-title">{tr(t, 'guide.enginesTitle')}</h2>
           <p className="bsim-guide-engines-hint">{tr(t, 'guide.enginesHint')}</p>
         </div>
         <div className="bsim-guide-engine-tabs" role="tablist" aria-label={tr(t, 'guide.enginesTitle')}>
-          {catalog.methods.map((manifest, idx) => {
-            const copy = localizedMethodCopy(manifest, locale)
-            const active = activeMethod?.id === manifest.id
+          {demos.map((demo, idx) => {
+            const active = activeDemo.id === demo.id
             return (
               <button
-                key={manifest.id}
-                ref={(el) => { engineRefs.current[idx] = el }}
+                key={demo.id}
+                ref={(el) => { demoRefs.current[idx] = el }}
                 type="button"
                 role="tab"
                 aria-selected={active}
-                data-guide-engine={manifest.id}
+                data-guide-specimen={demo.id}
                 className="bsim-guide-engine-tab"
-                onClick={() => { selectEngine(manifest) }}
-                onKeyDown={(event) => { onEngineKeyDown(event, idx) }}
+                onClick={() => { selectDemo(demo) }}
+                onKeyDown={(event) => { onDemoKeyDown(event, idx) }}
               >
-                {copy.title}
+                {demo.title}
               </button>
             )
           })}
         </div>
-        {activeMethod && activeCopy && (
-          <div className="bsim-guide-engine-spotlight">
-            <div className="bsim-guide-engine-spotlight-copy">
-              <strong>{activeCopy.title}</strong>
-              <p>{activeCopy.question}</p>
+        <div className="bsim-guide-engine-spotlight">
+          <div className="bsim-guide-engine-spotlight-copy">
+            <div>
+              <strong>{activeDemo.title}</strong>{' '}
+              <span className="bsim-guide-demo-tag">{activeDemo.tag}</span>
             </div>
-            {!result && activeMethod.specimen_id && (
-              <DshButton
-                type="button"
-                variant="primary"
-                size="sm"
-                data-guide-open-specimen={activeMethod.specimen_id}
-                onClick={() => { setFailedKey(guide.preview(activeMethod.specimen_id ?? DEFAULT_SPECIMEN_ID) ? null : 'guide.unavailable') }}
-              >
-                {fill(tr(t, 'guide.tryEngineSpecimen'), { title: activeCopy.title })}
-              </DshButton>
-            )}
+            <p>{activeDemo.question}</p>
           </div>
-        )}
+          {!result && activeDemo.available && (
+            <DshButton
+              type="button"
+              variant="primary"
+              size="sm"
+              data-guide-open-specimen={activeDemo.id}
+              onClick={() => { setFailedKey(guide.preview(activeDemo.id) ? null : 'guide.unavailable') }}
+            >
+              {fill(tr(t, 'guide.tryEngineSpecimen'), { title: activeDemo.title })}
+            </DshButton>
+          )}
+        </div>
       </section>
       {result && <div className="bsim-guide-specimen-banner">
-        <strong>{t('guide.specimenBanner')}</strong>
+        <strong>{fill(t('guide.specimenBanner'), { title: activeDemo.title })}</strong>
         <span>{t('guide.specimenHint')}</span>
       </div>}
       {showSpecimenLoading && <div className="bsim-guide-specimen-state" role="status">{t('guide.specimenLoading')}</div>}
@@ -320,6 +385,18 @@ export function GuidePage({
       {readyPair && renderSpecimenDossier
         ? renderSpecimenDossier(readyPair)
         : (!showSpecimenLoading && staticWalkthrough)}
+      {!result && <section className="bsim-guide-tips" data-guide-tips="true" aria-label={tr(t, 'guide.tipsTitle')}>
+        <h2 className="bsim-guide-methods-title">{tr(t, 'guide.tipsTitle')}</h2>
+        <div className="bsim-guide-method-grid">
+          {tipIds.map(num => <div key={num} className="bsim-guide-method-card">
+            <div className="bsim-guide-method-head">
+              <span className="bsim-guide-method-num" aria-hidden="true">{num}</span>
+              <span>{tr(t, `guide.tip${num}.title`)}</span>
+            </div>
+            <p>{tr(t, `guide.tip${num}.desc`)}</p>
+          </div>)}
+        </div>
+      </section>}
       {!result && <div className="bsim-guide-methods">
         <h2 className="bsim-guide-methods-title">{t('guide.methodsTitle')}</h2>
         <div className="bsim-guide-method-grid">

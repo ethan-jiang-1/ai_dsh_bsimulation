@@ -2,7 +2,7 @@
  * Single-owner four-way cross-check and objective-fact synchronization between
  * `assessment/DECISION.json` and the four underlying case ledgers:
  *   1. `basis/basis.json`
- *   2. `scenarios/model.json` (`what-if`) or `scenarios/timeseries.json` (`multi-period-cashflow`)
+ *   2. `scenarios/model.json` (`what-if` v2 or legacy v1)
  *   3. `panel/verdicts/*.json`
  *   4. newest `pev/a` and active/comparison-set `pev/c` `VALIDATE.md` + `DISPOSITION.md`
  *
