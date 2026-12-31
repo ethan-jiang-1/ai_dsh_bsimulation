@@ -6,6 +6,12 @@ and the tarball name.
 
 ## Unreleased
 
+## 0.7.8 — 2027-01-01
+
+- **Re-tag on the closeout tree.** No pack behavior change: this version
+  re-cuts the 0.7.7 pack after the release-flow closeout commits (research
+  archive, backlog GC, docs) so the tag sits on the current master tip.
+
 ## 0.7.7 — 2027-01-01
 
 - **Clean declaration output.** The pack build now cleans `lib/types` too; a
