@@ -139,3 +139,17 @@ cockpit-shot JS syntax, and slim AGENTS.md`（2026-12-27 23:49）。它把
 的 settle 窗口吃掉了）。已知新 wait 的第一轮检查立即执行，旧循环是 sleep
 在前；在 new-session 后 composer 已存在 → wait 立即通过 → 后续 bind 可能抢在
 session 真正可绑定之前。需要继续验证。
+
+## 追加：隔离到 page-replay.ts（不是 cdp-harness / session / cockpit-shot）
+
+在 76975e50c 上，只把 `probes/e2e/page-replay.ts` 回退到其父提交（其余文件保持
+76975e50c），`pnpm build:pack && pnpm test:page:dsh` → **PASS**（error null）。
+
+→ 回归就在 page-replay.ts 的 wait 重构里，不在同提交的 cdp-harness.ts /
+session.ts / cockpit-shot.ts。
+
+下一步：在 page-replay 的 wait 变更里逐个定位。候选：`waitForCondition` 是
+「先检查、后 sleep」，旧循环是「先 sleep、再检查」——第一轮立即检查会跳过
+settle 窗口（例如 `--new-session` 后 composer 已存在 → wait 立即通过 → bind
+抢在 session 真正可绑定之前）。注意：在 HEAD 上补回 new-session 后的 2.5s
+sleep 仍 FAIL，但那是 HEAD 不是 76975e50c，需在 76975e50c 上再验。
