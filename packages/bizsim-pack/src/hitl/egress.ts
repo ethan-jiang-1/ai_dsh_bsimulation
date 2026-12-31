@@ -10,9 +10,11 @@ import {
   hasOpaqueShellMetasyntax,
   lessOutputTargets,
   shellStatements,
+  shellInlineCommand,
   shellTouchesPath,
   shellWriteTargets,
   uniqOutputTargets,
+  unwrapStatementHead,
   type ShellStatementFacts,
   type ShellStatementView,
 } from '../lib/shell.ts'
@@ -586,17 +588,11 @@ function copyVerdict(view: ShellStatementView, curDir: string, cases: readonly s
   return dest !== '' && namesProtectedFragment(dest) ? 'write' : 'read'
 }
 
-const READ_ONLY_PYTHON_MODULES = new Set(['json.tool', 'pydoc', 'http.server'])
 const SAFE_INTERPRETER_INFO_FLAGS = new Set(['-v', '-V', '--version', '-h', '--help'])
 
 function hasInterpreterStdinOrHeredoc(view: ShellStatementView): boolean {
   if (view.words.some(word => /^<<-?/.test(word) || /^\d*<.*$/.test(word))) return true
   return view.args.some(arg => arg === '-')
-}
-
-function isPythonModuleStart(args: readonly string[]): boolean {
-  const first = args[0] ?? ''
-  return first === '-m' || first === '--module' || (first.startsWith('-m') && !first.startsWith('--') && first.length > 2)
 }
 
 function protectedOperandEntry(operands: readonly string[], curDir: string, cases: readonly string[]): ProtectedFile | 'write' | null {
@@ -609,34 +605,21 @@ function protectedOperandEntry(operands: readonly string[], curDir: string, case
 }
 
 /**
- * Default-deny allowlist for interpreters inside a bound case (R-060): permit
- * only bare REPL / version-help queries, governed `bsim` CLI invocations with
- * no leading interpreter flags or stdin redirects, and read-only Python `-m`
- * modules started directly without write flags or protected/unresolvable
- * targets. Everything else fails closed so bundled/digit/punctuation flags
- * (`ruby -0777e`, `perl -0e`, `perl -00mEvil`, `deno task`) cannot slip past.
+ * Default-deny policy for interpreters inside a bound case (R-060): permit
+ * only bare REPL / version-help queries and governed `bsim` CLI invocations
+ * with no leading interpreter flags or stdin redirects. Every Python `-m`
+ * module is code loading, not read-only data access: the module loader can
+ * import user files or honor PYTHONPATH/sitecustomize. Do not re-add a module
+ * name allowlist (`pydoc`, `json.tool`, `http.server`) without a proven
+ * isolated interpreter invocation. Everything else fails closed so bundled,
+ * digit, punctuation, and stdin flags (`ruby -0777e`, `perl -0e`,
+ * `perl -00mEvil`, `deno task`) cannot slip past.
  */
 function interpreterWriteEntry(view: ShellStatementView, curDir: string, cases: readonly string[]): ProtectedFile | 'write' | null {
   const { head, args, operands } = view
   const hasStdin = hasInterpreterStdinOrHeredoc(view)
   if (args.length === 0) return hasStdin ? 'write' : null
   if (args.length === 1 && SAFE_INTERPRETER_INFO_FLAGS.has(args[0] ?? '')) return null
-
-  const hasHeredoc = view.words.some(word => /^<<-?/.test(word))
-  if ((head === 'python' || head === 'python3') && isPythonModuleStart(args) && !hasHeredoc) {
-    const pyInfo = view.pythonModule
-    if (pyInfo) {
-      if (pyInfo.moduleName === 'zipfile' || pyInfo.moduleName === 'tarfile') return 'write'
-      for (const target of pyInfo.targets) {
-        const resolved = resolvedProtectedEntry(target, curDir, cases)
-        if (resolved) return resolved
-        if (mentionsProtectedPath(target) || namesProtectedFragment(target)) return 'write'
-      }
-      if (pyInfo.hasExplicitWriteFlag) return 'write'
-      if (!READ_ONLY_PYTHON_MODULES.has(pyInfo.moduleName)) return 'write'
-      return null
-    }
-  }
 
   const firstArg = args[0] ?? ''
   const script = operands[0] ?? ''
@@ -1098,6 +1081,94 @@ function envDoctoredCaseCli(command: string): boolean {
   return false
 }
 
+const XARGS_VALUE_FLAGS = new Set([
+  '-a', '-d', '-E', '-I', '-J', '-L', '-n', '-P', '-s',
+  '--arg-file', '--delimiter', '--eof', '--replace', '--max-lines', '--max-args', '--max-procs', '--max-chars', '--process-slot-var',
+])
+const PYTHON_EXECUTABLE = /^(?:python(?:\d+(?:\.\d+)*[a-z]*)?|py(?:\.exe)?)$/
+
+function commandWord(word: string): string {
+  return word.toLowerCase().replace(/^.*\//, '')
+}
+
+function hasPythonModuleFlag(args: readonly string[]): boolean {
+  return args.some(arg => arg === '-m' || arg === '--module' || arg.startsWith('--module=') || /^-[^-]*m/.test(arg))
+}
+
+/** The command text carried by `env -S` / `--split-string`, when the head is env. */
+function envSplitCommand(statement: readonly string[]): string | null {
+  let index = 0
+  while (index < statement.length) {
+    const word = statement[index] ?? ''
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(word) || ['if', 'elif', 'then', 'else', 'do', 'while', 'until', '!'].includes(word.toLowerCase())) {
+      index += 1
+      continue
+    }
+    break
+  }
+  if (commandWord(statement[index] ?? '') !== 'env') return null
+  const valueFlags = new Set(['-u', '--unset', '-C', '--chdir'])
+  for (let cursor = index + 1; cursor < statement.length; cursor += 1) {
+    const token = statement[cursor] ?? ''
+    if (token === '--') return null
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(token)) continue
+    if (!token.startsWith('-') || token === '-') return null
+    if (token === '-S' || token === '--split-string') return statement[cursor + 1] ?? null
+    if (token.startsWith('--split-string=')) return token.slice('--split-string='.length)
+    if (/^-[^-]*S/.test(token)) return token.slice(token.indexOf('S') + 1) || statement[cursor + 1] || null
+    if (valueFlags.has(token)) cursor += 1
+  }
+  return null
+}
+
+function xargsCommandArgs(args: readonly string[]): readonly string[] {
+  let index = 0
+  while (index < args.length) {
+    const arg = args[index] ?? ''
+    if (arg === '--') return args.slice(index + 1)
+    if (!arg.startsWith('-') || arg === '-') break
+    index += XARGS_VALUE_FLAGS.has(arg) ? 2 : 1
+  }
+  return args.slice(index)
+}
+
+/**
+ * Python `-m` loads a module from source. A static module-name allowlist is not
+ * enough: pydoc imports a named file and runs its top-level code, and a local
+ * module or PYTHONPATH/sitecustomize can execute before json.tool. This class
+ * guard also unwraps the common command carriers (`env -S`, xargs, shell -c).
+ */
+function pythonModuleInvocation(command: string): boolean {
+  for (const statement of shellStatements(command)) {
+    const split = envSplitCommand(statement)
+    if (split && pythonModuleInvocation(split)) return true
+    const { head, args } = unwrapStatementHead(statement)
+    if (head === 'env') {
+      const unwrappedSplit = envSplitCommand([head, ...args])
+      if (unwrappedSplit && pythonModuleInvocation(unwrappedSplit)) return true
+    }
+    const inline = shellInlineCommand(head, args)
+    if (inline && pythonModuleInvocation(inline)) return true
+    if (head === 'xargs') {
+      const rest = xargsCommandArgs(args)
+      if (rest.length > 0) {
+        if (pythonModuleInvocation(rest.join(' '))) return true
+        const restHead = commandWord(rest[0] ?? '')
+        if (restHead === 'env') {
+          const split = envSplitCommand(rest)
+          if (split && pythonModuleInvocation(split)) return true
+        }
+        const inline = shellInlineCommand(restHead, rest.slice(1))
+        if (inline && pythonModuleInvocation(inline)) return true
+      }
+      continue
+    }
+    if (!PYTHON_EXECUTABLE.test(head)) continue
+    if (hasPythonModuleFlag(args)) return true
+  }
+  return false
+}
+
 /** The deny a shell call earns, in the protected list's order. */
 function shellMutationOf(
   command: string,
@@ -1115,6 +1186,13 @@ function shellMutationOf(
     return {
       code: BIZSIM_ERROR_CODES.STATE_WRITE_DENIED,
       reason: 'policy denied: re-pointing DSH_HOME/BSIM_HOME before the case CLI chooses the evidence the run is judged on',
+    }
+  }
+  if (pythonModuleInvocation(command)) {
+    return {
+      code: BIZSIM_ERROR_CODES.SHELL_INTERPRETER_DENIED,
+      reason: 'shell denied: python -m loads executable module code (including pydoc/json shadowing and PYTHONPATH hooks); '
+        + 'use the read tool or a bizsim_* typed tool instead',
     }
   }
   const hit: { entry: ProtectedFile | null } = { entry: null }

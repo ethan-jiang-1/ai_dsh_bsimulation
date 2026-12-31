@@ -508,7 +508,6 @@ test('monotonic ctx.tools.guard() resists peer { prepend: true } allow hooks and
       }
       for (const cmd of [
         'cp -t deliverables work/FINAL.md',
-        'python3 -m json.tool - deliverables/FINAL.md < work/forged.json',
       ]) {
         assertDeniedCode(
           await execTool(ctx, leadOpen, 'bash', { command: cmd, workdir: runOpen }, seq),
@@ -516,6 +515,14 @@ test('monotonic ctx.tools.guard() resists peer { prepend: true } allow hooks and
           `lead bash FINAL bypass: ${cmd}`,
         )
       }
+      assertDeniedCode(
+        await execTool(ctx, leadOpen, 'bash', {
+          command: 'python3 -m json.tool - deliverables/FINAL.md < work/forged.json',
+          workdir: runOpen,
+        }, seq),
+        'BIZSIM_SHELL_INTERPRETER_DENIED',
+        'lead bash Python module loading is denied before a target-specific rule',
+      )
     } finally {
       fs.rmSync(tmpOpen, { recursive: true, force: true })
     }

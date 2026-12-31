@@ -128,7 +128,7 @@
     "@deepseek-ai/dsh-tool-subagent-control": "workspace:*",
     "@deepseek-ai/dsh-tool-todo": "workspace:*",
     "@deepseek-ai/dsh-tool-web": "workspace:*",
-    "@fission-ai/openspec": "2.1.1",
+    "@fission-ai/openspec": "2.5.0",
     "@stylistic/eslint-plugin": "^5.10.0",
     "@types/node": "^24.0.0",
     "@types/react": "~19.3.2",

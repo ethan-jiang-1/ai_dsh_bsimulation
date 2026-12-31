@@ -729,7 +729,6 @@ test('the human-owned approval files are fenced for shell mutations and stay rea
   // statement that also runs the case CLI.
   for (const command of [
     'sed -i \'s/a/b/\' notes.md && ./bin/bsim status .',
-    'python3 -m json.tool research/plan.json',
     'cp research/plan.json /tmp/plan-backup.json',
     'sed -i \'s/a/b/\' notes.md && cat decisions/DECISIONS.md',
     'cat decisions/DECISIONS.md',
@@ -805,7 +804,6 @@ test('the shell fence reads a quoted, redirected, wrapped, or nested statement w
   }
   const reads = [
     "sed -i 's/a/b/' notes.md && ./bin/bsim status .",
-    'python3 -m json.tool research/plan.json',
     'cp research/plan.json /tmp/plan-backup.json',
     "sed -i 's/a/b/' notes.md && cat decisions/DECISIONS.md",
     'cat decisions/DECISIONS.md',
@@ -881,6 +879,73 @@ test('the shell fence refuses a glob that expands to a protected file', () => {
   assert.deepEqual(
     answersWriteDecision(runDir, 'bash', { command: 'printf x > human/ANSWERS.json' })?.info,
     { name: 'BizSimPolicyError', code: 'BIZSIM_HITL_SHELL_WRITE_DENIED' },
+  )
+})
+
+test('python -m module loading is denied as code execution, including pydoc, versioned names, and wrappers', () => {
+  const runDir = freshRun({ type: 'quick_review' })
+  writeBasis(runDir)
+  for (const command of [
+    'python3 -m json.tool research/plan.json',
+    'python3 -m pydoc work/evil.py',
+    'python3 -m pydoc -w work/evil.py',
+    'python3 -I -S -m json.tool research/plan.json',
+    'env PYTHONPATH=work python3 -m json.tool research/plan.json',
+    'PYTHONPATH=work python3 -mjson.tool state.json',
+    'env -S "python3 -m pydoc work/evil.py"',
+    'env -iS "python3 -m pydoc work/evil.py"',
+    'xargs -0 python3 -m pydoc < work/list',
+    'xargs -I{} python3 -m pydoc {} <<< work/evil.py',
+    'xargs -0 env python3 -m pydoc < work/list',
+    'xargs -0 sh -c "python3 -m pydoc work/evil.py"',
+    'sh -c "python3 -m pydoc"',
+    'bash +o pipefail -c "python3 -m pydoc work/evil.py"',
+    'env -S \'bash -lc "python3 -m pydoc work/evil.py"\'',
+    'xargs -0 bash -lc \'python3 -m pydoc work/evil.py\'',
+    'xargs -0 env -S \'python3 -m pydoc work/evil.py\'',
+    'xargs -0 python3 -Im json.tool',
+    'python3 -Im json.tool',
+    'env --split-string=\'python3 -m pydoc work/evil.py\'',
+    'xargs -J % python3 -m pydoc %',
+    'python3.13 -m pydoc work/evil.py',
+    'python3.13t -m pydoc work/evil.py',
+    'py -3 -m json.tool',
+    'stdbuf -oL python3 -m pydoc work/evil.py',
+    'setsid python3 -m pydoc work/evil.py',
+    'xargs --process-slot-var F python3 -m pydoc < work/list',
+    "zsh --emulate sh -c 'python3 -m pydoc work/evil.py'",
+    "fish -C 'echo ready' -c 'python3 -m pydoc work/evil.py'",
+  ]) {
+    const decision = answersWriteDecision(runDir, 'bash', { command }, { cwd: runDir })
+    assert.equal(decision?.info.code, 'BIZSIM_SHELL_INTERPRETER_DENIED', command)
+    assert.match(decision?.reason ?? '', /python -m/i, command)
+    assert.doesNotMatch(decision?.reason ?? '', /only the case CLI/i, command)
+  }
+  assert.equal(answersWriteDecision(runDir, 'bash', { command: 'cat research/plan.json' }, { cwd: runDir }), null)
+  assert.equal(
+    answersWriteDecision(runDir, 'bash', { command: 'echo -S "python3 -m json.tool"' }, { cwd: runDir }),
+    null,
+  )
+  assert.equal(
+    answersWriteDecision(runDir, 'bash', { command: "env echo -S 'python3 -m json.tool'" }, { cwd: runDir }),
+    null,
+  )
+  assert.equal(
+    answersWriteDecision(runDir, 'bash', { command: 'stdbuf -oL echo "python3 -m pydoc"' }, { cwd: runDir }),
+    null,
+  )
+  assert.equal(
+    answersWriteDecision(runDir, 'bash', { command: 'echo "python3 -m pydoc"' }, { cwd: runDir }),
+    null,
+  )
+  assert.equal(
+    answersWriteDecision(
+      runDir,
+      'bash',
+      { command: "sh work/script.sh -c 'python3 -m pydoc work/evil.py'" },
+      { cwd: runDir },
+    ),
+    null,
   )
 })
 

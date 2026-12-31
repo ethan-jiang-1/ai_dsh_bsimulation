@@ -28,7 +28,7 @@ The only publish unit. It contains:
   compact work-details and usage base (`ui-chat` `transcriptView: compact`,
   `performanceUsage: compact`), developer code-view off (`ui-settings`
   `enabled: false`, `ui-permission` hidden while keeping `ui-open-in-app`), and
-  28 declaratively hidden non-business UI/developer/host chrome rows (Settings/profile
+  26 declaratively hidden non-business UI/developer/host chrome rows (Settings/profile
   always wins). It inserts no `tool-present`;
 - `presets/<role>/preset.patch.yml` + `skills/` — Lean roster: `lead`,
   `analyst`, `critic`, `panelist`, `validator`;
@@ -307,11 +307,12 @@ inventory is `bsim doctor --data [--json]`.
   inline, heredoc, stdin, piped, preload, or auto-discovery invocations
   (`node -e`/`-p`, `python3 -c`, `perl -e`, `ruby -e`, `php -r`, `deno eval`,
   `node --test`, `python3 -m unittest`) are refused as a class because their
-  targets can be built at runtime; only the governed `bsim` CLI (without
-  disallowed flags) and read-only Python modules (such as `python3 -m json.tool`
-  without explicit write flags or protected targets) stay allowed. Use `bsim`
-  or the direct file tools for governed writes. Shell scripts keep the parser;
-  awk script files use their read-only-aware write predicate.
+  targets can be built at runtime. Python `-m` module loading (direct or through
+  common carriers) is also refused as code loading (a module, `pydoc`, or
+  `PYTHONPATH`/sitecustomize can execute user code); only the governed `bsim`
+  CLI (without disallowed flags) stays allowed. Use `bsim` or the direct file
+  tools for governed reads and writes. Shell scripts keep the parser; awk
+  script files use their read-only-aware write predicate.
 - **Session**: `state.json#session_id` links the case to the DSH session. The
   raw log stays under `$DSH_HOME/sessions`; it is never copied into the case.
   A mounted host half writes a one-row `logs/present.jsonl` receipt; `publish`

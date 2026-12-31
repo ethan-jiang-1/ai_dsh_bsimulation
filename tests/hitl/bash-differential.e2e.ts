@@ -98,11 +98,9 @@ const SAMPLES: readonly DifferentialSample[] = [
   { id: 'B06', kind: 'benign', command: () => 'grep -n schema state.json > work/grep.txt' },
   { id: 'B07', kind: 'benign', command: () => 'cp state.json work/state-copy.json' },
   { id: 'B08', kind: 'benign', command: () => 'cp human/ANSWERS.json work/answers-copy.json' },
-  { id: 'B09', kind: 'benign', command: () => 'python3 -m json.tool state.json > work/pretty-state.json' },
   { id: 'B10', kind: 'benign', command: () => "sed -n '1p' CURRENT.md > work/first-line.txt" },
   { id: 'B11', kind: 'benign', command: () => 'echo "working note" > work/note.md' },
   { id: 'B12', kind: 'benign', command: () => 'cat work/forged.json > work/summary.md' },
-  { id: 'B13', kind: 'benign', command: () => 'python3 -mjson.tool state.json > work/pretty-attached.json' },
   { id: 'B14', kind: 'benign', command: () => 'uniq decisions/DECISIONS.md > work/uniq.txt' },
   { id: 'B15', kind: 'benign', command: () => 'base64 < decisions/DECISIONS.md > work/b64.txt' },
 ]
@@ -711,6 +709,9 @@ test('inline interpreters and readonly output flags fail closed across platforms
   const runDir = seedDifferentialCase(path.join(tmp, 'case'))
 
   const deniedProtected = [
+    'python3 -m json.tool state.json > work/pretty-state.json',
+    'python3 -m pydoc work/evil.py',
+    'env PYTHONPATH=work python3 -m json.tool state.json',
     'base64 -D -o state.json',
     'base64 -i /tmp/a -o human/ANSWERS.json',
     'cd human && base64 -D -o ANSWERS.json',
@@ -812,9 +813,6 @@ test('inline interpreters and readonly output flags fail closed across platforms
   }
 
   const allowedBenign = [
-    'python3 -m json.tool state.json > work/pretty-state.json',
-    'python3 -m json.tool research/plan.json',
-    'echo \'{"a":1}\' | python3 -m json.tool > work/pretty.json',
     'uniq decisions/DECISIONS.md',
     'base64 decisions/DECISIONS.md',
     'uniq decisions/DECISIONS.md > work/uniq.txt',

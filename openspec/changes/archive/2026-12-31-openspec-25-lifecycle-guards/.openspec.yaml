@@ -1,0 +1,6 @@
+schema: bizsim
+created: 2026-12-31
+skip_specs: true
+x-schema-rev: 4
+x-conforms-to:
+  - platform/host-runtime::The host half enforces egress, role isolation, and ParseGap fences monotonically via ctx.tools.guard()

@@ -713,9 +713,10 @@ function isRedirectionJoiner(command: string, index: number, char: string): bool
 
 const ASSIGNMENT_TOKEN = /^[A-Za-z_][A-Za-z0-9_]*=/
 const CONTROL_KEYWORDS = new Set(['if', 'elif', 'then', 'else', 'do', 'while', 'until', '!'])
-const WRAPPER_PREFIXES = new Set(['env', 'command', 'builtin', 'exec', 'sudo', 'time', 'nohup', 'nice', 'ionice', 'timeout'])
+const WRAPPER_PREFIXES = new Set(['env', 'command', 'builtin', 'exec', 'sudo', 'time', 'nohup', 'nice', 'ionice', 'timeout', 'stdbuf', 'setsid'])
 const WRAPPER_VALUE_FLAGS: Readonly<Record<string, ReadonlySet<string>>> = {
   env: new Set(['-u', '--unset', '-C', '--chdir', '-P']),
+  stdbuf: new Set(['-i', '-o', '-e', '--input', '--output', '--error']),
   nice: new Set(['-n', '--adjustment']),
   timeout: new Set(['-k', '--kill-after', '-s', '--signal']),
   sudo: new Set(['-u', '--user', '-g', '--group', '-C', '--close-from', '-h', '--host', '-p', '--prompt']),
@@ -2527,13 +2528,36 @@ function scanNestedSubstitutions(command: string): { readonly bodies: string[]; 
 function wrappedShellScript(words: readonly string[]): string | null {
   const { head, args } = unwrapStatementHead(words)
   if (!SCRIPT_SHELL_HEADS.has(head)) return null
-  for (let index = 0; index < args.length - 1; index += 1) {
-    if (/^-(?=[a-z]*c)[a-z]+$/i.test(args[index] ?? '') || /^-command$/i.test(args[index] ?? '')) {
-      return args[index + 1] === '--' ? (args[index + 2] ?? null) : (args[index + 1] ?? null)
-    }
-  }
+  const inline = shellInlineCommand(head, args)
+  if (inline !== null) return inline
   const hereString = args.indexOf('<<<')
   if (hereString >= 0) return args[hereString + 1] ?? null
+  return null
+}
+
+const SHELL_VALUE_FLAGS = new Set(['-o', '+o', '-O', '+O', '--rcfile', '--init-file', '--emulate'])
+
+/**
+ * A shell's inline `-c` command, reading only option positions. A later
+ * positional `-c` (for example `sh script.sh -c ...`) is script input, not a
+ * shell option and must not be parsed as code.
+ */
+export function shellInlineCommand(head: string, args: readonly string[]): string | null {
+  if (!SCRIPT_SHELL_HEADS.has(head)) return null
+  let index = 0
+  while (index < args.length) {
+    const arg = args[index] ?? ''
+    if (arg === '--') return null
+    if ((!arg.startsWith('-') && !arg.startsWith('+')) || arg === '-' || arg === '+') return null
+    if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg) || /^-command$/i.test(arg)) {
+      return args[index + 1] === '--' ? (args[index + 2] ?? null) : (args[index + 1] ?? null)
+    }
+    if (head === 'fish' && arg === '-C') {
+      index += 2
+      continue
+    }
+    index += SHELL_VALUE_FLAGS.has(arg) ? 2 : 1
+  }
   return null
 }
 
@@ -2582,7 +2606,6 @@ export interface ShellStatementView {
   readonly redirectTargets: readonly string[]
   readonly targetDirectories: readonly string[]
   readonly recursiveCopy: boolean
-  readonly pythonModule: PythonModuleWriteInfo | null
   readonly sedUsesScriptFile: boolean
   readonly sedWriteTargets: readonly string[]
   readonly hasNestedSubstitution: boolean
@@ -2618,7 +2641,6 @@ function buildStatementView(words: readonly string[]): ShellStatementView {
     redirectTargets: redirectTargets(words),
     targetDirectories: targetDirectoriesOf(args),
     recursiveCopy: args.some(arg => RECURSIVE_COPY_FLAG.test(arg)),
-    pythonModule: pythonModuleWriteInfo(args),
     sedUsesScriptFile: sedUsesScriptFile(args),
     sedWriteTargets: head === 'sed' ? sedWriteTargets(args, words) : [],
     hasNestedSubstitution: scanNestedSubstitutions(words.join(' ')).bodies.length > 0,
@@ -2671,12 +2693,6 @@ function stageHasDisallowedPipedInterpreter(stage: string, depth = 0): boolean {
       return true
     }
     if (!INTERPRETER_HEADS.has(head)) continue
-    if (head === 'python' || head === 'python3') {
-      const first = args[0] ?? ''
-      const startsWithModule = first === '-m' || first === '--module' || (first.startsWith('-m') && !first.startsWith('--') && first.length > 2)
-      const pyInfo = startsWithModule ? pythonModuleWriteInfo(args) : null
-      if (pyInfo && pyInfo.moduleName === 'json.tool' && !pyInfo.hasExplicitWriteFlag) continue
-    }
     return true
   }
   return false
@@ -2708,7 +2724,7 @@ function pipelinesTouchPath(
   // A shell or interpreter reading its script from a pipe executes the
   // producer's stdout as code; shells are reconstructed or fail closed
   // (BUG-913), while interpreters (including wrapped `sh -c 'node'` and
-  // compound `{ true; node; }`) fail closed except read-only `json.tool`.
+  // compound `{ true; node; }`) fail closed.
   for (let index = 1; index < stages.length; index += 1) {
     const stage = stages[index] ?? ''
     if (stageHasDisallowedPipedInterpreter(stage)) return true

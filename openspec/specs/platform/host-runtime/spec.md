@@ -53,12 +53,12 @@ The host plugin SHALL expose `bizsim_enter_case` to a Lead session on a project 
 
 ### Requirement: The host half enforces egress, role isolation, and ParseGap fences monotonically via ctx.tools.guard()
 
-`bizsim-host` SHALL register ask-timeout, protected-file, shell/web egress, and five-role boundaries synchronously via `ctx.tools.guard()`. It SHALL dispose cleanly, skip non-BizSim workspaces, fail closed with `BIZSIM_EGRESS_FAIL_CLOSED`, resolve read-only command output flags uniformly across heads, and refuse arbitrary interpreter script files and inline/stdin/piped invocations except the governed case CLI and read-only Python modules; awk keeps its write predicate.
+`bizsim-host` SHALL register ask-timeout, protected-file, shell/web egress, and five-role boundaries synchronously via `ctx.tools.guard()`, dispose cleanly, skip non-BizSim workspaces, fail closed with `BIZSIM_EGRESS_FAIL_CLOSED`, resolve read-only output flags uniformly, and refuse arbitrary interpreter scripts and Python `-m` code loading (direct or common carriers); awk keeps its write predicate.
 
 #### Scenario: Peer prepend hooks cannot bypass monotonic guard and Bash ParseGap stays closed
 
-- **WHEN** a peer plugin prepends a `tools/pre-execute` listener returning `{ kind: 'allow' }` in a bound BizSim case, or when shell commands use `<>`, `cd <dir> && cp`, `work/../state.json`, `<RUN>/state.json`, `cp -a work/. .`, `python3 -m json.tool`, `sed -n '1wstate.json'`, `base64 -D -o state.json`, `base64 -i /tmp/a -o human/ANSWERS.json`, `uniq work/a.txt state.json`, or `less -o state.json decisions/DECISIONS.md`
-- **THEN** `ctx.tools.guard()` monotonically blocks unauthorized protected writes, shell escapes, unapproved web calls, and cross-role violations (including `base64 -D -o panel/verdicts/cfo.json`) with coded `BizSimPolicyError` entries logged to `bizsim:egress`
+- **WHEN** a peer plugin prepends a `tools/pre-execute` listener returning `{ kind: 'allow' }` in a bound BizSim case, or when shell commands use `<>`, `cd <dir> && cp`, `work/../state.json`, `<RUN>/state.json`, `cp -a work/. .`, `python3 -m json.tool`, `python3 -m pydoc work/evil.py`, `PYTHONPATH=work python3 -m json.tool`, `sed -n '1wstate.json'`, `base64 -D -o state.json`, `base64 -i /tmp/a -o human/ANSWERS.json`, `uniq work/a.txt state.json`, or `less -o state.json decisions/DECISIONS.md`
+- **THEN** `ctx.tools.guard()` monotonically blocks unauthorized protected writes, shell escapes, Python module code loading, unapproved web calls, and cross-role violations (including `base64 -D -o panel/verdicts/cfo.json`) with coded `BizSimPolicyError` entries logged to `bizsim:egress`
 - **AND** benign `echo`/`printf` writes to unguarded working files, `uniq decisions/DECISIONS.md`, and `base64 decisions/DECISIONS.md` pass and `fiber.dispose()` unloads all host guards cleanly
 
 #### Scenario: Opaque dynamic and metaprogramming Bash constructs fail closed inside a bound case
@@ -74,8 +74,13 @@ The host plugin SHALL expose `bizsim_enter_case` to a Lead session on a project 
 
 #### Scenario: Inline, stdin, piped, preload, and discovery interpreter invocations are refused as a class
 
-- **WHEN** a bound case runs a Node/Python/Perl/Ruby/PHP/Deno inline/heredoc/stdin/pipe/preload/discovery invocation (including dynamic string concatenation, `node -e`/`-p`, `python3 -c`, `perl -e`, `ruby -e`, `php -r`, `deno eval`, or `printf '...' | node`), versus the governed `bsim` CLI (without disallowed flags) or a read-only Python module (`python3 -m json.tool`) without explicit write flags or protected targets
-- **THEN** `answersWriteDecision` and `evaluateHostToolGuard` deny every such invocation before execution; read-only `python3 -m json.tool` and governed `bsim` CLI calls stay allowed
+- **WHEN** a bound case runs a Node/Python/Perl/Ruby/PHP/Deno inline/heredoc/stdin/pipe/preload/discovery invocation (including dynamic string concatenation, `node -e`/`-p`, `python3 -c`, `perl -e`, `ruby -e`, `php -r`, `deno eval`, or `printf '...' | node`), versus the governed `bsim` CLI (without disallowed flags)
+- **THEN** `answersWriteDecision` and `evaluateHostToolGuard` deny every such invocation before execution; only governed `bsim` CLI calls and bare interpreter version/help queries stay allowed
+
+#### Scenario: Python -m module loading through direct and common carrier forms is refused
+
+- **WHEN** a bound case runs `python3 -m json.tool`, `python3 -m pydoc work/evil.py`, `python3 -I -S -m json.tool`, a local module shadow, `PYTHONPATH`/`sitecustomize` startup hooks, or the same module form through `env -S`, xargs, or shell `-c`, with or without write flags or protected operands
+- **THEN** the guard denies with `BIZSIM_SHELL_INTERPRETER_DENIED` naming Python module code loading and the read/typed-tool replacement; it does not consult or add a module-name allowlist, and no target file is written
 
 #### Scenario: Restricted runs deny arbitrary shell commands and chaining while allowing case CLI
 

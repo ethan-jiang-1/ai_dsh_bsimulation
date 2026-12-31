@@ -104,3 +104,23 @@ operations:
       - "Closeout: `pnpm openspec:check` -> promote any durable rejected route (or move a superseded `R-NNN` to `## Superseded`) in `openspec/rejected/<domain>.md` -> `pnpm closeout -- --apply <id> --issue <card> --review ...` (or `pnpm openspec:archive <id> --issue <card> --close --review ...`) -> update `openspec/changes/archive/STATUS.md` when superseded or load-bearing."
 
 skillsScope: project
+
+lifecycle:
+  actions:
+    route-create-via-wrapper:
+      title: Route change creation through the repo wrapper
+      description: Bind the issue, render the bizsim templates, and stamp x-schema-rev before writing artifacts.
+      instructions: |-
+        Create the change only with `pnpm openspec:new <id> --issue <card>`; do not run bare `openspec new change` and do not hand-write `.openspec.yaml`. If a change directory was created without the wrapper, stop and recreate it through the wrapper.
+    route-archive-via-wrapper:
+      title: Route change archive through the repo wrapper
+      description: Run the repo closeout so spec-trace, review, card closure, and ledger updates stay together.
+      instructions: |-
+        Archive only with `pnpm openspec:archive <id> --issue <card> --close --review ...` or `pnpm closeout -- --apply ...`; never run bare `openspec archive` or sync main specs outside that path.
+  triggers:
+    - on: change.create.before
+      action: route-create-via-wrapper
+      mode: auto
+    - on: change.archive.before
+      action: route-archive-via-wrapper
+      mode: auto
