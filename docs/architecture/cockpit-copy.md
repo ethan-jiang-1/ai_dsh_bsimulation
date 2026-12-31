@@ -47,12 +47,17 @@ stay in English. This page is the one owner of that boundary.
     attempts, and raw rows live under `技术明细` / `Technical detail`.
 11. **The reliability line is three clauses.** Evidence coverage, independent
     review seats, and the latest validation, separated by `·`; no score and no
-    weighting, and a missing segment says `未统计` / `未跑` rather than a guess.
-12. **Peer tone, zero patronizing or internal jargon.** Address commercial
-    decision-makers as peers (`你`/`您`/`you`) in plain, factual prose. Never
-    use patronizing labels (such as `小老板`), roleplay/internal design jargon
-    (`幕僚接待台`, `活体示范`, `探索型 BP`, `透明因果算账`), or dismissive
-    comparison copy (`糊弄`).
+    weighting, and a missing segment says `未统计` / `未执行` rather than a guess.
+12. **Peer tone, zero patronizing, taboo, colloquial, or internal jargon.**
+    Address commercial decision-makers as peers (`你`/`您`/`you`) in calm,
+    factual executive prose. Never use patronizing labels (`小老板`),
+    commercial taboos or death/violence metaphors (`验尸`, `解剖`, `死穴`,
+    `杀伤`, `最致命`, `活下来`, `翻车`, `吞钱`), flippant or provocative
+    colloquialisms (`闯过`, `硬核`, `端上`, `拍脑袋`, `脑补`, `侃侃而谈`,
+    `底牌`, `糊涂账`, `挂黄牌`, `拆台`, `挑刺`, `挑衅`, `和稀泥`,
+    `折中废话`, `落锤`, `家底`, `读不了`), roleplay/internal design jargon
+    (`幕僚接待台`, `活体示范`, `探索型 BP`, `透明因果算账`, `重跑血缘`), or
+    dismissive comparison copy (`糊弄`).
 
 ## Adding a string
 

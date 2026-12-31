@@ -522,7 +522,7 @@ test('selecting custom with no text shows an inline error and writes nothing', a
       await flushMicro()
     })
     assert.equal(calls.filter(call => call.method === 'POST').length, 0, 'selecting custom saves nothing')
-    assert.match(mounted.text(), /自定义需要写出要求/, 'the page explains why it is not saved')
+    assert.match(mounted.text(), /请填写具体要求，留空不会保存/, 'the page explains why it is not saved')
     const input = customInput(mounted.container)
     assert.ok(input, 'the text field is marked invalid')
     assert.equal(input.value, '', 'the requirement is still empty')

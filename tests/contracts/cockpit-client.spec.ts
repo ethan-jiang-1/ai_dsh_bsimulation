@@ -330,7 +330,7 @@ test('guide is a labelled footer action with a separate worked example and no si
       assert.equal(pageMounted.container.querySelectorAll('[data-guide-specimen]').length, 3)
       assert.equal(pageMounted.container.querySelector('[data-guide-causal-diagram="true"]'), null)
       assert.doesNotMatch(body, /咖啡店|44,808/)
-      assert.match(body, lang === 'zh' ? /拆依据/ : /Basis & Freeze/)
+      assert.match(body, lang === 'zh' ? /核对依据/ : /Basis & Freeze/)
       assert.match(body, lang === 'zh' ? /诚实边界/ : /Honest boundary/)
       assert.equal(pageMounted.container.querySelector('input'), null)
     } finally {

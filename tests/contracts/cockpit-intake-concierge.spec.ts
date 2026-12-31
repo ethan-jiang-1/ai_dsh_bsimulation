@@ -1655,16 +1655,24 @@ test('UX v11-Final: slim 3 cards without heading/footer, idea focus, draft Clear
     createClient({ Button: mockButton, Tag: mockTag })
     const t = zhT
 
-    // 1. Dignified copy contract: zero patronizing or internal-jargon phrases in intake/guide dictionaries
-    for (const [label, dict, bannedRe] of [
-      ['zh', ZH, /小老板|幕僚接待台|活体示范|探索型 BP|透明因果算账|糊弄/],
-      ['en', EN, /Executive Intake Desk|fools you|exploratory BP/i],
+    // 1. Dignified copy contract: zero patronizing, commercial-taboo, flippant colloquial, or internal-jargon phrases across ZH
+    const zhBannedRe = new RegExp([
+      '小老板', '幕僚接待台', '活体示范', '探索型 BP', '探索型新业务', '透明因果算账', '糊弄',
+      '验尸', '解剖', '死穴', '杀伤', '最致命', '活下来', '翻车', '吞钱',
+      '闯过', '硬核', '端上', '拍脑袋', '脑补', '侃侃而谈', '底牌', '糊涂账', '挂黄牌',
+      '偷偷改数', '拆台', '挑刺', '挑衅', '和稀泥', '折中废话', '改主意', '落锤',
+      '只读不写盘', '家底', '人话公式', '人话算式', '贴 BP', '读不了', '被生产出来',
+      '未跑', '重跑血缘', '确定性算账',
+    ].join('|'))
+    for (const [label, dict, bannedRe, filter] of [
+      ['zh', ZH, zhBannedRe, () => true],
+      ['en', EN, /Executive Intake Desk|fools you|exploratory BP/i, (k: string) => /^(hero\.|intake\.|guide\.)/.test(k)],
     ] as const) {
       const joined = Object.entries(dict)
-        .filter(([k]) => /^(hero\.|intake\.|guide\.)/.test(k))
+        .filter(([k]) => filter(k))
         .map(([, v]) => v)
         .join('\n')
-      assert.doesNotMatch(joined, bannedRe, `${label} dictionary must avoid patronizing/internal jargon`)
+      assert.doesNotMatch(joined, bannedRe, `${label} dictionary must avoid patronizing, taboo, colloquial, or internal-jargon wording`)
     }
 
     // 2. Slim blank state: 3 cards only, no .bsim-v7-head heading row, no .bsim-intake-formats footer row

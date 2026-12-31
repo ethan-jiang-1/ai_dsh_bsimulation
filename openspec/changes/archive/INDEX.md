@@ -87,6 +87,7 @@
 | [2026-12-30-ux-v10-five-labs-and-calc-receipts](2026-12-30-ux-v10-five-labs-and-calc-receipts/proposal.md) | 2026-12-30 | cockpit/decision-ui, cockpit/live-ui | 0 | 2 | 0 | Issues 01–03 landed the 5-engine deterministic kernel, Lead engine discovery & pocket elicitation, generalized 5-engine host projections, 5 validated… | — |
 | [2026-12-31-bp-hero-naming-and-home-copy](2026-12-31-bp-hero-naming-and-home-copy/proposal.md) | 2026-12-31 | cockpit/workspace-ui | 0 | 2 | 0 | 在 2026-12-31 视觉化评审与红蓝对抗（[bp-hero-naming-and-home-ux.md](../../../_backlog/research/2026-12-31-bp-hero-naming-and-home-ux/bp-hero-naming-and-home-ux.m… | — |
 | [2026-12-31-entry-first-screen-polish](2026-12-31-entry-first-screen-polish/proposal.md) | 2026-12-31 | cockpit/workspace-ui, platform/host-boundary | 0 | 3 | 0 | 2026-12-31 运行态截图暴露出首屏入口的组合痛点：浏览器 `localStorage` 恢复空白会话旧草稿后，`QuickstartDock` 因 `!hasDraft` 隐藏全部 3 张起步卡并无条件弹出武断的「还没写文档也没关系……」，且没有一键清空草稿的出口；同时首屏残留「商业推演幕… | — |
+| [2026-12-31-zh-ui-copy-dignity-polish](2026-12-31-zh-ui-copy-dignity-polish/proposal.md) | 2026-12-31 | cockpit/workspace-ui | 0 | 1 | 0 | 「原理与案例」5 关引导页（`guide.*`）与因果推演沙盘（`studio.causal.*`）存在商业忌讳词（如 `事前验尸`、`现场解剖`、`死穴`、`杀伤`、`最致命`、`活下来`）及大量自媒体/江湖口语和挑衅措辞（`闯过 5 道硬核关卡`、`拍脑袋`、`锁死底牌`、`糊涂账`、`专门拆… | — |
 
 ## Sealed epochs
 

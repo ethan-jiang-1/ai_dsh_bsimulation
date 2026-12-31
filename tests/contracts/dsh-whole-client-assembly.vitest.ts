@@ -470,7 +470,7 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       const gates = page()?.querySelectorAll<HTMLButtonElement>('[data-guide-gate]')
       expect(gates).toHaveLength(5)
       expect(gates?.[0]?.getAttribute('aria-selected')).toBe('true')
-      for (const [i, text] of ['冻结', 'What-If', '事前验尸', '分歧', '溯源'].entries()) {
+      for (const [i, text] of ['冻结', 'What-If', '压力审查', '分歧', '溯源'].entries()) {
         gates?.[i]?.click()
         await waitForCondition(() => !!page()?.textContent?.includes(text), 1500, text)
       }

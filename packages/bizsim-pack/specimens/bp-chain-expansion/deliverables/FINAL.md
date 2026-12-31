@@ -69,7 +69,7 @@ Recommended: 改为先试点 3 家再扩
 
 ## Decision question
 
-同样 450 万家底，是 4 个月激进铺满 10 店，还是先试点 3 家稳住再扩后 4 家？
+同样 450 万可用资金，是 4 个月激进铺满 10 店，还是先试点 3 家稳住再扩后 4 家？
 
 ## BP basis and fragile assumptions
 

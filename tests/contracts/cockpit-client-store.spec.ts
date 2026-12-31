@@ -941,7 +941,7 @@ test('the no-case hint names the live entry', () => {
   assert.doesNotMatch(zh['brief.noCaseHint'] ?? '', /新建推演/, 'the zh hint names the retired entry')
   assert.doesNotMatch(zh['brief.noCaseHint'] ?? '', /(^|[^A-Za-z])Cases([^A-Za-z]|$)/, 'the zh hint mixes the English page name')
   assert.match(zh['brief.noCaseHint'] ?? '', /新会话/)
-  assert.match(zh['brief.noCaseHint'] ?? '', /贴 BP/)
+  assert.match(zh['brief.noCaseHint'] ?? '', /提交 BP/)
   assert.doesNotMatch(en['brief.noCaseHint'] ?? '', /New simulation/, 'the en hint names the retired entry')
   assert.match(en['brief.noCaseHint'] ?? '', /new session/)
   assert.match(en['brief.noCaseHint'] ?? '', /paste the BP/)

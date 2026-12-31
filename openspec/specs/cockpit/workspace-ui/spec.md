@@ -37,12 +37,12 @@ The client SHALL brand sidebar and hero bilingually without editing `vendor/dsh`
 
 ### Requirement: Every cockpit string is bilingual and key-complete
 
-Every user-facing string in the cockpit client bundle SHALL come from the bilingual `bizsim` dictionary in both `zh` and `en` with identical key sets, zero CJK literals outside `zh`, and zero engineering jargon or patronizing labels. Each rendered sentence SHALL be a single template with placeholders, and relative timestamps SHALL match the resolved copy locale (`zh`/`en`).
+Every user-facing string in the cockpit client bundle SHALL come from the bilingual `bizsim` dictionary in both `zh` and `en` with identical key sets, zero CJK literals outside `zh`, and zero engineering jargon, patronizing labels, commercial taboos, or flippant colloquialisms. Each rendered sentence SHALL be a single template with placeholders, and relative timestamps SHALL match the resolved copy locale (`zh`/`en`).
 
 #### Scenario: Dictionary parity and zero literal CJK outside zh dictionary
 
 - **WHEN** the cockpit client bundle and dictionaries are audited
-- **THEN** every static dictionary key resolves in both `zh` and `en`, no CJK literal exists outside the `zh` dictionary, and user-facing intake/guide copy avoids patronizing labels or internal design jargon
+- **THEN** every static dictionary key resolves in both `zh` and `en`, no CJK literal exists outside the `zh` dictionary, and the full `zh` dictionary avoids patronizing labels, commercial taboos (such as death/autopsy metaphors), flippant colloquialisms, and internal design jargon
 
 #### Scenario: Commercial vocabulary purification and hover audit tooltips
 
