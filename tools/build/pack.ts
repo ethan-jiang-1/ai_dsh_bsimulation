@@ -275,11 +275,12 @@ async function emitDeclarationsAsync(
   isStandalone: boolean,
 ): Promise<void> {
   if (!isStandalone) {
-    const mainDts = path.join(packDir, 'lib/types/src/index.d.ts')
-    const buildInfo = path.join(ROOT, 'runtime/cache/tsconfig.host.tsbuildinfo')
-    const canIncremental = fs.existsSync(mainDts) && fs.existsSync(buildInfo)
-    const args = canIncremental ? ['-b', tsconfigPath] : ['-b', tsconfigPath, '--force']
-    await runTscAsync(args, packDir)
+    // Always a fresh declaration program. `tsc -b` incremental emit reuses
+    // type objects from the previous program and prints union members in a
+    // different order (`2 | 0` vs `0 | 2`), so an incremental build and a
+    // clean build of the same tree produce different .d.ts bytes and a
+    // different tarball. Reproducible artifacts need the clean answer.
+    await runTscAsync(['-b', tsconfigPath, '--force'], packDir)
     return
   }
   await runTscAsync(['-p', tsconfigPath], packDir)
