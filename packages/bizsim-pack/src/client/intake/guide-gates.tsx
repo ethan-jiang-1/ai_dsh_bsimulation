@@ -9,7 +9,8 @@ import {
 } from '../../shared/methods/what-if-causal.ts'
 import { STUDIO_LAB_HOST_FACTORY } from '../contract/constants.ts'
 import { reportClientWarn } from '../contract/diagnostics.ts'
-import { fill, tr, trParams, verdictLabel } from '../contract/style.ts'
+import { formatCausalQuantity } from '../contract/format.ts'
+import { fill, tr, verdictLabel } from '../contract/style.ts'
 import { canonicalSeatLabel } from '../contract/trust-proof.ts'
 import type {
   ProjectionData,
@@ -52,26 +53,6 @@ function indexSources(items: readonly StudioSourceItem[] | undefined): Record<st
   return map
 }
 
-function formatMetricAmount(
-  val: number | null | undefined,
-  unit: string,
-  lang: 'zh' | 'en',
-  t: Translator,
-): string {
-  if (val === null || val === undefined || !Number.isFinite(val)) return '—'
-  const lower = unit.toLowerCase()
-  if (lower === 'ratio' || lower.startsWith('ratio/')) return `${(val * 100).toFixed(1)}%`
-  const abs = Math.abs(val)
-  const sign = val < 0 ? '-' : ''
-  if (lower.startsWith('cny') || lower.startsWith('usd') || lower.startsWith('eur')) {
-    const ccy = unit.split('/')[0] ?? unit
-    if (lang === 'zh' && abs >= 10000) return trParams(t, 'studio.causal.unitWan', { val: `${sign}${(abs / 10000).toFixed(1)}`, ccy })
-    if (lang === 'en' && abs >= 1_000_000) return trParams(t, 'studio.causal.unitMillion', { val: `${sign}${(abs / 1_000_000).toFixed(2)}`, ccy })
-    return `${Math.round(val).toLocaleString()} ${ccy}`
-  }
-  return `${Math.round(val * 100) / 100}${unit ? ` ${unit}` : ''}`
-}
-
 function statusMeta(status: string, t: Translator): { readonly cls: string; readonly label: string } {
   if (status === 'missing' || status === 'conflicting' || status === 'excluded') {
     return { cls: 'missing', label: tr(t, 'guide.art.statusMissing') }
@@ -89,7 +70,7 @@ function pickBasisPreviewRows(items: readonly StudioBasisItem[]): readonly Studi
   return [...usable.slice(0, 3), ...conditional.slice(0, 3), ...missing.slice(0, 3)].slice(0, 8)
 }
 
-function GateBasisPanel({ projection, studio, question, t }: GateArtifactProps): ReactElement {
+function GateBasisPanel({ projection, studio, question, t, lang }: GateArtifactProps): ReactElement {
   const counts = studio.basis?.counts
   const items = pickBasisPreviewRows(studio.basis?.items ?? [])
   const digest = projection.brief?.provenance?.source_basis_digest ?? ''
@@ -120,9 +101,12 @@ function GateBasisPanel({ projection, studio, question, t }: GateArtifactProps):
           {items.map((item) => {
             const status = item.status ?? 'usable'
             const meta = statusMeta(status, t)
-            const valDisplay = status === 'missing' || !item.value || item.value === 'missing'
+            const numericValue = typeof item.value === 'number' ? item.value : Number(item.value ?? '')
+            const valDisplay = status === 'missing' || item.value === undefined || item.value === '' || item.value === 'missing'
               ? '—'
-              : `${item.value}${item.unit ? ` ${item.unit}` : ''}`
+              : Number.isFinite(numericValue)
+                ? formatCausalQuantity(numericValue, item.unit ?? '', lang, t)
+                : `${item.value}${item.unit ? ` ${item.unit}` : ''}`
             return <tr key={item.id} className={`bsim-guide-row--${meta.cls}`}>
               <td className="bsim-guide-code">{item.id}</td>
               <td><strong>{item.label}</strong></td>
@@ -239,8 +223,8 @@ function GateRedTeamPanel({ projection, studio, t, lang }: GateArtifactProps): R
   const tornadoSummaryUnit = causal?.nodes.find(n => n.id === causal.tornado_config?.summary_id)?.unit
     ?? stressInfo?.primary.unit
     ?? 'CNY'
-  const baseStr = stressInfo ? formatMetricAmount(stressInfo.baseVal, stressInfo.primary.unit, lang, t) : '—'
-  const stressedStr = stressInfo ? formatMetricAmount(stressInfo.stressedVal, stressInfo.primary.unit, lang, t) : '—'
+  const baseStr = stressInfo ? formatCausalQuantity(stressInfo.baseVal, stressInfo.primary.unit, lang, t) : '—'
+  const stressedStr = stressInfo ? formatCausalQuantity(stressInfo.stressedVal, stressInfo.primary.unit, lang, t) : '—'
   return <div className="bsim-guide-art" data-guide-stage-panel="3">
     <div className="bsim-guide-art-head">
       <div>
@@ -287,7 +271,7 @@ function GateRedTeamPanel({ projection, studio, t, lang }: GateArtifactProps): R
         {tornado.slice(0, 4).map(row => <div key={row.input_id} className="bsim-guide-trow">
           <div className="bsim-guide-trow-h">
             <span>{localizedCausalLabel(causal, row.input_id, row.label_zh, lang)}{row.basis_ref ? ` (${row.basis_ref})` : ''}</span>
-            <strong>{formatMetricAmount(row.swing, tornadoSummaryUnit, lang, t)}</strong>
+            <strong>{formatCausalQuantity(row.swing, row.summary_unit || tornadoSummaryUnit, lang, t)}</strong>
           </div>
           <div className="bsim-guide-ttrack">
             <div className="bsim-guide-tbar" style={{ width: `${Math.max(8, Math.round((row.swing / maxSwing) * 100))}%` }} />
@@ -367,7 +351,7 @@ function GateBriefPanel(props: GateArtifactProps): ReactElement {
         <span className="bsim-guide-art-kicker bsim-guide-art-kicker--verified">{tr(t, 'guide.art.briefKicker')}</span>
         <h3>{brief?.call?.confidence_reason || projection.run?.question}</h3>
       </div>
-      <a className="bsim-link" href={`bizsim/final?specimen=${encodeURIComponent(specimenId)}`} target="_blank" rel="noreferrer">
+      <a className="bsim-link" href={`bizsim/final?specimen=${encodeURIComponent(specimenId)}&format=clean`} target="_blank" rel="noreferrer">
         {tr(t, 'guide.art.openFinal')}
       </a>
     </div>

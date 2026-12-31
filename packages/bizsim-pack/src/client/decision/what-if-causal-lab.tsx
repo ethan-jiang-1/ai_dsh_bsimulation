@@ -20,6 +20,7 @@ import {
   type CausalTornadoRow,
   type StudioCausalData,
 } from '../../shared/methods/what-if-causal.ts'
+import { formatCausalQuantity } from '../contract/format.ts'
 import { Tag } from '../contract/primitives.tsx'
 import { tr, trParams } from '../contract/style.ts'
 import type { StudioLabProps, Translator } from '../contract/types.ts'
@@ -30,7 +31,7 @@ import {
   renderLabProvenanceRefs,
   renderStudioLabHeader,
 } from './chart-kit.tsx'
-import { BasisRefChip, formatGroupedNumber } from './charts.tsx'
+import { BasisRefChip } from './charts.tsx'
 import studioStyles from './decision-studio.module.css'
 
 type CausalTab = 'sliders' | 'chance' | 'ledger'
@@ -50,27 +51,6 @@ function nodeLabel(node: CausalNode, lang: UiLang): string {
   return lang === 'en' ? (node.label_en || node.label_zh) : node.label_zh
 }
 
-function formatCausalAmount(val: number | null | undefined, unit: string, lang: UiLang, t?: Translator): string {
-  if (val === null || val === undefined || !Number.isFinite(val)) return '—'
-  const lowerUnit = unit.toLowerCase()
-  if (lowerUnit === 'ratio' || lowerUnit.startsWith('ratio/')) {
-    return `${(val * 100).toFixed(1)}%`
-  }
-  const abs = Math.abs(val)
-  const sign = val < 0 ? '-' : ''
-  if (lowerUnit.startsWith('cny') || lowerUnit.startsWith('usd') || lowerUnit.startsWith('eur')) {
-    const ccy = unit.split('/')[0] ?? unit
-    if (lang === 'zh' && abs >= 10000 && t) {
-      return trParams(t, 'studio.causal.unitWan', { val: `${sign}${(abs / 10000).toFixed(1)}`, ccy })
-    }
-    if (lang === 'en' && abs >= 1_000_000 && t) {
-      return trParams(t, 'studio.causal.unitMillion', { val: `${sign}${(abs / 1_000_000).toFixed(2)}`, ccy })
-    }
-    return `${formatGroupedNumber(String(Math.round(val)))} ${ccy}`
-  }
-  return `${formatGroupedNumber(String(Math.round(val * 100) / 100))}${unit ? ` ${unit}` : ''}`
-}
-
 function formatSummaryDisplay(
   node: CausalSummaryNode,
   val: number | null | undefined,
@@ -86,7 +66,7 @@ function formatSummaryDisplay(
     if (val === null || val === undefined) return tr(t, 'studio.causal.paybackUnrecovered')
     return trParams(t, 'studio.causal.paybackPeriod', { n: String(val) })
   }
-  return formatCausalAmount(val, node.unit, lang, t)
+  return formatCausalQuantity(val, node.unit, lang, t)
 }
 
 function mergeOverrides(
@@ -170,8 +150,8 @@ function CausalFanChart(props: {
           padLeft: padL,
           padTop: padT,
           padBottom: padB,
-          maxLabel: formatCausalAmount(maxV, unit, lang, t),
-          minLabel: formatCausalAmount(minV, unit, lang, t),
+          maxLabel: formatCausalQuantity(maxV, unit, lang, t),
+          minLabel: formatCausalQuantity(minV, unit, lang, t),
         }}
         footer={(
           <div className="bsim-cashflow-legend">
@@ -257,7 +237,7 @@ function CausalSlidersPanel(props: {
                 attrKind: 'driver',
                 label: node.status === 'conditional' ? `${label} (${tr(t, 'studio.causal.statusEstimated')})` : label,
                 value: cur,
-                display: formatCausalAmount(cur, node.unit, lang, t),
+                display: formatCausalQuantity(cur, node.unit, lang, t),
                 min: range.min,
                 max: range.max,
                 step: range.step,
@@ -281,7 +261,7 @@ function CausalSlidersPanel(props: {
                 <div key={row.input_id} className="bsim-causal-bar-row">
                   <div className="bsim-causal-bar-head">
                     <span>{lbl}</span>
-                    <strong>{trParams(t, 'studio.causal.tornadoSwing', { val: formatCausalAmount(row.swing, row.unit, lang, t) })}</strong>
+                    <strong>{trParams(t, 'studio.causal.tornadoSwing', { val: formatCausalQuantity(row.swing, row.summary_unit || row.unit, lang, t) })}</strong>
                   </div>
                   <div className="bsim-gauge-bar">
                     <div
@@ -310,12 +290,12 @@ function CausalSlidersPanel(props: {
                   : 'bsim-causal-redline'
               const gsUnit = compiled.nodeMap.get(gs.summary_id)?.unit ?? 'CNY'
               const text = gs.status === 'solved'
-                ? trParams(t, 'studio.causal.redlineSolved', { label: lbl, value: formatCausalAmount(gs.solved_value, gs.unit, lang, t) })
+                ? trParams(t, 'studio.causal.redlineSolved', { label: lbl, value: formatCausalQuantity(gs.solved_value, gs.unit, lang, t) })
                 : gs.status === 'already_met'
                   ? trParams(t, 'studio.causal.redlineAlreadyMet', { label: lbl })
                   : trParams(t, 'studio.causal.redlineUnachievable', {
                     label: lbl,
-                    achieved: formatCausalAmount(gs.achieved_value, gsUnit, lang, t),
+                    achieved: formatCausalQuantity(gs.achieved_value, gsUnit, lang, t),
                   })
               return <div key={`${gs.input_id}:${gs.summary_id}`} className={cls}>{text}</div>
             })}
@@ -346,9 +326,9 @@ function CausalChancePanel(props: {
           <strong>{trParams(t, 'studio.causal.chanceHeadline', { pct })}</strong>
           <span>
             {trParams(t, 'studio.causal.chanceBands', {
-              p10: formatCausalAmount(mc.p10, unit, lang, t),
-              p50: formatCausalAmount(mc.p50, unit, lang, t),
-              p90: formatCausalAmount(mc.p90, unit, lang, t),
+              p10: formatCausalQuantity(mc.p10, unit, lang, t),
+              p50: formatCausalQuantity(mc.p50, unit, lang, t),
+              p90: formatCausalQuantity(mc.p90, unit, lang, t),
             })}
           </span>
         </div>
@@ -426,7 +406,7 @@ function CausalLedgerPanel(props: {
               const rawVal = node.kind === 'summary' ? liveEval.summaries[node.id] : liveEval.series[node.id]?.[lastIdx]
               const valText = node.kind === 'summary'
                 ? formatSummaryDisplay(node, rawVal, t, lang)
-                : formatCausalAmount(rawVal, node.unit, lang, t)
+                : formatCausalQuantity(rawVal, node.unit, lang, t)
               const refs = liveEval.node_basis_refs[node.id] ?? []
               const statusTone = node.kind === 'input'
                 ? (node.status === 'conditional' ? 'warn' : 'success')

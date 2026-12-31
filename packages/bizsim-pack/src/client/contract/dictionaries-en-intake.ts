@@ -182,7 +182,7 @@ export const EN_INTAKE: Record<string, string> = {
   'ambient.startNewSim': 'Start new simulation',
   'ambient.openStudio': 'Decision Desk',
   'studio.loadError': 'Detailed studio data could not be loaded right now; the brief below remains readable.',
-  'studio.partialError': 'Some studio artifacts failed validation: ',
+  'studio.partialError': 'Some studio artifacts failed validation',
   'md.code.copy': 'Copy code',
   'md.code.copied': 'Copied',
   'md.footnotes': 'Footnotes',

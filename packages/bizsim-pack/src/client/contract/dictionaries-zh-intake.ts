@@ -182,7 +182,7 @@ export const ZH_INTAKE: Record<string, string> = {
   'ambient.startNewSim': '开启全新商业推演',
   'ambient.openStudio': '决策台',
   'studio.loadError': '推演工作台详细数据暂时无法加载；下方简报仍可浏览。',
-  'studio.partialError': '部分工作台数据校验失败：',
+  'studio.partialError': '部分工作台数据校验失败',
   'md.code.copy': '复制代码',
   'md.code.copied': '已复制',
   'md.footnotes': '脚注',

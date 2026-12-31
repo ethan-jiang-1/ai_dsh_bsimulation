@@ -93,6 +93,12 @@ export function gateFileNames(errors: readonly string[]): string {
   return names.join(' · ')
 }
 
+/** Localized gate-error line; pathless errors get a generic summary instead of empty parentheses. */
+export function gateErrorText(t: Translator, errors: readonly string[]): string {
+  const files = gateFileNames(errors)
+  return files ? fill(tr(t, 'brief.gateErrors'), { files }) : tr(t, 'brief.gateErrorsNoFile')
+}
+
 function activeCompatBannerOf(
   compat?: ProjectionData['pack_compat'],
   terminal?: boolean,
@@ -138,6 +144,7 @@ export function renderCaseCompatBanners(props: {
     runPath: props.p.run?.path ?? null,
     readonly: props.readonly,
     terminal: isTerminalRun(props.p),
+    canResume: props.vm.canResumeInChat,
   })
 }
 
@@ -345,14 +352,12 @@ function dossierErrorBanners(t: Translator, vm: CaseViewModel): ReactElement {
       {!vm.degraded && vm.errors.gate.length
         ? (
           <div className="bsim-state bsim-state--error">
-            {fill(tr(t, 'brief.gateErrors'), { files: gateFileNames(vm.errors.gate) })}
+            {gateErrorText(t, vm.errors.gate)}
           </div>
         )
         : null}
       {vm.errors.studioLoad ? <div className="bsim-state bsim-state--error">{tr(t, 'studio.loadError')}</div> : null}
-      {vm.errors.studio.length
-        ? <div className="bsim-state bsim-state--error">{tr(t, 'studio.partialError') + vm.errors.studio.join('; ')}</div>
-        : null}
+      <StudioErrorNotice t={t} errors={vm.errors.studio} />
     </>
   )
 }
@@ -364,6 +369,22 @@ function blockerMessageKey(b: ProjectionBlocker): string {
   if (b.kind === 'blocked') return 'dossier.blocker.blocked'
   if (b.kind === 'unreadable') return 'dossier.blocker.unreadable'
   return 'dossier.blocker.default'
+}
+
+/** Studio validation failure: localized summary, raw parser detail only on demand. */
+export function StudioErrorNotice(props: { t: Translator; errors: readonly string[] }): ReactElement | null {
+  if (props.errors.length === 0) return null
+  return (
+    <div className="bsim-state bsim-state--error">
+      {tr(props.t, 'studio.partialError')}
+      <details className="bsim-tech" style={{ marginTop: 6, paddingTop: 4, borderTop: 0 }}>
+        <summary>{tr(props.t, 'process.techDetail')}</summary>
+        <div className={studioStyles.dossierCodeLine} style={{ marginTop: 4 }}>
+          {props.errors.join('; ')}
+        </div>
+      </details>
+    </div>
+  )
 }
 
 function BlockerAlertList(props: {
@@ -427,9 +448,14 @@ export function CompatBreakerBanners(props: {
   runPath?: string | null | undefined
   readonly?: boolean | undefined
   terminal?: boolean | undefined
+  canResume?: boolean | undefined
 }): ReactElement {
-  const { t, syncStale, compat, breaker, runPath, readonly, terminal } = props
+  const { t, syncStale, compat, breaker, runPath, readonly, terminal, canResume } = props
   const compatBanner = activeCompatBannerOf(compat, terminal)
+  const sameVersion = Boolean(compatBanner
+    && compatBanner.status === 'compatible_drift'
+    && compatBanner.recordedVersion !== undefined
+    && compatBanner.recordedVersion === compatBanner.installedVersion)
   const canAcceptPack = Boolean(
     !readonly
     && typeof runPath === 'string'
@@ -457,11 +483,18 @@ export function CompatBreakerBanners(props: {
         ? (
           <div className="bsim-state">
             <div>
-              {trParams(t, 'dossier.compatBanner', {
-                recorded: compatBanner.recordedVersion ?? tr(t, 'view.unknown'),
-                installed: compatBanner.installedVersion ?? tr(t, 'view.unknown'),
-              })}
+              {sameVersion
+                ? trParams(t, 'dossier.compatBannerSameVersion', {
+                  version: compatBanner.recordedVersion ?? tr(t, 'view.unknown'),
+                })
+                : trParams(t, 'dossier.compatBanner', {
+                  recorded: compatBanner.recordedVersion ?? tr(t, 'view.unknown'),
+                  installed: compatBanner.installedVersion ?? tr(t, 'view.unknown'),
+                })}
             </div>
+            {readonly && canResume
+              ? <div className="bsim-note">{tr(t, 'dossier.compatReadonlyHint')}</div>
+              : null}
             {!canAcceptPack && compatBanner.commands?.[0]
               ? (
                 <details className="bsim-tech" style={{ marginTop: 6, paddingTop: 4, borderTop: 0 }}>

@@ -1775,6 +1775,10 @@ test('GuidePage renders missing basis sentinel as em-dash, localizes Gate 3 in E
       const missingRow = mounted.container.querySelector('.bsim-guide-row--missing')
       assert.ok(missingRow, 'missing basis row should render')
       assert.equal(missingRow.querySelector('.bsim-guide-num')?.textContent, '—', 'missing sentinel value must render as em-dash')
+      const gate1Text = mounted.container.querySelector('[data-guide-stage-panel="1"]')?.textContent ?? ''
+      assert.ok(gate1Text.includes('8.00M CNY'), 'Gate 1 should use readable quantity formatting')
+      assert.ok(gate1Text.includes('86.0%'), 'Gate 1 should format ratio values as percentages')
+      assert.ok(!gate1Text.includes('0.86 ratio'), 'Gate 1 must not print raw ratio units')
 
       mounted.container.querySelector<HTMLButtonElement>('[data-guide-gate="3"]')?.click()
       await vi.waitFor(() => {
@@ -1798,6 +1802,15 @@ test('GuidePage renders missing basis sentinel as em-dash, localizes Gate 3 in E
       const g4Text = mounted.container.querySelector('[data-guide-stage-panel="4"]')?.textContent ?? ''
       assert.doesNotMatch(g4Text, /panel\.unexpected_custom_verdict/, 'Gate 4 must never leak raw panel.* keys')
       assert.ok(g4Text.includes(EN['verdict.other'] ?? 'Other'))
+
+      mounted.container.querySelector<HTMLButtonElement>('[data-guide-gate="5"]')?.click()
+      await vi.waitFor(() => {
+        assert.ok(mounted.container.querySelector('[data-guide-stage-panel="5"]'))
+      })
+      const cleanLink = [...mounted.container.querySelectorAll<HTMLAnchorElement>('a[href*="bizsim/final"]')]
+        .find(a => (a.textContent ?? '').includes(EN['guide.art.openFinal'] ?? '__missing__'))
+      assert.ok(cleanLink, 'Gate 5 should render the clean one-pager link')
+      assert.match(cleanLink.getAttribute('href') ?? '', /[?&]format=clean(?:&|$)/, 'Gate 5 clean link must request format=clean')
     } finally {
       await mounted.unmount()
     }

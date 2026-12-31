@@ -591,6 +591,9 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       )
       const causalLab = page()?.querySelector('[data-studio-lab="what-if"]')
       expect(causalLab?.querySelector('[data-causal-verdict]')).toBeTruthy()
+      const causalText = causalLab?.textContent ?? ''
+      expect(causalText).not.toContain('32996343.1%')
+      expect(causalText).toContain('33.0 万 CNY')
       const beforeStress = causalLab?.textContent ?? ''
       causalLab?.querySelector<HTMLButtonElement>('[data-lab-stress="what-if"]')?.click()
       await waitForCondition(
@@ -710,7 +713,7 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       // Gate 5 exposes the read-only final link for the active specimen
       page()?.querySelector<HTMLButtonElement>('button[data-guide-gate="5"]')?.click()
       await waitForCondition(() => Boolean(page()?.querySelector('a.bsim-link')), 2000, 'Gate 5 final link')
-      expect(page()?.querySelector('a.bsim-link')?.getAttribute('href')).toBe('bizsim/final?specimen=bp-hardtech-mfg')
+      expect(page()?.querySelector('a.bsim-link')?.getAttribute('href')).toBe('bizsim/final?specimen=bp-hardtech-mfg&format=clean')
 
       // English live switch keeps Gate 2 and Gate 5 translated
       page()?.querySelector<HTMLButtonElement>('button[data-guide-gate="2"]')?.click()

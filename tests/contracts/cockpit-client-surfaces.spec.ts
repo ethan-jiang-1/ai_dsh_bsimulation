@@ -1530,19 +1530,27 @@ test('CaseProgressDock strip shows the five stages and always answers whether th
 test('Wave 4 client surfaces: artifact error attribution, gateFileNames filtering, terminal compat banner, superseded dot/status, and clean-export orphan bullets', async () => {
   const { unreadableRowHint } = await import('../../packages/bizsim-pack/src/client/contract/cases.ts')
   const { gateFileNames } = await import('../../packages/bizsim-pack/src/client/decision/brief.tsx')
-  const { CompatBreakerBanners } = await import('../../packages/bizsim-pack/src/client/decision/dossier-sections.tsx')
+  const { CompatBreakerBanners, gateErrorText, StudioErrorNotice } = await import('../../packages/bizsim-pack/src/client/decision/dossier-sections.tsx')
   const { LiveStepStrip } = await import('../../packages/bizsim-pack/src/client/contract/primitives.tsx')
   const { sanitizeCleanExportMarkdown } = await import('../../packages/bizsim-pack/src/client/contract/clean-export.ts')
   const tZh = (key: string) => ZH[key] ?? key
 
-  assert.equal(
-    unreadableRowHint(tZh, { path: '/ws/runs/c1', error: 'basis/basis.json: invalid JSON' }),
-    ZH['cases.unreadableArtifactHint'],
-  )
+  const artifactHint = unreadableRowHint(tZh, { path: '/ws/runs/c1', error: 'basis/basis.json: invalid JSON' })
+  assert.equal(artifactHint, ZH['cases.unreadableArtifactHint'])
+  assert.doesNotMatch(artifactHint, /仍可打开|other read-only views remain available/i, 'artifact hint must not promise an Open the card disables')
   assert.equal(
     gateFileNames(['critical guard unsatisfied; adoption requires verified guard evidence (C1)', 'human/FEEDBACK.md: G12']),
     'human/FEEDBACK.md',
   )
+  const pathlessGateText = gateErrorText(tZh, ['provenance.decisions_recorded is missing confirmed ledger decisions: DEC-003'])
+  assert.equal(pathlessGateText, ZH['brief.gateErrorsNoFile'])
+  assert.doesNotMatch(pathlessGateText, /（）/, 'pathless gate errors must not render empty parentheses')
+  const studioNotice = renderMarkup(React.createElement(StudioErrorNotice, {
+    t: tZh,
+    errors: ['unit "EUR/seat/year" has multiple slash-separated qualifiers'],
+  }))
+  assert.match(studioNotice, /<details[^>]*>[\s\S]*multiple slash-separated qualifiers/)
+  assert.doesNotMatch(studioNotice.split('<details')[0] ?? '', /multiple slash-separated qualifiers/, 'raw studio parser text must not be the primary visible message')
   const termText = renderHtml(React.createElement(CompatBreakerBanners, {
     t: tZh,
     terminal: true,
@@ -1586,6 +1594,21 @@ test('Change 2 surfaces: localized blockers, tucked CLI command, CockpitHub sett
     compat: { status: 'compatible_drift', recordedVersion: '0.6.0', installedVersion: '0.7.3', recoverable: true, commands: ['bsim accept-pack <run>'] },
   }))
   assert.match(compatReadonly, /<details[^>]*>[\s\S]*bsim accept-pack/)
+  const compatSameVersion = renderMarkup(React.createElement(CompatBreakerBanners, {
+    t: tZh,
+    runPath: '/ws/runs/c1',
+    compat: { status: 'compatible_drift', recordedVersion: '0.7.3', installedVersion: '0.7.3', recoverable: true, commands: ['bsim accept-pack <run>'] },
+  }))
+  assert.match(compatSameVersion, /同版本|行为指纹/)
+  assert.doesNotMatch(compatSameVersion, /包版本适配（0\.7\.3 → 0\.7\.3）/)
+  const compatReadonlyResume = renderMarkup(React.createElement(CompatBreakerBanners, {
+    t: tZh,
+    readonly: true,
+    canResume: true,
+    runPath: '/ws/runs/c1',
+    compat: { status: 'compatible_drift', recordedVersion: '0.7.3', installedVersion: '0.7.3', recoverable: true, commands: ['bsim accept-pack <run>'] },
+  }))
+  assert.match(compatReadonlyResume, /可编辑会话/)
 
   // UI-08: future schema guard renders future-version notice instead of legacy copy
   const futureGuardEl = renderCaseGuardState({
@@ -1678,6 +1701,7 @@ test('Change 2 surfaces: localized blockers, tucked CLI command, CockpitHub sett
   const previewText = previewMarkup.replace(/<[^>]+>/g, ' ')
   assert.doesNotMatch(previewText, /block requested: a human must record block_disposition/, 'BlockerAlertList localizes visible text instead of leaking raw English')
   assert.match(previewText, /当前流程已暂停，等待人工确认恢复或处理。/)
+  assert.match(previewText, /block_disposition/)
   assert.match(previewMarkup, /title="block requested: a human must record block_disposition"/, 'raw message preserved on hover title for auditability')
   assert.doesNotMatch(previewMarkup, /暂无活跃问题卡/, 'offline specimen hides active-question-card badge')
   assert.match(previewMarkup, /预置只读示例/)

@@ -20,6 +20,44 @@ import {
 
 export const ASK_LIMIT = 3
 
+function groupedQuantity(raw: string): string {
+  const match = /^([+-]?\s*)(\d+)(\.\d+)?([\s\S]*)$/.exec(raw.trim())
+  if (!match) return raw
+  const intPart = (match[2] ?? '').replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return `${match[1] ?? ''}${intPart}${match[3] ?? ''}${match[4] ?? ''}`
+}
+
+/**
+ * Format a causal quantity without losing its unit qualifiers. Currency units
+ * keep their full denominator/period (`CNY/month`, `CNY/(store*month)`), and a
+ * ratio with a period (`ratio/month`) keeps that suffix after the percent sign.
+ */
+export function formatCausalQuantity(
+  value: number | null | undefined,
+  unit: string,
+  lang: 'zh' | 'en',
+  t: Translator,
+): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '—'
+  const lowerUnit = unit.toLowerCase()
+  if (lowerUnit === 'ratio' || lowerUnit.startsWith('ratio/')) {
+    const suffix = unit.slice('ratio'.length)
+    return `${(value * 100).toFixed(1)}%${suffix}`
+  }
+  const abs = Math.abs(value)
+  const sign = value < 0 ? '-' : ''
+  if (/^(?:cny|usd|eur)\b/i.test(lowerUnit)) {
+    if (lang === 'zh' && abs >= 10000) {
+      return trParams(t, 'studio.causal.unitWan', { val: `${sign}${(abs / 10000).toFixed(1)}`, ccy: unit })
+    }
+    if (lang === 'en' && abs >= 1_000_000) {
+      return trParams(t, 'studio.causal.unitMillion', { val: `${sign}${(abs / 1_000_000).toFixed(2)}`, ccy: unit })
+    }
+    return `${groupedQuantity(String(Math.round(value)))} ${unit}`
+  }
+  return `${groupedQuantity(String(Math.round(value * 100) / 100))}${unit ? ` ${unit}` : ''}`
+}
+
 export function hasResumablePendingHitl(p?: ProjectionData | null): boolean {
   return Boolean(
     p

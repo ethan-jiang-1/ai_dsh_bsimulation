@@ -5,7 +5,7 @@ import { reportClientWarn } from '../contract/diagnostics.ts'
 import { DshButton, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../contract/dsh-primitives.tsx'
 import { localeOf, nextStepLabel, projectionState, toneForReadiness, toneForRecommendation } from '../contract/format.ts'
 import { briefNotReady, isUnreadableBrief, objectRows, renderCaseStatusOrNotReady } from './brief-not-ready.tsx'
-import { gateFileNames, renderCaseCompatBanners, renderFullDossier } from './dossier-sections.tsx'
+import { gateErrorText, gateFileNames, renderCaseCompatBanners, renderFullDossier } from './dossier-sections.tsx'
 import {
   AskOptions,
   EvidenceFooter,
@@ -20,7 +20,7 @@ import {
 import { CockpitShell } from '../contract/shell.tsx'
 import { cwdKey, useConnectionConnected, useProjection, useSessionUserQuestions } from '../contract/store.ts'
 import { useStudio } from '../contract/studio-store.ts'
-import { fill, reliabilityText, reversibilityLabel, text, tr, trParams } from '../contract/style.ts'
+import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../contract/style.ts'
 import type {
   BriefPreviewRenderProps,
   CaseWorkspaceGroupRow,
@@ -110,7 +110,7 @@ function BriefPulse(props: {
       {!vm.degraded && vm.errors.gate.length
         ? (
           <div className="bsim-state bsim-state--error" style={{ marginBottom: 8 }}>
-            {fill(tr(t, 'brief.gateErrors'), { files: gateFileNames(vm.errors.gate) })}
+            {gateErrorText(t, vm.errors.gate)}
           </div>
         )
         : null}
@@ -641,7 +641,7 @@ export function briefDocument(props: BriefDocumentProps): ReactElement {
       {!degraded && vm.errors.gate.length
         ? (
           <div className="bsim-state bsim-state--error" style={{ marginBottom: 10 }}>
-            {fill(tr(t, 'brief.gateErrors'), { files: gateFileNames(vm.errors.gate) })}
+            {gateErrorText(t, vm.errors.gate)}
           </div>
         )
         : null}
