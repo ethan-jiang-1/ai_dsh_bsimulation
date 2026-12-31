@@ -8,15 +8,16 @@ import { readStatusBlock, releaseStatusLine, replaceStatusBlock } from '../../..
 
 const read = (rel: string): string => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 
-test('the generated status block names the real last two tagged releases', () => {
+test('the generated status block names the package version and the previous release', () => {
+  const manifest = JSON.parse(read('packages/bizsim-pack/package.json')) as { version?: string }
+  const version = manifest.version ?? ''
+  assert.match(version, /^\d+\.\d+\.\d+$/, 'pack version must be semver')
   const tags = execFileSync('git', ['tag', '--list', '0.*', '--sort=-v:refname'], {
     cwd: ROOT,
     encoding: 'utf8',
   }).trim().split('\n').filter(tag => /^\d+\.\d+\.\d+$/.test(tag))
-  const latest = tags[0]
-  assert.ok(latest, 'no release tags found')
-  const previous = tags.find(tag => tag !== latest) ?? null
-  const expected = releaseStatusLine(latest, previous)
+  const previous = tags.find(tag => tag !== version) ?? null
+  const expected = releaseStatusLine(version, previous)
   for (const rel of ['README.md', 'README.en.md', 'docs/distribution/release.md']) {
     assert.equal(readStatusBlock(read(rel)), expected, `${rel} must carry the generated status block`)
   }

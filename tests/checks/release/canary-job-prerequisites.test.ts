@@ -153,7 +153,8 @@ test('BUG-718: the vendored build cache carries the native addon binary', () => 
   assert.equal(blocks.length, 2, 'expected two vendored-build caches (keyless and client-and-mutants)')
   for (const body of blocks) {
     assert.match(body, /vendor\/dsh\/native\/system\/packages\/\*\/bin/, 'each cache must carry the addon bin directory')
-    assert.match(body, /key: vendor-build-v4-/, 'each cache key must be the bumped version, so a stale cache is not served')
+    assert.match(body, /vendor\/dsh\/vendor\/im\/\*\/lib/, 'each cache must carry the vendor/im build outputs')
+    assert.match(body, /key: vendor-build-v5-/, 'each cache key must be the bumped version, so a stale cache is not served')
     assert.doesNotMatch(body, /vendor\/dsh\/native\/system\/prebuilds/, 'dead empty prebuilds glob must stay removed')
   }
   // A restore-keys fallback on the *build* cache would let a v3 entry restore the
@@ -250,7 +251,7 @@ test('BUG-720: every vendored-build cache carries the native addon JS output', (
   assert.equal(blocks.length, 2, 'expected two vendored-build caches')
   for (const body of blocks) {
     assert.match(body, /vendor\/dsh\/native\/system\/packages\/\*\/lib/, 'each cache must carry the native addon JS output')
-    assert.match(body, /key: vendor-build-v4-/, 'the key must be bumped so a v3 cache cannot restore the incomplete tree')
+    assert.match(body, /key: vendor-build-v5-/, 'the key must be bumped so a v3 cache cannot restore the incomplete tree')
   }
 })
 
@@ -412,5 +413,16 @@ test('every Node canary job redirects NODE_COMPILE_CACHE to runner temp before i
   for (const line of stripped.split('\n').filter(item => item.includes('NODE_COMPILE_CACHE='))) {
     assert.doesNotMatch(line, /NODE_COMPILE_CACHE=(?:\/tmp|\.\.?\/|\$GITHUB_WORKSPACE|\$\{\{ github\.workspace \}\})/,
       `NODE_COMPILE_CACHE must not target /tmp or checkout: ${line.trim()}`)
+  }
+})
+
+test('tag pushes restore the annotated tag object before verify (checkout makes a lightweight ref)', () => {
+  for (const job of ['keyless', 'client-and-mutants', 'dsh-page']) {
+    const steps = jobs.get(job)
+    assert.ok(steps, `the workflow has no \`${job}\` job`)
+    assert.ok(
+      indexOf(steps, /git fetch --force origin "refs\/tags\//) >= 0,
+      `${job} must fetch the annotated tag object on tag pushes; actions/checkout fetches the sha and makes a lightweight ref`,
+    )
   }
 })

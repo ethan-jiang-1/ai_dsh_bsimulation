@@ -358,6 +358,7 @@ try {
   // is the live session a user works in, and the only one the bind route
   // accepts (`session-p3a`-style fixtures answer 400 "no live agent").
   if (newSession) {
+    const sessionsBefore = new Set(recentSessions(dshHome, 20))
     const created = readRecord(await evaluate(`(() => {
       const nodes = [...document.querySelectorAll('button, [role="button"]')];
       const labels = [...new Set(nodes.map((node) => (node.innerText || node.getAttribute('aria-label') || '').trim()).filter(Boolean))].slice(0, 40);
@@ -373,6 +374,12 @@ try {
       timeoutMs: 8000,
       pollMs: 80,
       check: async () => Boolean(await evaluate('Boolean(document.querySelector(\'[contenteditable="true"][data-composer-input]\'))')),
+    }).catch(catchWaitTimeout(() => undefined))
+    await waitForCondition({
+      label: 'new session persisted',
+      timeoutMs: 8000,
+      pollMs: 100,
+      check: () => recentSessions(dshHome, 20).some(id => !sessionsBefore.has(id)),
     }).catch(catchWaitTimeout(() => undefined))
   }
 

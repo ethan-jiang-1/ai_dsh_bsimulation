@@ -157,7 +157,13 @@ describe('Whole-Client Brief reconnect binding state machine', () => {
         sessionId: 'sess-blank-idle',
         useSessions: makeSessionsHook({ byId: { 'sess-blank-idle': { id: 'sess-blank-idle', cwd: '/ws', blank: true } } }),
       }))
-      await waitForCondition(() => casesCalls === 1 && Boolean(mountEl.querySelector('.bsim-state')), 3000, 'blank Brief renders no-case state')
+      await waitForCondition(
+        () => casesCalls === 1
+          && Boolean(mountEl.querySelector('.bsim-state'))
+          && mountEl.querySelector('.bsim-embedded')?.getAttribute('data-bind-state') === 'idle',
+        3000,
+        'blank Brief renders no-case state and returns to idle',
+      )
       const wrapper = mountEl.querySelector('.bsim-embedded')
       expect(wrapper?.getAttribute('data-bind-state')).toBe('idle')
       expect(mountEl.querySelector('.bsim-bind-recovery')).toBeNull()

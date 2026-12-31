@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Release preflight for macOS/Linux. Runs the keyless faces and the two
- * simulations in order, fail-fast.
+ * Release preflight for macOS/Linux: the release facts CI does not already
+ * prove. The full matrix (verify, test, client:whole, mutants, dsh-page) is
+ * CI's job on the same tree — do not re-run it here.
  *
  * Usage:
  *   tsx checks/release/preflight.ts --previous-ref <ref>
- *     [--skip-coverage] [--with-windows] [--with-dist] [--allow-dirty]
- *     [--require-previous-ref] [--list]
+ *     [--with-windows] [--allow-dirty] [--require-previous-ref] [--list]
  */
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -24,9 +24,9 @@ function flag(name: string): string | null {
 const previousRef = flag('--previous-ref')
 if (has('--list')) {
   process.stdout.write(
-    'preflight steps: page-evidence, verify, test (or coverage), openspec:check, openspec:audit, '
-    + 'release:smoke, release:home-canary, release:upgrade-smoke, historical upgrade, '
-    + 'optional windows canary, optional export-dist\n',
+    'preflight steps: page-evidence, verify (strict-release), export-dist --check, '
+    + 'openspec:audit, release:home-canary, release:upgrade-smoke, historical upgrade, '
+    + 'optional windows canary\n',
   )
   process.exit(0)
 }
@@ -67,14 +67,16 @@ if (previousRef) {
 }
 
 const steps: Array<[string, string[]]> = [
-  // Page evidence is the L1 face a release claims; refuse to start the long
-  // matrix when the recorded observation is missing or stale.
+  // Page evidence is the L1 face a release claims; refuse to start the rest
+  // when the recorded observation is missing or stale.
   ['page-evidence', ['release:page-evidence']],
-  ['verify', has('--with-dist') ? ['verify', '--strict-warnings'] : ['verify', '--strict-warnings', '--strict-release']],
-  ...(has('--skip-coverage') ? [['test', ['test']] as [string, string[]]] : [['test:coverage', ['test:coverage']] as [string, string[]]]),
-  ['openspec:check', ['openspec:check']],
+  // The full matrix (test / client:whole / mutants / dsh-page) is CI's job on
+  // the same tree. verify is cheap and owns the release gates.
+  ['verify', ['verify', '--strict-warnings', '--strict-release']],
+  // Reproducible artifact: rebuild from the tag and compare bytes. This is
+  // the check that caught 0.7.4's incremental declaration-emit difference.
+  ['export-dist --check', ['export-dist', '--', '--check']],
   ['openspec:audit', ['openspec:audit']],
-  ['release:smoke', ['run', 'release:smoke']],
   ['release:home-canary', ['run', 'release:home-canary']],
   ['release:upgrade-smoke (mechanic)', ['run', 'release:upgrade-smoke']],
 ]
@@ -84,8 +86,6 @@ if (previousRef) {
   process.stdout.write('preflight: WARN no --previous-ref; historical upgrade not run\n')
 }
 if (has('--with-windows')) steps.push(['release:windows-canary (optional)', ['run', 'release:windows-canary']])
-if (has('--with-dist')) steps.push(['export-dist', ['export-dist']])
 
 for (const [label, stepArgs] of steps) runPnpm(label, stepArgs)
 process.stdout.write(`\npreflight: PASS (${steps.length} steps${previousRef ? `; historical ${previousRef}` : '; no historical ref'})\n`)
-if (has('--with-dist')) process.stdout.write('preflight: review _dist/ and commit the generated manual before tagging\n')

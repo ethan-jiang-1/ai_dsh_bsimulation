@@ -108,12 +108,14 @@ pnpm run release:upgrade-smoke -- --ref <previous-release-ref>
 ```
 
 The whole preflight is one command; it refuses a dirty tree and fail-fasts,
-starting with the page-evidence verdict. It runs `test:coverage` by default (the same suite plus the floors); with
-`--skip-coverage` it runs `test` instead:
+starting with the page-evidence verdict. It runs the release facts only —
+page-evidence, verify --strict-warnings --strict-release, export-dist -- --check,
+openspec:audit, release:home-canary and the two upgrade-smoke runs. The full
+matrix (test, client:whole, mutants, dsh-page) is CI's job on the same tree:
 
 ```sh
 pnpm release:preflight --previous-ref <previous-release-ref>
-# optional: --skip-coverage --with-windows --with-dist
+# optional: --with-windows
 ```
 
 `upgrade-smoke` asserts the old run fails closed before `accept-pack`,
@@ -123,16 +125,21 @@ mechanic check; it is not a historical compatibility claim.
 ## Cutting a release
 
 1. Pick the number (semver; the pack is the publish unit).
-2. Bump **both** `package.json` versions to the same string in one commit.
-3. Run `pnpm release:status` to regenerate the README/release status block; commit the block with the release. Run `pnpm release:preflight --previous-ref <previous-release-ref>`. The
-   optional Windows canary is non-blocking (`--with-windows`); the required CI
-   job runs on `macos-latest`.
-4. Commit as `Release X.Y.Z`.
+2. Bump **both** `package.json` versions to the same string in one commit, with
+   the CHANGELOG section, the snapshot expectations, and the `release:status`
+   block (`pnpm release:status` regenerates README.md, README.en.md and this
+   file).
+3. `pnpm export-dist` cuts the artifact from the clean tree (it rebuilds the
+   pack with a clean declaration program) and records
+   `checks/release/artifact-manifest.json` + `_dist/安装手册.md`; commit them
+   as `Release X.Y.Z: cut the artifact`.
+4. If the pack digest changed, re-record the mutation baseline
+   (`pnpm test:mutants --record-baseline`) and commit it.
 5. Tag the release commit: `git tag -a X.Y.Z -m "BizSim on DSH X.Y.Z"`.
-6. **Before pushing**, verify the tag is an installable artifact, not just a
-   version string:
+6. Run the release facts — they do not re-run CI's full matrix:
 
    ```sh
+   pnpm release:preflight --previous-ref <previous-release-ref>
    pnpm release:tag-manifest X.Y.Z --at-head
    pnpm release:tag-smoke X.Y.Z
    pnpm verify
@@ -141,11 +148,11 @@ mechanic check; it is not a historical compatibility claim.
    `tag-manifest --at-head` catches a tag whose manifest drifts (version,
    absence of `bin`, `dsh.bundle.patch`, `./client`, license, icon, locale,
    engines), the artifact digest the tag records, and refuses a current-version
-   tag that is not HEAD; `tag-smoke`
-   extracts the tag, packs it, installs it, and proves `bsim --help` mounts. The
-   `pnpm verify` `release` gate checks the current-version tag's manifest when
-   that tag exists; it does not require the tag to be HEAD.
-7. Push the branch and the tag.
+   tag that is not HEAD; `tag-smoke` extracts the tag, packs it, installs it,
+   and proves `bsim --help` mounts.
+7. Push the branch and the tag. The tag push runs the release-canary CI
+   (verify --strict-warnings, test, client:whole, mutants, dsh-page,
+   export-dist --check), which is the full proof for the same tree.
 8. Create the GitHub Release from the tag. Notes: archive index +
    `README.md#status`.
 

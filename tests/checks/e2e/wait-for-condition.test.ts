@@ -203,3 +203,12 @@ test('E2E probes guard timeouts with catchWaitTimeout/WaitTimeoutError and keep 
     assert.match(processBlock, new RegExp(`let ${flagName} = false`))
   }
 })
+
+test('page-replay waits for the new session to persist before binding', () => {
+  const source = fs.readFileSync(at('probes/e2e/page-replay.ts'), 'utf8')
+  // 76975e50c replaced the 2.5s settle sleep with an immediate composer-exists
+  // check; the composer already exists on the old page, so the bind raced the
+  // new session. The readiness signal must be a *new* session id on disk.
+  assert.match(source, /new session persisted/, 'page-replay must wait for the new session to persist')
+  assert.match(source, /sessionsBefore/, 'page-replay must compare against the pre-click session set')
+})
