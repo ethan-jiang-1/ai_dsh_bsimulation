@@ -123,12 +123,13 @@ jobs:
         with:
           path: |
             vendor/dsh/vendor/*/lib
+            vendor/dsh/vendor/im/*/lib
             vendor/dsh/packages/*/*/lib
             vendor/dsh/apps/*/lib
             vendor/dsh/apps/web/dist
             vendor/dsh/native/system/packages/*/bin
             vendor/dsh/native/system/packages/*/lib
-          key: vendor-build-v4-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml', 'vendor/dsh/pnpm-lock.yaml') }}
+          key: vendor-build-v5-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml', 'vendor/dsh/pnpm-lock.yaml') }}
       - name: Build vendored DSH artifacts
         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
         run: bash tools/dev/vendor-build.sh
@@ -212,12 +213,13 @@ jobs:
         with:
           path: |
             vendor/dsh/vendor/*/lib
+            vendor/dsh/vendor/im/*/lib
             vendor/dsh/packages/*/*/lib
             vendor/dsh/apps/*/lib
             vendor/dsh/apps/web/dist
             vendor/dsh/native/system/packages/*/bin
             vendor/dsh/native/system/packages/*/lib
-          key: vendor-build-v4-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml', 'vendor/dsh/pnpm-lock.yaml') }}
+          key: vendor-build-v5-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml', 'vendor/dsh/pnpm-lock.yaml') }}
       - name: Build vendored DSH artifacts
         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
         run: bash tools/dev/vendor-build.sh
