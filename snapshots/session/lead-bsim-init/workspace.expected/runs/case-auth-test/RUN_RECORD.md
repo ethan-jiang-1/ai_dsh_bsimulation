@@ -9,9 +9,9 @@
 |---|---|
 | run_id | case-auth-test |
 | run_schema_version | 14 |
-| created_with | dsh-bizsim-pack@0.7.4 |
+| created_with | dsh-bizsim-pack@0.7.5 |
 | agent_pack_name | dsh-bizsim-pack |
-| agent_pack_version | 0.7.4 |
+| agent_pack_version | 0.7.5 |
 | agent_pack_digest | {{digest}} |
 | agent_pack_behavior_digest | {{digest}} |
 | agent_pack_assets_digest | {{digest}} |

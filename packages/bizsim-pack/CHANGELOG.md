@@ -6,6 +6,16 @@ and the tarball name.
 
 ## Unreleased
 
+## 0.7.5 — 2027-01-01
+
+- **Reproducible declaration emit.** The pack declaration build always runs a
+  clean program (`tsc -b --force`). Incremental declaration emit reused type
+  objects and printed union members in a different order (`2 | 0` vs `0 | 2`),
+  so a local incremental build and CI's clean build of the same tag produced
+  different `.d.ts` bytes and a different tarball; `0.7.4`'s tag fails
+  `pnpm export-dist -- --check` for that reason. `0.7.5` re-cuts the artifact
+  from the clean build; no runtime behavior changes.
+
 ## 0.7.4 — 2027-01-01
 
 - **Exploratory-BP north star and single What-If core.** CHARTER §18 locks the
