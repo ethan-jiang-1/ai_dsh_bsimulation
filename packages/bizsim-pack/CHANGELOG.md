@@ -6,6 +6,18 @@ and the tarball name.
 
 ## Unreleased
 
+## 0.7.6 — 2027-01-01
+
+- **CI green again.** The dsh-page probe waits for the new session to persist
+  before binding (the immediate composer-exists check raced the new session);
+  the tag CI restores the annotated tag object after checkout (actions/checkout
+  makes a lightweight ref); the whole-client reconnect test waits for
+  data-bind-state to settle before asserting.
+- **Release preflight is release facts only.** `pnpm release:preflight` no
+  longer re-runs CI's matrix (test/coverage/mutants/openspec:check duplicates
+  removed); it adds `export-dist -- --check`, derives the release-status
+  expectation from the package version, and runs after the tag.
+
 ## 0.7.5 — 2027-01-01
 
 - **Reproducible declaration emit.** The pack declaration build always runs a
