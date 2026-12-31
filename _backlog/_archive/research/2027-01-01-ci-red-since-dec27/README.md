@@ -13,7 +13,7 @@ review_note: 研究结论已由 bisect 与隔离实验支撑；实现归 issue 2
 > 消费者：[2027-01-01-ci-red-since-dec27](../../issues/2027-01-01-ci-red-remediation.md)
 > 产出的卡：[2027-01-01-ci-red-since-dec27](../../issues/2027-01-01-ci-red-remediation.md)
 > 结论：dsh-page 失败是探针 wait 重构回归（bisect→76975e50c，回退 page-replay.ts 即 PASS）；annotated-tag 是 actions/checkout 对 tag push 的 lightweight ref 副作用；reconnect 是间歇失败（根因未定）。
-> 归档：—
+> 归档：2027-01-01
 
 ## 材料
 

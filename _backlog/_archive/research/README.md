@@ -21,10 +21,12 @@
 改为题名目录：单材料题的目录名与材料名同 stem——stem 就是这轮研究的档案标识，改名会丢引用。
 唯一例外是 `bizsim-harness-gap/`，它本来就没有日期前缀，保留原名。
 
-## 新归档（17）
+## 新归档（19）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
+| [2027-01-01-ci-red-since-dec27/](2027-01-01-ci-red-since-dec27/README.md) · 0.7.4/0.7.5 的 tag CI 为什么仍红：annotated-tag 警告、whole-client reconnect 失败、dsh-page 探针失败各是什么？ | 0.7.4/0.7.5 的 tag CI 为什么仍红：annotated-tag 警告、whole-client reconnect 失败、dsh-page 探针失败各是什么？ | — | — | 2027-01-01 |
+| [2027-01-01-release-flow-evidence-in-the-loop/](2027-01-01-release-flow-evidence-in-the-loop/README.md) · 证据为什么这么贵：为什么 0.7.4 的发布要跑 5 轮全量预检、还被 CI 判为不可复现？发布证据应该由谁、在什么时候、以什么成本产生？ | 为什么 0.7.4 的发布要跑 5 轮全量预检、还被 CI 判为不可复现？发布证据应该由谁、在什么时候、以什么成本产生？ | — | — | 2027-01-01 |
 | [2026-12-31-post-ui-adjustment-e2e-audit/](2026-12-31-post-ui-adjustment-e2e-audit/README.md) · 近期界面调整之后，从真实 E2E 入口逐页走查，哪些界面、衔接与底层支持存在系统性缺口，应如何归并并决定下一步？ | 近期界面调整之后，从真实 E2E 入口逐页走查，哪些界面、衔接与底层支持存在系统性缺口，应如何归并并决定下一步？ | — | — | 2026-12-31 |
 | [2026-12-31-bp-hero-naming-and-home-ux/](2026-12-31-bp-hero-naming-and-home-ux/README.md) · 如何通过视觉化高保真原型对比「商业计划推演」vs「商业计划推演工作台」vs「商业推演工作台」、窄侧栏单行宽度约束、BP 三卡首屏与草稿态防误解提示，供决策者直观拍板？ | 如何通过视觉化高保真原型对比「商业计划推演」vs「商业计划推演工作台」vs「商业推演工作台」、窄侧栏单行宽度约束、BP 三卡首屏与草稿态防误解提示，供决策者直观拍板？ | 1 份纪要 + `ux/` 视觉评审原型 | [2026-12-31-bp-hero-naming-and-home-copy](../issues/2026-12-31-bp-hero-naming-and-home-copy.md) | 2026-12-31 |
 | [2026-12-31-entry-first-screen-delight/](2026-12-31-entry-first-screen-delight/README.md) · 面向带着真实商业决策、时间紧迫且警惕 AI 编造的决策者，如何在严守 vendor/dsh 只读与既有护栏前提下，消除轻视感、术语障、草稿遮蔽与首屏三问悬空，打造零压力、高尊重、一秒上手的 BizSim 入口体验？ | 面向带着真实商业决策、时间紧迫且警惕 AI 编造的决策者，如何在严守 vendor/dsh 只读与既有护栏前提下，消除轻视感、术语障、草稿遮蔽与首屏三问悬空，打造零压力、高尊重、一秒上手的 BizSim 入口体验？ | 2 份报告（含红蓝对抗终审）+ `ux/` 原型工作台 | [2026-12-31-entry-first-screen-polish](../issues/2026-12-31-entry-first-screen-polish.md) | 2026-12-31 |
