@@ -1,4 +1,7 @@
 schema: bizsim
 created: 2027-01-01
 skip_specs: true
+x-conforms-to:
+  - "platform/distribution::The release artifact is reproducible, data-free, and single-owned"
+  - "platform/distribution::Release handoff manual and carriers derive volatile facts from one source"
 x-schema-rev: 4

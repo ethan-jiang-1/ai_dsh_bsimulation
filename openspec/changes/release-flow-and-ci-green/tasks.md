@@ -31,7 +31,7 @@
 ## Delivery Record
 
 - 外部行为: 0.7.6 tag CI 绿；pnpm release:preflight 只跑发布事实、可在 tag 前判定；dsh-page 本地 PASS
-- 影响面: probes/e2e/page-replay.ts, checks/release/preflight.ts, tests/checks/release/release-status.test.ts, tests/checks/release/canary-job-prerequisites.test.ts, tests/checks/e2e/wait-for-condition.test.ts, tests/contracts/dsh-whole-client-reconnect.vitest.ts, docs/distribution/release.md, docs/engineering/evaluation.md, docs/engineering/repo-hygiene.md, .github/workflows/release-canary.yml probes/e2e/page-replay.ts, checks/release/preflight.ts, tests/checks/release/release-status.test.ts, docs/distribution/release.md, .github/workflows/release-canary.yml
+- 影响面: `.github/workflows/release-canary.yml`, `README.en.md`, `README.md`, `_backlog/issues/2027-01-01-ci-red-remediation.md`, `_backlog/issues/2027-01-01-release-evidence-in-the-loop.md`, `_backlog/research/2027-01-01-ci-red-since-dec27/2027-01-01-ci-red-three-failures.md`, `_backlog/research/2027-01-01-ci-red-since-dec27/README.md`, `_backlog/research/2027-01-01-release-flow-evidence-in-the-loop/README.md`, `_backlog/research/README.md`, `_dist/安装手册.md`, `checks/mutants/baseline.json`, `checks/release/artifact-manifest.json`, `checks/release/preflight.ts`, `docs/distribution/release.md`, `docs/engineering/evaluation.md`, `docs/engineering/repo-hygiene.md`, `openspec/changes/release-flow-and-ci-green/.openspec.yaml`, `openspec/changes/release-flow-and-ci-green/design.md`, `openspec/changes/release-flow-and-ci-green/proposal.md`, `openspec/changes/release-flow-and-ci-green/tasks.md`, `package.json`, `packages/bizsim-pack/CHANGELOG.md`, `packages/bizsim-pack/package.json`, `probes/e2e/page-replay.ts`, `snapshots/session/lead-bsim-init/workspace.expected/runs/.bizsim.json`, `snapshots/session/lead-bsim-init/workspace.expected/runs/case-auth-test/RUN_RECORD.md`, `snapshots/session/lead-bsim-init/workspace.expected/runs/case-auth-test/state.json`, `snapshots/surface/assembled.json`, `tests/checks/e2e/wait-for-condition.test.ts`, `tests/checks/release/canary-job-prerequisites.test.ts`, `tests/checks/release/release-status.test.ts`, `tests/contracts/dsh-whole-client-reconnect.vitest.ts`, `tests/fixtures/cockpit/projection-wire-snapshot.json`
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: gate/ci 配置与探针时序
@@ -42,7 +42,6 @@
 - 先红检查: 0.7.5 tag CI 三项红（dsh-page、lightweight tag、reconnect）；page-replay 在 76975e50c 的 bisect
 - 未执行的检查: test:coverage（R-053：不是 release gate）
 - 删除项: preflight 的 test:coverage/test、openspec:check 重复、release:smoke 的 mutants 重跑（同一棵树不再重复证明）
-- 归属文件: 见 影响面
 
 ## Deviation Register
 
