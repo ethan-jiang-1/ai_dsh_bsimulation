@@ -72,10 +72,10 @@ client:whole + mutants + dsh-page + export-dist --check）。
 ## 验收标准
 
 - AC1: dsh-page 探针失败定位到具体 wait 并修掉；`pnpm test:page:dsh` 本地
-  PASS，0.7.6 tag CI 的 real DSH page job PASS。
+  PASS，0.7.7 tag CI 的 real DSH page job PASS。
 - AC2: tag CI 的 `verify --strict-warnings` 不再因 annotated-tag 警告变红。
 - AC3: whole-client reconnect 间歇失败有根因与修复（或机制证明 + 消除）。
-- AC4: 0.7.6 tag CI 全绿（keyless、client-and-mutants、real DSH page）。
+- AC4: 0.7.7 tag CI 全绿（keyless、client-and-mutants、real DSH page）。
 
 ## Change map
 
@@ -85,3 +85,11 @@ client:whole + mutants + dsh-page + export-dist --check）。
 - why_this_many: 由 change `release-flow-and-ci-green` 承载（carried）。
 - not_split_because: 三项 CI 失败与 release 流程同属「发布前必须绿」的同一组交付。
 - landing_order: 1
+
+## 落地关联
+
+- change: `release-flow-and-ci-green` (archived)
+- AC1: `probes/e2e/page-replay.ts` 的 `new session persisted` wait；`pnpm test:page:dsh` PASS；0.7.7 tag CI 53036946015 的 dsh-page success
+- AC2: `.github/workflows/release-canary.yml` 的 `Restore the annotated tag object on tag pushes` 步；0.7.7 tag CI keyless verify --strict-warnings success
+- AC3: `tests/contracts/dsh-whole-client-reconnect.vitest.ts` 等 data-bind-state === 'idle'；0.7.7 tag CI client-and-mutants success
+- AC4: 0.7.7 tag CI run 53036946015 全绿（keyless、client-and-mutants、dsh-page、windows）

@@ -105,4 +105,10 @@ type: Task
 
 ## 落地关联
 
-- change: `release-flow-and-ci-green` (proposed)
+- change: `release-flow-and-ci-green` (archived)
+- AC1: `checks/release/preflight.ts` 7 步（page-evidence、verify --strict-release、export-dist --check、openspec:audit、home-canary、upgrade-smoke ×2）；runtime/logs/release-preflight-0.7.7-r3.log
+- AC2: `tests/checks/release/release-status.test.ts` 从 `packages/bizsim-pack/package.json` 的 version 推期望
+- AC3: `docs/distribution/release.md` Cutting a release 步骤重写（bump → export-dist → baseline → tag → preflight → push）
+- AC4: `checks/release/preflight.ts` 的 `export-dist --check` 步；runtime/logs/release-preflight-0.7.7-r3.log
+- AC5: `checks/release/preflight.ts` 删掉 test:coverage；docs/engineering/{evaluation,repo-hygiene}.md 改口（R-053）
+- AC6: `docs/distribution/release.md` 第 7 步：tag push 的 release-canary CI 是 full proof；0.7.7 tag CI 53036946015 success
