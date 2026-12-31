@@ -6,6 +6,38 @@ and the tarball name.
 
 ## Unreleased
 
+## 0.7.4 — 2027-01-01
+
+- **Exploratory-BP north star and single What-If core.** CHARTER §18 locks the
+  exploratory-BP direction: the causal `what-if` v2 DAG engine
+  (`bizsim-causal-what-if/2`) becomes the sole 1:1:1 simulation core after the
+  four legacy vertical engines and five legacy specimens (including
+  `cafe-payback`) are retired. Three exploratory BP specimens
+  (`bp-ai-saas-launch`, `bp-chain-expansion`, `bp-hardtech-mfg`), the
+  `model.causal` projection, and the WhatIfCausalLab land with it.
+- **Schema and protocol governance.** One artifact schema registry validates
+  every artifact; `SUPPORTED_SCHEMA_MIN` rises from v7 to v11 and
+  `RUN_SCHEMA_VERSION` from 12 to 14 (v13 four-way brief cross-check links,
+  v14 anti-anchoring, ask receipts, and present-work guards). Basis digests are
+  versioned (v2/v3), a frozen v14 schema corpus pins the read floor, and the
+  brief/sources rules are version-gated. Same-schema runs from an older pack
+  still need `bsim accept-pack`.
+- **Lead deep typed tools.** `bizsim_case`, `bizsim_project`, and
+  `bizsim_transition` replace the Lead's bash lifecycle loop; the zero-bash
+  lifecycle is proven end to end, and `bizsim_methods` surfaces engine
+  discovery.
+- **Cockpit UX v10.** Five interactive labs with calc receipts, a data-driven
+  five-gate GuidePage with a causal flow diagram, display/action truth fixes,
+  BP hero naming and home copy, entry first-screen polish, and the zh UI copy
+  pass.
+- **Gates, tests, and eval.** The shared YAML parser replaces the dev shadow
+  scanners, a pack build-freshness manifest and baseline-guard ledger land, the
+  mutant baseline is 99/99, and organic eval oracles accept a pending ask as a
+  legal stage-slice terminal.
+- **Boundary and docs.** A zero-dependency boundary decode codec moves the
+  workspace, routes, and projection off ad-hoc decoding; the bilingual
+  storefront is revamped (compass icon, locale titles).
+
 ## 0.7.3 — 2026-12-19
 
 - **Host baseline moved to DSH `dsh-v0.3.0-rc.4`.** `vendor/dsh` clean-syncs to the

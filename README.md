@@ -10,7 +10,7 @@
 
   <p>
     <a href="#install-in-five-minutes"><img src="https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.4%20%3C0.4.0--0-0f766e?style=flat-square" alt="DSH Compatibility"></a>
-    <a href="#status"><img src="https://img.shields.io/badge/release-0.7.3-0284c7?style=flat-square" alt="Release 0.7.3"></a>
+    <a href="#status"><img src="https://img.shields.io/badge/release-0.7.4-0284c7?style=flat-square" alt="Release 0.7.4"></a>
     <a href="https://github.com/ethan-jiang-1/ai_dsh_bsimulation/actions/workflows/release-canary.yml"><img src="https://github.com/ethan-jiang-1/ai_dsh_bsimulation/actions/workflows/release-canary.yml/badge.svg" alt="CI Status"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square" alt="MIT License"></a>
   </p>
@@ -102,14 +102,14 @@ flowchart LR
 
 ```sh
 dsh --profile bizsim --from-default-profile web --dump-config   # 1) 首次创建，已有则跳过
-dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.7.3.tgz   # 2) 安装本地 tarball
+dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.7.4.tgz   # 2) 安装本地 tarball
 dsh --profile bizsim --port 3132   # 3) 启动（务必显式指定 --port；dsh 默认端口 3080）
 ```
 
 > **安装后防坑提醒**：
-> - 请将 `/path/to/dsh-bizsim-pack-0.7.3.tgz` 替换为收到的发布包路径（或源码执行 `pnpm export-dist` 后位于 `_dist/` 的产物）；也可在首次装包前通过 Web 界面左侧 **Plugins** 页添加同一路径。
+> - 请将 `/path/to/dsh-bizsim-pack-0.7.4.tgz` 替换为收到的发布包路径（或源码执行 `pnpm export-dist` 后位于 `_dist/` 的产物）；也可在首次装包前通过 Web 界面左侧 **Plugins** 页添加同一路径。
 > - 安装完成后**必须重启该 profile**，并在浏览器执行一次硬刷新（`Cmd/Ctrl + Shift + R`）。
-> - 本包目前**尚未发布至 npm**，`dsh-bizsim-pack-0.7.3.tgz` 本地 tarball 是当前唯一真实可用的安装路径；`0.7.3` 对应 DSH `0.3.0-rc.4`，已打标版本禁止用不同字节覆写重切。
+> - 本包目前**尚未发布至 npm**，`dsh-bizsim-pack-0.7.4.tgz` 本地 tarball 是当前唯一真实可用的安装路径；`0.7.4` 对应 DSH `0.3.0-rc.4`，已打标版本禁止用不同字节覆写重切。
 > - 在源码仓内可运行 `pnpm handoff` 核对 commit、tarball、SHA-256 与宿主版本范围四元组。
 
 `dsh plugin add` 若提示 peer dependencies 警告可忽略（由 DSH 内置提供）。新建 `DSH_HOME` 会在首次缺失凭据引用时从 `~/.dsh`（或 `$BSIM_CREDENTIALS_HOME`）单向继承至 `$DSH_HOME/.credentials.yaml`（权限 `0600`）；设 `BSIM_INHERIT_CREDENTIALS=0` 可关闭继承。
@@ -170,10 +170,10 @@ node "$DSH_HOME/profiles/bizsim/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mj
 ## <a id="status"></a>当前状态
 
 <!-- release-status:start -->
-`0.7.3` is the tagged release; `0.7.2` was the previous release.
+`0.7.4` is the tagged release; `0.7.3` was the previous release.
 <!-- release-status:end -->
 
-- **分发方式**：当前通过本地 tarball（`dsh-bizsim-pack-0.7.3.tgz`）或应用内 **Plugins** 页安装；npm 与 `market-index.json` 尚待发布。仅支持 Web 表面（不支持 Electron Desktop 专属 profile）。
+- **分发方式**：当前通过本地 tarball（`dsh-bizsim-pack-0.7.4.tgz`）或应用内 **Plugins** 页安装；npm 与 `market-index.json` 尚待发布。仅支持 Web 表面（不支持 Electron Desktop 专属 profile）。
 - **验证口径**：发布级校验依托 `pnpm handoff` 与隔离实页证据 `page-evidence.json`（绑定当前钉死宿主 `0.3.0-rc.4`）；真实模型对话轮次属于受控观察而非无条件保证，完整真人端到端 L4 走查仍为发布前待办。详见 [evaluation](docs/engineering/evaluation.md) 与 [release](docs/distribution/release.md)。
 - **明确不做与已知边界**：不做确定性预测、不自动拍板、不包含 Monte Carlo、不提供审计 / 法律 / 税务意见；不提供独立桌面壳、第二启动器、第二安装器或第二更新器。
 

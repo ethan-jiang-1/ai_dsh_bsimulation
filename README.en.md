@@ -10,7 +10,7 @@
 
   <p>
     <a href="#install-in-five-minutes"><img src="https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.4%20%3C0.4.0--0-0f766e?style=flat-square" alt="DSH Compatibility"></a>
-    <a href="#status"><img src="https://img.shields.io/badge/release-0.7.3-0284c7?style=flat-square" alt="Release 0.7.3"></a>
+    <a href="#status"><img src="https://img.shields.io/badge/release-0.7.4-0284c7?style=flat-square" alt="Release 0.7.4"></a>
     <a href="https://github.com/ethan-jiang-1/ai_dsh_bsimulation/actions/workflows/release-canary.yml"><img src="https://github.com/ethan-jiang-1/ai_dsh_bsimulation/actions/workflows/release-canary.yml/badge.svg" alt="CI Status"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square" alt="MIT License"></a>
   </p>
@@ -102,14 +102,14 @@ Create the dedicated DSH profile once; if `bizsim` already exists, skip step 1 (
 
 ```sh
 dsh --profile bizsim --from-default-profile web --dump-config   # 1) once; skip if it exists
-dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.7.3.tgz   # 2) local tarball
+dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.7.4.tgz   # 2) local tarball
 dsh --profile bizsim --port 3132   # 3) start; keep explicit --port (dsh default: 3080)
 ```
 
 > **Install guardrails**:
 > - Use the tarball you received (or `_dist/` after `pnpm export-dist` from a handoff commit). The **Plugins** page (before BizSim hides it on restart) accepts the same path.
 > - After a CLI install, **restart the profile** and hard-refresh your browser (`Cmd/Ctrl + Shift + R`).
-> - The pack is **not on npm yet**; the local tarball is the only current install path. `0.7.3` is the current cut for DSH `0.3.0-rc.4`; tagged releases are immutable and never re-cut in place.
+> - The pack is **not on npm yet**; the local tarball is the only current install path. `0.7.4` is the current cut for DSH `0.3.0-rc.4`; tagged releases are immutable and never re-cut in place.
 > - In a source checkout, `pnpm handoff` verifies the four handoff values (commit, tarball, SHA-256, host range).
 
 `dsh plugin add` may warn about peer dependencies; DSH supplies them in-box. A fresh DSH home inherits missing credential references from `~/.dsh` (or `$BSIM_CREDENTIALS_HOME`) once into `$DSH_HOME/.credentials.yaml` (`0600`); set `BSIM_INHERIT_CREDENTIALS=0` to disable inheritance.
@@ -170,10 +170,10 @@ The full troubleshooting table, upgrade, uninstall, security, and limits live in
 ## Status
 
 <!-- release-status:start -->
-`0.7.3` is the tagged release; `0.7.2` was the previous release.
+`0.7.4` is the tagged release; `0.7.3` was the previous release.
 <!-- release-status:end -->
 
-- **Delivery**: Installs from the local tarball (`dsh-bizsim-pack-0.7.3.tgz`) or the in-app **Plugins** page; npm and `market-index.json` publication are pending. Web surface only.
+- **Delivery**: Installs from the local tarball (`dsh-bizsim-pack-0.7.4.tgz`) or the in-app **Plugins** page; npm and `market-index.json` publication are pending. Web surface only.
 - **Verification**: Release handoff is guarded by `pnpm handoff` and `page-evidence.json` bound to pinned host `0.3.0-rc.4`; live model turns remain controlled observations, and a full human end-to-end L4 walkthrough remains a release gate. See [evaluation](docs/engineering/evaluation.md) and [release](docs/distribution/release.md).
 - **Non-goals & limits**: No forecast, no automatic decision, no Monte Carlo, no audit / legal / tax opinion; no Desktop app, no second launcher, no second installer, no second updater.
 
