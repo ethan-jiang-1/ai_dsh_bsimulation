@@ -196,61 +196,61 @@ importers:
     dependencies:
       '@deepseek-ai/dsh-agent-instructions':
         specifier: '>=0.3.0-rc.4'
-        version: 0.3.0-rc.5(d6f1aff9331f6ab6b85d49c11d033244)
+        version: link:../../vendor/dsh/packages/context/agent-instructions
       '@deepseek-ai/dsh-agent-preset':
         specifier: '>=0.3.0-rc.4'
-        version: 0.3.0-rc.5(@deepseek-ai/cordis-plugin-loader@vendor+dsh+vendor+loader)(@deepseek-ai/cordis@vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-agent-preset-registry@0.3.0-rc.5(7a4b217bc101efc1472a2a21cb9ab8bf))
+        version: link:../../vendor/dsh/packages/preset/agent-preset
       '@deepseek-ai/dsh-agent-preset-registry':
         specifier: '>=0.3.0-rc.4'
-        version: 0.3.0-rc.5(7a4b217bc101efc1472a2a21cb9ab8bf)
+        version: link:../../vendor/dsh/packages/preset/agent-preset-registry
       '@deepseek-ai/dsh-client-locale':
         specifier: '>=0.3.0-rc.4'
-        version: 0.3.0-rc.5(@deepseek-ai/cordis@vendor+dsh+vendor+cordis)
+        version: link:../../vendor/dsh/packages/client/locale
       '@deepseek-ai/dsh-client-ui-chat':
         specifier: '>=0.3.0-rc.4'
-        version: 0.3.0-rc.5(@deepseek-ai/cordis@vendor+dsh+vendor+cordis)
+        version: link:../../vendor/dsh/packages/client/ui-chat
       '@deepseek-ai/dsh-client-ui-settings':
         specifier: '>=0.3.0-rc.4'
-        version: 0.3.0-rc.5(@deepseek-ai/cordis@vendor+dsh+vendor+cordis)
+        version: link:../../vendor/dsh/packages/client/ui-settings
       '@deepseek-ai/dsh-persona':
         specifier: '>=0.3.0-rc.4'
-        version: 0.3.0-rc.5(@deepseek-ai/cordis@vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-system-prompt@0.3.0-rc.5(6cdb102442cd112a9314df2b9f24b2f2))
+        version: link:../../vendor/dsh/packages/preset/persona
       '@deepseek-ai/dsh-skill-filesystem':
         specifier: '>=0.3.0-rc.4'
-        version: 0.3.0-rc.5(a17ca06d4a471b08afc64ab8e57beb08)
+        version: link:../../vendor/dsh/packages/skill/skill-filesystem
       '@deepseek-ai/dsh-tool-ask-user':
         specifier: '>=0.3.0-rc.4'
-        version: 0.3.0-rc.5(085f2b4b7c6c71bc99878e108d7689a1)
+        version: link:../../vendor/dsh/packages/interaction/tool-ask-user
       '@deepseek-ai/dsh-tool-bash':
         specifier: '>=0.3.0-rc.4'
-        version: 0.3.0-rc.5(b3e0231bc01f6868c40f4ce76706cc31)
+        version: link:../../vendor/dsh/packages/shell/tool-bash
       '@deepseek-ai/dsh-tool-fs':
         specifier: '>=0.3.0-rc.4'
-        version: 0.3.0-rc.5(5917a4a1ba99153ffcc8128b309c0647)
+        version: link:../../vendor/dsh/packages/fs/tool-fs
       '@deepseek-ai/dsh-tool-fs-search':
         specifier: '>=0.3.0-rc.4'
-        version: 0.3.0-rc.5(9caa6b55db023bca80bf8cca4fd4e669)
+        version: link:../../vendor/dsh/packages/fs/tool-fs-search
       '@deepseek-ai/dsh-tool-goal':
         specifier: '>=0.3.0-rc.4'
-        version: 0.3.0-rc.5(ef1825f8385b520c1949641a806846c9)
+        version: link:../../vendor/dsh/packages/goal/tool-goal
       '@deepseek-ai/dsh-tool-present':
         specifier: '>=0.3.0-rc.4'
-        version: 0.3.0-rc.5(e96d40640885d9c1d26148ec1bf4206c)
+        version: link:../../vendor/dsh/packages/deliverables/tool-present
       '@deepseek-ai/dsh-tool-skill':
         specifier: '>=0.3.0-rc.4'
-        version: 0.3.0-rc.5(987cd0bdde55107f36cfa7910eb461f2)
+        version: link:../../vendor/dsh/packages/skill/tool-skill
       '@deepseek-ai/dsh-tool-subagent':
         specifier: '>=0.3.0-rc.4'
-        version: 0.3.0-rc.5(ddb219a4d7a36f616fd4da2a4c8a5733)
+        version: link:../../vendor/dsh/packages/subagent/tool-subagent
       '@deepseek-ai/dsh-tool-subagent-control':
         specifier: '>=0.3.0-rc.4'
-        version: 0.3.0-rc.5(e2c17d4124f57ebbdd1a23a50b0ae4e6)
+        version: link:../../vendor/dsh/packages/subagent/tool-subagent-control
       '@deepseek-ai/dsh-tool-todo':
         specifier: '>=0.3.0-rc.4'
-        version: 0.3.0-rc.5(6d20d90447b43e86a9dae69c3ace56cd)
+        version: link:../../vendor/dsh/packages/todo/tool-todo
       '@deepseek-ai/dsh-tool-web':
         specifier: '>=0.3.0-rc.4'
-        version: 0.3.0-rc.5(04dafd533bac5a68e54b4a944569783e)
+        version: link:../../vendor/dsh/packages/web/tool-web
 
   vendor/dsh/apps/cli:
     dependencies:
