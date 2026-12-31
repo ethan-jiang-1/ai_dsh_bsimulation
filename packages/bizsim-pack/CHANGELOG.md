@@ -6,6 +6,13 @@ and the tarball name.
 
 ## Unreleased
 
+## 0.7.7 — 2027-01-01
+
+- **Clean declaration output.** The pack build now cleans `lib/types` too; a
+  stale `.d.ts` from a previous source tree (a retired engine) leaked into the
+  0.7.6 tarball after the bisect rebuilds and broke clean-tree reproducibility
+  (1102547 vs 1100112 bytes).
+
 ## 0.7.6 — 2027-01-01
 
 - **CI green again.** The dsh-page probe waits for the new session to persist

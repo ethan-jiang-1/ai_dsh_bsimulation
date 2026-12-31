@@ -16,4 +16,9 @@ test('declaration emit always rebuilds a clean program (reproducible .d.ts bytes
     /tsconfig\.host\.tsbuildinfo/,
     'the declaration build must not consult incremental build state',
   )
+  assert.doesNotMatch(
+    source,
+    /entry\.name === 'types' && entry\.isDirectory\(\)\) continue/,
+    'the build must clean lib/types too: stale declarations from an older tree leak into the tarball',
+  )
 })

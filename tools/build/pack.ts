@@ -204,10 +204,13 @@ function parseArgs(argv: readonly string[]): PackBuildOptions {
   return { packDir, check, quiet }
 }
 
-function cleanNonTypeOutputs(libDir: string): void {
+function cleanBuildOutputs(libDir: string): void {
+  // A clean output tree, declarations included: with the declaration build
+  // always --force there is no incremental state to keep, and a stale .d.ts
+  // from a previous source tree (e.g. a retired engine) would otherwise leak
+  // into the tarball and break clean-tree reproducibility.
   fs.mkdirSync(libDir, { recursive: true })
   for (const entry of fs.readdirSync(libDir, { withFileTypes: true })) {
-    if (entry.name === 'types' && entry.isDirectory()) continue
     fs.rmSync(path.join(libDir, entry.name), { recursive: true, force: true })
   }
 }
@@ -362,7 +365,7 @@ export async function buildPack(options: { packDir?: string; check?: boolean } =
     await verifyPackOutputs(packDir)
     return
   }
-  cleanNonTypeOutputs(libDir)
+  cleanBuildOutputs(libDir)
   const { tsconfigPath, isStandalone, cleanup } = createPackTsconfig(packDir)
   let clientCode: string
   try {
