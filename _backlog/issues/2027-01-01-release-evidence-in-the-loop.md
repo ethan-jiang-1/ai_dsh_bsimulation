@@ -97,8 +97,12 @@ type: Task
 ## Change map
 
 - change_count: 1
-- changes: `release-evidence-in-the-loop`
+- changes: `release-flow-and-ci-green`
 - why_this_many: 一个 seam（release 流程）的一次性重写：preflight 步骤、
   release-status 测试、release 文档顺序必须一起改才自洽。
 - not_split_because: 拆开会留下「文档顺序对了但测试仍要 tag」这类半自洽状态。
 - landing_order: 1
+
+## 落地关联
+
+- change: `release-flow-and-ci-green` (proposed)
