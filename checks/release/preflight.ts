@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * Release preflight for macOS/Linux: the release facts CI does not already
- * prove. The full matrix (verify, test, client:whole, mutants, dsh-page) is
- * CI's job on the same tree — do not re-run it here.
+ * prove. verify is cheap and owns the release gates; the full matrix (test,
+ * client:whole, mutants, dsh-page) is CI's job on the same tree — do not
+ * re-run it here.
  *
  * Usage:
  *   tsx checks/release/preflight.ts --previous-ref <ref>

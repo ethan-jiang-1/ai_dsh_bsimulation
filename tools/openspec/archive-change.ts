@@ -354,7 +354,7 @@ export function closeout(root: string, {
     })
     if (rejectedErrors.length > 0) throw new Error(`cannot archive ${id}: ${rejectedErrors.join('; ')}`)
     if ((diffFiles ?? []).some(file => file.startsWith('packages/bizsim-pack/'))) {
-      settlementNotice = 'pack changed: run `pnpm verify:closeout` (`pnpm verify --strict-warnings && pnpm test:spec && pnpm test:e2e`, plus UI checks when applicable; CI owns `pnpm test:mutants`; `pnpm test:coverage` is opt-in manual / `release:preflight` default, disabled in CI per R-053; `pnpm export-dist` and `pnpm test:mutants --record-baseline` settle at release)'
+      settlementNotice = 'pack changed: run `pnpm verify:closeout` (`pnpm verify --strict-warnings && pnpm test:spec && pnpm test:e2e`, plus UI checks when applicable; CI owns `pnpm test:mutants`; `pnpm test:coverage` is opt-in manual only (not a release gate; disabled in CI per R-053); `pnpm export-dist` and `pnpm test:mutants --record-baseline` settle at release)'
     }
     archiveFn(root, id, { skipSpecs })
     indexFn(root)

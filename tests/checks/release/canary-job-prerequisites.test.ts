@@ -416,7 +416,7 @@ test('every Node canary job redirects NODE_COMPILE_CACHE to runner temp before i
   }
 })
 
-test('tag pushes restore the annotated tag object before verify (checkout makes a lightweight ref)', () => {
+test('tag pushes restore the annotated tag object (checkout makes a lightweight ref)', () => {
   for (const job of ['keyless', 'client-and-mutants', 'dsh-page']) {
     const steps = jobs.get(job)
     assert.ok(steps, `the workflow has no \`${job}\` job`)

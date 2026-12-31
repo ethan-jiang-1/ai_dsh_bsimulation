@@ -142,7 +142,6 @@ mechanic check; it is not a historical compatibility claim.
    pnpm release:preflight --previous-ref <previous-release-ref>
    pnpm release:tag-manifest X.Y.Z --at-head
    pnpm release:tag-smoke X.Y.Z
-   pnpm verify
    ```
 
    `tag-manifest --at-head` catches a tag whose manifest drifts (version,
