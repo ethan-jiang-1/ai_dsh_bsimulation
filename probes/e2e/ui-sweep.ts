@@ -561,7 +561,7 @@ async function runLiveSweep(outDir: string, chromePath: string): Promise<SweepRe
     // 2. Guide & Specimen (desktop dark/light + split 900px)
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.waitForTimeout(300)
-    const guideBtn = page.getByRole('button', { name: /推演原理与示例|怎么推演的|How it works|Guide/i }).first()
+    const guideBtn = page.getByRole('button', { name: /推演原理与示例|原理与案例|怎么推演的|Method & cases|How it works|Guide/i }).first()
     const fallbackGuideBtn = page.locator('.bsim-guide-footer button').first()
     const activeGuideBtn = (await guideBtn.isVisible().catch(() => false)) ? guideBtn : fallbackGuideBtn
     if (await activeGuideBtn.isVisible().catch(() => false)) {

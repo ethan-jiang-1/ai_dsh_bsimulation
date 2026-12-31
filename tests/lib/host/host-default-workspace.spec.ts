@@ -723,3 +723,65 @@ test('default workspace receives title BizSim with duplicate-title guard, custom
   assert.equal(ensuredFault.title, DEFAULT_BSIM_WORKSPACE_DIR)
   assert.ok(logs.some(entry => entry.level === 'warn' && /setTitle|BizSim/i.test(entry.msg)), 'expected warning log on setTitle failure')
 })
+
+test('BSIM_WORKSPACE targeting default-bsim-workspace receives title BizSim on fresh and existing homes while custom leaf stays untouched', async () => {
+  const root = tempDir('bsim-env-title-')
+  const home = path.join(root, 'home')
+  const envDefaultWs = path.join(root, DEFAULT_BSIM_WORKSPACE_DIR)
+  const envCustomWs = path.join(root, 'my-custom-project')
+  const unrelatedWs = path.join(root, 'other-ws')
+  fs.mkdirSync(home, { recursive: true })
+  fs.mkdirSync(envDefaultWs, { recursive: true })
+  fs.mkdirSync(envCustomWs, { recursive: true })
+  fs.mkdirSync(unrelatedWs, { recursive: true })
+
+  // 1. Fresh home + BSIM_WORKSPACE ending in default-bsim-workspace -> setTitle('BizSim')
+  const regFresh = makeRegistry([], { withSetTitle: true })
+  const ctxFresh = makeCtx({ registry: regFresh.registry })
+  const resFresh = await bootstrapDefaultWorkspace(ctxFresh, {
+    env: { DSH_HOME: home, BSIM_WORKSPACE: envDefaultWs },
+    home,
+  })
+  assert.equal(resFresh.source, 'env')
+  assert.equal(resFresh.workspace?.title, DEFAULT_BSIM_WORKSPACE_TITLE)
+
+  // 2. Existing home + BSIM_WORKSPACE ending in default-bsim-workspace (both newly registered and already-registered raw leaf)
+  const regExisting = makeRegistry([{ id: 'ws-other', path: unrelatedWs, title: 'other-ws' }], { withSetTitle: true })
+  const ctxExisting = makeCtx({ registry: regExisting.registry })
+  const resExistingNew = await bootstrapDefaultWorkspace(ctxExisting, {
+    env: { DSH_HOME: home, BSIM_WORKSPACE: envDefaultWs },
+    home,
+  })
+  assert.equal(resExistingNew.reason, 'registered')
+  assert.equal(resExistingNew.workspace?.title, DEFAULT_BSIM_WORKSPACE_TITLE)
+
+  // Re-running when already registered with raw leaf title reconciles to BizSim
+  const canonicalEnvDefaultWs = fs.realpathSync(envDefaultWs)
+  const existingItem = regExisting.items.find(i => i.path === canonicalEnvDefaultWs)
+  assert.ok(existingItem)
+  existingItem.title = DEFAULT_BSIM_WORKSPACE_DIR
+  const resExistingAlready = await bootstrapDefaultWorkspace(ctxExisting, {
+    env: { DSH_HOME: home, BSIM_WORKSPACE: envDefaultWs },
+    home,
+  })
+  assert.equal(resExistingAlready.reason, 'already-registered')
+  assert.equal(resExistingAlready.workspace?.title, DEFAULT_BSIM_WORKSPACE_TITLE)
+
+  // Re-running when user renamed the workspace title in DSH preserves the custom UI title
+  existingItem.title = 'My Strategy Desk'
+  const resExistingCustomTitle = await bootstrapDefaultWorkspace(ctxExisting, {
+    env: { DSH_HOME: home, BSIM_WORKSPACE: envDefaultWs },
+    home,
+  })
+  assert.equal(resExistingCustomTitle.reason, 'already-registered')
+  assert.equal(resExistingCustomTitle.workspace?.title, 'My Strategy Desk')
+
+  // 3. Explicit custom BSIM_WORKSPACE leaf preserves custom directory name
+  const regCustom = makeRegistry([{ id: 'ws-other', path: unrelatedWs, title: 'other-ws' }], { withSetTitle: true })
+  const ctxCustom = makeCtx({ registry: regCustom.registry })
+  const resCustom = await bootstrapDefaultWorkspace(ctxCustom, {
+    env: { DSH_HOME: home, BSIM_WORKSPACE: envCustomWs },
+    home,
+  })
+  assert.equal(resCustom.workspace?.title, 'my-custom-project')
+})

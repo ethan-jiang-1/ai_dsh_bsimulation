@@ -48,6 +48,11 @@ stay in English. This page is the one owner of that boundary.
 11. **The reliability line is three clauses.** Evidence coverage, independent
     review seats, and the latest validation, separated by `·`; no score and no
     weighting, and a missing segment says `未统计` / `未跑` rather than a guess.
+12. **Peer tone, zero patronizing or internal jargon.** Address commercial
+    decision-makers as peers (`你`/`您`/`you`) in plain, factual prose. Never
+    use patronizing labels (such as `小老板`), roleplay/internal design jargon
+    (`幕僚接待台`, `活体示范`, `探索型 BP`, `透明因果算账`), or dismissive
+    comparison copy (`糊弄`).
 
 ## Adding a string
 

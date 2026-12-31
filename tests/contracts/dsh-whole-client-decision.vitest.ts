@@ -213,13 +213,43 @@ describe('Whole-Client DSH Web + BizSim decision, cockpit tabs, readonly viewers
         'HeroOptionsEntry Cases link opens Cases via real layout.selectPanel',
       )
 
-      const dismissBtn = mountEl.querySelector<HTMLButtonElement>('.bsim-intake-strip button[aria-label]')
-      expect(dismissBtn).toBeTruthy()
-      dismissBtn?.click()
+      // Typing/restoring a draft collapses the 3-card empty guide into the neutral cue and reveals ImportFolderEntry
+      root.render(
+        React.createElement(
+          'div',
+          null,
+          React.createElement(HeroOptionsEntry, {
+            t,
+            sessionId: 'sess-intake-1',
+            cwd: '/ws',
+            workspaces,
+            session: intakeSession,
+            onOpenCases: () => ctx.layout?.selectPanel?.(CASES_ID),
+            onOpenSettings: () => { if (ctx.sidebarRight) openCockpitTab(ctx.sidebarRight, 'settings') },
+          }),
+          React.createElement(QuickstartDock, {
+            t,
+            sessionId: 'sess-intake-1',
+            cwd: '/ws',
+            session: intakeSession,
+            input: { draft: 'Keep my existing question' },
+            inputActions: realInputActions,
+            onOpenCases: () => ctx.layout?.selectPanel?.(CASES_ID),
+            onImportFolder: triggerImport,
+          }),
+          React.createElement(ImportFolderEntry, {
+            t,
+            sessionId: 'sess-intake-1',
+            cwd: '/ws',
+            session: intakeSession,
+            onImportFolder: triggerImport,
+          }),
+        ),
+      )
       await waitForCondition(
         () => !mountEl.querySelector('.bsim-v7-cards') && Boolean(mountEl.querySelector('button.bsim-toolbar-entry')),
         4000,
-        'QuickstartDock dismissed and ImportFolderEntry revealed',
+        'QuickstartDock collapsed on draft and ImportFolderEntry revealed',
       )
       const importBtn = mountEl.querySelector<HTMLButtonElement>('button.bsim-toolbar-entry')
       expect(importBtn).toBeTruthy()
@@ -1061,15 +1091,16 @@ describe('Whole-Client DSH Web + BizSim decision, cockpit tabs, readonly viewers
       }
       root.render(React.createElement(QuickstartDock, { ...baseProps, input: { draft: zhPrompt } }))
       await new Promise(r => setTimeout(r, 80))
-      expect(mountEl.textContent ?? '').not.toContain(ZH['intake.cue.ideaOnly'])
+      expect(mountEl.textContent ?? '').not.toContain(ZH['intake.cue.draftReady'])
 
       root.render(React.createElement(QuickstartDock, { ...baseProps, input: { draft: '我想开一家精品咖啡店' } }))
       await waitForCondition(
-        () => (mountEl.textContent ?? '').includes(ZH['intake.cue.ideaOnly'] ?? ''),
+        () => (mountEl.textContent ?? '').includes(ZH['intake.cue.draftReady'] ?? ''),
         2000,
-        'plain idea draft shows ideaOnly cue',
+        'plain draft shows neutral draftReady cue with Clear draft button',
       )
-      expect(mountEl.textContent ?? '').toContain(ZH['intake.cue.ideaOnly'])
+      expect(mountEl.textContent ?? '').toContain(ZH['intake.cue.draftReady'])
+      expect(mountEl.textContent ?? '').toContain(ZH['intake.draftClear'])
     } finally {
       cleanup()
       await client?.dispose()

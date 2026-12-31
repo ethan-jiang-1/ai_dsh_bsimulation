@@ -452,6 +452,13 @@ export async function bootstrapDefaultWorkspace(
         : null
       const entity = already ?? (typeof registry.create === 'function' ? await registry.create(configured.path) : null)
       if (isRecord(entity)) {
+        const expectedLeaf = resolveDefaultWorkspaceDirName(options)
+        if (
+          path.basename(configured.path) === expectedLeaf
+          && (!already || !entity.title || entity.title === expectedLeaf)
+        ) {
+          await applyDefaultWorkspaceTitle(ctx, registry, entity, expectedLeaf)
+        }
         const workspace = {
           workspaceId: entity.id ?? entity.workspaceId,
           path: entity.path,
@@ -482,8 +489,9 @@ export async function bootstrapDefaultWorkspace(
   if (!isRecord(entity)) {
     return { workspace: null, source: null, reason: 'not-empty' }
   }
-  if (source === 'default') {
-    await applyDefaultWorkspaceTitle(ctx, registry, entity, resolveDefaultWorkspaceDirName(options))
+  const expectedLeaf = resolveDefaultWorkspaceDirName(options)
+  if (source === 'default' || (source === 'env' && path.basename(target) === expectedLeaf)) {
+    await applyDefaultWorkspaceTitle(ctx, registry, entity, expectedLeaf)
   }
   const workspace = {
     workspaceId: entity.id ?? entity.workspaceId,

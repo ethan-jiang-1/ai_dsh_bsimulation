@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react'
-import { BizSimMark } from '../contract/brand.tsx'
+import { rowNeedsHuman } from '../contract/cases.ts'
 import { DshButton, dshIcon } from '../contract/dsh-primitives.tsx'
 import { useDefaultWorkspaceName } from '../contract/format.ts'
 import {
@@ -45,16 +45,23 @@ import {
   type Translator,
 } from '../contract/types.ts'
 
-let dismissedBySession: Record<string, boolean> = {}
-
 export function resetQuickstartState(): void {
-  dismissedBySession = {}
   resetIntakeState()
 }
 
 export { setOptionalRemote }
 
 onStoreReset(resetQuickstartState)
+
+function focusComposerEditor(trigger?: Element | null): void {
+  if (typeof document === 'undefined') return
+  const seat = trigger?.closest('[data-composer-seat]') ?? document.querySelector('[data-composer-seat]')
+  const scope = seat ?? document
+  const editor = scope.querySelector('[contenteditable="true"], textarea')
+  if (editor instanceof HTMLElement && typeof editor.focus === 'function') {
+    editor.focus()
+  }
+}
 
 function attachmentName(att: DraftAttachment): string {
   if (typeof att.file?.name === 'string') return att.file.name
@@ -213,14 +220,13 @@ function renderCueBanner(props: {
   t: Translator
   intake: IntakeState | null
   sid: string
-  dismissed: boolean
   isDefaultWs: boolean
   defaultWsName: string
   onUseDefaultWorkspace?: (() => Promise<unknown> | void) | undefined
+  onClearDraft?: (() => void) | undefined
   excelWarn: boolean
   hasDoc: boolean
   hasDraft: boolean
-  ideaActive: boolean
 }): ReactElement | null {
   const { t, intake, sid, isDefaultWs, defaultWsName } = props
   if (intake && (intake.status === 'picking' || intake.status === 'importing')) {
@@ -276,7 +282,6 @@ function renderCueBanner(props: {
   if (intake?.status === 'ready') {
     return renderImportReadyCue(t, sid, intake.result)
   }
-  if (props.dismissed) return null
   if (props.excelWarn) {
     return <div className="bsim-intake-cue bsim-intake-cue--warn"><span>{tr(t, 'intake.cue.excelWarn')}</span></div>
   }
@@ -284,10 +289,22 @@ function renderCueBanner(props: {
     return <div className="bsim-intake-cue bsim-intake-cue--ready"><span>{tr(t, 'intake.cue.docReady')}</span></div>
   }
   if (props.hasDraft && !props.hasDoc) {
-    return <div className="bsim-intake-cue"><span>{tr(t, 'intake.cue.ideaOnly')}</span></div>
-  }
-  if (!props.hasDraft && !props.hasDoc && props.ideaActive) {
-    return <div className="bsim-intake-cue"><span>{tr(t, 'intake.cue.ideaOnly')}</span></div>
+    return (
+      <div className="bsim-intake-cue">
+        <span>{tr(t, 'intake.cue.draftReady')}</span>
+        {typeof props.onClearDraft === 'function'
+          ? (
+            <DshButton
+              variant="ghost"
+              size="sm"
+              onClick={() => { props.onClearDraft?.() }}
+            >
+              {tr(t, 'intake.draftClear')}
+            </DshButton>
+          )
+          : null}
+      </div>
+    )
   }
   return null
 }
@@ -329,7 +346,6 @@ export function QuickstartDock(props: {
   useComposerBlock?: (<R>(selector: (state: ComposerBlockState | undefined) => R) => R) | undefined
 }): ReactElement | null {
   const t: Translator = props.t ?? (k => k)
-  const [, setTick] = useState(0)
   const [previewFailed, setPreviewFailed] = useState(false)
   usePresetViewSubscriptions()
   const { sid, hookSession, hookPreset, hookWorkingDir, cwd, view } = useSessionBlankMeta(props)
@@ -381,7 +397,6 @@ export function QuickstartDock(props: {
     return () => { clearHeroLeadActive(heroKey) }
   }, [allowIntake, sid, isLead])
 
-  const dismissed = Boolean(sid && dismissedBySession[sid])
   const draft = typeof props.input?.draft === 'string'
     ? props.input.draft
     : (typeof hookDraft === 'string' ? hookDraft : '')
@@ -395,7 +410,7 @@ export function QuickstartDock(props: {
   const hasDraft = draft.trim() !== ''
   const hasDoc = hasAnyAttachment(props.input, resolvedAttachments, hookAttCount) || intake?.status === 'ready'
   const canDraft = typeof props.inputActions?.setDraft === 'function'
-  const showEmptyGuide = allowIntake && isLead && canDraft && !dismissed && !hasDraft && !hasDoc && !isDefaultWs
+  const showEmptyGuide = allowIntake && isLead && canDraft && !hasDraft && !hasDoc && !isDefaultWs
 
   useEffect(() => {
     setQuickstartGuideActive(sid, showEmptyGuide)
@@ -403,7 +418,6 @@ export function QuickstartDock(props: {
   }, [sid, showEmptyGuide])
 
   if (!allowIntake) return null
-  if (dismissed && !intake && !isDefaultWs) return null
 
   const showNonLeadDefaultWsCue = !isLead && isDefaultWs && typeof props.onUseDefaultWorkspace === 'function'
   const showNonLeadErrCue = !isLead && intake?.status === 'error'
@@ -411,18 +425,25 @@ export function QuickstartDock(props: {
   if (isLead && !canDraft) return null
 
   const excelWarn = isLead ? hasExcelAttachment(effectiveAttachments, draft, intake?.status === 'ready') : false
+  const handleClearDraft = canDraft
+    ? () => {
+      props.inputActions?.setDraft?.('')
+      props.inputActions?.persistDraft?.()
+      setComposerPlaceholderMode(sid, 'default')
+      focusComposerEditor()
+    }
+    : undefined
   const cueNode = renderCueBanner({
     t,
     intake,
     sid,
-    dismissed: isLead ? dismissed : true,
     isDefaultWs,
     defaultWsName,
     onUseDefaultWorkspace: props.onUseDefaultWorkspace,
+    onClearDraft: handleClearDraft,
     excelWarn,
     hasDoc: isLead ? hasDoc : false,
     hasDraft: isLead ? (hasDraft && !RESUME_CASE_DRAFT_RE.test(draft)) : false,
-    ideaActive: isLead ? ideaActive : false,
   })
 
   if (!cueNode && !showEmptyGuide) return null
@@ -436,27 +457,6 @@ export function QuickstartDock(props: {
       aria-label={tr(t, 'intake.title')}
     >
       {cueNode}
-      {showEmptyGuide
-        ? (
-          <div className="bsim-v7-head">
-            <span className="bsim-v7-title">
-              <BizSimMark size={14} />
-              <span>{tr(t, 'intake.title')}</span>
-            </span>
-            <DshButton
-              variant="ghost"
-              size="sm"
-              aria-label={tr(t, 'quickstart.dismiss')}
-              onClick={() => {
-                if (sid) dismissedBySession[sid] = true
-                setTick(v => v + 1)
-              }}
-            >
-              {dshIcon('IconCloseOutlineRegular', { size: 14 }) ?? tr(t, 'quickstart.dismiss')}
-            </DshButton>
-          </div>
-        )
-        : null}
       {showEmptyGuide
         ? (
           <div className="bsim-v7-cards">
@@ -483,7 +483,11 @@ export function QuickstartDock(props: {
               type="button"
               className={ideaActive ? 'bsim-v7-card bsim-v7-card--active' : 'bsim-v7-card'}
               aria-pressed={ideaActive}
-              onClick={() => { setComposerPlaceholderMode(sid, ideaActive ? 'default' : 'idea') }}
+              onClick={(event) => {
+                const nextMode = ideaActive ? 'default' : 'idea'
+                setComposerPlaceholderMode(sid, nextMode)
+                if (nextMode === 'idea') focusComposerEditor(event.currentTarget)
+              }}
             >
               <span className="bsim-v7-card-title">{tr(t, 'intake.v7.ideaTitle')}</span>
               <span className="bsim-v7-card-desc">{tr(t, 'intake.v7.ideaDesc')}</span>
@@ -496,7 +500,6 @@ export function QuickstartDock(props: {
         )
         : null}
       {showEmptyGuide && previewFailed ? <div role="alert">{tr(t, 'guide.unavailable')}</div> : null}
-      {showEmptyGuide ? <div className="bsim-intake-formats">{tr(t, 'intake.singleHint')}</div> : null}
     </section>
   )
 }
@@ -526,7 +529,17 @@ export function HeroOptionsEntry(props: HeroOptionsSlotProps): ReactElement | nu
   if (!isLead) return null
 
   const groups = asList(casesView.view.rows)
-  const casesCount = groups.reduce((sum, g) => sum + asList(g.runs).length, 0)
+  let casesCount = 0
+  let needsYouCount = 0
+  for (const g of groups) {
+    for (const run of asList(g.runs)) {
+      casesCount += 1
+      if (!run.error && rowNeedsHuman(run)) needsYouCount += 1
+    }
+  }
+  const casesLabel = needsYouCount > 0
+    ? fill(tr(t, 'intake.hero.casesLinkPending'), { count: casesCount, pending: needsYouCount })
+    : fill(tr(t, 'intake.hero.casesLink'), { count: casesCount })
   const paceText = heroPaceLabel(t, runView)
 
   return (
@@ -534,7 +547,7 @@ export function HeroOptionsEntry(props: HeroOptionsSlotProps): ReactElement | nu
       {casesCount > 0 && typeof props.onOpenCases === 'function'
         ? (
           <DshButton variant="ghost" size="sm" onClick={props.onOpenCases}>
-            {fill(tr(t, 'intake.hero.casesLink'), { count: casesCount })}
+            {casesLabel}
           </DshButton>
         )
         : null}

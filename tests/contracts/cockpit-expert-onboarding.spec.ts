@@ -374,7 +374,7 @@ test('QuickstartDock and mountEnhancements respect Cordis inject proxy guards fo
     }))
     await vi.waitFor(() => {
       assert.ok(view)
-      assert.equal(buttonsOf(view).length, 4, 'QuickstartDock renders dismiss + 3 UX v7 cards once host default Lead resolves')
+      assert.equal(buttonsOf(view).length, 3, 'QuickstartDock renders 3 slim cards once host default Lead resolves')
     })
 
     await view.unmount()
@@ -614,7 +614,7 @@ test('QuickstartDock enforces 4-guard isolation (Lead/default Lead, blank, no ca
     }))
     assert.equal(ptcView.html(), '')
 
-    // Explicit Lead + blank + empty draft -> renders dismiss + 2 actions (idea toggle, sample) when optional callbacks omitted
+    // Explicit Lead + blank + empty draft -> renders 2 slim cards (idea toggle, sample) when folder callback omitted
     leadView = await mountReal(createElement(QuickstartDock, {
       t,
       sessionId: 's-lead',
@@ -623,18 +623,13 @@ test('QuickstartDock enforces 4-guard isolation (Lead/default Lead, blank, no ca
       inputActions,
     }))
     const btns = buttonsOf(leadView)
-    assert.equal(btns.length, 3) // dismiss + idea toggle + sample
-    await clickButton(btns[1])
+    assert.equal(btns.length, 2) // idea toggle + sample
+    await clickButton(btns[0])
     assert.equal(drafts.length, 0, 'idea card must not prefill draft via setDraft')
     assert.equal(submits, 0)
-    assert.match(domText(leadView.container), /intake\.cue\.ideaOnly/)
-    assert.equal(buttonsOf(leadView)[1]?.getAttribute('aria-pressed'), 'true')
+    assert.equal(buttonsOf(leadView)[0]?.getAttribute('aria-pressed'), 'true')
 
-    // Dismiss hides dock for this session
-    await clickButton(buttonsOf(leadView)[0])
-    assert.equal(leadView.html(), '')
-
-    // Non-empty draft -> shows calm idea-only cue (zero action buttons, zero auto-submit)
+    // Non-empty draft -> shows neutral expectation cue with single Clear draft button (zero auto-submit)
     nonEmptyView = await mountReal(createElement(QuickstartDock, {
       t,
       sessionId: 's-lead-2',
@@ -642,8 +637,9 @@ test('QuickstartDock enforces 4-guard isolation (Lead/default Lead, blank, no ca
       input: { draft: 'existing draft' },
       inputActions,
     }))
-    assert.match(domText(nonEmptyView.container), /intake\.cue\.ideaOnly/)
-    assert.equal(buttonsOf(nonEmptyView).length, 0)
+    assert.match(domText(nonEmptyView.container), /intake\.cue\.draftReady/)
+    assert.equal(buttonsOf(nonEmptyView).length, 1)
+    assert.match(domText(buttonsOf(nonEmptyView)[0]!), /intake\.draftClear/)
 
     // Undefined agentPreset resolves via host remote.agentPresets.list() when default is 'lead'
     let resolvePresets!: (res: { ok: true; value: { presets: Array<{ id: string; isDefault: boolean }> } }) => void
@@ -667,7 +663,7 @@ test('QuickstartDock enforces 4-guard isolation (Lead/default Lead, blank, no ca
       resolvePresets({ ok: true, value: { presets: [{ id: 'lead', isDefault: true }] } })
       await flushMicro()
     })
-    assert.equal(buttonsOf(defaultView).length, 3)
+    assert.equal(buttonsOf(defaultView).length, 2)
 
     // DSH SessionSnapshot shape (`session: { sessionId, blank: true }` without `projectionValues`)
     // resolves `agentPreset` from `useSessions` or `setOptionalRemote` fallback.
@@ -685,7 +681,7 @@ test('QuickstartDock enforces 4-guard isolation (Lead/default Lead, blank, no ca
     }))
     await vi.waitFor(() => {
       assert.ok(snapView)
-      assert.equal(buttonsOf(snapView).length, 3)
+      assert.equal(buttonsOf(snapView).length, 2)
     })
 
     // Active bound case -> silent null

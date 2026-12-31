@@ -33,7 +33,7 @@ used by [distribution/contract](distribution/contract.md); do not coin a variant
 
 | Term | English | Definition | Carrier | Avoid |
 |---|---|---|---|---|
-| 商业推演 | Business Simulation | What-if reasoning over a BP, not a forecast | product capability | prediction, simulator engine |
+| 商业推演（首页主标题：商业计划推演） | Business Simulation (Hero: Business Plan Simulation) | What-if reasoning over a BP, not a forecast | product capability | prediction, simulator engine |
 | 工作区 | Workspace | The user's project directory; the product creates only `runs/` in it | `<workspace>/` (user-owned) | case root, data root |
 | 推演依据 | Simulation Basis | Declared-use ledger of BP claims, numbers, assumptions, gaps | `basis/BASIS.md` + `basis.json` | evidence source, truth source |
 | 依据条目 | Basis Item (B-*) | One row: role, value, materiality, use_mode, status, revisit route | `basis/BASIS.md` | fact, assumption |

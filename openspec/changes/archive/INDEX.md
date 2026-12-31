@@ -85,6 +85,8 @@
 | [2026-12-30-retire-legacy-engines-and-guide-extension](2026-12-30-retire-legacy-engines-and-guide-extension/proposal.md) | 2026-12-30 | artifacts/scenarios, cockpit/workspace-ui | 0 | 2 | 3 | Change 1/3 locked the exploratory-BP north star and landed the unified causal `what-if` v2 engine (`bizsim-causal-what-if/2`). Change 2/3 shipped thr… | — |
 | [2026-12-30-ux-v10-engine-projection-and-showcase](2026-12-30-ux-v10-engine-projection-and-showcase/proposal.md) | 2026-12-30 | cockpit/projection, cockpit/workspace-ui | 0 | 4 | 0 | Mainline Cockpit remains on UX v9: `SettingsTab` hides BizSim's five simulation engines behind three abstract posture controls, `GuidePage` presents … | — |
 | [2026-12-30-ux-v10-five-labs-and-calc-receipts](2026-12-30-ux-v10-five-labs-and-calc-receipts/proposal.md) | 2026-12-30 | cockpit/decision-ui, cockpit/live-ui | 0 | 2 | 0 | Issues 01–03 landed the 5-engine deterministic kernel, Lead engine discovery & pocket elicitation, generalized 5-engine host projections, 5 validated… | — |
+| [2026-12-31-bp-hero-naming-and-home-copy](2026-12-31-bp-hero-naming-and-home-copy/proposal.md) | 2026-12-31 | cockpit/workspace-ui | 0 | 2 | 0 | 在 2026-12-31 视觉化评审与红蓝对抗（[bp-hero-naming-and-home-ux.md](../../../_backlog/research/2026-12-31-bp-hero-naming-and-home-ux/bp-hero-naming-and-home-ux.m… | — |
+| [2026-12-31-entry-first-screen-polish](2026-12-31-entry-first-screen-polish/proposal.md) | 2026-12-31 | cockpit/workspace-ui, platform/host-boundary | 0 | 3 | 0 | 2026-12-31 运行态截图暴露出首屏入口的组合痛点：浏览器 `localStorage` 恢复空白会话旧草稿后，`QuickstartDock` 因 `!hasDraft` 隐藏全部 3 张起步卡并无条件弹出武断的「还没写文档也没关系……」，且没有一键清空草稿的出口；同时首屏残留「商业推演幕… | — |
 
 ## Sealed epochs
 

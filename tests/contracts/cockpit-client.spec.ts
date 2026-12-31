@@ -347,7 +347,7 @@ test('guide footer dot matrix, idempotent open, storage fallback, layout failure
   const t: Translator = (key) => {
     const dict: Record<string, string> = {
       'guide.title': '推演原理与示例',
-      'guide.link': '怎么推演的？ ↗',
+      'guide.link': '原理与案例 ↗',
       'guide.unavailable': '暂时无法打开示例，请稍后重试。草稿未发送。',
       'guide.back': '← 返回',
       'guide.disclosure': '示意数据',
@@ -360,7 +360,7 @@ test('guide footer dot matrix, idempotent open, storage fallback, layout failure
       'guide.output': '输出',
       'guide.limit': '不等于净现金流',
       'guide.methodsTitle': '4 条硬约束',
-      'intake.v7.demoTitle': '先看推演成品示例',
+      'intake.v7.demoTitle': '试看真实案例',
     }
     return dict[key] ?? key
   }
@@ -1031,14 +1031,14 @@ test('locale JSON is display metadata while the client dictionaries hold the UI 
   }
   assert.equal(dict.zh['cases.title'], '案件')
   assert.equal(dict.en['cases.title'], 'Cases')
-  assert.equal(dict.zh['hero.headline'], '商业推演工作台')
-  assert.equal(dict.en['hero.headline'], 'Business Simulation')
+  assert.equal(dict.zh['hero.headline'], '商业计划推演')
+  assert.equal(dict.en['hero.headline'], 'Business Plan Simulation')
   assert.equal(dict.zh['hero.badge'], 'BizSim')
   assert.equal(dict.en['hero.badge'], 'BizSim')
 })
 
 test('conversation.hero.brand.mark renders BizSimMark and localized hero title/badge while sidebar.brand.mark stays mark-only', () => {
-  for (const [locale, expectedTitle] of [['zh', '商业推演工作台'], ['en', 'Business Simulation']] as const) {
+  for (const [locale, expectedTitle] of [['zh', '商业计划推演'], ['en', 'Business Plan Simulation']] as const) {
     const b = bootClient(locale)
     const sidebarMark = b.registration('sidebar.brand.mark')
     const heroMark = b.registration('conversation.hero.brand.mark')
@@ -1541,7 +1541,7 @@ export function findHardcodedEnglishUiLiterals(fileLabel: string, sourceText: st
   const sf = tsCompiler.createSourceFile(fileLabel, sourceText, tsCompiler.ScriptTarget.Latest, true, kind)
   const findings: string[] = []
   const UI_LABEL_PROPS = new Set(['title', 'placeholder', 'aria-label', 'label', 'emptyText', 'subtitle', 'description'])
-  const ALLOW_LITERALS = new Set(['BizSim', 'Business Simulation', 'DshButton', 'DshInput', 'What-If', 'Decision Brief'])
+  const ALLOW_LITERALS = new Set(['BizSim', 'Business Simulation', 'Business Plan Simulation', 'DshButton', 'DshInput', 'What-If', 'Decision Brief'])
   const isSuspiciousProse = (text: string): boolean => {
     const clean = text.trim()
     if (!clean || clean.length < 4 || ALLOW_LITERALS.has(clean)) return false

@@ -373,8 +373,8 @@ describe('Whole-Client DSH Web + BizSim intake, QuickstartDock, HeroOptionsEntry
 
     try {
       for (const [dict, expectFolderTitle] of [
-        [ZH, /目录|文件夹|资料包/],
-        [EN, /folder/i],
+        [ZH, /商业计划书|目录|文件夹|资料包/],
+        [EN, /business plan|folder/i],
       ] as const) {
         const t = (key: string) => dict[key] ?? key
         root.render(
@@ -389,12 +389,15 @@ describe('Whole-Client DSH Web + BizSim intake, QuickstartDock, HeroOptionsEntry
           }),
         )
         await waitForCondition(
-          () => Boolean(mountEl.querySelector('.bsim-v7-cards')) && (mountEl.textContent ?? '').includes(t('intake.title')),
+          () => Boolean(mountEl.querySelector('.bsim-v7-cards'))
+            && (mountEl.textContent ?? '').includes(t('intake.v7.uploadTitle')),
           2000,
           'quickstart cards render in active locale',
         )
         const txt = mountEl.textContent ?? ''
-        expect(txt).toContain(t('intake.singleHint'))
+        expect(mountEl.querySelector('.bsim-v7-head')).toBeNull()
+        expect(mountEl.querySelector('.bsim-intake-formats')).toBeNull()
+        expect(txt).toContain(t('intake.v7.uploadDesc'))
         const firstCardTitle = mountEl.querySelector('.bsim-v7-card--primary .bsim-v7-card-title')?.textContent ?? ''
         expect(firstCardTitle).toMatch(expectFolderTitle)
         expect(txt).not.toMatch(/\b(H0|SRC-1|Lead)\b/)

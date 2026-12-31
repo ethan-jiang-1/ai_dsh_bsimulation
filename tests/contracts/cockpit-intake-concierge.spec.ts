@@ -166,8 +166,8 @@ function stubClipboard(impl: (value: string) => Promise<void> | void): () => voi
 test('BizSimHeroMark renders calm bilingual manager subtitle without internal jargon', async () => {
   createClient(null)
   const pairs: ReadonlyArray<readonly [Record<string, string>, RegExp]> = [
-    [ZH, /计划书或想法/],
-    [EN, /business plan|folder/i],
+    [ZH, /商业计划书（BP）/],
+    [EN, /business plan \(BP\)/i],
   ]
   for (const [dict, expectRe] of pairs) {
     const t = makeT(dict)
@@ -176,7 +176,7 @@ test('BizSimHeroMark renders calm bilingual manager subtitle without internal ja
       const txt = domText(view.container)
       assert.match(txt, expectRe)
       assert.equal(view.container.querySelectorAll('.bsim-hero-brand-subtitle').length, 1, 'one route subtitle, not two rows')
-      assert.match(txt, dict === ZH ? /依据.*算清账.*风险.*拍板/ : /evidence.*numbers.*risks.*decide/i)
+      assert.match(txt, dict === ZH ? /依据.*程序实算.*反方.*拍板/ : /premises.*math.*red-team.*your call/i)
       assert.doesNotMatch(txt, /\b(H0|SRC-1|Lead)\b/)
     } finally {
       await view.unmount()
@@ -329,7 +329,8 @@ test('QuickstartDock shows reactive cues for Excel warning, idea-only draft, def
       onOpenCases: () => { casesOpened += 1 },
     }))
     views.push(ideaView)
-    assert.match(domText(ideaView.container), /3 个问题|直接发送/)
+    assert.match(domText(ideaView.container), /未发送草稿/)
+    assert.match(domText(ideaView.container), /清空草稿/)
 
     // 3. Default DSH workspace offers one-click switch recovery
     const wsView = await mountReal(createElement(QuickstartDock, {
@@ -368,9 +369,9 @@ test('QuickstartDock shows reactive cues for Excel warning, idea-only draft, def
     const emptyText = domText(emptyView.container)
     const sampleBriefBtn = buttonsOf(emptyView).find(b => /成品简报/.test(domText(b)))
     assert.equal(sampleBriefBtn, undefined, '0-case blank Hero must not render dead-link sampleBrief button')
-    assert.match(emptyText, /提交计划书/)
-    assert.match(emptyText, /只有一个商业想法/)
-    assert.match(emptyText, /先看推演成品示例/)
+    assert.match(emptyText, /导入商业计划书（BP）/)
+    assert.match(emptyText, /从商业设想起步/)
+    assert.match(emptyText, /试看真实 BP 案例/)
     assert.doesNotMatch(emptyText, /\b(H0|SRC-1|Lead)\b/)
 
     // 5. Doc-only attached with empty draft -> docReady cue
@@ -979,18 +980,18 @@ test('BizSimHeroMark hides Lead subtitle on non-Lead blank hero while Quickstart
     const trackedHeroOnDefault = await mountReal(createElement(BizSimHeroMark, { t, size: 34, trackPreset: true }))
     views.push(trackedHeroOnDefault)
     const defaultHeroTxt = domText(trackedHeroOnDefault.container)
-    assert.match(defaultHeroTxt, /商业推演工作台/)
-    assert.doesNotMatch(defaultHeroTxt, /把计划书或想法交给我/, 'non-Lead blank hero must hide Lead-only hero.subtitle')
+    assert.match(defaultHeroTxt, /商业计划推演/)
+    assert.doesNotMatch(defaultHeroTxt, /核对依据不编数/, 'non-Lead blank hero must hide Lead-only hero.subtitle')
 
     // Explicit non-lead preset prop must also suppress Lead subtitle
     const explicitDefaultHero = await mountReal(createElement(BizSimHeroMark, { t, size: 34, preset: 'default' }))
     views.push(explicitDefaultHero)
-    assert.doesNotMatch(domText(explicitDefaultHero.container), /把计划书或想法交给我/)
+    assert.doesNotMatch(domText(explicitDefaultHero.container), /核对依据不编数/)
 
     // Boundary: blank Lead session keeps hero.subtitle AND full QuickstartDock
     const leadHero = await mountReal(createElement(BizSimHeroMark, { t, size: 34, preset: 'lead' }))
     views.push(leadHero)
-    assert.match(domText(leadHero.container), /把计划书或想法交给我/)
+    assert.match(domText(leadHero.container), /核对依据不编数/)
   } finally {
     for (const v of views.reverse()) await v.unmount()
     resetIntakeState()
@@ -1356,7 +1357,7 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, sample 
     assert.equal(entryView.html(), '', 'ImportFolderEntry must hide while QuickstartDock empty guide is active')
 
     // 2. The example opens separately from the composer
-    const demoBtn = buttonsOf(dockView).find(b => /先看推演成品示例/.test(domText(b)))
+    const demoBtn = buttonsOf(dockView).find(b => /试看真实 BP 案例/.test(domText(b)))
     assert.ok(demoBtn, 'QuickstartDock must expose a read-only preview card')
     await clickButton(demoBtn)
     assert.equal(submits, 0, 'preview must not submit a live turn')
@@ -1377,7 +1378,7 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, sample 
       onImportFolder: () => {},
     }))
     views.push(blockedView)
-    const blockedDemoBtn = buttonsOf(blockedView).find(b => /先看推演成品示例/.test(domText(b)))
+    const blockedDemoBtn = buttonsOf(blockedView).find(b => /试看真实 BP 案例/.test(domText(b)))
     assert.ok(blockedDemoBtn)
     await clickButton(blockedDemoBtn)
 
@@ -1385,12 +1386,21 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, sample 
     assert.equal(drafts.length, 0)
     assert.equal(submits, 0)
 
-    // 4. Dismissing QuickstartDock restores ImportFolderEntry
-    const dismissBtn = buttonsOf(dockView).find(b => b.getAttribute('aria-label') === ZH['quickstart.dismiss'])
-    assert.ok(dismissBtn)
-    await clickButton(dismissBtn)
-    assert.equal(dockView.html(), '')
-    assert.equal(buttonsOf(entryView).length, 1, 'ImportFolderEntry returns once QuickstartDock is dismissed')
+    // 4. Typing a draft collapses the 3-card empty guide and restores ImportFolderEntry
+    await dockView.rerender(createElement(QuickstartDock, {
+      t,
+      sessionId: 's-v7',
+      session: baseSession,
+      input: { draft: '评估华东扩张' },
+      inputActions: {
+        setDraft: (v) => { drafts.push(v) },
+        submit: () => { submits += 1 },
+      },
+      onPreview: () => { previews += 1; return true },
+      onImportFolder: () => {},
+    }))
+    assert.equal(dockView.container.querySelectorAll('.bsim-v7-card').length, 0)
+    assert.equal(buttonsOf(entryView).length, 1, 'ImportFolderEntry returns once empty guide collapses into draft cue')
 
     // 5. HeroOptionsEntry: 0 cases -> quiet pace trigger; >=1 cases -> Cases (N) shortcut; non-blank -> null
     let casesClicked = 0
@@ -1612,7 +1622,7 @@ test('BUG-1202: blank Lead registers conversation.input.placeholder and idea car
       onImportFolder: () => {},
     }
     dockView = await mountReal(createElement(QuickstartDock, dockProps))
-    const ideaBtn = buttonsOf(dockView).find(b => /只有一个商业想法/.test(domText(b)))
+    const ideaBtn = buttonsOf(dockView).find(b => /从商业设想起步/.test(domText(b)))
     assert.ok(ideaBtn, 'QuickstartDock renders idea-only card')
     await clickButton(ideaBtn)
     assert.equal(drafts.length, 0, 'clicking idea card must not call setDraft')
@@ -1621,8 +1631,7 @@ test('BUG-1202: blank Lead registers conversation.input.placeholder and idea car
     await placeholderView.rerender(createElement(PlaceholderComp, { sessionId: 's-blank-lead', matched: 's-blank-lead', key: 'zh-idea' }))
     const zhIdeaText = domText(placeholderView.container)
     assert.ok(zhIdeaText.trim().length > 0 && zhIdeaText !== zhDefaultText, 'clicking idea card must switch placeholder guidance')
-    assert.match(domText(dockView.container), /3 个问题|直接发送/)
-    const activeIdeaBtn = buttonsOf(dockView).find(b => /只有一个商业想法/.test(domText(b)))
+    const activeIdeaBtn = buttonsOf(dockView).find(b => /从商业设想起步/.test(domText(b)))
     assert.equal(activeIdeaBtn?.getAttribute('aria-pressed'), 'true', 'active idea card exposes aria-pressed=true')
   } finally {
     if (dockView) await dockView.unmount()
@@ -1632,5 +1641,138 @@ test('BUG-1202: blank Lead registers conversation.input.placeholder and idea car
     resetQuickstartState()
     resetIntakeState()
     resetStore()
+  }
+})
+
+test('UX v11-Final: slim 3 cards without heading/footer, idea focus, draft Clear escape, pending cases count, and dignified copy', async () => {
+  resetStore()
+  resetSettings()
+  resetIntakeState()
+  resetQuickstartState()
+  const origFetch = globalThis.fetch
+  const views: MountedReal[] = []
+  try {
+    createClient({ Button: mockButton, Tag: mockTag })
+    const t = zhT
+
+    // 1. Dignified copy contract: zero patronizing or internal-jargon phrases in intake/guide dictionaries
+    for (const [label, dict, bannedRe] of [
+      ['zh', ZH, /小老板|幕僚接待台|活体示范|探索型 BP|透明因果算账|糊弄/],
+      ['en', EN, /Executive Intake Desk|fools you|exploratory BP/i],
+    ] as const) {
+      const joined = Object.entries(dict)
+        .filter(([k]) => /^(hero\.|intake\.|guide\.)/.test(k))
+        .map(([, v]) => v)
+        .join('\n')
+      assert.doesNotMatch(joined, bannedRe, `${label} dictionary must avoid patronizing/internal jargon`)
+    }
+
+    // 2. Slim blank state: 3 cards only, no .bsim-v7-head heading row, no .bsim-intake-formats footer row
+    const drafts: string[] = []
+    let persisted = 0
+    const seat = document.createElement('div')
+    seat.setAttribute('data-composer-seat', '')
+    const fakeEditor = document.createElement('div')
+    fakeEditor.setAttribute('contenteditable', 'true')
+    let focused = 0
+    fakeEditor.focus = () => { focused += 1 }
+    seat.appendChild(fakeEditor)
+    document.body.appendChild(seat)
+    try {
+      const dockView = await mountReal(createElement(QuickstartDock, {
+        t,
+        sessionId: 's-v11',
+        session: { id: 's-v11', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
+        input: { draft: '' },
+        inputActions: {
+          setDraft: (v) => { drafts.push(v) },
+          persistDraft: () => { persisted += 1 },
+        },
+        onImportFolder: () => {},
+        onPreview: () => true,
+      }))
+      views.push(dockView)
+      seat.appendChild(dockView.container)
+
+      assert.equal(dockView.container.querySelector('.bsim-v7-head'), null, 'blank QuickstartDock must omit redundant .bsim-v7-head row')
+      assert.equal(dockView.container.querySelector('.bsim-intake-formats'), null, 'blank QuickstartDock must omit duplicate .bsim-intake-formats row')
+      assert.equal(dockView.container.querySelectorAll('.bsim-v7-card').length, 3, 'blank QuickstartDock renders 3 slim cards')
+
+      // 3. Clicking idea card switches placeholder mode & focuses composer without setDraft
+      const ideaBtn = buttonsOf(dockView).find(b => /从商业设想起步/.test(domText(b)))
+      assert.ok(ideaBtn, 'renders slim idea card')
+      await clickButton(ideaBtn)
+      assert.equal(drafts.length, 0, 'idea card click must not call setDraft')
+      assert.equal(focused, 1, 'activating idea card must focus composer editor')
+      assert.equal(dockView.container.querySelector('.bsim-intake-cue'), null, 'idea activation relies on focused placeholder rather than duplicate banner')
+
+      // 4. Draft state: neutral expectation cue + single explicit Clear draft button (no duplicate folder/demo buttons)
+      await dockView.rerender(createElement(QuickstartDock, {
+        t,
+        sessionId: 's-v11',
+        session: { id: 's-v11', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
+        input: { draft: '历史恢复的草稿正文' },
+        inputActions: {
+          setDraft: (v) => { drafts.push(v) },
+          persistDraft: () => { persisted += 1 },
+        },
+        onImportFolder: () => {},
+        onPreview: () => true,
+      }))
+      const draftTxt = domText(dockView.container)
+      assert.doesNotMatch(draftTxt, /还没写文档也没关系/, 'draft state must not show assumptive no-doc banner')
+      const draftButtons = buttonsOf(dockView)
+      assert.equal(draftButtons.length, 1, 'draft cue renders only the single Clear draft button')
+      assert.match(domText(draftButtons[0]!), /清空草稿/)
+      await clickButton(draftButtons[0])
+      assert.deepEqual(drafts, [''], 'Clear draft button must call setDraft("")')
+      assert.equal(persisted, 1, 'Clear draft button must call persistDraft()')
+    } finally {
+      seat.remove()
+    }
+
+    // 5. HeroOptionsEntry: pending human cases surfaced inline with 0px extra banner
+    const makeWorkspaces = () => ({
+      list: {
+        getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws/v11', title: 'BizSim' }], phase: 'ready', state: 'idle' }),
+        subscribe: () => () => {},
+      },
+    })
+    globalThis.fetch = async (url) => {
+      if (urlText(url).includes('bizsim/cases')) {
+        return jsonRes({
+          cases: [{
+            path: '/ws/v11',
+            isWorkspace: true,
+            runs: [
+              { path: '/ws/v11/runs/case-1', isRun: true, slug: 'case-1', status: 'human_review_needed', pending: { type: 'decision_h2', question: 'Proceed?' } },
+              { path: '/ws/v11/runs/case-2', isRun: true, slug: 'case-2', status: 'closed' },
+              { path: '/ws/v11/runs/case-3', isRun: true, slug: 'case-3', status: 'superseded', pending: { type: 'decision_h2', question: 'Old' } },
+            ],
+          }],
+        })
+      }
+      return jsonRes({ settings: { pace: 'medium', locale: 'zh' } })
+    }
+    const heroView = await mountReal(createElement(HeroOptionsEntry, {
+      t,
+      sessionId: 's-v11-hero',
+      session: { id: 's-v11-hero', blank: true, cwd: '/ws/v11', projectionValues: { agentPreset: 'lead' } },
+      workspaces: makeWorkspaces(),
+      onOpenCases: () => {},
+      onOpenGuide: () => true,
+      onOpenSettings: () => {},
+    }))
+    views.push(heroView)
+    await vi.waitFor(() => {
+      assert.match(domText(heroView.container), /历史案件 \(3 · 1 待处理\) ↗/)
+    })
+  } finally {
+    for (const v of views.reverse()) await v.unmount()
+    globalThis.fetch = origFetch
+    resetStore()
+    resetSettings()
+    resetIntakeState()
+    resetQuickstartState()
   }
 })

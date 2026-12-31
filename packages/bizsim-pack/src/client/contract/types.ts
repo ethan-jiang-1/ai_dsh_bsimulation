@@ -187,6 +187,7 @@ export interface SidebarRightService {
 
 export interface InputActions {
   setDraft?: ((value: string) => void) | undefined
+  persistDraft?: (() => void) | undefined
   submit?: (() => Promise<unknown> | void) | undefined
   captureInsertion?: (() => unknown) | undefined
   insertText?: ((text: string, span?: unknown) => boolean | void) | undefined

@@ -68,8 +68,8 @@ On an empty fresh home (unless `BSIM_AUTO_DEFAULT_WORKSPACE=0`), the host SHALL 
 
 #### Scenario: Default managed workspace receives human-friendly title BizSim with duplicate-title guard
 
-- **WHEN** `bootstrapDefaultWorkspace` (`source === 'default'`) or `ensureDefaultBsimWorkspace` creates or reconciles the default managed workspace (`default-bsim-workspace`)
-- **THEN** `entity.setTitle('BizSim')` sets its UI title to `'BizSim'` while keeping the disk leaf directory intact, skips `setTitle` cleanly when another workspace in `registry.list()` is already titled `'BizSim'`, and degrades with `ctx.logger.warn` if `entity.setTitle` throws
+- **WHEN** `bootstrapDefaultWorkspace` (`source === 'default'`, or `source === 'env'` targeting the default managed leaf `default-bsim-workspace` on fresh or existing homes) or `ensureDefaultBsimWorkspace` creates or reconciles the default managed workspace (`default-bsim-workspace`)
+- **THEN** `entity.setTitle('BizSim')` sets its UI title to `'BizSim'` while keeping the disk leaf directory intact, preserves custom directory names untouched, skips `setTitle` cleanly when another workspace in `registry.list()` is already titled `'BizSim'`, and degrades with `ctx.logger.warn` if `entity.setTitle` throws
 
 ### Requirement: The host half emits and persists redacted bounded traces via ctx.logger
 

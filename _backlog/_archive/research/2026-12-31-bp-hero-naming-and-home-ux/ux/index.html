@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>商业计划推演 · BizSim — 命名与 BP 首屏视觉评审台</title>
+  <link rel="stylesheet" href="./preview.css" />
+</head>
+<body>
+  <header class="wb-bar" aria-label="视觉评审控制器">
+    <div class="wb-row" id="scene-group">
+      <span class="wb-lbl" id="lbl-scene">页面状态：</span>
+      <button class="wb-btn active" data-scene="blank">★ 空白首屏（3 卡）</button>
+      <button class="wb-btn" data-scene="idea">点卡 2（从商业设想起步）</button>
+      <button class="wb-btn" data-scene="draft">草稿态（防误解 + 一键回首页）</button>
+      <button class="wb-btn" data-scene="before">对照：旧版现状（缺 BP 定位）</button>
+    </div>
+    <div class="wb-row" id="title-group">
+      <span class="wb-lbl" id="lbl-title">标题对照：</span>
+      <button class="wb-btn active" data-title="plan-sim">★ 商业计划推演</button>
+      <button class="wb-btn" data-title="plan-workbench">商业计划推演工作台</button>
+      <button class="wb-btn" data-title="biz-workbench">商业推演工作台（旧）</button>
+    </div>
+    <div class="wb-row">
+      <button class="wb-btn active" id="btn-desktop">1280px</button>
+      <button class="wb-btn" id="btn-mobile">390px</button>
+      <button class="wb-btn" id="btn-sb-test">侧栏 264px 截断对照</button>
+      <button class="wb-btn" id="btn-theme">深色</button>
+      <button class="wb-btn" id="btn-lang">EN</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="app-frame" id="frame">
+      <aside class="dsh-sidebar" id="sidebar" aria-label="左侧栏"></aside>
+      <section class="dsh-main" id="main" aria-label="主工作区"></section>
+    </div>
+    <aside class="verdict-card" id="verdict"></aside>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const COPY = {
+      zh: {
+        lblScene: '页面状态：',
+        lblTitle: '标题对照：',
+        scenes: {
+          blank: '★ 空白首屏（3 卡）',
+          idea: '点卡 2（从商业设想起步）',
+          draft: '草稿态（防误解 + 一键回首页）',
+          before: '对照：旧版现状（缺 BP 定位）',
+        },
+        titles: {
+          'plan-sim': '★ 商业计划推演',
+          'plan-workbench': '商业计划推演工作台',
+          'biz-workbench': '商业推演工作台（旧）',
+        },
+        headlineText: {
+          'plan-sim': '商业计划推演',
+          'plan-workbench': '商业计划推演工作台',
+          'biz-workbench': '商业推演工作台',
+        },
+        badge: 'BizSim',
+        sbSafe: '商业推演 · BizSim',
+        sbClip: '商业计划推演 · BizSim',
+        sbClipWarn: '实测 SidebarRoot.tsx：最窄 264px 时 .brandName 仅剩 175px（Win 167px），「商业计划推演 · BizSim」约 185px 会被硬截断；维持「商业推演 · BizSim」（≈149px）全端单行无裁切且守 Rule 6。',
+        sbNewSession: '+ 新会话',
+        sbCases: '案件',
+        sbWorkspaces: '工作区',
+        sbWsName: 'BizSim',
+        sbSessionItem: '新会话',
+        sbGuide: '推演原理与示例',
+        sbSettings: '设置',
+        subNew: '放入商业计划书（BP）或业务设想 — 核对依据不编数、程序实算、独立反方审查，由你拍板',
+        subBefore: '核对依据不编数、程序实算、独立反方审查 — 结论可溯源，最终由你拍板',
+        casesLink: '历史案件 (7 · 1 待处理) ↗',
+        guideLink: '原理与案例 ↗',
+        pace: '推演节奏：中速',
+        cardsNew: [
+          ['导入商业计划书（BP）', '多份材料选文件夹，单份直拖；材料不全也能开始'],
+          ['从商业设想起步', '还没写完 BP 也能推演，至多 3 问对齐前提'],
+          ['试看真实 BP 案例', '3 个跨行业真实案例，只读调参验算、不新建案件'],
+        ],
+        cardsBefore: [
+          ['导入计划书资料包', '多份选文件夹，单份直拖；材料不全也能开始'],
+          ['从商业设想开始', '没完整文档也能推演，至多 3 问对齐前提'],
+          ['试看真实案例', '3 个跨行业真实案例，只读调参验算、不新建案件'],
+        ],
+        draftCueNew: '当前框内有未发送草稿（起步入口已暂隐）— 可直接发送，或清空返回首页',
+        draftCueBefore: '发送后先与你确认核心决策问题与依据，再进入测算',
+        draftClear: '清空草稿',
+        phBlankNew: '拖入商业计划书（BP：PDF / Word / PPT），或直接写下待评估的商业设想…',
+        phIdeaNew: '例：做什么业务、卖给谁、预计投入多少，以及最想验证哪项关键假设？',
+        phBlankBefore: '拖入商业计划书（PDF / Word / PPT），或直接写下你要评估的业务决策…',
+        folderShort: '资料文件夹',
+        sampleDraft: '我们准备在 Q3 推出一款面向中小制造企业的设备预测性维护 SaaS，首期研发与交付预算 600 万，核心担心前 6 个月回款慢与客单价不足以覆盖实施成本。',
+        btnSbTest: '侧栏 264px 截断对照',
+        notes: {
+          blank: '<strong>★ 推荐终审版（空白首屏）：</strong>主标题 <code>商业计划推演</code>（去「工作台」虚词，390px 稳单行）+ 副标题首句直指「商业计划书（BP）或业务设想」+ 三张卡全部扣紧 BP 推演主线；左侧栏维持 <code>商业推演 · BizSim</code> 守住 264px 零截断与 Rule 6。请试试点击顶部「标题对照」直接感受 6 字 vs 9 字的视觉呼吸感！',
+          idea: '<strong>点卡 2（从商业设想起步）：</strong>严守 BUG-1202 不向输入框写入正文，直接高亮卡 2 + 自动聚焦输入框 + 切换为商业四问示例 placeholder，视线就在光标处。',
+          draft: '<strong>草稿态（彻底消除误解）：</strong>明确提示「当前框内有未发送草稿（起步入口已暂隐）— 可直接发送，或清空返回首页」，让人 1 秒分辨框内是自己的旧草稿而非系统默认字。您现在就可以点右侧 <strong>「清空草稿」</strong> 按钮，体验瞬间恢复 3 卡首屏！',
+          before: '<strong>对照：旧版现状：</strong>副标题漏掉了「商业计划书 / BP」，草稿态也没提醒框内是未发送草稿、起步入口已暂隐，导致初次打开或恢复草稿时定位不够聚焦。',
+        },
+      },
+      en: {
+        lblScene: 'State:',
+        lblTitle: 'Headline:',
+        scenes: {
+          blank: '★ Blank home (3 cards)',
+          idea: 'Card 2 (Start from idea)',
+          draft: 'Draft state (Clear escape)',
+          before: 'Compare: Prior (no BP cue)',
+        },
+        titles: {
+          'plan-sim': '★ Business Plan Simulation',
+          'plan-workbench': 'Business Plan Studio',
+          'biz-workbench': 'Business Simulation (old)',
+        },
+        headlineText: {
+          'plan-sim': 'Business Plan Simulation',
+          'plan-workbench': 'Business Plan Studio',
+          'biz-workbench': 'Business Simulation',
+        },
+        badge: 'BizSim',
+        sbSafe: 'BizSim',
+        sbClip: 'Business Plan · BizSim',
+        sbClipWarn: 'At SIDEBAR_MIN=264px, .brandName has ~175px usable width. Keeping "BizSim" in English and "商业推演 · BizSim" in Chinese stays single-line with zero clipping.',
+        sbNewSession: '+ New session',
+        sbCases: 'Cases',
+        sbWorkspaces: 'Workspaces',
+        sbWsName: 'BizSim',
+        sbSessionItem: 'New session',
+        sbGuide: 'How it works & example',
+        sbSettings: 'Settings',
+        subNew: 'Bring a business plan (BP) or venture idea — verified premises, deterministic math, independent red-team review. Your call.',
+        subBefore: 'Verified premises, deterministic math, independent red-team review — traceable conclusions, your call.',
+        casesLink: 'Cases (7 · 1 needs you) ↗',
+        guideLink: 'Method & cases ↗',
+        pace: 'Pace: Medium',
+        cardsNew: [
+          ['Import business plan (BP)', 'Multi-file folder here, or drop one file below; partial plans welcome'],
+          ['Start from a business idea', 'No full BP yet — up to 3 questions align key premises'],
+          ['Explore live BP cases', '3 cross-industry cases — read-only sliders, no case created'],
+        ],
+        cardsBefore: [
+          ['Import plan folder', 'Multi-file folder here, or drop one file below; partial docs welcome'],
+          ['Start from an idea', 'No full deck needed — up to 3 questions align key premises'],
+          ['Explore live cases', '3 cross-industry real cases — read-only sliders, no case created'],
+        ],
+        draftCueNew: 'Unsent draft in box (start cards hidden) — send to continue, or clear to return',
+        draftCueBefore: 'After sending, we will confirm the core decision and premises before running numbers',
+        draftClear: 'Clear draft',
+        phBlankNew: 'Drop a business plan (BP: PDF / Word / PPT), or describe the venture to evaluate…',
+        phIdeaNew: 'e.g. What you build, who buys it, rough budget, and the key assumption to test?',
+        phBlankBefore: 'Drop a business plan (PDF / Word / PPT), or describe the business decision you want to evaluate…',
+        folderShort: 'Folder',
+        sampleDraft: 'Planning a Q3 launch of predictive-maintenance SaaS for mid-size factories on a $900K budget; main risk is slow enterprise collections in months 1–6.',
+        btnSbTest: 'Sidebar 264px clip test',
+        notes: {
+          blank: '<strong>★ Recommended Final (Blank Home):</strong> "Business Plan Simulation" replaces ambiguous "Business Simulation" (which sounds like a management game), and the subtitle + all 3 cards stay anchored on stress-testing a BP.',
+          idea: '<strong>Card 2 (Start from idea):</strong> BUG-1202 safe (zero draft prefill), focuses composer and switches to concrete 4-point commercial prompt.',
+          draft: '<strong>Draft Recovery State:</strong> explicitly states an unsent draft is hiding the start cards, with a one-click <strong>Clear draft</strong> button to restore home.',
+          before: '<strong>Compare: Prior version:</strong> subtitle omitted Business Plan / BP and draft cue did not clarify why the start cards were hidden.',
+        },
+      },
+    };
+
+    const state = {
+      scene: 'blank',
+      titleKey: 'plan-sim',
+      lang: 'zh',
+      theme: 'light',
+      mobile: false,
+      sbClipTest: false,
+      ideaActive: false,
+      draft: '',
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    function compassSvg(size = 24) {
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><polygon points="15.8,8.2 13.4,13.4 8.2,15.8 10.6,10.6" fill="currentColor" stroke="none"/></svg>`;
+    }
+
+    function folderSvg(size = 14) {
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4.5l2 2.5H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z"/></svg>`;
+    }
+
+    function applyScene(scene) {
+      state.scene = scene;
+      state.ideaActive = scene === 'idea';
+      if (scene === 'before') {
+        state.titleKey = 'biz-workbench';
+        state.draft = COPY[state.lang].sampleDraft;
+      } else {
+        if (state.titleKey === 'biz-workbench') state.titleKey = 'plan-sim';
+        state.draft = scene === 'draft' ? COPY[state.lang].sampleDraft : '';
+      }
+      render();
+      if (scene === 'idea') {
+        const ta = document.getElementById('editor-ta');
+        if (ta) ta.focus();
+      }
+    }
+
+    function render() {
+      const t = COPY[state.lang];
+      document.documentElement.setAttribute('data-theme', state.theme);
+      document.getElementById('frame').classList.toggle('mobile', state.mobile);
+      document.getElementById('lbl-scene').textContent = t.lblScene;
+      document.getElementById('lbl-title').textContent = t.lblTitle;
+
+      document.querySelectorAll('#scene-group .wb-btn').forEach(b => {
+        b.textContent = t.scenes[b.dataset.scene];
+        b.classList.toggle('active', b.dataset.scene === state.scene);
+      });
+      document.querySelectorAll('#title-group .wb-btn').forEach(b => {
+        b.textContent = t.titles[b.dataset.title];
+        b.classList.toggle('active', b.dataset.title === state.titleKey);
+      });
+      document.getElementById('btn-desktop').classList.toggle('active', !state.mobile);
+      document.getElementById('btn-mobile').classList.toggle('active', state.mobile);
+      document.getElementById('btn-sb-test').textContent = t.btnSbTest;
+      document.getElementById('btn-sb-test').classList.toggle('active', state.sbClipTest);
+      document.getElementById('btn-theme').textContent = state.theme === 'light' ? (state.lang === 'zh' ? '深色' : 'Dark') : (state.lang === 'zh' ? '浅色' : 'Light');
+      document.getElementById('btn-lang').textContent = state.lang === 'zh' ? 'EN' : '中文';
+
+      const sb = document.getElementById('sidebar');
+      sb.classList.toggle('min-width', state.sbClipTest);
+      sb.innerHTML = `
+        <div class="sb-top">
+          <div class="sb-brand ${state.sbClipTest ? 'clipped-demo' : ''}">
+            <span class="sb-brand-mark">${compassSvg(22)}</span>
+            <span class="sb-brand-name">${state.sbClipTest ? t.sbClip : t.sbSafe}</span>
+          </div>
+          <button type="button" class="sb-toggle" aria-label="Toggle">◧</button>
+        </div>
+        ${state.sbClipTest ? `<div class="sb-clip-badge">${t.sbClipWarn}</div>` : ''}
+        <div class="sb-nav">
+          <div class="sb-item">${t.sbNewSession}</div>
+          <div class="sb-item">${t.sbCases}<span>7</span></div>
+        </div>
+        <div class="sb-section-lbl">${t.sbWorkspaces}</div>
+        <div class="sb-nav">
+          <div class="sb-item active"><span>${t.sbWsName}</span></div>
+          <div class="sb-item" style="padding-left:22px">${t.sbSessionItem}</div>
+        </div>
+        <div class="sb-footer">
+          <div class="sb-item">${t.sbGuide}</div>
+          <div class="sb-item">${t.sbSettings}</div>
+        </div>
+      `;
+
+      const isBefore = state.scene === 'before';
+      const hasDraft = state.draft.trim() !== '';
+      const cards = isBefore ? t.cardsBefore : t.cardsNew;
+      const headline = t.headlineText[state.titleKey];
+      const subtitle = isBefore ? t.subBefore : t.subNew;
+      const placeholder = isBefore ? t.phBlankBefore : (state.ideaActive ? t.phIdeaNew : t.phBlankNew);
+      const draftCue = isBefore ? t.draftCueBefore : t.draftCueNew;
+
+      const dockHtml = hasDraft
+        ? `
+          <div class="draft-cue">
+            <span>${draftCue}</span>
+            <button type="button" class="draft-cue-clear" data-act="clear">${t.draftClear}</button>
+          </div>
+        `
+        : `
+          <div class="cards-grid">
+            <button type="button" class="start-card start-card--primary" data-act="import">
+              <span class="start-card-title">${folderSvg(14)}<span>${cards[0][0]}</span></span>
+              <span class="start-card-desc">${cards[0][1]}</span>
+            </button>
+            <button type="button" class="start-card ${state.ideaActive ? 'start-card--active' : ''}" aria-pressed="${state.ideaActive}" data-act="idea">
+              <span class="start-card-title">${cards[1][0]}</span>
+              <span class="start-card-desc">${cards[1][1]}</span>
+            </button>
+            <button type="button" class="start-card" data-act="demo">
+              <span class="start-card-title">${cards[2][0]}</span>
+              <span class="start-card-desc">${cards[2][1]}</span>
+            </button>
+          </div>
+        `;
+
+      document.getElementById('main').innerHTML = `
+        <div class="hero-stack">
+          <div class="hero-brand">
+            <div class="hero-brand-row">
+              <span>${compassSvg(32)}</span>
+              <span class="hero-title-group">
+                <span class="hero-title">${headline}</span>
+                <span class="hero-badge">${t.badge}</span>
+              </span>
+            </div>
+            <div class="hero-subtitle">${subtitle}</div>
+          </div>
+
+          <div class="ws-row">
+            <button type="button" class="ws-chip" data-act="ws">
+              ${folderSvg(15)}<span>${t.sbWsName}</span><span>▾</span>
+            </button>
+            <div class="hero-options">
+              <button type="button" class="opt-btn" data-act="cases">${t.casesLink}</button>
+              <button type="button" class="opt-btn" data-act="guide">${t.guideLink}</button>
+              <button type="button" class="opt-btn" data-act="pace">${t.pace}</button>
+            </div>
+          </div>
+
+          <div class="input-dock">${dockHtml}</div>
+
+          <div class="composer">
+            <div class="editor-wrap">
+              <textarea class="editor-ta" id="editor-ta" aria-label="${placeholder}">${state.draft}</textarea>
+              ${!state.draft ? `<div class="editor-ph">${placeholder}</div>` : ''}
+            </div>
+            <div class="composer-row">
+              <div class="composer-left">
+                <button type="button" class="plus-btn" data-act="plus" title="+">+</button>
+                ${hasDraft ? `<button type="button" class="folder-btn" data-act="import">${t.folderShort}</button>` : ''}
+              </div>
+              <div class="composer-right">
+                <span class="model-pill">DeepSeek-V4.1-Flash ▾</span>
+                <button type="button" class="send-btn ${hasDraft ? 'ready' : ''}" data-act="send" aria-label="Send">↑</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('verdict').innerHTML = t.notes[state.scene];
+
+      const ta = document.getElementById('editor-ta');
+      ta.addEventListener('input', (e) => {
+        const had = state.draft.trim() !== '';
+        state.draft = e.target.value;
+        const now = state.draft.trim() !== '';
+        if (had !== now) {
+          const pos = e.target.selectionStart;
+          render();
+          const next = document.getElementById('editor-ta');
+          next.focus();
+          next.setSelectionRange(pos, pos);
+        } else {
+          const ph = document.querySelector('.editor-ph');
+          if (ph) ph.style.display = state.draft ? 'none' : 'block';
+        }
+      });
+
+      document.getElementById('main').querySelectorAll('[data-act]').forEach(el => {
+        el.addEventListener('click', () => {
+          const act = el.dataset.act;
+          if (act === 'idea') {
+            state.ideaActive = !state.ideaActive;
+            state.scene = state.ideaActive ? 'idea' : 'blank';
+            render();
+            document.getElementById('editor-ta').focus();
+            showToast(state.lang === 'zh' ? '已切换构思示例占位并聚焦输入框（零正文预填）' : 'Idea placeholder active & composer focused');
+          } else if (act === 'clear') {
+            state.draft = '';
+            state.ideaActive = false;
+            state.scene = 'blank';
+            render();
+            document.getElementById('editor-ta').focus();
+            showToast(state.lang === 'zh' ? '已清空未发送草稿，立即恢复 3 卡首屏' : 'Draft cleared; 3-card home restored');
+          } else if (act === 'demo' || act === 'guide') {
+            showToast(state.lang === 'zh' ? '打开 5 关原理与 3 份跨行业 BP 真实案例（只读不建案件）' : 'Opening 5-gate guide & 3 live BP cases');
+          } else if (act === 'import') {
+            showToast(state.lang === 'zh' ? '打开目录选择器：导入 BP 资料包并生成可读性体检回执' : 'Opening folder picker + readability receipt');
+          } else if (act === 'send' && state.draft.trim()) {
+            showToast(state.lang === 'zh' ? '已发送 → 第一步先对齐 BP 核心决策问题与依据' : 'Sent → Step 1 aligns BP core decision and premises');
+          }
+        });
+      });
+    }
+
+    document.querySelectorAll('#scene-group .wb-btn').forEach(b => {
+      b.addEventListener('click', () => applyScene(b.dataset.scene));
+    });
+    document.querySelectorAll('#title-group .wb-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        state.titleKey = b.dataset.title;
+        render();
+      });
+    });
+    document.getElementById('btn-desktop').addEventListener('click', () => { state.mobile = false; render(); });
+    document.getElementById('btn-mobile').addEventListener('click', () => { state.mobile = true; render(); });
+    document.getElementById('btn-sb-test').addEventListener('click', () => { state.sbClipTest = !state.sbClipTest; render(); });
+    document.getElementById('btn-theme').addEventListener('click', () => { state.theme = state.theme === 'light' ? 'dark' : 'light'; render(); });
+    document.getElementById('btn-lang').addEventListener('click', () => {
+      state.lang = state.lang === 'zh' ? 'en' : 'zh';
+      if (state.draft) state.draft = COPY[state.lang].sampleDraft;
+      render();
+    });
+
+    applyScene('blank');
+  </script>
+</body>
+</html>

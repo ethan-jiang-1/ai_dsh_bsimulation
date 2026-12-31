@@ -27,7 +27,7 @@ The client SHALL brand sidebar and hero bilingually without editing `vendor/dsh`
 #### Scenario: Blank-session hero renders BizSim bilingual headline and hides host preview copy
 
 - **WHEN** the client mounts in DSH's blank-session hero state in `zh` or `en` and later disposes
-- **THEN** the native hero brand shows the mark, 商业推演工作台 / Business Simulation and BizSim badge without duplicate host copy; disposal restores host content and styles
+- **THEN** the native hero brand shows the mark, 商业计划推演 / Business Plan Simulation and BizSim badge with a single BP-anchored route subtitle without duplicate host copy; disposal restores host content and styles
 
 #### Scenario: Brand and guide remain discoverable
 
@@ -37,18 +37,12 @@ The client SHALL brand sidebar and hero bilingually without editing `vendor/dsh`
 
 ### Requirement: Every cockpit string is bilingual and key-complete
 
-Every user-facing string in the cockpit client bundle SHALL come from the
-bilingual `bizsim` dictionary in both `zh` and `en` with identical key sets, zero
-CJK literals outside `zh`, and zero engineering jargon leaks. A rendered
-sentence SHALL be one template with placeholders rather than fragments glued
-together in TSX, and a relative timestamp SHALL use the locale its copy is
-rendered in (the dictionaries' resolved `zh`/`en`), not a host tag the
-dictionaries do not ship.
+Every user-facing string in the cockpit client bundle SHALL come from the bilingual `bizsim` dictionary in both `zh` and `en` with identical key sets, zero CJK literals outside `zh`, and zero engineering jargon or patronizing labels. Each rendered sentence SHALL be a single template with placeholders, and relative timestamps SHALL match the resolved copy locale (`zh`/`en`).
 
 #### Scenario: Dictionary parity and zero literal CJK outside zh dictionary
 
 - **WHEN** the cockpit client bundle and dictionaries are audited
-- **THEN** every static dictionary key resolves in both `zh` and `en` and no CJK literal exists outside the `zh` dictionary
+- **THEN** every static dictionary key resolves in both `zh` and `en`, no CJK literal exists outside the `zh` dictionary, and user-facing intake/guide copy avoids patronizing labels or internal design jargon
 
 #### Scenario: Commercial vocabulary purification and hover audit tooltips
 
@@ -107,12 +101,12 @@ The store SHALL keep prior projections under `syncStale: true` (freezing actions
 
 ### Requirement: Blank Lead Quickstart dock and case document actions stay scoped and draft-only
 
-Blank Lead sessions SHALL keep the native composer, workspace, pace, shortcuts, locale sync, intake cards, and folder receipt, declining `conversation.input.placeholder` outside blank Lead runs. `registration.tsx` SHALL register root `SlotFactory` `'bizsim.studio.lab.host'` (`what-if` only), omit root `settings.section`, keep Settings slim, and render `GuidePage` as a data-driven five-gate simulation pipeline anatomy over bundled exploratory BP specimens.
+Blank Lead sessions SHALL keep the native composer, workspace, pace, shortcuts, locale sync, slim intake cards, draft-recovery cue, and folder receipt, declining `conversation.input.placeholder` outside blank Lead runs. `registration.tsx` SHALL register root `SlotFactory` `'bizsim.studio.lab.host'` (`what-if` only), omit root `settings.section`, keep Settings slim, and render `GuidePage` as a data-driven five-gate simulation pipeline anatomy over bundled exploratory BP specimens.
 
 #### Scenario: Quickstart dock enforces 4-guard isolation and only populates draft
 
-- **WHEN** a blank Lead session with no bound case opens versus a non-Lead, non-blank, case-bound, or read-only viewer session
-- **THEN** the intake dock and `conversation.input.placeholder` slot match only blank Lead sessions without a bound case (declining via `null` otherwise), communicate single-BP formats (`Word/PDF/PPT/MD/TXT`) vs multi-file folder import without engineering jargon, adapt cues to draft/Excel/inbox/default-workspace states without auto-sending, and clicking the idea-only card switches the session's placeholder guidance and active cue without calling `setDraft` or submitting
+- **WHEN** a blank Lead session with no bound case opens in empty state, activates the idea card, or holds a non-resume text draft without attachments, versus a non-Lead, non-blank, case-bound, or read-only viewer session
+- **THEN** the intake dock and `conversation.input.placeholder` slot match only blank Lead sessions without a bound case (declining via `null` otherwise); empty state renders three slim mutually exclusive BP-anchored cards without a redundant heading row, second roadmap row, or duplicate single-file footer row; clicking the idea card switches placeholder guidance and focuses the composer without calling `setDraft` or submitting; and a non-resume text draft without attachments explicitly clarifies that an unsent draft is hiding the start cards alongside a single explicit Clear-draft action (`setDraft('')` and `persistDraft?.()`) while leaving folder import to `conversation.input.left` and guide access to `HeroOptionsEntry`
 
 #### Scenario: Folder import action copies external folder into workspace inbox and inserts relative path
 
@@ -121,9 +115,9 @@ Blank Lead sessions SHALL keep the native composer, workspace, pace, shortcuts, 
 
 #### Scenario: UX v7 micro-cards, 1-click demo, Hero options, mutual exclusion, and headless locale sync behave cleanly
 
-- **WHEN** a blank Lead opens in either language at 390×820 or 1280×800 with zero or more cases
-- **THEN** folder, idea and example cards remain beside the native intake guidance; workspace, guide link, pace and any existing case count remain reachable without adding a method panel to the desk
-- **AND** locale changes still sync to `_run-settings.json` with blank-session settings hidden, redundant folder action hidden during intake and calm default workspace guidance
+- **WHEN** a blank Lead opens in either language at 390×820 or 1280×800 with zero or more cases (including cases needing human action)
+- **THEN** folder, idea and example cards remain beside the native composer without overflowing 390×820 or 1280×800; workspace, guide link, pace and existing case count (including pending-human count when `needsYouCount > 0`) remain reachable in `HeroOptionsEntry` without adding an extra banner row
+- **AND** locale changes still sync to `_run-settings.json` with blank-session settings hidden, redundant folder action hidden during empty intake and calm default workspace guidance
 
 #### Scenario: Inspect assumptions without starting a run
 

@@ -98,7 +98,7 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       const heroSlot = document.querySelector('[data-slot="conversation.hero.brand.mark"]')
       expect(heroSlot).toBeTruthy()
       expect(heroSlot?.querySelector('[data-bizsim-hero-mark]')).toBeTruthy()
-      expect(heroSlot?.textContent ?? '').toContain('Business Simulation')
+      expect(heroSlot?.textContent ?? '').toContain('Business Plan Simulation')
       const surfaceStyle = document.getElementById('bizsim-surface')?.textContent ?? ''
       expect(surfaceStyle).toContain('[data-slot="conversation.hero.brand.mark"] [data-bizsim-hero-mark]')
       expect(initialText).not.toContain('Plugins')
@@ -116,7 +116,7 @@ describe('Whole-Client DSH Web + BizSim assembly: roster, slots & chrome invaria
       )
       expect(
         document.querySelector('[data-slot="conversation.hero.brand.mark"]')?.textContent ?? '',
-      ).toContain('商业推演工作台')
+      ).toContain('商业计划推演')
       expect(ctx.locale.bind('bizsim')('brief.title')).toBe('决策简报')
       const zhText = document.body.textContent ?? ''
       expect(zhText).not.toContain('brief.title')

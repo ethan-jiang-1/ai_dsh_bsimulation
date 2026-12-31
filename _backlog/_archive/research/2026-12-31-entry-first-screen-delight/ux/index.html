@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark" data-slots="off">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BizSim 入口体验 · 红蓝对抗终审原型工作台（V10 vs 初稿 v11 vs 终审 v11-Final）</title>
+  <link rel="stylesheet" href="./dsh-shell.css" />
+</head>
+<body>
+  <header class="workbench-bar" aria-label="原型控制器">
+    <div class="wb-group" id="mode-tabs">
+      <span class="wb-label" id="lbl-mode">对比视图：</span>
+      <button class="wb-btn active" data-mode="final-blank">★ 终审 v11-Final（空白首屏）</button>
+      <button class="wb-btn" data-mode="final-idea">★ 终审 v11-Final（点卡2聚焦）</button>
+      <button class="wb-btn" data-mode="final-draft">★ 终审 v11-Final（草稿脱困）</button>
+      <button class="wb-btn" data-mode="v10-bug">现状 V10（旧草稿事故）</button>
+      <button class="wb-btn" data-mode="v10-blank">现状 V10（空白态）</button>
+      <button class="wb-btn" data-mode="v11-over">初稿 v11（过度设计对照）</button>
+    </div>
+    <div class="wb-group">
+      <button class="wb-btn active" id="btn-desktop">1280px</button>
+      <button class="wb-btn" id="btn-mobile">390px</button>
+      <button class="wb-btn" id="btn-theme">浅色</button>
+      <button class="wb-btn" id="btn-lang">EN</button>
+      <button class="wb-btn" id="btn-slots">槽位透视</button>
+    </div>
+  </header>
+
+  <main class="stage-wrap">
+    <section class="dsh-shell" id="shell">
+      <div class="composer-hero" id="root"></div>
+      <aside class="compare-note" id="note"></aside>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const COPY = {
+      zh: {
+        modeLbl: '对比视图：',
+        modes: {
+          'final-blank': '★ 终审 v11-Final（空白首屏）',
+          'final-idea': '★ 终审 v11-Final（点卡2聚焦）',
+          'final-draft': '★ 终审 v11-Final（草稿脱困）',
+          'v10-bug': '现状 V10（旧草稿事故）',
+          'v10-blank': '现状 V10（空白态）',
+          'v11-over': '初稿 v11（过度设计对照）',
+        },
+        headline: '商业推演工作台',
+        badge: 'BizSim',
+        v10Sub: '把计划书或想法交给我 — 理清依据、算清账、找出风险，由你拍板',
+        finalSub: '核对依据不编数、程序实算、独立反方审查 — 结论可溯源，最终由你拍板',
+        wsRaw: 'default-bsim-workspace',
+        wsFriendly: 'BizSim',
+        casesV10: '历史案件 (7) ↗',
+        casesFinal: '历史案件 (7 · 1 待处理) ↗',
+        guideV10: '怎么推演的？ ↗',
+        guideFinal: '原理与案例 ↗',
+        pace: '推演节奏：中速',
+        v10Title: '商业推演幕僚接待台',
+        v10IdeaCue: '还没写文档也没关系 — 直接发送，我会问最多 3 个问题帮您整理成方案',
+        v10Format: '一份计划书（Word / PDF / PPT / MD / TXT）：直接拖入输入框，或点左下角 + 选文件',
+        v10Cards: [
+          ['提交计划书资料包（选文件夹）', '选择含多份材料的文件夹一键导入；单份 PDF / PPT 请直接拖入或点左下角 +'],
+          ['只有一个商业想法', '3 个问题帮您整理成完整商业方案'],
+          ['先看推演成品示例', '3 份跨行业探索型 BP 活体示范，直观感受透明因果算账'],
+        ],
+        finalCards: [
+          ['导入计划书资料包', '多份选文件夹，单份直拖；材料不全也能开始'],
+          ['从商业设想开始', '没完整文档也能推演，至多 3 问对齐前提'],
+          ['试看真实案例', '3 个跨行业真实案例，只读调参验算、不新建案件'],
+        ],
+        overTrust: [
+          ['1', '锁依据 · 缺数不编造'],
+          ['2', '程序实算 · 零口算'],
+          ['3', '独立反方 · 留分歧'],
+          ['4', '溯源简报 · 你拍板'],
+        ],
+        overExpectation: '发送后不会直接下结论：第一步先与你确认核心决策问题与依据清单，经确认后再进入测算。',
+        overDemos: ['硬科技建线', 'AI SaaS 0→1', '连锁跨城扩张'],
+        finalDraftCue: '发送后先与你确认核心决策问题与依据，再进入测算',
+        draftClear: '清空草稿',
+        phBlankV10: '拖入或粘贴商业计划书，或直接说说你的商业想法…',
+        phBlankFinal: '拖入商业计划书（PDF / Word / PPT），或直接写下你要评估的业务决策…',
+        phIdeaFinal: '例如：想做什么、卖给谁、预计投入多少，以及最想验证哪项风险或假设？',
+        folderShort: '资料文件夹',
+        sampleStaleDraft: '（模拟浏览器 localStorage 恢复的旧草稿）\n我们计划 Q2 拓展华东渠道，预算约 300 万，担心经销商账期拉长导致现金流承压，想评估底线。',
+        v10StaleDraft: '（复现截图事故：旧草稿占住输入框，整排 3 张入口卡消失，顶部误弹“还没写文档也没关系……”，无一键清空入口）',
+        notes: {
+          'final-blank': '<strong>★ 红蓝对抗终审 UX v11-Final（空白首屏）：</strong>砍掉 Trust Strip、砍掉「幕僚接待台」标题行、砍掉卡片 meta 与行业 pill、砍掉底部重复提示行。1280×800 总高仅 <strong>~360px</strong>（比现状 V10 更瘦），390px 输入框稳居首屏；右上角 0px 额外成本承接「1 待处理」；空间名复归既有 <code>BizSim</code>。',
+          'final-idea': '<strong>★ 终审 v11-Final（点击卡 2）：</strong>严守 BUG-1202 零 <code>setDraft</code>，不弹厚重便签卡片（避免 1280×800 顶裁），直接高亮卡 2 + <strong>自动聚焦输入框</strong> + 切换具体示例 <code>placeholder</code>，视线就在光标处，零多余阅读负担。',
+          'final-draft': '<strong>★ 终审 v11-Final（草稿脱困）：</strong>彻底修复旧草稿事故！去武断提示，仅留中性 1 句 + 唯一 <strong>「清空草稿」</strong>按钮（左下角自动恢复 <code>资料文件夹</code>、右上角已有 <code>原理与案例 ↗</code>，零控件重复）。点一下「清空草稿」即可秒回清爽首屏！',
+          'v10-bug': '<strong>现状 V10 痛点复现：</strong>旧草稿直接吞掉全部入口卡、强弹「还没写文档也没关系……」、无清空入口；左上角裸露 <code>default-bsim-workspace</code>。',
+          'v10-blank': '<strong>现状 V10 空白态：</strong>含「幕僚接待台 / 活体示范 / 探索型 BP / 透明因果算账」内部词，且卡片 1 与底部文字重复解释单份拖入。',
+          'v11-over': '<strong>初稿 UX v11（红蓝对抗已否决的过度设计对照）：</strong>塞入了违背 <code>cockpit-copy.md</code> Rule 6 的 4 步机制条、行业窄化 pill、工程腔 meta 行与底部注脚，在 390px 下把输入框直接挤出首屏（~857px），点卡 2 后在 1280×800 下触发 flexbox 顶裁。',
+        },
+      },
+      en: {
+        modeLbl: 'View:',
+        modes: {
+          'final-blank': '★ Final v11-Final (Blank)',
+          'final-idea': '★ Final v11-Final (Idea focus)',
+          'final-draft': '★ Final v11-Final (Draft escape)',
+          'v10-bug': 'Current V10 (Stale draft)',
+          'v10-blank': 'Current V10 (Blank)',
+          'v11-over': 'Initial v11 (Overbuilt contrast)',
+        },
+        headline: 'Business Simulation',
+        badge: 'BizSim',
+        v10Sub: 'Share a business plan or idea — check the evidence, run the numbers and weigh the risks. You decide.',
+        finalSub: 'Verified premises, deterministic math, independent red-team review — traceable conclusions, your call.',
+        wsRaw: 'default-bsim-workspace',
+        wsFriendly: 'BizSim',
+        casesV10: 'Cases (7) ↗',
+        casesFinal: 'Cases (7 · 1 needs you) ↗',
+        guideV10: 'How it works ↗',
+        guideFinal: 'Method & cases ↗',
+        pace: 'Pace: Medium',
+        v10Title: 'Executive Intake Desk',
+        v10IdeaCue: 'No document needed — send your idea and I will ask up to 3 quick questions to structure it',
+        v10Format: 'Single plan (Word / PDF / PPT / MD / TXT): drop into the box or use + to attach a file',
+        v10Cards: [
+          ['Import plan folder', 'Pick a multi-file folder; for one PDF / PPT / Word file, drop below or use +'],
+          ['Just a business idea', '3 quick questions to structure your idea'],
+          ['Preview a sample brief', '3 cross-industry exploratory BP demos running on one causal engine'],
+        ],
+        finalCards: [
+          ['Import plan folder', 'Multi-file folder here, or drop one file below; partial docs welcome'],
+          ['Start from an idea', 'No full deck needed — up to 3 questions align key premises'],
+          ['Explore live cases', '3 cross-industry real cases — read-only sliders, no case created'],
+        ],
+        overTrust: [
+          ['1', 'Frozen premises'],
+          ['2', 'Code math'],
+          ['3', 'Isolated red team'],
+          ['4', 'Traceable brief'],
+        ],
+        overExpectation: 'Sending never jumps to a verdict: first we align your core decision question and evidence ledger.',
+        overDemos: ['Smart Mfg Line', 'AI SaaS 0→1', 'Chain Expansion'],
+        finalDraftCue: 'After sending, we will confirm the core decision and premises before running numbers',
+        draftClear: 'Clear draft',
+        phBlankV10: 'Drop or paste a business plan, or describe your business idea…',
+        phBlankFinal: 'Drop a business plan (PDF / Word / PPT), or describe the business decision you want to evaluate…',
+        phIdeaFinal: 'e.g. What you plan to build, who buys it, rough budget, and the top risk you want to test?',
+        folderShort: 'Folder',
+        sampleStaleDraft: '(Simulated restored draft from browser localStorage)\nPlanning a Q2 regional rollout with a $500K cap; worried about dealer payment lag hurting runway.',
+        v10StaleDraft: '(Reproduces the V10 bug: stale draft hides all 3 intake cards and shows an assumptive banner with no Clear draft control.)',
+        notes: {
+          'final-blank': '<strong>★ Red/Blue Final (Blank):</strong> cuts the Rule-6-violating trust strip, redundant heading, meta lines, industry pills, and duplicate footer. ~360px total height on 1280×800; composer stays above the fold on 390px.',
+          'final-idea': '<strong>★ Final (Idea card clicked):</strong> BUG-1202 safe (zero <code>setDraft</code>), no heavy sheet; highlights card 2, focuses the composer, and switches to a concrete commercial placeholder.',
+          'final-draft': '<strong>★ Final (Draft recovery):</strong> neutral 1-line cue + single <strong>Clear draft</strong> button (host shows <code>Folder</code> bottom-left and <code>Method & cases ↗</code> top-right — zero duplicate buttons).',
+          'v10-bug': '<strong>Current V10 stale-draft issue:</strong> hides cards, triggers assumptive banner, exposes raw <code>default-bsim-workspace</code>.',
+          'v10-blank': '<strong>Current V10 blank:</strong> internal jargon and duplicated single-file drag instructions.',
+          'v11-over': '<strong>Initial v11 (Rejected by Red/Blue review):</strong> violates Rule 6, crowds 1280×800, and pushes the composer below the fold on 390px.',
+        },
+      },
+    };
+
+    const state = {
+      mode: 'final-blank',
+      lang: 'zh',
+      theme: 'dark',
+      mobile: false,
+      slots: false,
+      ideaOpen: false,
+      draft: '',
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    function applyModePreset(mode) {
+      state.mode = mode;
+      state.ideaOpen = mode === 'final-idea';
+      const t = COPY[state.lang];
+      if (mode === 'v10-bug') state.draft = t.v10StaleDraft;
+      else if (mode === 'final-draft') state.draft = t.sampleStaleDraft;
+      else state.draft = '';
+      render();
+      if (mode === 'final-idea') {
+        const ta = document.getElementById('composer-input');
+        if (ta) ta.focus();
+      }
+    }
+
+    function compassSvg(size = 24) {
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><polygon points="15.8,8.2 13.4,13.4 8.2,15.8 10.6,10.6" fill="currentColor" stroke="none"/></svg>`;
+    }
+
+    function render() {
+      const t = COPY[state.lang];
+      document.documentElement.setAttribute('data-theme', state.theme);
+      document.documentElement.setAttribute('data-slots', state.slots ? 'on' : 'off');
+      document.getElementById('shell').classList.toggle('mobile', state.mobile);
+      document.getElementById('lbl-mode').textContent = t.modeLbl;
+      document.querySelectorAll('#mode-tabs .wb-btn').forEach(btn => {
+        const m = btn.dataset.mode;
+        btn.textContent = t.modes[m];
+        btn.classList.toggle('active', m === state.mode);
+      });
+      document.getElementById('btn-desktop').classList.toggle('active', !state.mobile);
+      document.getElementById('btn-mobile').classList.toggle('active', state.mobile);
+      document.getElementById('btn-theme').textContent = state.theme === 'dark' ? (state.lang === 'zh' ? '浅色' : 'Light') : (state.lang === 'zh' ? '深色' : 'Dark');
+      document.getElementById('btn-lang').textContent = state.lang === 'zh' ? 'EN' : '中文';
+      document.getElementById('btn-slots').classList.toggle('active', state.slots);
+
+      const isV10 = state.mode.startsWith('v10');
+      const isOver = state.mode === 'v11-over';
+      const hasDraft = state.draft.trim() !== '';
+
+      let dockHtml = '';
+      if (isV10) {
+        if (hasDraft) {
+          dockHtml = `<div class="cue-bar"><span>${t.v10IdeaCue}</span></div>`;
+        } else {
+          dockHtml = `
+            <div class="v10-head"><span>${t.v10Title}</span><span>×</span></div>
+            <div class="v11-cards">
+              ${t.v10Cards.map((c, idx) => `
+                <button type="button" class="v11-card ${idx === 0 ? 'v11-card--primary' : ''}" data-action="v10-${idx}">
+                  <span class="v11-card-title">${c[0]}</span>
+                  <span class="v11-card-desc">${c[1]}</span>
+                </button>`).join('')}
+            </div>
+            <div class="expectation-foot">${t.v10Format}</div>
+          `;
+        }
+      } else if (isOver) {
+        dockHtml = `
+          <div class="trust-strip">
+            <div class="trust-steps">
+              ${t.overTrust.map((s, i) => `
+                <button type="button" class="trust-step" data-action="over-gate-${i + 1}">
+                  <span class="trust-num">${s[0]}</span><span>${s[1]}</span>
+                </button>${i < t.overTrust.length - 1 ? '<span class="trust-arrow">→</span>' : ''}
+              `).join('')}
+            </div>
+          </div>
+          <div class="v11-cards">
+            <button type="button" class="v11-card v11-card--primary" data-action="import">
+              <span class="v11-card-title">${t.finalCards[0][0]}</span>
+              <span class="v11-card-desc">${t.finalCards[0][1]}</span>
+              <span class="v11-card-meta">本地只读拷贝 · 材料不全也能开始</span>
+            </button>
+            <button type="button" class="v11-card" data-action="toggle-idea">
+              <span class="v11-card-title">${t.finalCards[1][0]}</span>
+              <span class="v11-card-desc">${t.finalCards[1][1]}</span>
+              <span class="v11-card-meta">不预填正文 · 先对齐前提再算账</span>
+            </button>
+            <div class="v11-card">
+              <span class="v11-card-title">${t.finalCards[2][0]}</span>
+              <span class="v11-card-desc">${t.finalCards[2][1]}</span>
+              <div class="v11-demo-pills">${t.overDemos.map(d => `<button type="button" class="v11-demo-pill" data-action="demo">${d} ↗</button>`).join('')}</div>
+            </div>
+          </div>
+          <div class="expectation-foot">${t.overExpectation}</div>
+        `;
+      } else {
+        // ★ Final v11-Final
+        if (hasDraft) {
+          dockHtml = `
+            <div class="cue-bar">
+              <span>${t.finalDraftCue}</span>
+              <div class="cue-actions">
+                <button type="button" class="ghost-btn ghost-btn--accent" data-action="clear-draft">${t.draftClear}</button>
+              </div>
+            </div>
+          `;
+        } else {
+          dockHtml = `
+            <div class="v11-cards">
+              <button type="button" class="v11-card v11-card--primary" data-action="import">
+                <span class="v11-card-title">${t.finalCards[0][0]}</span>
+                <span class="v11-card-desc">${t.finalCards[0][1]}</span>
+              </button>
+              <button type="button" class="v11-card ${state.ideaOpen ? 'v11-card--active' : ''}" aria-pressed="${state.ideaOpen}" data-action="toggle-idea">
+                <span class="v11-card-title">${t.finalCards[1][0]}</span>
+                <span class="v11-card-desc">${t.finalCards[1][1]}</span>
+              </button>
+              <button type="button" class="v11-card" data-action="demo">
+                <span class="v11-card-title">${t.finalCards[2][0]}</span>
+                <span class="v11-card-desc">${t.finalCards[2][1]}</span>
+              </button>
+            </div>
+          `;
+        }
+      }
+
+      const showLeftFolder = hasDraft;
+      const placeholder = isV10 ? t.phBlankV10 : (state.ideaOpen ? t.phIdeaFinal : t.phBlankFinal);
+
+      document.getElementById('root').innerHTML = `
+        <div class="hero-brand" data-slot-tag="conversation.hero.brand.mark">
+          <div class="hero-brand-row">
+            <span class="hero-mark">${compassSvg(28)}</span>
+            <span class="hero-title">${t.headline}</span>
+            <span class="hero-badge">${t.badge}</span>
+          </div>
+          <div class="hero-subtitle">${isV10 ? t.v10Sub : t.finalSub}</div>
+        </div>
+
+        <div class="hero-ws-row">
+          <button type="button" class="ws-chip ${isV10 ? 'raw-name' : ''}" data-action="ws">
+            <span>📁</span><span>${isV10 ? t.wsRaw : t.wsFriendly}</span><span>▾</span>
+          </button>
+          <div class="hero-options" data-slot-tag="conversation.hero.options">
+            <button type="button" class="ghost-btn" data-action="cases">${isV10 ? t.casesV10 : t.casesFinal}</button>
+            <button type="button" class="ghost-btn" data-action="guide">${isV10 ? t.guideV10 : t.guideFinal}</button>
+            <button type="button" class="ghost-btn" data-action="pace">${t.pace}</button>
+          </div>
+        </div>
+
+        <div class="input-dock" data-slot-tag="conversation.input.dock">
+          ${dockHtml}
+        </div>
+
+        <div class="composer-card">
+          <div class="composer-editor-wrap" data-slot-tag="conversation.input.placeholder">
+            <textarea class="composer-textarea" id="composer-input" aria-label="${placeholder}">${state.draft}</textarea>
+            ${!state.draft ? `<div class="composer-placeholder">${placeholder}</div>` : ''}
+          </div>
+          <div class="composer-row">
+            <div class="composer-left" data-slot-tag="conversation.input.left">
+              <button type="button" class="plus-btn" data-action="plus" title="+">+</button>
+              ${showLeftFolder ? `<button type="button" class="ghost-btn" data-action="import">${t.folderShort}</button>` : ''}
+            </div>
+            <div class="composer-right">
+              <span class="model-pill">DeepSeek-V4.1-Flash ▾</span>
+              <button type="button" class="send-btn ${hasDraft ? 'ready' : ''}" data-action="send" aria-label="Send">↑</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('note').innerHTML = t.notes[state.mode];
+
+      const textarea = document.getElementById('composer-input');
+      textarea.addEventListener('input', (e) => {
+        const had = state.draft.trim() !== '';
+        state.draft = e.target.value;
+        const now = state.draft.trim() !== '';
+        if (had !== now) {
+          const pos = e.target.selectionStart;
+          render();
+          const next = document.getElementById('composer-input');
+          next.focus();
+          next.setSelectionRange(pos, pos);
+        } else {
+          const ph = document.querySelector('.composer-placeholder');
+          if (ph) ph.style.display = state.draft ? 'none' : 'block';
+        }
+      });
+
+      document.getElementById('root').querySelectorAll('[data-action]').forEach(el => {
+        el.addEventListener('click', () => {
+          const act = el.dataset.action;
+          if (act === 'toggle-idea') {
+            state.ideaOpen = !state.ideaOpen;
+            render();
+            document.getElementById('composer-input').focus();
+            showToast(state.lang === 'zh' ? '已切换构思示例占位提示并聚焦输入框（零正文预填）' : 'Switched idea placeholder & focused composer (zero prefill)');
+          } else if (act === 'clear-draft') {
+            state.draft = '';
+            if (state.mode === 'final-draft') state.mode = 'final-blank';
+            render();
+            document.getElementById('composer-input').focus();
+            showToast(state.lang === 'zh' ? '已清空草稿，恢复空白首屏' : 'Draft cleared; welcome screen restored');
+          } else if (act === 'demo' || act === 'guide') {
+            showToast(state.lang === 'zh' ? '打开 5 关原理与 3 份跨行业可交互案例（只读不建案件）' : 'Opening 5-gate guide & 3 live interactive cases (read-only)');
+          } else if (act === 'import') {
+            showToast(state.lang === 'zh' ? '打开系统目录选择器，导入资料并生成可读性体检回执' : 'Opening folder picker + readability receipt');
+          } else if (act === 'send' && state.draft.trim()) {
+            showToast(state.lang === 'zh' ? '已发送 → 第一步先与你确认核心决策问题与依据前提' : 'Sent → Step 1 aligns decision question and premises');
+          } else {
+            showToast(state.lang === 'zh' ? `触发操作：${act}` : `Action: ${act}`);
+          }
+        });
+      });
+    }
+
+    document.querySelectorAll('#mode-tabs .wb-btn').forEach(btn => {
+      btn.addEventListener('click', () => applyModePreset(btn.dataset.mode));
+    });
+    document.getElementById('btn-desktop').addEventListener('click', () => { state.mobile = false; render(); });
+    document.getElementById('btn-mobile').addEventListener('click', () => { state.mobile = true; render(); });
+    document.getElementById('btn-theme').addEventListener('click', () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; render(); });
+    document.getElementById('btn-lang').addEventListener('click', () => {
+      state.lang = state.lang === 'zh' ? 'en' : 'zh';
+      applyModePreset(state.mode);
+    });
+    document.getElementById('btn-slots').addEventListener('click', () => { state.slots = !state.slots; render(); });
+
+    applyModePreset('final-blank');
+  </script>
+</body>
+</html>
