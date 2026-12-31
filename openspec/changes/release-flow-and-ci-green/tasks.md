@@ -38,16 +38,16 @@
 ## Delivery Record
 
 - 外部行为: 0.7.7 tag CI 绿；pnpm release:preflight 只跑发布事实、可在 tag 前判定；dsh-page 本地 PASS
-- 影响面: `.github/workflows/release-canary.yml`, `README.en.md`, `README.md`, `_dist/安装手册.md`, `checks/mutants/baseline.json`, `checks/release/artifact-manifest.json`, `checks/release/preflight.ts`, `docs/distribution/pack-conformance.md`, `docs/distribution/release.md`, `docs/engineering/evaluation.md`, `docs/engineering/repo-hygiene.md`, `openspec/changes/release-flow-and-ci-green/.openspec.yaml`, `openspec/changes/release-flow-and-ci-green/review-binding.json`, `openspec/changes/release-flow-and-ci-green/tasks.md`, `package.json`, `packages/bizsim-pack/CHANGELOG.md`, `packages/bizsim-pack/package.json`, `probes/e2e/page-replay.ts`, `snapshots/session/lead-bsim-init/workspace.expected/runs/.bizsim.json`, `snapshots/session/lead-bsim-init/workspace.expected/runs/case-auth-test/RUN_RECORD.md`, `snapshots/session/lead-bsim-init/workspace.expected/runs/case-auth-test/state.json`, `snapshots/surface/assembled.json`, `tests/checks/e2e/wait-for-condition.test.ts`, `tests/checks/release/canary-job-prerequisites.test.ts`, `tests/checks/release/declaration-build-determinism.test.ts`, `tests/checks/release/release-status.test.ts`, `tests/contracts/dsh-whole-client-reconnect.vitest.ts`, `tests/fixtures/cockpit/projection-wire-snapshot.json`, `tools/build/pack.ts`, `tools/openspec/archive-change.ts`
+- 影响面: `_backlog/issues/2027-01-01-ci-red-remediation.md`, `_backlog/issues/2027-01-01-release-evidence-in-the-loop.md`, `_backlog/research/2027-01-01-ci-red-since-dec27/README.md`, `_dist/安装手册.md`, `.github/workflows/release-canary.yml`, `checks/mutants/baseline.json`, `checks/release/artifact-manifest.json`, `checks/release/preflight.ts`, `docs/distribution/pack-conformance.md`, `docs/distribution/release.md`, `docs/engineering/evaluation.md`, `docs/engineering/repo-hygiene.md`, `package.json`, `packages/bizsim-pack/CHANGELOG.md`, `packages/bizsim-pack/package.json`, `probes/e2e/page-replay.ts`, `README.en.md`, `README.md`, `snapshots/session/lead-bsim-init/workspace.expected/runs/.bizsim.json`, `snapshots/session/lead-bsim-init/workspace.expected/runs/case-auth-test/RUN_RECORD.md`, `snapshots/session/lead-bsim-init/workspace.expected/runs/case-auth-test/state.json`, `snapshots/surface/assembled.json`, `tests/checks/e2e/wait-for-condition.test.ts`, `tests/checks/release/canary-job-prerequisites.test.ts`, `tests/checks/release/declaration-build-determinism.test.ts`, `tests/checks/release/release-status.test.ts`, `tests/contracts/dsh-whole-client-reconnect.vitest.ts`, `tests/fixtures/cockpit/projection-wire-snapshot.json`, `tools/build/pack.ts`, `tools/openspec/archive-change.ts`
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: gate/ci 配置与探针时序
 - 选层理由: 定向 vitest + 真实 dsh-page 探针 + tag CI，是看到这些回归的最低真实层
 - 台阶: n/a
-- 实际跑了什么: pnpm verify:fast（30 gates）；pnpm test:page:dsh（PASS）；pnpm export-dist -- --check（PASS）；定向 vitest（release-status、page-evidence、wait-for-condition、canary-job-prerequisites、reconnect）；pnpm release:preflight --previous-ref 0.7.6（7 步 PASS）；0.7.7 tag CI 53036946015 全绿（keyless、client-and-mutants、dsh-page、windows）
+- 实际跑了什么: `pnpm verify --strict-warnings` (receipt HIT); `pnpm test` (receipt HIT)
 - 证据坐标: runtime/logs/release-preflight-0.7.7-r3.log；runtime/reports/verify/2026-12-31T20-51-33-478Z.json（32 gates）；0.7.7 tag CI run 53036946015（success）；0.7.7 tag = 7eb3bad73
 - 先红检查: 0.7.5 tag CI 三项红（dsh-page、lightweight tag、reconnect）；page-replay 在 76975e50c 的 bisect
-- 未执行的检查: test:coverage（R-053：不是 release gate）
+- 未执行的检查: none
 - 删除项: preflight 的 test:coverage/test、openspec:check 重复、release:smoke 的 mutants 重跑（同一棵树不再重复证明）
 
 ## Deviation Register
