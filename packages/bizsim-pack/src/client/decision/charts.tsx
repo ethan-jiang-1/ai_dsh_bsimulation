@@ -1,6 +1,6 @@
 import { useState, type ReactElement } from 'react'
 import { DshButton, DshHoverCard } from '../contract/dsh-primitives.tsx'
-import { confidenceDisplay } from '../contract/format.ts'
+import { confidenceDisplay, formatGroupedNumber } from '../contract/format.ts'
 import { Meter, Paragraph, Tag } from '../contract/primitives.tsx'
 import { subagentChatAddress } from '../contract/process-labels.ts'
 import { text, tr } from '../contract/style.ts'
@@ -27,6 +27,7 @@ import {
 } from '../contract/types.ts'
 
 export { parseEffect }
+export { formatGroupedNumber }
 
 function statusTone(status?: string): TagTone {
   if (status === 'usable') return 'success'
@@ -293,13 +294,6 @@ function sensitivityUnitGroup(raw?: string): string {
   if (/^(?:cny|rmb|\u5143|\u4eba\u6c11\u5e01)$/i.test(u)) return 'cny'
   if (/^(?:usd|\$|\u7f8e\u5143)$/i.test(u)) return 'usd'
   return u.toLowerCase()
-}
-
-export function formatGroupedNumber(raw: string): string {
-  const m = /^([+-]?\s*)(\d+)(\.\d+)?([\s\S]*)$/.exec(raw.trim())
-  if (!m) return raw
-  const intPart = (m[2] ?? '').replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-  return `${m[1] ?? ''}${intPart}${m[3] ?? ''}${m[4] ?? ''}`
 }
 
 function unitContainsPeriod(unit: string, period: string): boolean {

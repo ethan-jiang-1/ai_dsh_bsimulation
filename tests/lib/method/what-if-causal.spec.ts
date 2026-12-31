@@ -440,8 +440,6 @@ test('all ten adversarial fault injections and reviewer hardening guards fail cl
   const tornado = runCausalTornado(bp1Compiled, 'min_cash')
   assert.equal(tornado.length, 4)
   assert.equal(tornado[0]?.input_id, 'mature_rev_per_store')
-  assert.equal(tornado[0]?.summary_unit, 'CNY', 'tornado swing must carry the KPI summary unit')
-  assert.equal(tornado[0]?.unit, 'CNY/(store*month)', 'the lever input unit stays available separately')
 })
 
 test('Node/CLI seams execute causal v2, project Chinese formulas, guard method_version, and keep brief cross-check strict', () => {

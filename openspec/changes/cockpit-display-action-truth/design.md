@@ -17,13 +17,13 @@
 ## Decisions
 
 1. **One causal quantity formatter.** Move the formatting rules into `client/contract/format.ts` as `formatCausalQuantity(value, unit, lang, t)` and use it in both Guide and the What-If lab. It preserves the full currency unit (so `CNY/month` and `CNY/(customer*month)` are not reduced to `CNY`), keeps a ratio period suffix (`ratio/month` → `%/month`), and uses one number grouping rule. This replaces the two drifting local helpers.
-2. **Tornado row carries the KPI unit.** Add an additive `summary_unit: string` to `CausalTornadoRow`, set from the selected summary node. Keep `unit` as the input unit for compatibility. The renderer formats `swing` with `summary_unit` (fallback to `unit` only for old payloads). The same data then reads `130.1 万 CNY`, not `130052000.0%`.
+2. **Tornado display derives the KPI unit.** Keep `CausalTornadoRow.unit` as the input unit and keep the persisted `computed.tornado` shape unchanged (the scenario gate compares it by exact JSON; older runs must stay valid). The renderer resolves the selected summary node from `tornado_config.summary_id` / the primary summary and formats `swing` with that node's unit. The same data then reads `130.1 万 CNY`, not `130052000.0%`.
 3. **Gate error summary.** Add `gateErrorText(t, errors)` beside `gateFileNames`. It uses the existing file-list template when names exist and a new localized no-file key otherwise. Raw gate errors stay available in the existing title/detail surfaces; no empty `（）`.
 4. **Studio validation errors.** The Brief renders `studio.partialError` as a localized summary and moves the raw parser text into an expandable `<details>` block (reusing the technical-detail label). This keeps `EUR/seat/year` diagnosable without putting `multiple slash-separated qualifiers` in the primary sentence.
 5. **Guide clean link.** Build the clean target with the same explicit `format=clean` convention used by the dossier clean link. This is a display-link fix, not a new export.
 6. **Unreadable-case hint.** Correct the artifact-error hint to match the existing disabled Open and error-only preview; do not enable a broken viewer for unreadable cases. This is copy truth, not new partial-read behavior.
 7. **Compatibility/blocked guidance.** When recorded and installed versions are equal, use a same-version/behavior-fingerprint banner. A read-only recoverable compatibility banner explains that acceptance happens after continuing to an editable session; a blocked blocker names the CLI `block_disposition` path. No new buttons or write routes.
-8. **No parallel ledger or state.** All changes are client display data and copy; `summary_unit` is computed from the existing causal evaluation, not stored in state.
+8. **No parallel ledger or state.** All changes are client display data and copy; the summary unit is derived from existing causal nodes at render time, not stored in state.
 
 ## UI/UX Contract
 
@@ -55,10 +55,10 @@
 
 ## Risks / Trade-offs
 
-- `summary_unit` is an additive field; old precomputed payloads without it fall back to `unit` for one release path (the UI still avoids a crash, but newly computed data is correct).
+- The summary unit is derived from existing nodes; no persisted computed row or run-state shape changes, so older causal-v2 runs remain valid.
 - Copy changes must be added to both dictionaries; dictionary-parity tests catch omissions.
 - The `<details>` raw diagnostics remain accessible to a user who opens them, so auditability is preserved.
-- No state or domain parser change, so migration risk is limited to the additive computed field.
+- No state or domain parser change, so migration risk is none.
 
 ## Migration Plan
 

@@ -210,11 +210,12 @@ function CausalSlidersPanel(props: {
   readonly vitalLevers: readonly CausalInputNode[]
   readonly liveOverrides: CausalNodeOverrides
   readonly tornado: readonly CausalTornadoRow[]
+  readonly summaryUnit: string
   readonly goalSeeks: readonly CausalGoalSeekResult[]
   readonly compiled: CausalCompiledModel
   readonly onChangeLever: (id: string, value: number) => void
 }): ReactElement {
-  const { t, lang, labProps, vitalLevers, liveOverrides, tornado, goalSeeks, compiled, onChangeLever } = props
+  const { t, lang, labProps, vitalLevers, liveOverrides, tornado, summaryUnit, goalSeeks, compiled, onChangeLever } = props
   const maxSwing = Math.max(1, ...tornado.map(r => r.swing))
   return (
     <div className="bsim-causal-panel">
@@ -261,7 +262,7 @@ function CausalSlidersPanel(props: {
                 <div key={row.input_id} className="bsim-causal-bar-row">
                   <div className="bsim-causal-bar-head">
                     <span>{lbl}</span>
-                    <strong>{trParams(t, 'studio.causal.tornadoSwing', { val: formatCausalQuantity(row.swing, row.summary_unit || row.unit, lang, t) })}</strong>
+                    <strong>{trParams(t, 'studio.causal.tornadoSwing', { val: formatCausalQuantity(row.swing, summaryUnit, lang, t) })}</strong>
                   </div>
                   <div className="bsim-gauge-bar">
                     <div
@@ -566,6 +567,10 @@ export function WhatIfCausalLab(props: WhatIfCausalLabProps): ReactElement | nul
   const { liveEval, summaries, primarySummary, tornado, goalSeeks, mc } = evalState
   const vitalLevers = compiled.doc.nodes.filter((n): n is CausalInputNode => n.kind === 'input' && Boolean(n.vital_lever && n.range))
   const primaryVal = primarySummary ? (liveEval.summaries[primarySummary.id] ?? null) : null
+  const tornadoSummaryId = causal.tornado_config?.summary_id ?? primarySummary?.id
+  const tornadoSummaryUnit = (tornadoSummaryId ? compiled.nodeMap.get(tornadoSummaryId)?.unit : undefined)
+    ?? primarySummary?.unit
+    ?? 'CNY'
   const verdictTone = computeVerdictTone(primaryVal, mc, liveEval.conditional_refs.length > 0)
   const verdictTitleKey = verdictTone === 'ok'
     ? 'studio.causal.verdictSafeTitle'
@@ -727,6 +732,7 @@ export function WhatIfCausalLab(props: WhatIfCausalLabProps): ReactElement | nul
             vitalLevers={vitalLevers}
             liveOverrides={liveOverrides}
             tornado={tornado}
+            summaryUnit={tornadoSummaryUnit}
             goalSeeks={goalSeeks}
             compiled={compiled}
             onChangeLever={(id, nextVal) => {

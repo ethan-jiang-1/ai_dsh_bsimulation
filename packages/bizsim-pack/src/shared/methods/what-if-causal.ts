@@ -196,7 +196,6 @@ export interface CausalTornadoRow {
   readonly label_zh: string
   readonly basis_ref: string
   readonly unit: string
-  readonly summary_unit: string
   readonly base_input: number
   readonly low_input: number
   readonly high_input: number
@@ -1114,7 +1113,6 @@ export function runCausalTornado(
   if (baseKpi === null || baseKpi === undefined) {
     throw new Error(`[tornado] summary "${summaryId}" is null on base evaluation`)
   }
-  const summaryUnit = compiled.nodeMap.get(summaryId)?.unit ?? ''
   const rows: CausalTornadoRow[] = []
   for (const node of compiled.doc.nodes) {
     if (node.kind !== 'input' || !node.vital_lever || node.schedule) continue
@@ -1131,7 +1129,6 @@ export function runCausalTornado(
       label_zh: node.label_zh,
       basis_ref: node.basis_ref,
       unit: node.unit,
-      summary_unit: summaryUnit,
       base_input: baseVal,
       low_input: low,
       high_input: high,

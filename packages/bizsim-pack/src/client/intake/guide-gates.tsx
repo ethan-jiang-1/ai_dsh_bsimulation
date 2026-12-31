@@ -271,7 +271,7 @@ function GateRedTeamPanel({ projection, studio, t, lang }: GateArtifactProps): R
         {tornado.slice(0, 4).map(row => <div key={row.input_id} className="bsim-guide-trow">
           <div className="bsim-guide-trow-h">
             <span>{localizedCausalLabel(causal, row.input_id, row.label_zh, lang)}{row.basis_ref ? ` (${row.basis_ref})` : ''}</span>
-            <strong>{formatCausalQuantity(row.swing, row.summary_unit || tornadoSummaryUnit, lang, t)}</strong>
+            <strong>{formatCausalQuantity(row.swing, tornadoSummaryUnit, lang, t)}</strong>
           </div>
           <div className="bsim-guide-ttrack">
             <div className="bsim-guide-tbar" style={{ width: `${Math.max(8, Math.round((row.swing / maxSwing) * 100))}%` }} />

@@ -20,7 +20,7 @@ import {
 
 export const ASK_LIMIT = 3
 
-function groupedQuantity(raw: string): string {
+export function formatGroupedNumber(raw: string): string {
   const match = /^([+-]?\s*)(\d+)(\.\d+)?([\s\S]*)$/.exec(raw.trim())
   if (!match) return raw
   const intPart = (match[2] ?? '').replace(/\B(?=(\d{3})+(?!\d))/g, ',')
@@ -53,9 +53,9 @@ export function formatCausalQuantity(
     if (lang === 'en' && abs >= 1_000_000) {
       return trParams(t, 'studio.causal.unitMillion', { val: `${sign}${(abs / 1_000_000).toFixed(2)}`, ccy: unit })
     }
-    return `${groupedQuantity(String(Math.round(value)))} ${unit}`
+    return `${formatGroupedNumber(String(Math.round(value)))} ${unit}`
   }
-  return `${groupedQuantity(String(Math.round(value * 100) / 100))}${unit ? ` ${unit}` : ''}`
+  return `${formatGroupedNumber(String(Math.round(value * 100) / 100))}${unit ? ` ${unit}` : ''}`
 }
 
 export function hasResumablePendingHitl(p?: ProjectionData | null): boolean {

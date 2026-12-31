@@ -30,7 +30,7 @@ import {
 import { settingsCache, settingsEntry } from '../../packages/bizsim-pack/src/client/contract/settings.ts'
 import { apply, inject } from '../../packages/bizsim-pack/src/client/index.ts'
 import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx'
-import { askOptions, askWithRecorded } from '../../packages/bizsim-pack/src/client/contract/format.ts'
+import { askOptions, askWithRecorded, formatCausalQuantity } from '../../packages/bizsim-pack/src/client/contract/format.ts'
 import { briefDocument } from '../../packages/bizsim-pack/src/client/decision/brief.tsx'
 import { BizSimHeroMark } from '../../packages/bizsim-pack/src/client/contract/helpers.tsx'
 import { GUIDE_ID, GuideFooter, GuidePage, createGuide } from '../../packages/bizsim-pack/src/client/intake/guide.tsx'
@@ -166,6 +166,13 @@ test('the pack declares the client bundle and its package edges', () => {
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-conversation'))
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-api-workspace-controller'))
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-workspace'))
+})
+
+test('formatCausalQuantity keeps compound currency and ratio period qualifiers', () => {
+  const tZh: Translator = key => ZH[key] ?? key
+  assert.equal(formatCausalQuantity(694000, 'CNY/month', 'zh', tZh), '69.4 万 CNY/month')
+  assert.equal(formatCausalQuantity(0.05, 'ratio/month', 'zh', tZh), '5.0%/month')
+  assert.equal(formatCausalQuantity(3600, 'CNY/(customer*month)', 'zh', tZh), '3,600 CNY/(customer*month)')
 })
 
 test('the client registers one unified BizSim tab, left-sidebar Cases hub, and chips', () => {
