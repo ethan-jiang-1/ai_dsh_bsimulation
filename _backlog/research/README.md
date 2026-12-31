@@ -91,6 +91,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2027-01-01-release-flow-evidence-in-the-loop/](2027-01-01-release-flow-evidence-in-the-loop/README.md) | 为什么 0.7.4 的发布要跑 5 轮全量预检、还被 CI 判为不可复现？发布证据应该由谁、在什么时候、以什么成本产生？ | — | — |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
