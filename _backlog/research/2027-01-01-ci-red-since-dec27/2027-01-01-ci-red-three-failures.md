@@ -105,3 +105,37 @@ pnpm test:page:dsh
 # 最新 report
 cat runtime/e2e/dsh-page/report.json   # directState / bind / newSession
 ```
+
+## 追加：git bisect 把 dsh-page 失败定位到 76975e50c（探针 wait 重构）
+
+`git bisect start HEAD f35ca5187`（154 个提交，6 步），每步
+`pnpm build:pack && pnpm test:page:dsh`：
+
+| 提交 | 结果 |
+|---|---|
+| ef545763d | FAIL（bad） |
+| 27b08b684 | FAIL（bad） |
+| a7df774db | PASS（good） |
+| 608eea549 | PASS（good） |
+| 76975e50c | **FAIL（first bad）** |
+| 89267fd5a | PASS（good） |
+| 5962a572b | PASS（good） |
+
+first bad = `76975e50c fix(e2e): replace blind sleeps with waitForCondition, fix
+cockpit-shot JS syntax, and slim AGENTS.md`（2026-12-27 23:49）。它把
+`probes/e2e/page-replay.ts` 的「sleep 后检查」循环换成 `waitForCondition`
+（先检查、再 sleep），并改了 `cdp-harness.ts`、`cockpit-shot.ts`、`session.ts`。
+**是探针/时序的回归，不是产品 UI 回归。**
+
+追加实验：
+
+- 在 `--new-session` 的 wait 之后补回旧的 2.5s sleep → 仍 FAIL（labels 变了：
+  「历史案件」消失）。
+- 30s 的 direct-brief 等待 → 仍 FAIL（已排除纯超时）。
+- lockfile rc.5 / 版本 0.7.4 / Node 24.24 → 均仍 FAIL（前面已列）。
+
+未决：在 76975e50c 内再分：把 `page-replay.ts` 回退到其父提交（保留其余文件）
+跑一次；若 PASS → 问题在 page-replay 的 wait 语义（例如「先检查」把旧 sleep
+的 settle 窗口吃掉了）。已知新 wait 的第一轮检查立即执行，旧循环是 sleep
+在前；在 new-session 后 composer 已存在 → wait 立即通过 → 后续 bind 可能抢在
+session 真正可绑定之前。需要继续验证。
