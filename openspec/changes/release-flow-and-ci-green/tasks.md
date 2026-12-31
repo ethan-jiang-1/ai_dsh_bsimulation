@@ -28,6 +28,13 @@
 - [x] 5.2 export-dist（fresh `tsc -b --force`）→ commit cut → mutant baseline → tag 0.7.6
 - [x] 5.3 tag CI 绿（keyless、client-and-mutants、real DSH page）
 
+## 6. 0.7.6 → 0.7.7 迭代
+
+- [x] 6.1 0.7.6 tag CI：client-and-mutants / dsh-page / windows 转绿，keyless 仍红于 export-dist --check
+- [x] 6.2 根因：bisect 期间在旧提交上构建留下的 lib/types 旧 .d.ts（multi-period-cashflow）泄漏进 0.7.6 tarball（1102547 vs 1100112）
+- [x] 6.3 修：build 清理 lib/types（cleanBuildOutputs）；0.7.7 重切 → 339 文件 / 1100112 字节
+- [x] 6.4 0.7.7 tag CI 全绿（run 53036946015）
+
 ## Delivery Record
 
 - 外部行为: 0.7.6 tag CI 绿；pnpm release:preflight 只跑发布事实、可在 tag 前判定；dsh-page 本地 PASS
@@ -37,8 +44,8 @@
 - 失败类: gate/ci 配置与探针时序
 - 选层理由: 定向 vitest + 真实 dsh-page 探针 + tag CI，是看到这些回归的最低真实层
 - 台阶: n/a
-- 实际跑了什么: pnpm verify:fast（30 gates）；pnpm test:page:dsh（PASS）；pnpm export-dist -- --check（PASS）；定向 vitest（release-status、page-evidence、wait-for-condition、canary-job-prerequisites、reconnect）；0.7.6 tag CI（待推后看）
-- 证据坐标: runtime/reports/verify/2026-12-31T20-16-07-285Z.json；0.7.6 tag CI run（待填）
+- 实际跑了什么: pnpm verify:fast（30 gates）；pnpm test:page:dsh（PASS）；pnpm export-dist -- --check（PASS）；定向 vitest（release-status、page-evidence、wait-for-condition、canary-job-prerequisites、reconnect）；pnpm release:preflight --previous-ref 0.7.6（7 步 PASS）；0.7.7 tag CI 53036946015 全绿（keyless、client-and-mutants、dsh-page、windows）
+- 证据坐标: runtime/reports/verify/2026-12-31T20-16-07-285Z.json；0.7.7 tag CI run 53036946015（success）；0.7.7 tag = 7eb3bad73
 - 先红检查: 0.7.5 tag CI 三项红（dsh-page、lightweight tag、reconnect）；page-replay 在 76975e50c 的 bisect
 - 未执行的检查: test:coverage（R-053：不是 release gate）
 - 删除项: preflight 的 test:coverage/test、openspec:check 重复、release:smoke 的 mutants 重跑（同一棵树不再重复证明）
