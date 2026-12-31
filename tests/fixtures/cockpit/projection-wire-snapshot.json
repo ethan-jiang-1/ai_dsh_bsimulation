@@ -574,8 +574,8 @@
     "pack_compat": {
       "acceptedVersion": null,
       "commands": [],
-      "installedVersion": "0.7.3",
-      "recordedVersion": "0.7.3",
+      "installedVersion": "0.7.4",
+      "recordedVersion": "0.7.4",
       "recoverable": true,
       "status": "matched"
     },
@@ -942,8 +942,8 @@
     "pack_compat": {
       "acceptedVersion": null,
       "commands": [],
-      "installedVersion": "0.7.3",
-      "recordedVersion": "0.7.3",
+      "installedVersion": "0.7.4",
+      "recordedVersion": "0.7.4",
       "recoverable": true,
       "status": "matched"
     },
