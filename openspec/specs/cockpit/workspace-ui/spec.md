@@ -76,6 +76,11 @@ The `Cases` hub SHALL group cases read-only by manager action, highlight only th
 - **WHEN** `Cases` renders live linked, stale, superseded, duplicate-titled, and unreadable cases across one versus multiple workspaces
 - **THEN** normal cards surface only the commercial question (with slug on `title`, plus a quiet visible slug only when another visible row shares the same question), recommendation/attention/current/superseded badges (suppressing pending tags on superseded rows, and showing `stale`/`unlinked` only when abnormal), phase + relative time, and one `Open` action, hiding the workspace pill on single-workspace setups and hiding `cases.linked` on healthy cards
 
+#### Scenario: Unreadable artifact hint matches the disabled action
+
+- **WHEN** a case has an artifact-level read error and the Cases card disables Open
+- **THEN** the visible hint says the case cannot be opened until repaired and does not promise remaining read-only content
+
 ### Requirement: Case session binding, viewer retirement, and new-case entry stay isolated
 
 The client SHALL offer one unified new-case entry — a new session plus a pasted BP (with no retired `新建推演` / `New simulation` create form) — and bind workspace sessions to new empty runs through `bsim`. Opening a case SHALL reuse a live non-blank linked session or open a transient read-only viewer, retiring prior blank viewers without disturbing owners or reusing run-bound blank viewers on "New session". Case actions SHALL fall back to HTTP status on non-JSON error responses.
@@ -140,3 +145,8 @@ Blank Lead sessions SHALL keep the native composer, workspace, pace, shortcuts, 
 
 - **WHEN** the user opens `GuidePage` (without a `SessionProvider`) or opens `SettingsTab` / `SettingsEntry`
 - **THEN** `bizsim.studio.lab.host` mounts as one root `SlotFactory` declaring keyed `bizsim.studio.lab` with sole entry `'what-if'` and zero root `settings.section`, `GuidePage` renders the five-gate pipeline without mutating drafts or `Cases`, and `SettingsTab`/`SettingsEntry` remain slim with `pace`, `evidence`, and `output` only (no 5-engine selector or `formulaCount` badges)
+
+#### Scenario: Guide quantity and clean-link display stays truthful
+
+- **WHEN** GuidePage Gate 1 or Gate 2 renders specimen basis values or causal sensitivity swings, or Gate 5 renders the clean one-pager link
+- **THEN** Gate 2 formats each sensitivity swing with the summary KPI unit, ratio levers do not produce an unscaled percentage, compound units keep their qualifiers, Gate 1 uses the same readable formatting, and the clean link includes `format=clean`

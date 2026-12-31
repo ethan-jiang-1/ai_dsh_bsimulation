@@ -48,6 +48,16 @@ subagent roles.
 - **WHEN** an active `not_ready` run in the right-sidebar `Brief` has a pending HITL ask and a writable composer
 - **THEN** the card renders the HITL answer path (options or the read-only return cue) and does not render the draft CTA, so the case offers exactly one next step
 
+#### Scenario: Pathless gate and studio validation errors stay readable
+
+- **WHEN** a Brief receives a gate error without a file path or a studio validation error
+- **THEN** it shows a localized summary without empty parentheses, and raw parser text is available only in expandable technical details
+
+#### Scenario: Same-version compatibility, read-only review, and blocked disposition name the available route
+
+- **WHEN** a case reports compatible drift with the same version, a read-only recoverable compatibility state, or a blocked human-disposition state
+- **THEN** the Brief says the versions are the same but the behavior fingerprint needs confirmation, explains that accepting requires an editable continuation when available, and names the CLI block_disposition path rather than presenting an action that does not exist
+
 ### Requirement: Decision Desk renders full-lifecycle six-section dossier and coordinates with DSH composerSeat
 
 `DecisionView` SHALL render one six-section dossier with localized blockers (no raw English leakage or redundant CLI lines when GUI accept exists), purified executive copy, polished offline specimen visuals/status, formatted sensitivity/What-If units without duplicate chips, deduplicated `Cases` preview header, composer clearance, compact `CaseDocActions` with `?format=clean` reading link alongside `FinalLink`, and fault-safe `composerSeat` actions.
@@ -134,6 +144,11 @@ Decision Studio SHALL render provenance hover cards, an honest `SensitivityTorna
 
 - **WHEN** `DecisionView` or `WhatIfLab` mounts a `bizsim-causal-what-if/2` specimen (`bp-chain-expansion`, `bp-ai-saas-launch`, or `bp-hardtech-mfg`) in `zh` or `en`
 - **THEN** the lab renders full-width inside `.dossierBandGrid` (no `.bsim-studio-grid-2` squeeze) with three-tone verdict, collapsible `?` guide strip, scenario pills, sliders/stress/reset, sensitivity and breakeven redlines, `--dsw-*` SVG risk band (`height: auto`, `overflow: hidden`), wrapped formula ledger with red-team notes, zero `#hex`, and zero jargon
+
+#### Scenario: Causal sensitivity rows use the KPI unit
+
+- **WHEN** a causal What-If specimen or Studio lab renders sensitivity swings
+- **THEN** each swing is formatted with the summary KPI unit and no ratio lever produces a percentage derived from a cash difference
 
 ### Requirement: Decision Studio renders a read-only multi-period cashflow lab via STUDIO_LABS
 

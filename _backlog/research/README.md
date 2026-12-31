@@ -91,7 +91,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-31-post-ui-adjustment-e2e-audit/](2026-12-31-post-ui-adjustment-e2e-audit/README.md) | 近期界面调整之后，从真实 E2E 入口逐页走查，哪些界面、衔接与底层支持存在系统性缺口，应如何归并并决定下一步？ | — | — |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 

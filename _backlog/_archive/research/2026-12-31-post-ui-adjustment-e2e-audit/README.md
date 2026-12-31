@@ -9,7 +9,7 @@ opened: 2026-12-31
 > 消费者：[2026-12-31-cockpit-display-and-action-truth](../../issues/2026-12-31-cockpit-display-and-action-truth.md)
 > 产出的卡：[2026-12-31-cockpit-display-and-action-truth](../../issues/2026-12-31-cockpit-display-and-action-truth.md)
 > 结论：—
-> 归档：—
+> 归档：2026-12-31
 
 ## 材料
 

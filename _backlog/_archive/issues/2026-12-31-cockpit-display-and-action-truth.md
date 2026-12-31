@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-31
 type: Task
+review: agent
+reviewed: 2026-12-31
+reviewer: subagent:spec-reviewer+standards-reviewer
+review_note: Spec and Standards dual-axis review APPROVED after persisted-shape fix.
 ---
 
 # Issue: Cockpit 展示与动作真值：量纲、门禁错误、干净简报链接和只读态提示
@@ -78,4 +82,12 @@ type: Task
 
 ## 落地关联
 
-- change: `cockpit-display-action-truth` (proposed)
+- change: `cockpit-display-action-truth` (archived 2026-12-31)
+- AC1: `tests/contracts/dsh-whole-client-assembly.vitest.ts` — Gate 2 KPI-unit swing assertion
+- AC2: `tests/contracts/cockpit-client.spec.ts` — `formatCausalQuantity` compound-unit test
+- AC3: `tests/contracts/cockpit-client-surfaces.spec.ts` — `gateErrorText` pathless gate assertion
+- AC4: `tests/contracts/cockpit-client.spec.ts` — Gate 5 clean link assertion
+- AC5: `tests/contracts/cockpit-client-surfaces.spec.ts` — unreadable artifact hint assertion
+- AC6: `tests/contracts/cockpit-client-surfaces.spec.ts` — `StudioErrorNotice` details assertion
+- AC7: `tests/contracts/cockpit-client-surfaces.spec.ts` — same-version/readonly/blocked copy assertions
+- AC8: `pnpm verify:closeout --files <code+tests>` — final receipt HIT for verify/test:spec/test:e2e/test:client:whole/test:page
