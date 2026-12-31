@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2027-01-01
 type: Task
+review: agent
+reviewed: 2027-01-01
+reviewer: subagent:review-release-flow
+review_note: Re-reviewed spec+standards: 0.7.6 tag CI red (keyless export-dist --check) -> 0.7.7 tag CI 53036946015 green; preflight is release-facts-only (7 steps incl. export-dist --check), release-status derives from package.json, page-replay waits for the persisted new session, reconnect waits for idle; no gate lowered.
 ---
 
 # Issue: 发布流程：把证据放回循环里
@@ -105,7 +109,7 @@ type: Task
 
 ## 落地关联
 
-- change: `release-flow-and-ci-green` (archived)
+- change: `release-flow-and-ci-green` (archived 2027-01-01)
 - AC1: `checks/release/preflight.ts` 7 步（page-evidence、verify --strict-release、export-dist --check、openspec:audit、home-canary、upgrade-smoke ×2）；runtime/logs/release-preflight-0.7.7-r3.log
 - AC2: `tests/checks/release/release-status.test.ts` 从 `packages/bizsim-pack/package.json` 的 version 推期望
 - AC3: `docs/distribution/release.md` Cutting a release 步骤重写（bump → export-dist → baseline → tag → preflight → push）

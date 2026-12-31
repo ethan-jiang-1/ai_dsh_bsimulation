@@ -91,6 +91,7 @@
 | [2026-12-31-openspec-25-lifecycle-guards](2026-12-31-openspec-25-lifecycle-guards/proposal.md) | 2026-12-31 | — | 0 | 0 | 0 | 本机 PATH CLI 与 `.agents/skills/` 已是 OpenSpec 2.5.0（`openspec-explore` 哈希 `4855701395ca` = 2.5.0 形态；`openspec update --dry-run` 计划为空），仓库声明面仍钉 2.1.1（`pa… | — |
 | [2026-12-31-repo-harness-audit-closeout](2026-12-31-repo-harness-audit-closeout/proposal.md) | 2026-12-31 | platform/host-runtime | 0 | 1 | 0 | A read-only audit on 2026-12-31 found two connected trust-boundary holes. The Lead's default `tool-bash` surface treats `python3 -m` modules as read-… | — |
 | [2026-12-31-zh-ui-copy-dignity-polish](2026-12-31-zh-ui-copy-dignity-polish/proposal.md) | 2026-12-31 | cockpit/workspace-ui | 0 | 1 | 0 | 「原理与案例」5 关引导页（`guide.*`）与因果推演沙盘（`studio.causal.*`）存在商业忌讳词（如 `事前验尸`、`现场解剖`、`死穴`、`杀伤`、`最致命`、`活下来`）及大量自媒体/江湖口语和挑衅措辞（`闯过 5 道硬核关卡`、`拍脑袋`、`锁死底牌`、`糊涂账`、`专门拆… | — |
+| [2027-01-01-release-flow-and-ci-green](2027-01-01-release-flow-and-ci-green/proposal.md) | 2027-01-01 | — | 0 | 0 | 0 | 0.7.5 的 tag CI 仍红：dsh-page 探针 wait 回归（bisect → `76975e50c`；在该提交 上只回退 `probes/e2e/page-replay.ts` 即 PASS）、annotated-tag CI 警告 （actions/checkout 对 tag … | — |
 
 ## Sealed epochs
 

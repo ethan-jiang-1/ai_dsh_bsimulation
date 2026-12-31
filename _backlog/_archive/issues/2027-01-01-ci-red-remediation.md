@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2027-01-01
 type: Task
+review: agent
+reviewed: 2027-01-01
+reviewer: subagent:review-release-flow
+review_note: Re-reviewed spec+standards: 0.7.6 tag CI red (keyless export-dist --check) -> 0.7.7 tag CI 53036946015 green; preflight is release-facts-only (7 steps incl. export-dist --check), release-status derives from package.json, page-replay waits for the persisted new session, reconnect waits for idle; no gate lowered.
 ---
 
 # Issue: 0.7.5 tag CI 仍红：dsh-page 探针 wait 回归 + annotated-tag CI 警告 + reconnect 间歇失败
@@ -88,7 +92,7 @@ client:whole + mutants + dsh-page + export-dist --check）。
 
 ## 落地关联
 
-- change: `release-flow-and-ci-green` (archived)
+- change: `release-flow-and-ci-green` (archived 2027-01-01)
 - AC1: `probes/e2e/page-replay.ts` 的 `new session persisted` wait；`pnpm test:page:dsh` PASS；0.7.7 tag CI 53036946015 的 dsh-page success
 - AC2: `.github/workflows/release-canary.yml` 的 `Restore the annotated tag object on tag pushes` 步；0.7.7 tag CI keyless verify --strict-warnings success
 - AC3: `tests/contracts/dsh-whole-client-reconnect.vitest.ts` 等 data-bind-state === 'idle'；0.7.7 tag CI client-and-mutants success
